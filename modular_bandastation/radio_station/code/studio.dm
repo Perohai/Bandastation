@@ -17,6 +17,8 @@
 	var/station_name = "Радио Примеры"
 	/// Operator has opened the studio microphone.
 	var/mic_enabled = FALSE
+	/// Operator has requested cross-sector broadcast to ship receivers.
+	var/intersector_enabled = FALSE
 	/// The host holding the live microphone controls.
 	var/datum/weakref/mic_operator
 	/// Bounded list of reusable stage names and voices.
@@ -99,10 +101,16 @@
 		SStgui.update_uis(src)
 
 /// Find the working transmitter on the studio's level.
-/obj/machinery/radio_station_desk/proc/find_antenna()
+/obj/machinery/radio_station_desk/proc/find_antenna(long_range_only = FALSE)
 	if(!is_operational || panel_open)
 		return null
-	for(var/obj/machinery/radio_station_antenna/antenna as anything in SSmachines.get_machines_by_type(/obj/machinery/radio_station_antenna))
+	if(long_range_only || intersector_enabled)
+		for(var/obj/machinery/radio_station_antenna/long_range/antenna as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/radio_station_antenna/long_range))
+			if(antenna.z == z && antenna.can_transmit())
+				return antenna
+		if(long_range_only)
+			return null
+	for(var/obj/machinery/radio_station_antenna/antenna as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/radio_station_antenna))
 		if(antenna.z == z && antenna.can_transmit())
 			return antenna
 	return null
@@ -190,7 +198,7 @@
 		if(profile["robotic"])
 			broadcast_mods[MODE_TTS_FILTERS] = list(/datum/singleton/sound_effect/robot)
 	var/datum/signal/subspace/vocal/radio_station/signal = new(antenna, FREQ_ENTERTAINMENT, voice, language, message, spans?.Copy() || list(), broadcast_mods)
-	signal.levels = antenna.downlink_levels(signal)
+	signal.levels = antenna.downlink_levels(signal, intersector_enabled)
 	signal.data["compression"] = 0
 	signal.data["frequency_name"] = html_encode(station_name)
 	signal.data["frequency_color"] = RADIO_COLOR_ENTERTAIMENT

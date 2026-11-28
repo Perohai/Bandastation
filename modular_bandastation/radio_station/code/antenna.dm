@@ -23,14 +23,18 @@
  * Ship nodes cover their connected levels. A hub and broadcaster supply station coverage
  * either directly on a station deck or through their local relay.
  */
-/obj/machinery/radio_station_antenna/proc/downlink_levels(datum/signal/signal)
+/obj/machinery/radio_station_antenna/proc/downlink_levels(datum/signal/signal, intersector = FALSE)
+	intersector = intersector && istype(src, /obj/machinery/radio_station_antenna/long_range) && can_transmit()
 	var/list/local_levels = SSmapping.get_connected_levels(get_turf(src))
 	var/list/levels = local_levels.Copy()
 	var/has_station_downlink = FALSE
 	for(var/obj/machinery/telecomms/node as anything in GLOB.telecomm_machines)
-		if(!node.on || !node.is_operational || !node.is_freq_listening(signal) || !stationtrauma_comms_in_range(src, node) || is_within_radio_jammer_range(node, FREQ_ENTERTAINMENT))
+		if(!node.on || !node.is_operational || !node.is_freq_listening(signal) || is_within_radio_jammer_range(node, FREQ_ENTERTAINMENT))
 			continue
-		if(istype(node, /obj/machinery/telecomms/allinone/ship))
+		var/ship_node = istype(node, /obj/machinery/telecomms/allinone/ship)
+		if(!stationtrauma_comms_in_range(src, node) && !(intersector && ship_node && istype(stationtrauma_comms_sector(node), /datum/stationtrauma_overmap_sector/space)))
+			continue
+		if(ship_node)
 			if(!is_station_level(node.z))
 				levels |= SSmapping.get_connected_levels(get_turf(node))
 			continue
@@ -68,3 +72,15 @@
 	name = "Broadcast Antenna"
 	build_path = /obj/machinery/radio_station_antenna
 	req_components = list(/datum/stock_part/capacitor = 2, /datum/stock_part/scanning_module = 1)
+
+/// Upgraded antenna capable of opening a public downlink to ships outside the local sector.
+/obj/machinery/radio_station_antenna/long_range
+	name = "long-range broadcast antenna"
+	desc = "Антенна вещания на корабли овермапы. Межсекторный режим включается на пульте студии."
+	idle_power_usage = BASE_MACHINE_IDLE_CONSUMPTION * 2
+	circuit = /obj/item/circuitboard/machine/radio_station_antenna/long_range
+
+/obj/item/circuitboard/machine/radio_station_antenna/long_range
+	name = "Long-Range Broadcast Antenna"
+	build_path = /obj/machinery/radio_station_antenna/long_range
+	req_components = list(/datum/stock_part/capacitor = 3, /datum/stock_part/scanning_module = 2)

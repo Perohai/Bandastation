@@ -118,7 +118,7 @@
 	COOLDOWN_START(src, next_refresh, RADIO_STATION_MUSIC_REFRESH)
 	var/datum/signal/subspace/signal = new
 	signal.frequency = FREQ_ENTERTAINMENT
-	var/list/levels = antenna.downlink_levels(signal)
+	var/list/levels = antenna.downlink_levels(signal, desk.intersector_enabled)
 	qdel(signal)
 	var/list/radios = list()
 	for(var/obj/item/radio/radio as anything in GLOB.all_radios["[FREQ_ENTERTAINMENT]"])

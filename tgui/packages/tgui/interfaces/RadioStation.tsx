@@ -24,6 +24,8 @@ type StudioData = {
   stationName: string;
   deskReady: boolean;
   transmitter: boolean;
+  intersectorEnabled: boolean;
+  longRangeReady: boolean;
   microphone: boolean;
   media: string | null;
   track: string | null;
@@ -47,6 +49,8 @@ export function RadioStation() {
   const {
     cooldown,
     deskReady,
+    intersectorEnabled,
+    longRangeReady,
     maxProfiles,
     media,
     microphone,
@@ -91,6 +95,26 @@ export function RadioStation() {
               >
                 {microphone ? 'Открыт' : 'Закрыт'}
               </Button>
+            </LabeledList.Item>
+            <LabeledList.Item label="Охват">
+              <Button
+                icon="satellite-dish"
+                selected={intersectorEnabled && longRangeReady}
+                disabled={
+                  !deskReady || (!longRangeReady && !intersectorEnabled)
+                }
+                tooltip="Для межсекторного эфира нужна рабочая антенна дальнего вещания"
+                onClick={() => act('intersector')}
+              >
+                {intersectorEnabled && longRangeReady
+                  ? 'Корабли всех секторов'
+                  : 'Текущий сектор'}
+              </Button>
+              {intersectorEnabled && !longRangeReady && (
+                <Box inline color="bad" ml={1}>
+                  Дальняя антенна недоступна
+                </Box>
+              )}
             </LabeledList.Item>
             <LabeledList.Item label="Название">
               <Stack align="center">

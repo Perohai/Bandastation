@@ -7,6 +7,8 @@
 		"stationName" = station_name,
 		"deskReady" = is_operational && !panel_open,
 		"transmitter" = !!find_antenna(),
+		"intersectorEnabled" = intersector_enabled,
+		"longRangeReady" = !!find_antenna(long_range_only = TRUE),
 		"microphone" = mic_enabled,
 		"media" = record?.name,
 		"track" = record?.track_title,
@@ -44,6 +46,11 @@
 			if(!mic_enabled && !find_antenna())
 				return FALSE
 			set_microphone(!mic_enabled, operator)
+		if("intersector")
+			if(!intersector_enabled && !find_antenna(long_range_only = TRUE))
+				return FALSE
+			intersector_enabled = !intersector_enabled
+			operator.log_message("переключил межсекторное вещание радио [station_name]: [intersector_enabled ? "включено" : "выключено"]", LOG_GAME)
 		if("play")
 			return start_music(operator)
 		if("stop")

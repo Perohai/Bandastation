@@ -67,3 +67,45 @@
 /datum/unit_test/radio_station_speech/proc/on_broadcast(obj/item/radio/source, list/data)
 	SIGNAL_HANDLER
 	received = data.Copy()
+
+/// A working long-range antenna opens ship downlinks across sector boundaries only when requested.
+/datum/unit_test/radio_station_intersector
+	var/list/original_overmap
+	var/sector_id = "radio_intersector_test"
+
+/datum/unit_test/radio_station_intersector/Destroy()
+	if(original_overmap || SSstationtrauma_space_voyage.sectors[sector_id])
+		SSmapping.current_map.space_overmap = original_overmap
+		SSstationtrauma_space_voyage.sectors -= sector_id
+	return ..()
+
+/datum/unit_test/radio_station_intersector/Run()
+	var/list/station_levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
+	TEST_ASSERT(length(station_levels), "The test needs a station level separate from the test room.")
+	var/turf/origin = locate(run_loc_floor_bottom_left.x, run_loc_floor_bottom_left.y, station_levels[1])
+	var/obj/machinery/radio_station_antenna/standard = allocate(/obj/machinery/radio_station_antenna, origin)
+	var/obj/machinery/radio_station_antenna/long_range/long_range = allocate(/obj/machinery/radio_station_antenna/long_range, origin)
+	var/obj/machinery/telecomms/allinone/ship/remote_node = allocate(/obj/machinery/telecomms/allinone/ship)
+	long_range.set_is_operational(TRUE)
+	remote_node.set_is_operational(TRUE)
+	remote_node.on = TRUE
+
+	original_overmap = SSmapping.current_map.space_overmap
+	SSmapping.current_map.space_overmap = list("station_id" = "test")
+	SSstationtrauma_space_voyage.sectors[sector_id] = allocate(/datum/stationtrauma_overmap_sector/space)
+	var/datum/stationtrauma_lost_space/remote_level = allocate(/datum/stationtrauma_lost_space)
+	remote_level.level = SSmapping.z_list[remote_node.z]
+	remote_level.sector_id = sector_id
+	GLOB.stationtrauma_lost_spaces += remote_level
+	TEST_ASSERT(!stationtrauma_comms_in_range(long_range, remote_node), "The ship node must be outside the ordinary communications range.")
+
+	var/datum/signal/subspace/signal = allocate(/datum/signal/subspace)
+	signal.frequency = FREQ_ENTERTAINMENT
+	TEST_ASSERT(!(remote_node.z in standard.downlink_levels(signal, TRUE)), "A standard antenna cannot open a cross-sector downlink.")
+	TEST_ASSERT(!(remote_node.z in long_range.downlink_levels(signal)), "A long-range antenna defaults to local broadcast.")
+	TEST_ASSERT(remote_node.z in long_range.downlink_levels(signal, TRUE), "Intersector broadcast must reach a working ship node.")
+	remote_node.on = FALSE
+	TEST_ASSERT(!(remote_node.z in long_range.downlink_levels(signal, TRUE)), "An inactive remote ship node must not receive the broadcast.")
+	remote_node.on = TRUE
+	long_range.set_panel_open(TRUE)
+	TEST_ASSERT(!(remote_node.z in long_range.downlink_levels(signal, TRUE)), "A disabled long-range antenna must close the cross-sector downlink.")
