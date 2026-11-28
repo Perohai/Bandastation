@@ -206,6 +206,11 @@
 		)
 		var/list/trade_levels = list()
 		trade_outpost_names = list()
+		var/datum/stationtrauma_overmap_sector/space/home/home = src
+		var/datum/space_level/radio_level = home.load_radio_station()
+		if(radio_level)
+			trade_levels += radio_level.z_value
+			trade_outpost_names["[radio_level.z_value]"] = "Радиостанция"
 		for(var/outpost_name in trade_maps)
 			var/datum/map_template/stationtrauma_space/outpost = new(trade_maps[outpost_name], outpost_name)
 			var/datum/space_level/trade_level = outpost.load_new_z()

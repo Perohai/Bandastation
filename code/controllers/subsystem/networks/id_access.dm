@@ -349,6 +349,7 @@ SUBSYSTEM_DEF(id_access)
 	desc_by_access[ACCESS_MECH_ENGINE] = "Engineering Mech Access"
 	desc_by_access[ACCESS_AUX_BASE] = "Auxiliary Base"
 	desc_by_access[ACCESS_SERVICE] = "Service Hallway"
+	desc_by_access[ACCESS_AWAY_RADIO_STATION] = "Радиостанция"
 	desc_by_access[ACCESS_CENT_GENERAL] = "CentCom General Access"
 	desc_by_access[ACCESS_CENT_THUNDER] = "CentCom Thunderdome"
 	desc_by_access[ACCESS_CENT_STORAGE] = "CentCom Storage"

@@ -182,7 +182,15 @@
 
 /// Shared directory and server-side dialing permission check.
 /obj/structure/transmitter/proc/can_dial(obj/structure/transmitter/target)
-	return !QDELETED(target) && target != src && target.has_working_handset() && (target.phone_category in networks_transmit) && (!target.do_not_disturb || phone_category == PHONE_NET_CENTCOM)
+	return !QDELETED(target) && target != src && target.has_working_handset() && (target.phone_category in networks_transmit) && (!target.do_not_disturb || phone_category == PHONE_NET_CENTCOM) && call_in_range(target) && target.call_in_range(src)
+
+/// Endpoint-specific routing limits are applied in both directions.
+/obj/structure/transmitter/proc/call_in_range(obj/structure/transmitter/other)
+	return TRUE
+
+/// Optional consumer of speech that has passed handset and call validation.
+/obj/structure/transmitter/proc/receive_call_speech(mob/living/speaker, datum/language/language, message, list/spans, list/mods)
+	return
 
 /// Reserves both ends atomically, rejecting repeated requests before changing any state.
 /obj/structure/transmitter/proc/start_call(mob/user, target_id)
@@ -214,7 +222,7 @@
 /// Connects only the matching reserved pair; payment is consumed when answered.
 /obj/structure/transmitter/proc/answer_call()
 	var/obj/structure/transmitter/calling_phone = current_call
-	if(status != PHONE_INCOMING || !calling_phone || calling_phone.current_call != src || calling_phone.status != PHONE_OUTGOING || !exchange?.is_operational || !can_use_handset(handset?.loc) || QDELETED(calling_phone.handset) || calling_phone.handset.loc == calling_phone)
+	if(status != PHONE_INCOMING || !calling_phone || calling_phone.current_call != src || calling_phone.status != PHONE_OUTGOING || !exchange?.is_operational || !can_use_handset(handset?.loc) || QDELETED(calling_phone.handset) || calling_phone.handset.loc == calling_phone || !call_in_range(calling_phone) || !calling_phone.call_in_range(src))
 		end_call()
 		return FALSE
 	if(calling_phone.call_timer != TIMER_ID_NULL)

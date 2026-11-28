@@ -225,6 +225,11 @@
 	if(QDELETED(receiver) || receiver.loc == other)
 		return
 
+	if(!attached_to.exchange?.is_operational || !attached_to.call_in_range(other) || !other.call_in_range(attached_to))
+		attached_to.end_call()
+		return
+	other.receive_call_speech(speaker, message_language, raw_message, spans, message_mods)
+
 	// Hear receives treated speech after saymodes, rather than the unfiltered COMSIG_MOB_SAY input.
 	var/list/relayed_mods = message_mods.Copy()
 	relayed_mods[MODE_RELAY] = TRUE

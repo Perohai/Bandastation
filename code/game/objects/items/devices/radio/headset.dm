@@ -510,6 +510,12 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 		for(var/ch_name in channels)
 			LAZYSET(secure_radio_connections, ch_name, add_radio(src, GLOB.default_radio_channels[ch_name]))
 
+	if(SSmapping.current_map?.space_overmap && radio_station_map_exists() && !(RADIO_CHANNEL_ENTERTAINMENT in channels))
+		channels[RADIO_CHANNEL_ENTERTAINMENT] = 1
+		LAZYSET(secure_radio_connections, RADIO_CHANNEL_ENTERTAINMENT, FREQ_ENTERTAINMENT)
+		if(is_on() && get_listening())
+			add_radio(src, FREQ_ENTERTAINMENT)
+
 	// Updates radio languages entirely for the mob wearing the headset
 	var/mob/mob_loc = loc
 	// AI EDIT START - Refresh language grants for either equipped ear slot
