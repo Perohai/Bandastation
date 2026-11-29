@@ -1,0 +1,1739 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Тактическая овермапа · PrimEra</title>
+<style>
+  :root {
+    font: 15px/1.4 system-ui, sans-serif;
+    --page:#161b1a; --panel:#202725; --well:#151c1a; --line:#3e4b44;
+    --ink:#e5e2cd; --muted:#a0b0a3; --green:#bbdfc7; --amber:#edc482; --red:#f28a77;
+    --mono:"Consolas","Liberation Mono",monospace;
+    color:var(--ink); background:var(--page); color-scheme:dark;
+  }
+  *, *::before, *::after { box-sizing:border-box }
+  body { margin:0; min-width:280px }
+  button, select, input { font:inherit; color:inherit }
+  button, select {
+    min-height:35px; padding:5px 10px; border:1px solid #56655a; border-radius:3px;
+    background:#29332e; cursor:pointer;
+  }
+  button:hover, select:hover { background:#34423a }
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, canvas:focus-visible {
+    outline:2px solid var(--amber); outline-offset:2px;
+  }
+  button[aria-pressed=true], .primary { background:var(--green); border-color:var(--green); color:#16231c }
+  button[aria-pressed=true]:hover, .primary:hover { background:#d5efdb }
+  button:disabled { opacity:.5; cursor:default }
+  select {
+    max-width:100%; appearance:none; padding-right:29px;
+    background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+    background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;
+    background-size:5px 5px; background-repeat:no-repeat;
+  }
+  output { font-family:var(--mono); font-variant-numeric:tabular-nums }
+  h1,h2,p { margin:0 }
+  header {
+    padding:12px clamp(12px,2vw,26px); display:flex; flex-wrap:wrap; align-items:center;
+    justify-content:space-between; gap:8px 20px; border-bottom:1px solid var(--line);
+    background:#222a27;
+  }
+  h1 { font-size:clamp(1.12rem,2vw,1.4rem); font-weight:650; letter-spacing:.01em }
+  h2 { font-size:.93rem; font-weight:700 }
+  .eyebrow { font: 700 .78rem var(--mono); color:var(--green); letter-spacing:.14em; margin-bottom:3px }
+  .toolbar,.row { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+  .toolbar select { max-width:min(100%,320px) }
+  .workspace {
+    display:grid; grid-template-columns:minmax(0,1fr) 286px; gap:12px;
+    max-width:1800px; margin:auto; padding:12px clamp(8px,1.6vw,24px);
+  }
+  .scope {
+    display:flex; flex-direction:column; align-self:start; min-width:0; border:1px solid var(--line); border-radius:5px;
+    background:#0b1311; overflow:hidden;
+  }
+  .scope-top,.scope-bottom { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 11px; background:#1d2823 }
+  .scope-top { border-bottom:1px solid var(--line) }
+  .scope-bottom { border-top:1px solid var(--line); color:var(--muted); min-height:35px }
+  .plot { position:relative; min-height:430px; height:clamp(470px,65vh,810px); overflow:hidden }
+  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair }
+  .chart-key { position:absolute; top:14px; left:15px; pointer-events:none; color:var(--muted); font:12px var(--mono); letter-spacing:.09em }
+  #alert {
+    position:absolute; top:35px; left:50%; transform:translateX(-50%); pointer-events:none;
+    color:#ffbcab; background:#391f1c; padding:7px 12px; border:1px solid #bd6c5e;
+    border-radius:3px; font-weight:700; text-align:center; width:max-content; max-width:90%;
+  }
+  #alert:empty { display:none }
+  #reticle { position:absolute; bottom:9px; right:10px; pointer-events:none; max-width:75%; padding:4px 7px; background:#111b17e8; color:var(--green); border:1px solid #31463a; border-radius:2px }
+  .sidebar { display:flex; flex-direction:column; gap:9px; min-width:0 }
+  .module { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:9px 10px }
+  .module h2,.module summary { margin-bottom:7px; color:var(--green) }
+  .module summary { font-weight:650; cursor:pointer }
+  .module details:not([open]) summary, details.module:not([open]) summary { margin-bottom:0 }
+  .label { color:var(--muted); font-size:.85rem }
+  .meter { height:5px; background:#353e35; overflow:hidden; border-radius:3px; margin:4px 0 8px }
+  .meter b { display:block; height:100%; width:100%; transform-origin:left; background:var(--green) }
+  .meter.power b { background:var(--amber) }
+  .split { display:flex; justify-content:space-between; gap:5px }
+  #weapons { display:grid; gap:5px; margin-bottom:6px }
+  .weapon { display:grid; grid-template-columns:auto 1fr auto; text-align:left; gap:7px; align-items:center; padding:4px 6px }
+  .weapon small { font:12px var(--mono); color:inherit }
+  .weapon kbd { border:1px solid currentColor; padding:0 4px; border-radius:2px; font:12px var(--mono) }
+  #contacts { display:grid; gap:3px; max-height:150px; overflow:auto }
+  #contacts button { text-align:left; display:flex; justify-content:space-between; gap:5px; min-height:31px; padding:3px 6px }
+  #contacts button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  #layers,#metrics { display:grid; grid-template-columns:1fr 1fr; gap:4px 7px; font-size:.85rem }
+  #layers label { display:flex; align-items:center; gap:4px; cursor:pointer }
+  input[type=checkbox], input[type=range] { accent-color:var(--green) }
+  #metrics output { display:block }
+  #helm { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-top:6px }
+  #helm button { padding:4px 2px; touch-action:none }
+  #helm button.held { background:var(--green); color:#16231c }
+  #mobile-controls { display:none }
+  .wide { width:100% }
+  .helptext { color:var(--muted); font-size:.85rem }
+  dialog { width:min(680px,calc(100% - 16px)); max-height:90dvh; overflow:auto; color:var(--ink); background:var(--panel); border:1px solid #68786b; border-radius:5px; padding:13px }
+  dialog::backdrop { background:#090e0cba }
+  #settings { margin:10px 0; display:grid; grid-template-columns:1fr 1fr; gap:8px 12px }
+  #settings label { display:grid; grid-template-columns:1fr auto; padding:7px; background:var(--well); border:1px solid var(--line); border-radius:3px }
+  #settings input { grid-column:1/-1; width:100% }
+  #scenario-note { color:var(--muted); flex:1; min-width:16ch }
+  @media (max-width:800px) {
+    .workspace { grid-template-columns:minmax(0,1fr) 240px; gap:7px }
+    .plot { min-height:380px }
+  }
+  @media (max-width:640px) {
+    header { padding:7px 9px }
+    .toolbar { width:100% }
+    .toolbar select { flex:1 1 190px; max-width:none }
+    .workspace { grid-template-columns:minmax(0,1fr); padding:6px }
+    .plot { height:clamp(265px,40dvh,500px); min-height:0 }
+    .scope-top { padding:6px }
+    .scope-top button { font-size:.83rem; padding-inline:7px }
+    #mobile-controls { display:flex; gap:5px; padding:6px; border-top:1px solid var(--line); background:#1d2823 }
+    #mobile-controls #helm { flex:1; grid-template-columns:repeat(7,minmax(0,1fr)); margin:0 }
+    #mobile-controls #helm button { font-size:clamp(.67rem,3vw,.85rem); min-width:0 }
+    #quick-fire { padding-inline:6px }
+    .sidebar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:5px }
+    #combat, #flight { grid-column:1/-1 }
+    #weapons { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .scope-top button,.sidebar button, .sidebar select { min-height:38px }
+    #reticle { font-size:12px }
+    #settings { grid-template-columns:1fr }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="eyebrow">NANOTRASEN / PRIMERA</div><h1>Тактическая овермапа</h1></div>
+  <div class="toolbar">
+    <select id="scenario" aria-label="Сценарий боя"></select>
+    <button id="restart" type="button">Заново</button>
+    <button id="pause" type="button" aria-pressed="false">Пауза</button>
+    <button id="dev" type="button">Настройки</button>
+  </div>
+</header>
+<main class="workspace">
+  <section class="scope" aria-label="Карта сектора">
+    <div class="scope-top">
+      <div class="row">
+        <button id="tactical" type="button" aria-pressed="false">TACTICAL VIEW</button>
+        <button id="own" type="button" aria-pressed="true">Свой</button>
+        <button id="follow" type="button" aria-pressed="false" disabled>Контакт</button>
+        <button id="free" type="button" aria-pressed="false">Свободно</button>
+      </div>
+      <div class="row">
+        <button id="zoomout" type="button" aria-label="Уменьшить масштаб">−</button>
+        <button id="zoomin" type="button" aria-label="Увеличить масштаб">+</button>
+        <output id="zoom"></output>
+      </div>
+    </div>
+    <div class="plot" id="plot">
+      <canvas id="map" tabindex="0" aria-label="Карта боя. ЛКМ указывает направление, ПКМ выбирает контакт."></canvas>
+      <div class="chart-key" id="chart-key"></div>
+      <div id="alert" role="status"></div>
+      <output id="reticle"></output>
+    </div>
+    <div id="mobile-controls"><button id="quick-fire" class="primary" type="button">Огонь</button></div>
+    <div class="scope-bottom"><div id="scenario-note"></div><output id="coordinates"></output></div>
+  </section>
+  <aside class="sidebar" aria-label="Пульт корабля">
+    <section class="module" id="combat">
+      <div class="split"><h2>Оружейный отсек</h2><output id="bearing"></output></div>
+      <div id="weapons" aria-label="Выбор орудий"></div>
+      <div class="row">
+        <button id="fire" class="primary" type="button">Огонь</button>
+        <button id="reload" type="button">Подать БК</button>
+        <button id="clear-aim" type="button">Снять прицел</button>
+      </div>
+    </section>
+    <section class="module" id="flight">
+      <div class="split"><h2>Рубка</h2><output id="speed"></output></div>
+      <div class="split"><span class="label">Корпус · стенд</span><output id="hp"></output></div><div class="meter"><b id="hpbar"></b></div>
+      <div class="split"><span class="label">Энергия</span><output id="energy"></output></div><div class="meter power"><b id="powerbar"></b></div>
+      <div id="helm" aria-label="Управление кораблём">
+        <button data-key="KeyA" aria-label="Повернуть влево">↶ A</button>
+        <button data-key="KeyW" aria-label="Тяга вперёд">▲ W</button>
+        <button data-key="KeyS" aria-label="Обратная тяга">▼ S</button>
+        <button data-key="KeyD" aria-label="Повернуть вправо">↷ D</button>
+        <button data-key="KeyQ" aria-label="Боковая тяга влево">◀ Q</button>
+        <button data-key="KeyX" aria-label="Тормоз">Стоп</button>
+        <button data-key="KeyE" aria-label="Боковая тяга вправо">E ▶</button>
+      </div>
+    </section>
+    <section class="module">
+      <h2>Сенсоры</h2>
+      <div class="row">
+        <select id="sensors" aria-label="Режим сенсоров">
+          <option value="standard">Стандарт</option><option value="continuous">Непрерывно</option><option value="off">Выкл.</option>
+        </select>
+        <button id="ping" type="button">Импульс</button>
+        <button id="sound" type="button" aria-pressed="true">Звук</button>
+      </div>
+    </section>
+    <section class="module">
+      <div class="split"><h2>Контакты</h2><output id="contact-count"></output></div>
+      <div id="contacts"></div>
+      <button id="ally" class="wide" type="button">Добавить союзника</button>
+    </section>
+    <details class="module"><summary>Слои карты</summary><div id="layers"></div></details>
+    <details class="module"><summary>Диагностика</summary><div id="metrics"></div></details>
+    <details class="module" id="controls-help">
+      <summary>Управление</summary>
+      <p class="helptext">ЛКМ или тап задаёт неподвижную точку прицела. Пробел или «Огонь» запускает очередь. ПКМ выбирает контакт. Перетаскивание двигает карту, колесо или щипок меняет масштаб.</p>
+      <p class="helptext">W/S — тяга, A/D — курс, Q/E — боковая тяга, X — тормоз. 1–4 — установки, T — режим, F — свой корабль, P — импульс, Esc — сброс прицела.</p>
+    </details>
+  </aside>
+</main>
+<dialog id="developer">
+  <div class="split"><h2>Настройки симуляции</h2><form method="dialog"><button>Закрыть</button></form></div>
+  <p class="helptext">Скорость, поворот и сканирование перенесены из исходников. Размер корпуса, визуальные сенсоры, энергия и прочность заданы для стенда.</p>
+  <div id="settings"></div>
+  <button id="defaults" type="button">Восстановить базовые параметры</button>
+</dialog>
+<script>
+"use strict";
+// Sector units are the navigation metres used by DM. +Y is north.
+const TAU = Math.PI * 2;
+const DEG = Math.PI / 180;
+const SECTOR_LIMIT = 100000;
+const DEFAULTS = Object.freeze({
+  speed: 5, acceleration: 5 / 15, turn: 15, projectileSpeed: 1,
+  ttl: 30, inheritance: 1, hullSize: 1, radar: 600, visual: 265,
+  range: 260, cadence: 1, damage: 1, fleet: 2, difficulty: 2, hz: 60,
+  kineticSignature: 1, heavySignature: 1.22, laserSignature: 0.58, plasmaSignature: 1.7,
+});
+const SETTINGS = [
+  ["speed", "Скорость кораблей · м/с", 0.5, 25, 0.5],
+  ["acceleration", "Ускорение · м/с²", 0.05, 3, 0.01],
+  ["turn", "Поворот корпуса · °/с", 2.5, 90, 0.5],
+  ["projectileSpeed", "Скорость снарядов · ×", 0.2, 10, 0.05],
+  ["ttl", "TTL снаряда · с", 0.5, 60, 0.5],
+  ["inheritance", "Наследование скорости · ×", 0, 2, 0.05],
+  ["hullSize", "Размеры корпусов · ×", 0.4, 2.5, 0.05],
+  ["radar", "Радар · м", 25, 1500, 5],
+  ["visual", "Визуальный контакт · м", 10, 600, 5],
+  ["range", "Дальность выстрела · м", 40, 3000, 10],
+  ["cadence", "Скорострельность · ×", 0.2, 12, 0.1],
+  ["damage", "Урон стенда · ×", 0, 3, 0.1],
+  ["fleet", "Количество кораблей", 1, 48, 1],
+  ["difficulty", "Сложность ИИ", 0, 4, 1],
+  ["hz", "Симуляция · Гц", 10, 120, 5],
+  ["kineticSignature", "Заметность автопушки · ×", 0.05, 3, 0.01],
+  ["heavySignature", "Заметность тяжёлой · ×", 0.05, 3, 0.01],
+  ["laserSignature", "Заметность лазера · ×", 0.05, 3, 0.01],
+  ["plasmaSignature", "Заметность плазмы · ×", 0.05, 3, 0.01],
+];
+const GUNS = [
+  { name:"Автопушка", type:"kinetic", x:6, y:0, axis:0, min:-45, max:45, slew:75, speed:55, damage:55, burst:3, cycle:3, feed:9, cost:5, color:"#f3c980" },
+  { name:"Тяжёлая", type:"heavy", x:3, y:2.7, axis:35, min:-45, max:50, slew:47, speed:55, damage:165, burst:2, cycle:6, feed:4, cost:5, color:"#ffe2a3" },
+  { name:"Лазер", type:"laser", x:3, y:-2.7, axis:-35, min:-55, max:45, slew:110, speed:220, damage:65, burst:1, cycle:2, feed:0, cost:12, color:"#fd8b77" },
+  { name:"Плазма", type:"plasma", x:-5, y:0, axis:180, min:-50, max:45, slew:35, speed:41.25, damage:240, burst:1, cycle:8, feed:2, cost:30, color:"#ddb0ff" },
+];
+// Local x points towards the bow and local y towards port.
+const SHAPES = {
+  patrol: [[9,0],[6.8,2.1],[3,2.5],[1,4],[-4.3,4],[-6,3],[-9,3],[-9,1.1],[-7.6,0],[-9,-1.1],[-9,-3],[-6,-3],[-4.3,-4],[1,-4],[3,-2.5],[6.8,-2.1]],
+  raider: [[9,0],[5.2,2.5],[1.9,2.1],[-1,4.7],[-6,5],[-9,3],[-6.8,1.3],[-7,0],[-6.8,-1.3],[-9,-3],[-6,-5],[-1,-4.7],[1.9,-2.1],[5.2,-2.5]],
+  escort: [[7,0],[3,2.4],[-1,2.2],[-5,3.1],[-6,1.2],[-6,-1.2],[-5,-3.1],[-1,-2.2],[3,-2.4]],
+  carrier: [[16,0],[12,6],[8,6.5],[6,9],[-9,9],[-11,6],[-15,5],[-15,-5],[-11,-6],[-9,-9],[6,-9],[8,-6.5],[12,-6]],
+  rock: [[11,1],[8,6],[3,10],[-5,8],[-10,5],[-9,-4],[-4,-8],[3,-7],[8,-5]],
+  station: [[19,0],[15,5],[8,5],[8,12],[-7,12],[-7,6],[-17,6],[-19,0],[-17,-6],[-7,-6],[-7,-12],[8,-12],[8,-5],[15,-5]],
+};
+const SCENARIOS = [
+  { name:"Дуэль на месте", hint:"Пристрелка по неподвижной цели в 220 м. Координаты прицела фиксируются кликом.", enemy:[220,0], behavior:"hold" },
+  { name:"Манёвренная дуэль", hint:"Выйдите на огневой курс. Противник преследует и уклоняется от замеченных снарядов.", enemy:[214,38], behavior:"hunt", velocity:[-1.2,2.4] },
+  { name:"Преследование", hint:"Держите бегущий корабль в секторе носовой установки или срежьте маршрут.", enemy:[195,12], behavior:"flee", velocity:[4.3,0], heading:0 },
+  { name:"Встречный проход", hint:"Два корабля сходятся на встречных курсах. Откройте огонь до сближения.", enemy:[218,17], behavior:"pass", velocity:[-8,0], own:[8,0], settings:{speed:8} },
+  { name:"Параллельные курсы", hint:"Сравните линию носового орудия и результирующий вектор при совместном дрейфе.", enemy:[165,102], behavior:"pass", velocity:[4,0], own:[4,0], heading:0 },
+  { name:"Астероидная засада", hint:"Контур астероида блокирует выстрел. Займите позицию для обходного залпа.", enemy:[173,55], behavior:"hunt", rocks:[[65,31,1.5],[95,-18,2],[136,74,1.3],[167,-31,1.4],[39,-72,1],[205,11,1.5]] },
+  { name:"Прикрытие корпусом", hint:"Крупный союзный корпус прикрывает машину за ним. Первый контакт принимает попадание.", enemy:[225,0], behavior:"hold", fleet:4, cover:true },
+  { name:"Огонь по радару", hint:"Визуальный контакт исчезает за 90 м. Импульс выдаёт отметку без корпуса и курса.", enemy:[200,12], behavior:"pass", settings:{visual:90} },
+  { name:"Сенсоры отключены", hint:"Настройте огонь по координатам. Цель изначально находится в 215 м к востоку.", enemy:[215,0], behavior:"pass", sensors:"off" },
+  { name:"Бой групп", hint:"Три союзных корабля и три противника ведут самостоятельные манёвры.", enemy:[192,20], behavior:"hunt", fleet:6 },
+  { name:"Нагрузка на симуляцию", hint:"Две эскадры ведут интенсивный огонь. Смотрите число снарядов и время шага.", enemy:[205,0], behavior:"stress", fleet:32, settings:{damage:0,cadence:10,range:900} },
+  { name:"Смена масштаба в бою", hint:"Переключайте режимы во время залпа и сравнивайте траектории на одной карте.", enemy:[204,20], behavior:"hunt", own:[4,0], strategic:true },
+  { name:"Скоростное пересечение", hint:"Цель движется поперёк курса и вращается. Используйте быстрый снаряд на редких шагах.", enemy:[125,12], behavior:"turn", velocity:[0,-8], heading:0, settings:{projectileSpeed:10,speed:8,hz:10,turn:60} },
+  { name:"Наложение корпусов", hint:"Линия у дула перекрыта наложенным корпусом. Разойдитесь тягой и проверьте готовность.", enemy:[8,0], behavior:"pass", velocity:[-1,0], heading:0 },
+  { name:"Истечение TTL", hint:"Выстрелите в пустое пространство. TTL 2 с сработает до предельной дальности 900 м.", enemy:[350,130], behavior:"pass", settings:{ttl:2,range:900} },
+];
+const LAYERS = [
+  ["labels","Подписи",true],["vectors","Скорости",false],["arcs","Сектора",true],
+  ["sensor","Сенсоры",false],["shots","Снаряды",true],["distances","Дистанции",true],
+  ["trails","Следы",false],["colliders","Контуры",false],
+];
+const COLORS = { player:"#d9eaba", ally:"#a7dfc0", enemy:"#f4a48c", rock:"#b3b49c", station:"#a8ccd0", radar:"#e6c182" };
+const byId = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const angleDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const length = (a, b) => Math.hypot(a, b);
+const compass = (angle) => ((Math.round(90 - angle / DEG) % 360 + 360) % 360).toString().padStart(3, "0");
+const rotate = (x, y, angle) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
+const distance = (a, b) => length(a.x - b.x, a.y - b.y);
+
+function pointSegmentDistance(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const denominator = dx * dx + dy * dy;
+  const t = denominator ? clamp(((x - ax) * dx + (y - ay) * dy) / denominator, 0, 1) : 0;
+  return length(x - ax - dx * t, y - ay - dy * t);
+}
+
+function polygonDistance(x, y, points) {
+  let inside = false, distance = Infinity;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [ax, ay] = points[i], [bx, by] = points[j];
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+    distance = Math.min(distance, pointSegmentDistance(x, y, ax, ay, bx, by));
+  }
+  return inside ? -distance : distance;
+}
+
+function sweep(ax, ay, bx, by, body, tickFraction = 1, inflation = 0) {
+  const startX = ax - body.px, startY = ay - body.py;
+  const endX = bx - mix(body.px, body.x, tickFraction), endY = by - mix(body.py, body.y, tickFraction);
+  const skin = 0.008;
+  if (pointSegmentDistance(0, 0, startX, startY, endX, endY) > body.radius + skin + inflation) return null;
+  const rotation = angleDelta(body.angle, body.pa) * tickFraction;
+  const bound = length(endX - startX, endY - startY) + Math.abs(rotation) * body.radius;
+  const separation = (time) => {
+    const [x, y] = rotate(mix(startX, endX, time), mix(startY, endY, time), -body.pa - rotation * time);
+    return polygonDistance(x / body.scale, y / body.scale, SHAPES[body.shape]) * body.scale - inflation;
+  };
+  // A distance bound discards whole intervals and keeps the earliest possible contact.
+  function first(lo, hi, dlo, dhi) {
+    if (dlo <= skin) return lo;
+    if (Math.max(dlo, dhi) > bound * (hi - lo) + skin) return null;
+    if (bound * (hi - lo) <= skin) return lo;
+    const mid = (lo + hi) / 2, dmid = separation(mid);
+    return first(lo, mid, dlo, dmid) ?? first(mid, hi, dmid, dhi);
+  }
+  return first(0, 1, separation(0), separation(1));
+}
+
+function makeBody(id, team, shape, name, x, y, angle, config, size = 1) {
+  const isShip = team === "player" || team === "enemy" || team === "ally";
+  const hp = shape === "carrier" ? 1400 : shape === "escort" ? 420 : isShip ? 650 : team === "station" ? 2100 : Infinity;
+  const body = { id, team, shape, name, x, y, angle, size, isShip, px:x, py:y, pa:angle, vx:0, vy:0,
+    hp, maxHp:hp, energy:100, thrust:0, nextDecision:0, decision:null, trail:[], alive:true,
+    guns:isShip ? GUNS.map((spec) => ({ spec, angle:0, ammo:spec.feed, reserve:spec.feed * 9,
+      queue:0, readyAt:0, nextRound:0, replenishAt:0, aim:null })) : [] };
+  resizeBody(body, config);
+  return body;
+}
+
+function resizeBody(body, config) {
+  body.scale = body.size * (body.isShip ? config.hullSize : 1);
+  body.radius = Math.max(...SHAPES[body.shape].map(([x,y]) => length(x,y))) * body.scale;
+}
+
+class Battle {
+  constructor(config, scenario) {
+    this.config = config;
+    this.scenario = scenario;
+    this.time = 0;
+    this.seed = 0x503;
+    this.nextId = 1;
+    this.shots = [];
+    this.effects = [];
+    this.observations = new Map();
+    this.bodies = [];
+    this.stats = { shots:0, hits:0, flight:0, dealt:0, received:0, expired:0, blocked:0 };
+    this.mode = scenario.sensors || "standard";
+    this.lastPing = -Infinity;
+    this.nextSample = 0;
+    this.nextTrail = 0;
+    this.warning = null;
+    this.nextAlarm = 0;
+    this.own = this.spawn("player", "patrol", "НТ · Патруль", 0, 0, 0);
+    if (scenario.own) [this.own.vx, this.own.vy] = scenario.own;
+    this.primary = this.spawn("enemy", "raider", "Корсар", ...scenario.enemy, scenario.heading ?? Math.PI);
+    if (scenario.velocity) [this.primary.vx, this.primary.vy] = scenario.velocity;
+    if (scenario.cover) {
+      this.spawn("ally","carrier","НТ · Оплот",115,0,0);
+      this.spawn("ally","escort","НТ · Дозор",139,0,0);
+    }
+    this.spawn("station","station","Пост «Маяк»",-208,138,0.16);
+    const rocks = scenario.rocks || [[85,-83,1.15],[150,-119,1.6],[-109,65,1],[311,76,1.7],[297,93,0.77]];
+    for (const [x,y,size] of rocks) this.spawn("rock","rock","Астероид",x,y,this.random() * TAU,size);
+    this.setFleet(config.fleet);
+    this.sampleSensors();
+  }
+
+  random() {
+    this.seed = (Math.imul(this.seed,1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  spawn(team, shape, name, x, y, angle, size) {
+    const body = makeBody(this.nextId++,team,shape,name,x,y,angle,this.config,size);
+    this.bodies.push(body);
+    return body;
+  }
+
+  setFleet(count) {
+    const ships = this.bodies.filter((body) => body.isShip && (body.alive || body === this.own));
+    for (const body of ships.slice(count)) {
+      this.bodies.splice(this.bodies.indexOf(body),1);
+      this.observations.delete(body.id);
+    }
+    for (let i = ships.length; i < count; i++) {
+      if (i === 1) {
+        const replacement = this.spawn("enemy","raider","Корсар",this.own.x + 215,this.own.y + 15,Math.PI);
+        this.primary = replacement;
+      } else {
+        const team = i % 2 === 0 ? "ally" : "enemy", side = team === "ally" ? -1 : 1;
+        const row = Math.floor((i - 2) / 2);
+        this.spawn(team, side < 0 ? "escort" : "raider", (side < 0 ? "НТ · Эскорт " : "Рейдер ") + (row + 1),
+          this.own.x + (side < 0 ? -32 - row % 3 * 17 : 195 + row % 3 * 18),
+          this.own.y + ((row % 2 ? -1 : 1) * (26 + Math.floor(row / 2) * 12)), side < 0 ? 0 : Math.PI);
+      }
+    }
+  }
+
+  addAlly() {
+    const count = this.bodies.filter((body) => body.isShip && body.alive).length;
+    if (count >= 48) return;
+    const [dx, dy] = rotate(-24,-15-count*2,this.own.angle);
+    this.spawn("ally","escort","НТ · Резерв " + this.nextId,this.own.x + dx,this.own.y + dy,this.own.angle);
+    this.config.fleet = Math.min(48,count + (this.own.alive ? 1 : 2));
+  }
+
+  ping() {
+    if (!this.own.alive || this.mode === "off" || this.time < this.lastPing + 20 || this.own.energy < 5) return false;
+    this.own.energy -= 5;
+    this.lastPing = this.time;
+    this.sampleSensors(true);
+    return true;
+  }
+
+  setSensors(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (mode === "off") {
+      this.observations.clear();
+      this.warning = null;
+    }
+    this.sampleSensors(mode === "continuous");
+    this.nextSample = this.time+(mode === "continuous" ? 0.25 : 2);
+  }
+
+  get sensorPower() {
+    return this.own.alive && this.mode !== "off" && this.own.energy > 0.5;
+  }
+
+  signal(body) {
+    return body.isShip ? 0.16 + Math.min(0.34, Math.abs(body.thrust) * 0.34) : 0.65;
+  }
+
+  sampleSensors(active = false) {
+    if (!this.sensorPower) return;
+    const reach = this.config.radar;
+    for (const body of this.bodies) {
+      if (body === this.own || !body.alive) continue;
+      const old = this.observations.get(body.id);
+      const passive = Math.max(reach * this.signal(body), old ? Math.min(reach,this.config.range) : 0);
+      const d = distance(this.own,body);
+      if (d > (active ? reach : passive)) continue;
+      this.observations.set(body.id,{ id:body.id, x:body.x, y:body.y, updated:this.time,
+        name:body.team === "station" || body.team === "ally" ? body.name : "Радар · " + body.id, level:"radar" });
+    }
+    for (const [id,fix] of this.observations) {
+      if (this.time - fix.updated > 60) this.observations.delete(id);
+    }
+  }
+
+  visual(body) {
+    return body === this.own || (this.sensorPower && distance(this.own,body) <= this.config.visual);
+  }
+
+  picture() {
+    const contacts = new Map();
+    if (!this.sensorPower) return contacts;
+    for (const [id,fix] of this.observations) {
+      if (this.time - fix.updated <= 60) contacts.set(id,fix);
+    }
+    for (const body of this.bodies) {
+      if (body !== this.own && body.alive && this.visual(body)) {
+        contacts.set(body.id,{ id:body.id, body, x:body.x, y:body.y, name:body.name, level:"visual" });
+      }
+    }
+    return contacts;
+  }
+
+  detectShot(observer, shot) {
+    if (!observer.alive || (observer === this.own && !this.sensorPower)) return false;
+    return distance(observer,shot) <= this.config.visual * shot.signature * (observer === this.own && this.mode === "continuous" ? 1.18 : 1);
+  }
+
+  trajectoryThreat(observer, shot, horizon) {
+    const time = Math.min(horizon,shot.ttl-shot.age,shot.remaining/shot.relativeSpeed);
+    const predicted = { shape:observer.shape, radius:observer.radius, scale:observer.scale,
+      px:observer.x, py:observer.y, pa:observer.angle, angle:observer.angle,
+      x:observer.x+observer.vx*time, y:observer.y+observer.vy*time };
+    const contact = sweep(shot.x,shot.y,shot.x+shot.vx*time,shot.y+shot.vy*time,predicted,1,1.5);
+    return contact === null ? null : time*contact;
+  }
+
+  checkThreats() {
+    this.warning = null;
+    if (!this.sensorPower) return;
+    for (const shot of this.shots) {
+      if (shot.owner === this.own.id || !this.detectShot(this.own,shot)) continue;
+      const time = this.trajectoryThreat(this.own,shot,4);
+      if (time === null || (this.warning && time >= this.warning.time)) continue;
+      this.warning = { time, id:shot.id };
+    }
+    if (this.warning && this.time >= this.nextAlarm) {
+      this.nextAlarm = this.time + 2.3;
+      alertSound();
+    }
+  }
+
+  gunAim(body, gun, point) {
+    const { spec } = gun;
+    const [mx,my] = rotate(spec.x * body.scale, spec.y * body.scale, body.angle);
+    const x = body.x + mx, y = body.y + my;
+    const base = body.angle + spec.axis * DEG;
+    const desired = angleDelta(Math.atan2(point.y - y,point.x - x),base);
+    return { x,y,base,desired,valid:length(point.x-x,point.y-y) > 0.25 && desired >= spec.min * DEG - 1e-8 && desired <= spec.max * DEG + 1e-8 };
+  }
+
+  muzzle(body, origin, angle) {
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    let distance = 1.4 * body.scale;
+    const angleLocal = angle - body.angle;
+    const points = SHAPES[body.shape];
+    const [lx,ly] = rotate(origin.x-body.x,origin.y-body.y,-body.angle);
+    // Start outside the last hull crossing along the firing line, including wings.
+    const ux = Math.cos(angleLocal), uy = Math.sin(angleLocal);
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i+1)%points.length];
+      const ex = (b[0]-a[0])*body.scale, ey = (b[1]-a[1])*body.scale;
+      const ax = a[0]*body.scale-lx, ay = a[1]*body.scale-ly;
+      const denominator = ux*ey-uy*ex;
+      if (Math.abs(denominator) < 1e-8) continue;
+      const along = (ax*ey-ay*ex)/denominator, edge = (ax*uy-ay*ux)/denominator;
+      if (edge >= 0 && edge <= 1) distance = Math.max(distance,along+0.35);
+    }
+    return {x:origin.x+dx*distance,y:origin.y+dy*distance};
+  }
+
+  muzzleBlocked(body, origin, muzzle) {
+    for (const other of this.bodies) {
+      if (other === body || !other.alive) continue;
+      const present = { ...other, px:other.x, py:other.y, pa:other.angle };
+      if (sweep(origin.x,origin.y,muzzle.x,muzzle.y,present) !== null) return true;
+    }
+    return false;
+  }
+
+  gunStatus(body, gun, point) {
+    if (!body.alive) return "Корпус потерян";
+    if (gun.queue > 0) return "Очередь";
+    if (gun.replenishAt > this.time) return "Подача";
+    if (gun.readyAt > this.time) return "Цикл";
+    if (gun.spec.feed && !gun.ammo) return "Нет БК";
+    if (body.energy < gun.spec.cost) return "Нет энергии";
+    if (!point) return "Нет прицела";
+    const aim = this.gunAim(body,gun,point);
+    if (!aim.valid) return "Вне сектора";
+    const muzzle = this.muzzle(body,aim,aim.base+aim.desired);
+    if (this.muzzleBlocked(body,aim,muzzle)) return "Дуло перекрыто";
+    if (Math.abs(gun.angle-aim.desired) > 0.9*DEG) return "Наведение";
+    return "Готово";
+  }
+
+  fire(body, indices, point) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return 0;
+    let started = 0;
+    for (const index of indices) {
+      const gun = body.guns[index];
+      if (!gun || this.gunStatus(body,gun,point) !== "Готово") continue;
+      gun.aim = {x:point.x,y:point.y};
+      gun.queue = gun.spec.burst;
+      gun.nextRound = this.time;
+      started++;
+    }
+    return started;
+  }
+
+  reload(body, indices) {
+    for (const index of indices) {
+      const gun = body.guns[index];
+      if (body.alive && gun && !gun.queue && gun.ammo < gun.spec.feed && gun.reserve && !gun.replenishAt) gun.replenishAt = this.time+1.4;
+    }
+  }
+
+  processGun(body, gun, point, dt) {
+    if (gun.replenishAt && gun.replenishAt <= this.time) {
+      const count = Math.min(gun.spec.feed-gun.ammo,gun.reserve);
+      gun.ammo += count;
+      gun.reserve -= count;
+      gun.replenishAt = 0;
+    }
+    const target = gun.queue ? gun.aim : point;
+    if (!target) return;
+    const { spec } = gun;
+    const aim = this.gunAim(body,gun,target);
+    const wanted = clamp(aim.desired,spec.min*DEG,spec.max*DEG);
+    gun.angle += clamp(wanted-gun.angle,-spec.slew*DEG*dt,spec.slew*DEG*dt);
+    if (!gun.queue || gun.nextRound > this.time) return;
+    if (!aim.valid || body.energy < spec.cost || (spec.feed && !gun.ammo)) {
+      this.finishBurst(gun);
+      return;
+    }
+    if (Math.abs(gun.angle-aim.desired) > 0.9*DEG) {
+      if (this.time-gun.nextRound > 0.65) this.finishBurst(gun);
+      return;
+    }
+    const deviation = (this.random()-this.random())*1.5*DEG;
+    const angle = aim.base + clamp(gun.angle+deviation,spec.min*DEG,spec.max*DEG);
+    const muzzle = this.muzzle(body,aim,angle);
+    if (this.muzzleBlocked(body,aim,muzzle)) {
+      this.stats.blocked++;
+      this.finishBurst(gun);
+      return;
+    }
+    body.energy -= spec.cost;
+    if (spec.feed) gun.ammo--;
+    const speed = spec.speed*this.config.projectileSpeed;
+    const shot = { id:this.nextId++, type:spec.type, color:spec.color, signature:this.config[spec.type+"Signature"],
+      x:muzzle.x,y:muzzle.y,px:muzzle.x,py:muzzle.y, age:0,born:this.time,ttl:this.config.ttl,
+      vx:body.vx*this.config.inheritance+Math.cos(angle)*speed,vy:body.vy*this.config.inheritance+Math.sin(angle)*speed,
+      relativeSpeed:speed,remaining:this.config.range,damage:spec.damage*this.config.damage,
+      owner:body.id,team:body.team,state:"flight" };
+    this.shots.push(shot);
+    this.stats.shots++;
+    this.effects.push({ ...muzzle, age:0, duration:0.15, angle, kind:"muzzle", color:shot.color });
+    gun.queue--;
+    if (!gun.queue || (spec.feed && !gun.ammo)) this.finishBurst(gun);
+    else gun.nextRound = this.time+0.3/this.config.cadence;
+  }
+
+  finishBurst(gun) {
+    gun.queue = 0;
+    gun.aim = null;
+    gun.readyAt = this.time+gun.spec.cycle/this.config.cadence;
+  }
+
+  aiOrder(body, dt) {
+    const behavior = body === this.primary ? this.scenario.behavior : this.scenario.behavior === "stress" ? "stress" : "hunt";
+    const skill = this.config.difficulty;
+    if (this.time >= body.nextDecision) {
+      body.nextDecision = this.time + (1.45 - 0.24 * skill) * (0.85 + this.random() * 0.30);
+      let target = null, closest = Infinity;
+      const allied = body.team === "ally";
+      for (const peer of this.bodies) {
+        if (!peer.isShip || !peer.alive || (allied ? peer.team !== "enemy" : peer.team === "enemy")) continue;
+        const d = distance(body,peer);
+        if (d > Math.max(this.config.visual,this.config.radar*this.signal(peer)) || d >= closest) continue;
+        const visual = d <= this.config.visual;
+        closest = d;
+        target = { x:peer.x, y:peer.y, vx:visual ? peer.vx : 0, vy:visual ? peer.vy : 0 };
+      }
+      let dodge = 0, soonest = Infinity;
+      if (skill > 0 && (behavior === "hunt" || behavior === "flee")) {
+        for (const shot of this.shots) {
+          if (shot.owner === body.id || !this.detectShot(body,shot)) continue;
+          const time = this.trajectoryThreat(body,shot,2.4);
+          if (time === null || time >= soonest || this.random() > 0.46+skill*0.12) continue;
+          soonest = time;
+          const [x,y] = rotate(shot.x-body.x,shot.y-body.y,-body.angle);
+          dodge = Math.sign(-y) || (x > 0 ? 1 : -1);
+        }
+      }
+      let course = body.angle, thrust = 0, aim = null;
+      if (target) {
+        const direction = Math.atan2(target.y-body.y,target.x-body.x);
+        course = direction;
+        if (behavior === "flee") course += Math.PI + Math.sin(this.time/24)*0.24;
+        if (behavior === "hunt") {
+          course += Math.sin(this.time/12 + body.id)*0.35;
+          thrust = closest > 105 ? 1 : closest < 60 ? -0.55 : 0.32;
+        }
+        if (behavior === "flee") thrust = 0.9;
+        const gunIndex = behavior === "flee" ? 3 : 0;
+        const shellSpeed = GUNS[gunIndex].speed*this.config.projectileSpeed;
+        const rx = target.x-body.x, ry = target.y-body.y;
+        const vx = target.vx-body.vx*this.config.inheritance, vy = target.vy-body.vy*this.config.inheritance;
+        const a = vx*vx+vy*vy-shellSpeed*shellSpeed, b = 2*(rx*vx+ry*vy), c = rx*rx+ry*ry;
+        const disc = b*b-4*a*c;
+        let intercept = closest / shellSpeed;
+        if (Math.abs(a) > 1e-8 && disc >= 0) {
+          const candidates = [(-b-Math.sqrt(disc))/(2*a),(-b+Math.sqrt(disc))/(2*a)].filter((t) => t > 0);
+          if (candidates.length) intercept = Math.min(...candidates);
+        }
+        const noise = (4-skill)*1.9;
+        if (closest < this.config.range*0.98) aim = {
+          x:target.x+vx*intercept+(this.random()-0.5)*noise,
+          y:target.y+vy*intercept+(this.random()-0.5)*noise,
+          gunIndex,
+        };
+      }
+      body.decision = { course, thrust, aim, dodge };
+    }
+    const { course, thrust, aim, dodge } = body.decision;
+    const fixedCourse = behavior === "pass" || behavior === "turn" || behavior === "hold" || (this.scenario.cover && body.team === "ally");
+    const turn = behavior === "turn" ? 1 : fixedCourse ? 0 : clamp(angleDelta(course,body.angle)/(this.config.turn*DEG*dt),-1,1);
+    const helm = { turn, forward:fixedCourse ? 0 : thrust, side:dodge, brake:false };
+    body.aiAim = skill > 0 ? aim : null;
+    if (body.aiAim && !(this.scenario.cover && body.team === "ally")) {
+      const { gunIndex } = aim;
+      this.fire(body,[gunIndex],aim);
+      this.reload(body,[gunIndex]);
+    }
+    return helm;
+  }
+
+  move(body, order, dt) {
+    if (order.turn) body.angle += order.turn * this.config.turn * DEG * dt * (body.shape === "carrier" ? 0.6 : 1);
+    const budget = this.config.acceleration * dt;
+    const speed = length(body.vx,body.vy);
+    const resistance = order.brake ? budget+0.043333*dt : 0.01*dt;
+    const drift = speed ? Math.max(0,1-resistance/speed) : 0;
+    body.vx *= drift;
+    body.vy *= drift;
+    body.thrust = Math.max(Math.abs(order.forward),Math.abs(order.side));
+    if (!order.brake && body.thrust) {
+      const [x,y] = rotate(order.forward,order.side,body.angle);
+      const step = budget/Math.max(1,length(x,y));
+      const vx = body.vx+x*step, vy = body.vy+y*step;
+      const limit = Math.max(speed,this.config.speed);
+      const scale = Math.min(1,limit/Math.max(length(vx,vy),1e-8));
+      body.vx = vx*scale;
+      body.vy = vy*scale;
+    }
+    const nextX = body.x+(body.vx+body.prevVx)*dt/2, nextY = body.y+(body.vy+body.prevVy)*dt/2;
+    if (nextX === body.x && nextY === body.y) return;
+    let stopAt = 1, obstacle = null;
+    for (const solid of this.solids) {
+      const [sx,sy] = rotate(body.x-solid.x,body.y-solid.y,-solid.angle);
+      const [ex,ey] = rotate(nextX-solid.x,nextY-solid.y,-solid.angle);
+      if (pointSegmentDistance(0,0,sx,sy,ex,ey) > solid.radius+body.radius) continue;
+      const from = polygonDistance(sx/solid.scale,sy/solid.scale,SHAPES[solid.shape])*solid.scale;
+      const to = polygonDistance(ex/solid.scale,ey/solid.scale,SHAPES[solid.shape])*solid.scale;
+      const inflation = body.radius*0.67;
+      if (from <= inflation && to >= from) continue;
+      const fraction = sweep(body.x,body.y,nextX,nextY,solid,1,inflation);
+      if (fraction !== null && fraction <= stopAt) {
+        stopAt = fraction;
+        obstacle = solid;
+      }
+    }
+    body.x = mix(body.x,nextX,stopAt);
+    body.y = mix(body.y,nextY,stopAt);
+    if (obstacle) {
+      body.vx = 0;
+      body.vy = 0;
+      if (speed > 0.5) this.damage(body,speed*2,body.x,body.y,undefined,false);
+    }
+  }
+
+  damage(body, amount, x, y, shot, showEffect = true) {
+    const wasAlive = body.alive;
+    const actual = Number.isFinite(body.hp) ? Math.min(amount,body.hp) : 0;
+    body.hp -= actual;
+    if (!body.hp) body.alive = false;
+    if (shot?.owner === this.own.id && body !== this.own) this.stats.dealt += actual;
+    if (body === this.own) this.stats.received += actual;
+    if (showEffect || wasAlive !== body.alive) this.effects.push({
+      kind:wasAlive !== body.alive ? "breakup" : "impact", age:0, duration:wasAlive !== body.alive ? 0.95 : 0.34,
+      x,y,color:shot?.color || "#ffbc86", ownImpact:body === this.own,
+    });
+  }
+
+  moveShot(shot, dt) {
+    const time = Math.min(dt,shot.ttl-shot.age,shot.remaining/shot.relativeSpeed);
+    const x = shot.x+shot.vx*time, y = shot.y+shot.vy*time;
+    const travel = time/dt;
+    let earliest = Infinity, target = null;
+    for (const body of this.bodies) {
+      if (!body.alive || body.id === shot.owner) continue;
+      const hit = sweep(shot.x,shot.y,x,y,body,travel);
+      if (hit === null || hit >= earliest) continue;
+      earliest = hit;
+      target = body;
+    }
+    if (target) {
+      shot.state = "impact";
+      this.stats.hits++;
+      this.stats.flight += shot.age+time*earliest;
+      this.damage(target,shot.damage,mix(shot.x,x,earliest),mix(shot.y,y,earliest),shot);
+      return false;
+    }
+    shot.px = shot.x;
+    shot.py = shot.y;
+    shot.x = x;
+    shot.y = y;
+    shot.age += time;
+    shot.remaining -= shot.relativeSpeed*time;
+    if (shot.age >= shot.ttl-1e-7 || shot.remaining <= 1e-7 || Math.abs(x) > SECTOR_LIMIT || Math.abs(y) > SECTOR_LIMIT) {
+      shot.state = shot.age >= shot.ttl-1e-7 ? "ttl" : shot.remaining <= 1e-7 ? "range" : "boundary";
+      if (shot.state === "ttl") this.stats.expired++;
+      return false;
+    }
+    return true;
+  }
+
+  step(dt, helm, aim, indices) {
+    this.time += dt;
+    this.solids = this.bodies.filter((body) => !body.isShip && body.alive);
+    const ships = this.bodies.filter((body) => body.isShip && body.alive);
+    for (const body of this.bodies) {
+      body.px = body.x;
+      body.py = body.y;
+      body.pa = body.angle;
+      body.prevVx = body.vx;
+      body.prevVy = body.vy;
+    }
+    const orders = ships.map((body) => body === this.own ? helm : this.aiOrder(body,dt));
+    for (const [index,body] of ships.entries()) {
+      const isOwn = body === this.own;
+      const drain = isOwn ? this.mode === "continuous" ? 8.5 : this.mode === "standard" ? 0.8 : 0 : 0;
+      body.energy = clamp(body.energy+(7-drain)*dt,0,100);
+      if (isOwn && this.mode === "continuous" && body.energy <= 0.5) this.setSensors("standard");
+      this.move(body,orders[index],dt);
+    }
+    this.shots = this.shots.filter((shot) => this.moveShot(shot,dt));
+    this.effects = this.effects.filter((effect) => (effect.age += dt) < effect.duration);
+    for (const body of ships) {
+      if (!body.alive) continue;
+      const point = body === this.own ? aim : body.aiAim;
+      for (const [index,gun] of body.guns.entries()) {
+        const selected = body === this.own ? indices.has(index) : point?.gunIndex === index;
+        this.processGun(body,gun,selected ? point : null,dt);
+      }
+    }
+    if (this.time >= this.nextSample) {
+      const continuous = this.mode === "continuous";
+      this.nextSample = this.time+(continuous ? 0.25 : 2);
+      this.sampleSensors(continuous);
+    }
+    if (this.time >= this.nextTrail) {
+      this.nextTrail = this.time+0.3;
+      for (const body of this.bodies) {
+        if (!body.isShip || !body.alive) continue;
+        if (!this.visual(body)) {
+          body.trail.length = 0;
+          continue;
+        }
+        body.trail.push([body.x,body.y]);
+        if (body.trail.length > 45) body.trail.shift();
+      }
+    }
+    this.checkThreats();
+    for (const body of this.bodies) {
+      if (!body.alive) this.observations.delete(body.id);
+    }
+    this.bodies = this.bodies.filter((body) => body.alive || body === this.own);
+  }
+}
+
+const canvas = byId("map");
+const ctx = canvas.getContext("2d", { alpha:false });
+const view = { width:0, height:0, dpr:1, tactical:true, mode:"own", focused:null, x:0, y:0, scale:1, zoom:1 };
+const layers = Object.fromEntries(LAYERS.map(([id,,on]) => [id,on]));
+const keys = new Set();
+const buttonsHeld = new Map();
+const selectedGuns = new Set([0]);
+let scenarioIndex = 1, config, battle;
+let pinned = null, hover = null, paused = false, contactNodes = new Map();
+let accumulator = 0, lastFrame = 0, fps = 0, simulationMs = 0, lastHud = -Infinity;
+let audioContext, soundEnabled = true;
+const pointers = new Map();
+let gesture = null;
+let notice = "", noticeUntil = 0;
+const SCENE_COLORS = { grid:"#24382e", minor:"#172920", screen:"#0b1411" };
+
+function armAudio() {
+  if (!soundEnabled || !window.AudioContext) return;
+  try {
+    audioContext ??= new AudioContext();
+    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+  } catch {
+    soundEnabled = false;
+    byId("sound").ariaPressed = "false";
+  }
+}
+
+function alertSound() {
+  if (!soundEnabled || audioContext?.state !== "running") return;
+  const start = audioContext.currentTime;
+  for (let i = 0; i < 2; i++) {
+    const osc = audioContext.createOscillator(), gain = audioContext.createGain();
+    const begin = start+0.14*i;
+    osc.type = "triangle";
+    osc.frequency.value = i ? 760 : 550;
+    gain.gain.setValueAtTime(0.001,begin);
+    gain.gain.exponentialRampToValueAtTime(0.11,begin+0.018);
+    gain.gain.exponentialRampToValueAtTime(0.001,begin+0.11);
+    osc.connect(gain).connect(audioContext.destination);
+    osc.start(begin);
+    osc.stop(begin+0.12);
+  }
+}
+
+function plotSize() {
+  const { width, height } = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1,2);
+  if (width === view.width && height === view.height && dpr === view.dpr) return;
+  view.width = width;
+  view.height = height;
+  view.dpr = dpr;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if (battle && !lastFrame) view.scale = baseScale()*view.zoom;
+}
+
+function baseScale() {
+  return Math.min(view.width/520,view.height/295) * (view.tactical ? 1 : 0.28);
+}
+
+function worldAt(x,y) {
+  return { x:view.x+(x-view.width/2)/view.scale, y:view.y-(y-view.height/2)/view.scale };
+}
+
+function screenAt(x,y) {
+  return [view.width/2+(x-view.x)*view.scale,view.height/2-(y-view.y)*view.scale];
+}
+
+function localPointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  return { x:event.clientX-rect.left, y:event.clientY-rect.top };
+}
+
+function updateView(picture, alpha, dt) {
+  if (view.focused !== null && !picture.has(view.focused)) {
+    view.focused = null;
+    if (view.mode === "contact") view.mode = "free";
+  }
+  let target = view.mode === "own" ? {body:battle.own} : view.mode === "contact" ? picture.get(view.focused) : null;
+  const follow = 1-Math.exp(-dt*12);
+  if (target?.body) {
+    const { body } = target;
+    target = { x:mix(body.px,body.x,alpha),y:mix(body.py,body.y,alpha) };
+  }
+  if (target) {
+    view.x = mix(view.x,target.x,follow);
+    view.y = mix(view.y,target.y,follow);
+  }
+  view.scale = mix(view.scale,Math.max(0.025,baseScale()*view.zoom),follow);
+}
+
+function line(ax,ay,bx,by,color,width = 1) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(ax,ay);
+  ctx.lineTo(bx,by);
+  ctx.stroke();
+}
+
+function circle(x,y,r,color,width = 1) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,TAU);
+  ctx.stroke();
+}
+
+function textAt(text,x,y,color = "#b0c4b6", size = 12, align = "left") {
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.font = size + 'px "Consolas", monospace';
+  ctx.fillText(text,x,y);
+}
+
+function path(graphic,points) {
+  graphic.beginPath();
+  graphic.moveTo(...points[0]);
+  for (const pair of points.slice(1)) graphic.lineTo(...pair);
+  graphic.closePath();
+}
+
+const sprites = new Map();
+function spriteFor(shape, team) {
+  const key = shape+team;
+  if (sprites.has(key)) return sprites.get(key);
+  const bitmap = document.createElement("canvas");
+  bitmap.width = 224;
+  bitmap.height = 160;
+  const g = bitmap.getContext("2d"), tint = COLORS[team];
+  g.translate(112,80);
+  g.scale(5.5,-5.5);
+  const gradient = g.createLinearGradient(0,10,0,-10);
+  gradient.addColorStop(0,team === "enemy" ? "#ac695b" : team === "rock" ? "#777462" : "#a2bdaa");
+  gradient.addColorStop(0.53,team === "enemy" ? "#563633" : "#42554c");
+  gradient.addColorStop(1,"#222f2b");
+  path(g,SHAPES[shape]);
+  g.fillStyle = gradient;
+  g.fill();
+  g.strokeStyle = tint;
+  g.lineWidth = 0.38;
+  g.stroke();
+  g.save();
+  g.clip();
+  if (shape === "rock") {
+    path(g,[[-10,5],[-3,5],[1,1],[-4,-8],[-9,-4]]);
+    g.fillStyle = "#6a6859";
+    g.fill();
+    path(g,[[-3,5],[3,10],[8,6],[3,3],[1,1]]);
+    g.fillStyle = "#9d9271";
+    g.fill();
+    path(g,[[1,1],[8,6],[11,1],[8,-5],[3,-7]]);
+    g.fillStyle = "#4d4e42";
+    g.fill();
+  } else {
+    const long = shape === "station" || shape === "carrier";
+    const nose = long ? 15 : 8, back = long ? -14 : -7;
+    g.fillStyle = "#222c2a";
+    g.fillRect(back,-1.8,nose-back,3.6);
+    g.fillStyle = team === "enemy" ? "#be7767" : "#aabda3";
+    g.fillRect(back+1,-1.12,nose-back-2,2.24);
+    g.fillStyle = team === "enemy" ? "#513531" : "#325049";
+    for (let x = back+0.9; x < nose-1; x += 2.8) {
+      g.fillRect(x,-1.07,0.28,2.14);
+      g.fillRect(x-1,2.05,1.6,1.1);
+      g.fillRect(x-1,-3.15,1.6,1.1);
+    }
+    g.fillStyle = team === "enemy" ? "#ffc491" : "#d6f9c2";
+    g.fillRect(nose-4.1,-0.65,2.5,1.3);
+    g.fillStyle = "#121c19";
+    g.fillRect(nose-3.9,-0.12,2.1,0.24);
+  }
+  g.restore();
+  sprites.set(key,bitmap);
+  return bitmap;
+}
+
+function grid() {
+  const {width,height,scale} = view;
+  ctx.fillStyle = SCENE_COLORS.screen;
+  ctx.fillRect(0,0,width,height);
+  const [originX,originY] = screenAt(0,0);
+  const step = 5 * 2 ** Math.max(0,Math.ceil(Math.log2(24/(5*scale))));
+  const gap = step*scale;
+  let index = Math.ceil(-originX/gap);
+  for (let x = originX+index*gap; x < width; x += gap,index++) {
+    const primary = index % 4 === 0;
+    line(x,0,x,height,primary ? SCENE_COLORS.grid : SCENE_COLORS.minor);
+    if (primary && x > 25 && x < width-30) textAt((index*step).toString(),x,36,"#688071",11,"center");
+  }
+  index = Math.ceil(-originY/gap);
+  for (let y = originY+index*gap; y < height; y += gap,index++) {
+    const primary = index % 4 === 0;
+    line(0,y,width,y,primary ? SCENE_COLORS.grid : SCENE_COLORS.minor);
+    if (primary && y > 51 && y < height-28) textAt((-index*step).toString(),8,y-3,"#688071",11);
+  }
+  const [sx,sy] = screenAt(-1080,490);
+  for (const radius of [220,490,740,1140,1550]) circle(sx,sy,radius*scale,"#31403980");
+  if (!view.tactical) {
+    circle(sx,sy,9,"#9b895a");
+    textAt("ЭПСИЛОН ЭРИДАНА",sx+14,sy+3,"#a99a73");
+  }
+  const ruler = Math.max(1,Math.round(step * 2));
+  const start = 14, bottom = height-19;
+  line(start,bottom,start+ruler*scale,bottom,"#8da194");
+  line(start,bottom-3,start,bottom+3,"#8da194");
+  line(start+ruler*scale,bottom-3,start+ruler*scale,bottom+3,"#8da194");
+  textAt(ruler+" м",start,bottom-6,"#a0b0a3",11);
+  const nX = width-23, nY = 20;
+  textAt("С",nX,nY,"#acc5b4",12,"center");
+  line(nX,nY+4,nX,nY+17,"#97b29f");
+  line(nX-4,nY+8,nX,nY+4,"#97b29f");
+  line(nX+4,nY+8,nX,nY+4,"#97b29f");
+}
+
+function renderBody(body, x, y, angle, selected) {
+  const color = COLORS[body.team];
+  const useSprite = view.tactical;
+  const size = view.scale*body.scale;
+  if (!useSprite) {
+    if (body === battle.own) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(-angle);
+      path(ctx,[[10,0],[-6,-5],[-3,0],[-6,5]]);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      renderMark(x,y,body.team,color);
+    }
+  } else {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(-angle);
+    ctx.scale(size,-size);
+    if (body.isShip && body.thrust > 0.04 && body.alive) {
+      const flame = 4 + body.thrust*(3+Math.sin(battle.time*61+body.id)*1.1);
+      for (const offset of [-1.9,1.9]) {
+        path(ctx,[[-6.5,offset+0.72],[-8.8-flame,offset],[-6.5,offset-0.72]]);
+        ctx.fillStyle = color+"ad";
+        ctx.fill();
+      }
+    }
+    const image = spriteFor(body.shape,body.team);
+    ctx.globalAlpha = body.alive ? 1 : 0.35;
+    ctx.scale(1,-1);
+    ctx.drawImage(image,-112/5.5,-80/5.5,224/5.5,160/5.5);
+    ctx.scale(1,-1);
+    if (body.isShip && body.alive) {
+      for (const gun of body.guns) {
+        const a = gun.spec.axis*DEG+gun.angle;
+        line(gun.spec.x,gun.spec.y,gun.spec.x+Math.cos(a)*3,gun.spec.y+Math.sin(a)*3,gun.spec.color,0.62);
+      }
+    }
+    if (layers.colliders) {
+      path(ctx,SHAPES[body.shape]);
+      ctx.strokeStyle = "#f5f6a4";
+      ctx.lineWidth = 1/size;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (selected || body === battle.own) {
+    const radius = Math.max(12,useSprite ? body.radius*view.scale+6 : 12);
+    const arm = Math.min(8,radius/2);
+    for (const dx of [-1,1]) for (const dy of [-1,1]) {
+      line(x+dx*radius,y+dy*radius,x+dx*(radius-arm),y+dy*radius,color);
+      line(x+dx*radius,y+dy*radius,x+dx*radius,y+dy*(radius-arm),color);
+    }
+  }
+}
+
+function renderMark(x,y,team,color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  if (team === "station" || team === "enemy") ctx.strokeRect(x-4.5,y-4.5,9,9);
+  else if (team === "rock") circle(x,y,3.5,color);
+  else {
+    path(ctx,[[x-5,y],[x,y-5],[x+5,y],[x,y+5]]);
+    ctx.stroke();
+  }
+}
+
+function cull(x,y,padding) {
+  return x < -padding || y < -padding || x > view.width+padding || y > view.height+padding;
+}
+
+function drawArc(x,y,r,a,b) {
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.arc(x,y,r,-b,-a);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawAim(point) {
+  if (!point || !battle.own.alive) return;
+  const own = battle.own;
+  const [x,y] = screenAt(point.x,point.y);
+  const status = [...selectedGuns].map((index) => battle.gunStatus(own,own.guns[index],point));
+  const ready = status.includes("Готово");
+  const color = ready ? "#e5eeae" : "#efb378";
+  circle(x,y,8,color);
+  line(x-15,y,x-5,y,color);
+  line(x+5,y,x+15,y,color);
+  line(x,y-15,x,y-5,color);
+  line(x,y+5,x,y+15,color);
+  if (!view.tactical) return;
+  for (const index of selectedGuns) {
+    const gun = own.guns[index], aim = battle.gunAim(own,gun,point);
+    if (!aim.valid || Math.abs(gun.angle-aim.desired) > 0.9*DEG) continue;
+    const angle = aim.base+gun.angle, muzzle = battle.muzzle(own,aim,angle);
+    const [sx,sy] = screenAt(muzzle.x,muzzle.y);
+    const speed = gun.spec.speed*config.projectileSpeed;
+    const time = Math.min(config.ttl,config.range/speed);
+    const [ex,ey] = screenAt(muzzle.x+(Math.cos(angle)*speed+own.vx*config.inheritance)*time,
+      muzzle.y+(Math.sin(angle)*speed+own.vy*config.inheritance)*time);
+    ctx.setLineDash([5,5]);
+    line(sx,sy,ex,ey,gun.spec.color+"a0");
+    ctx.setLineDash([]);
+  }
+}
+
+function draw(picture,alpha,aim) {
+  grid();
+  const own = battle.own;
+  const [cx,cy] = screenAt(mix(own.px,own.x,alpha),mix(own.py,own.y,alpha));
+  if (layers.sensor && battle.sensorPower) {
+    ctx.setLineDash([5,5]);
+    circle(cx,cy,config.radar*view.scale,"#a8cba568");
+    ctx.setLineDash([]);
+    circle(cx,cy,config.visual*view.scale,"#a8cba54a");
+  }
+  const pingAge = battle.time-battle.lastPing;
+  if (battle.sensorPower && pingAge >= 0 && pingAge < 1.4) {
+    const opacity = 1-pingAge/1.4;
+    circle(cx,cy,config.radar*view.scale*(1-opacity),"rgba(176,227,180,"+(opacity*0.65)+")",1.4);
+  }
+  if (view.tactical && layers.arcs && own.alive) {
+    for (const index of selectedGuns) {
+      const {spec} = own.guns[index];
+      const angle = mix(own.pa,own.angle,alpha);
+      const [mx,my] = rotate(spec.x*own.scale,spec.y*own.scale,angle);
+      const [sx,sy] = screenAt(mix(own.px,own.x,alpha)+mx,mix(own.py,own.y,alpha)+my);
+      const min = angle+(spec.axis+spec.min)*DEG, max = angle+(spec.axis+spec.max)*DEG;
+      ctx.fillStyle = spec.color+"13";
+      ctx.strokeStyle = spec.color+"50";
+      ctx.lineWidth = 1;
+      drawArc(sx,sy,Math.min(config.range,config.ttl*spec.speed*config.projectileSpeed)*view.scale,min,max);
+    }
+  }
+  const entries = [...picture.values(),{body:own,name:own.name,x:own.x,y:own.y,id:own.id}];
+  for (const entry of entries) {
+    const { body,name,id } = entry;
+    const px = body ? mix(body.px,body.x,alpha) : entry.x, py = body ? mix(body.py,body.y,alpha) : entry.y;
+    const [x,y] = screenAt(px,py);
+    if (cull(x,y,Math.max(55,(body?.radius || 0)*view.scale))) continue;
+    const selected = view.focused === id;
+    const color = body ? COLORS[body.team] : COLORS.radar;
+    if (layers.trails && body?.trail.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(...screenAt(...body.trail[0]));
+      for (const pos of body.trail.slice(1)) ctx.lineTo(...screenAt(...pos));
+      ctx.lineTo(x,y);
+      ctx.strokeStyle = color+"70";
+      ctx.stroke();
+    }
+    if (layers.vectors && body?.isShip) {
+      const [ex,ey] = screenAt(px+body.vx*7,py+body.vy*7);
+      const dx = ex-x, dy = ey-y;
+      if (length(dx,dy) > 2) {
+        line(x,y,ex,ey,color+"b0");
+        const theta = Math.atan2(dy,dx);
+        line(ex,ey,ex-5*Math.cos(theta-0.55),ey-5*Math.sin(theta-0.55),color);
+        line(ex,ey,ex-5*Math.cos(theta+0.55),ey-5*Math.sin(theta+0.55),color);
+      }
+    }
+    if (body) renderBody(body,x,y,mix(body.pa,body.angle,alpha),selected);
+    else {
+      renderMark(x,y,null,color);
+      if (selected) circle(x,y,11,color);
+    }
+    const labelOffset = view.tactical ? Math.max(10,(body?.radius || 0)*view.scale*0.63+5) : 12;
+    if (layers.labels && (body?.team !== "rock" || selected)) textAt(name,x,y-labelOffset-3,color,12,"center");
+    if (layers.distances && body !== own && (body?.isShip || selected || !body)) {
+      textAt(Math.round(length(entry.x-own.x,entry.y-own.y))+" м",x,y+labelOffset+10,color,11,"center");
+    }
+  }
+  if (view.tactical) {
+    for (const shot of battle.shots) {
+      if (!battle.detectShot(own,shot)) continue;
+      const threatened = battle.warning?.id === shot.id;
+      if (!layers.shots && !threatened) continue;
+      const [x,y] = screenAt(mix(shot.px,shot.x,alpha),mix(shot.py,shot.y,alpha));
+      if (cull(x,y,45)) continue;
+      const lead = clamp(length(shot.vx,shot.vy)*view.scale*0.095,7,28), angle = Math.atan2(-shot.vy,shot.vx);
+      line(x-Math.cos(angle)*lead,y-Math.sin(angle)*lead,x,y,shot.color,shot.type === "plasma" ? 3 : 1.6);
+      if (threatened) circle(x,y,8,"#ff9f88");
+    }
+    for (const effect of battle.effects) {
+      if (!effect.ownImpact && (!battle.sensorPower || distance(own,effect)>config.visual)) continue;
+      const [x,y] = screenAt(effect.x,effect.y);
+      const phase = effect.age/effect.duration;
+      ctx.globalAlpha = 1-phase;
+      if (effect.kind === "muzzle") {
+        line(x,y,x+Math.cos(effect.angle)*9,y-Math.sin(effect.angle)*9,effect.color,3);
+      } else {
+        const radius = 3+phase*(effect.kind === "breakup" ? 38 : 17);
+        circle(x,y,radius,effect.color,2);
+        for (let i = 0; i < 6; i++) {
+          const angle = i*TAU/6+0.2;
+          line(x+Math.cos(angle)*radius/2,y+Math.sin(angle)*radius/2,x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,effect.color);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  drawAim(aim);
+}
+
+const aimPoint = () => pinned || (hover ? worldAt(hover.x,hover.y) : null);
+
+function showNotice(message) {
+  notice = message;
+  noticeUntil = performance.now()+1700;
+}
+
+function attemptFire() {
+  armAudio();
+  if (paused) {
+    showNotice("Симуляция на паузе");
+    return;
+  }
+  const point = aimPoint();
+  if (battle.fire(battle.own,selectedGuns,point)) return;
+  const reasons = [...selectedGuns].map((index) => battle.gunStatus(battle.own,battle.own.guns[index],point));
+  showNotice(reasons.length ? [...new Set(reasons)].join(" · ") : "Выберите орудие");
+}
+
+function setCamera(mode) {
+  if (mode === "contact" && view.focused === null) return;
+  view.mode = mode;
+  view.anchor = null;
+}
+
+function toggleTactical() {
+  view.tactical = !view.tactical;
+  view.zoom = 1;
+  view.anchor = null;
+  if (view.tactical) setCamera("own");
+  paintControls();
+}
+
+function changeZoom(factor, location) {
+  view.zoom = clamp(view.zoom * factor,0.45,15);
+  view.anchor = location && view.mode === "free" ? { screen:location, world:worldAt(location.x,location.y) } : null;
+}
+
+function panMap(dx,dy) {
+  setCamera("free");
+  view.x -= dx/view.scale;
+  view.y += dy/view.scale;
+}
+
+function focusContact(id) {
+  if (!battle.picture().has(id)) return;
+  view.focused = id;
+  setCamera("contact");
+  paintControls();
+}
+
+function pickContact(point) {
+  let closest = 23, found = null;
+  for (const entry of battle.picture().values()) {
+    const [x,y] = screenAt(entry.x,entry.y), d = length(x-point.x,y-point.y);
+    if (d >= closest) continue;
+    closest = d;
+    found = entry.id;
+  }
+  if (found !== null) focusContact(found);
+}
+
+function paintControls() {
+  byId("tactical").ariaPressed = String(view.tactical);
+  byId("tactical").textContent = view.tactical ? "STRATEGIC VIEW" : "TACTICAL VIEW";
+  byId("chart-key").textContent = view.tactical ? "ТАКТИЧЕСКАЯ КАРТА" : "СТРАТЕГИЧЕСКАЯ КАРТА";
+  byId("pause").ariaPressed = String(paused);
+  byId("pause").textContent = paused ? "Продолжить" : "Пауза";
+  for (const [id,mode] of [["own","own"],["follow","contact"],["free","free"]]) byId(id).ariaPressed=String(view.mode===mode);
+  byId("follow").disabled = view.focused === null;
+  byId("sensors").value = battle.mode;
+}
+
+function createElement(tag, label, parent) {
+  const element = document.createElement(tag);
+  if (label) element.textContent = label;
+  parent?.append(element);
+  return element;
+}
+
+function paintContacts(picture) {
+  for (const [id,node] of contactNodes) {
+    if (picture.has(id)) continue;
+    node.button.remove();
+    contactNodes.delete(id);
+  }
+  const priority = (data) => data.body?.isShip ? 0 : data.level === "radar" ? 1 : data.body.team === "station" ? 2 : 3;
+  const ordered = [...picture.values()].sort((a,b) => priority(a)-priority(b) || a.id-b.id);
+  let before = byId("contact-empty").nextElementSibling;
+  for (const data of ordered) {
+    let node = contactNodes.get(data.id);
+    if (!node) {
+      const button = createElement("button", "", byId("contacts"));
+      button.type = "button";
+      button.onclick = () => focusContact(data.id);
+      node = { button, name:createElement("span","",button), distance:createElement("output","",button) };
+      contactNodes.set(data.id,node);
+    }
+    node.name.textContent = data.name;
+    node.distance.value = Math.round(distance(battle.own,data))+" м";
+    node.button.ariaPressed = String(view.focused === data.id);
+    node.button.title = data.level === "visual" ? "Визуальный контакт" : "Радарная отметка · "+(battle.time-data.updated).toFixed(1)+" с";
+    if (node.button !== before) byId("contacts").insertBefore(node.button,before);
+    before = node.button.nextElementSibling;
+  }
+  const message = byId("contact-empty");
+  if (message) message.hidden = picture.size > 0;
+  byId("contact-count").value = String(picture.size);
+}
+
+const metrics = [
+  ["fps","FPS"],["ms","Шаг · мс"],["active","Снаряды"],["ships","Корабли"],
+  ["shots","Выстрелы"],["hits","Попадания"],["accuracy","Точность"],["flight","Полёт · средн."],
+  ["time","Время"],["damage","Урон ±"],["expired","Истёк TTL"],["blocked","Прервано у дула"],
+];
+const metricOutputs = {};
+for (const [key,label] of metrics) {
+  const field = createElement("div","",byId("metrics"));
+  createElement("span",label,field).className = "label";
+  metricOutputs[key] = createElement("output","",field);
+}
+const contactEmpty = createElement("span","Нет контактов",byId("contacts"));
+contactEmpty.id = "contact-empty";
+contactEmpty.className = "helptext";
+
+const gunNodes = GUNS.map((spec,index) => {
+  const button = createElement("button","",byId("weapons"));
+  button.type = "button";
+  button.className = "weapon";
+  button.onclick = () => toggleGun(index);
+  createElement("kbd",String(index+1),button);
+  createElement("span",spec.name,button);
+  const ammo = createElement("small","",button);
+  return { button, ammo };
+});
+
+function toggleGun(index) {
+  if (selectedGuns.has(index)) selectedGuns.delete(index);
+  else selectedGuns.add(index);
+  paintHud(battle.picture(),aimPoint());
+}
+
+function paintHud(picture,point) {
+  const own = battle.own, speed = length(own.vx,own.vy), info = battle.stats;
+  byId("speed").value = speed.toFixed(2)+" м/с";
+  byId("bearing").value = "КУРС "+compass(own.angle)+"°";
+  byId("hp").value = Math.round(own.hp)+" / "+own.maxHp;
+  byId("hpbar").style.transform = "scaleX("+own.hp/own.maxHp+")";
+  byId("energy").value = Math.round(own.energy)+"%";
+  byId("powerbar").style.transform = "scaleX("+own.energy/100+")";
+  byId("zoom").value = view.zoom.toFixed(1)+"×";
+  byId("coordinates").value = Math.round(own.x)+" E · "+Math.round(own.y)+" N";
+  const status = [];
+  for (const [index,gun] of own.guns.entries()) {
+    const node = gunNodes[index];
+    node.button.ariaPressed = String(selectedGuns.has(index));
+    const reason = battle.gunStatus(own,gun,point);
+    node.button.title = reason + (gun.spec.feed ? " · резерв "+gun.reserve : "");
+    node.ammo.textContent = gun.spec.feed ? gun.ammo+"/"+gun.spec.feed : "ЭН";
+    if (selectedGuns.has(index)) status.push((index+1)+" "+reason.toLowerCase());
+  }
+  byId("reticle").value = performance.now() < noticeUntil ? notice :
+    (point ? Math.round(point.x)+" / "+Math.round(point.y)+" · " : "")+(status.join(" · ") || "Выберите орудие");
+  const warning = battle.warning ? "ВХОДЯЩИЙ СНАРЯД · "+battle.warning.time.toFixed(1)+" с" : "";
+  const alert = !own.alive ? "СВОЙ КОРПУС ПОТЕРЯН" : warning;
+  if (byId("alert").textContent !== alert) byId("alert").textContent = alert;
+  const ships = battle.bodies.filter((body) => body.isShip && body.alive).length;
+  byId("ally").disabled = ships >= 48;
+  byId("fire").disabled = !own.alive;
+  byId("quick-fire").disabled = !own.alive;
+  byId("ping").disabled = !battle.sensorPower || own.energy < 5 || battle.time < battle.lastPing+20;
+  byId("ping").title = battle.time < battle.lastPing+20 ? Math.ceil(battle.lastPing+20-battle.time)+" с до следующего импульса" : "Активный радарный импульс";
+  const values = {
+    fps:fps.toFixed(0), ms:simulationMs.toFixed(2), active:battle.shots.length, ships,
+    shots:info.shots, hits:info.hits, accuracy:info.shots ? (100*info.hits/info.shots).toFixed(1)+"%" : "—",
+    flight:info.hits ? (info.flight/info.hits).toFixed(2)+" с" : "—", time:battle.time.toFixed(1)+" с",
+    damage:Math.round(info.dealt)+" / "+Math.round(info.received), expired:info.expired, blocked:info.blocked,
+  };
+  for (const [key,value] of Object.entries(values)) metricOutputs[key].value = String(value);
+  paintContacts(picture);
+  paintControls();
+}
+
+function readHelm() {
+  const has = (key) => keys.has(key) || buttonsHeld.has(key);
+  return {
+    forward:Number(has("KeyW"))-Number(has("KeyS")),
+    turn:Number(has("KeyA"))-Number(has("KeyD")),
+    side:Number(has("KeyQ"))-Number(has("KeyE")),
+    brake:has("KeyX"),
+  };
+}
+
+function frame(now) {
+  if (!lastFrame) lastFrame = now;
+  const interval = Math.max(0,now-lastFrame);
+  const seconds = Math.min(0.12,interval/1000);
+  lastFrame = now;
+  if (interval) fps = fps ? mix(fps,1000/interval,0.05) : 1000/interval;
+  const step = 1/config.hz;
+  const aim = aimPoint();
+  if (!paused && !document.hidden) {
+    accumulator += seconds;
+    const helm = readHelm();
+    while (accumulator >= step) {
+      const start = performance.now();
+      battle.step(step,helm,aim,selectedGuns);
+      simulationMs = mix(simulationMs,performance.now()-start,0.08);
+      accumulator -= step;
+    }
+  }
+  const alpha = paused ? 1 : clamp(accumulator/step,0,1);
+  const picture = battle.picture();
+  const panSpeed = 325*seconds;
+  const px = (Number(keys.has("ArrowLeft"))-Number(keys.has("ArrowRight")))*panSpeed;
+  const py = (Number(keys.has("ArrowUp"))-Number(keys.has("ArrowDown")))*panSpeed;
+  if (px || py) panMap(px,py);
+  updateView(picture,alpha,seconds);
+  if (view.anchor) {
+    const {screen,world} = view.anchor;
+    const projected = worldAt(screen.x,screen.y);
+    view.x += world.x-projected.x;
+    view.y += world.y-projected.y;
+  }
+  draw(picture,alpha,aimPoint());
+  if (now-lastHud > 80) {
+    paintHud(picture,aimPoint());
+    lastHud = now;
+  }
+  requestAnimationFrame(frame);
+}
+
+const settingNodes = new Map();
+function syncSettings() {
+  for (const [id,{input,output}] of settingNodes) {
+    input.value = config[id];
+    output.value = Number(config[id].toFixed(3));
+  }
+}
+
+for (const [id,label,min,max,step] of SETTINGS) {
+  const field = createElement("label","",byId("settings"));
+  createElement("span",label,field);
+  const output = createElement("output","",field);
+  output.htmlFor = "set-"+id;
+  const input = createElement("input","",field);
+  Object.assign(input,{ type:"range", id:"set-"+id, min,max,step });
+  input.setAttribute("aria-label",label);
+  settingNodes.set(id,{input,output});
+  input.addEventListener("input",() => {
+    config[id] = Number(input.value);
+    output.value = config[id];
+    if (id === "fleet") battle.setFleet(config.fleet);
+    if (id === "hullSize") for (const body of battle.bodies) resizeBody(body,config);
+    if (id === "radar") {
+      battle.observations.clear();
+      battle.sampleSensors(battle.mode === "continuous");
+    }
+    if (id === "hz") accumulator = 0;
+  });
+}
+
+function loadScenario(index, keepSettings = false) {
+  scenarioIndex = index;
+  const scenario = SCENARIOS[index];
+  if (!keepSettings) config = { ...DEFAULTS, fleet:scenario.fleet || DEFAULTS.fleet, ...scenario.settings };
+  battle = new Battle(config,scenario);
+  pinned = null;
+  hover = null;
+  paused = false;
+  accumulator = 0;
+  simulationMs = 0;
+  noticeUntil = 0;
+  view.tactical = !scenario.strategic;
+  view.focused = null;
+  view.x = battle.own.x;
+  view.y = battle.own.y;
+  view.zoom = 1;
+  setCamera("own");
+  view.scale = Math.max(0.025,baseScale());
+  selectedGuns.clear();
+  selectedGuns.add(0);
+  byId("scenario-note").textContent = scenario.hint;
+  byId("scenario").value = String(index);
+  paintHud(battle.picture(),null);
+  syncSettings();
+}
+
+const scenarioSelect = byId("scenario");
+for (const [index,scenario] of SCENARIOS.entries()) createElement("option",scenario.name,scenarioSelect).value=String(index);
+scenarioSelect.onchange = () => loadScenario(Number(scenarioSelect.value));
+for (const [id,label] of LAYERS) {
+  const field = createElement("label","",byId("layers"));
+  const input = createElement("input","",field);
+  input.type = "checkbox";
+  input.checked = layers[id];
+  field.append(document.createTextNode(label));
+  input.onchange = () => { layers[id] = input.checked; };
+}
+
+byId("tactical").onclick = toggleTactical;
+byId("pause").onclick = () => { paused = !paused; paintControls(); };
+byId("restart").onclick = () => loadScenario(scenarioIndex,true);
+byId("own").onclick = () => setCamera("own");
+byId("free").onclick = () => setCamera("free");
+byId("follow").onclick = () => setCamera("contact");
+byId("zoomin").onclick = () => changeZoom(1.3);
+byId("zoomout").onclick = () => changeZoom(1/1.3);
+byId("fire").onclick = attemptFire;
+byId("quick-fire").onclick = attemptFire;
+byId("reload").onclick = () => battle.reload(battle.own,selectedGuns);
+byId("clear-aim").onclick = () => { pinned = null; hover = null; };
+byId("sensors").onchange = () => battle.setSensors(byId("sensors").value);
+byId("ping").onclick = () => { armAudio(); battle.ping(); };
+byId("sound").onclick = () => {
+  soundEnabled = !soundEnabled;
+  byId("sound").ariaPressed = String(soundEnabled);
+  armAudio();
+};
+byId("ally").onclick = () => { battle.addAlly(); syncSettings(); };
+byId("dev").onclick = () => { syncSettings(); byId("developer").showModal(); };
+byId("defaults").onclick = () => {
+  Object.assign(config,DEFAULTS);
+  battle.setFleet(config.fleet);
+  for (const body of battle.bodies) resizeBody(body,config);
+  battle.observations.clear();
+  battle.sampleSensors(battle.mode === "continuous");
+  accumulator = 0;
+  syncSettings();
+};
+
+const FLIGHT_KEYS = new Set(["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyX","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
+document.addEventListener("pointerdown",armAudio,{once:true});
+document.addEventListener("keydown",armAudio,{once:true});
+document.addEventListener("keydown",(event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || byId("developer").open || event.target.closest("input,select,textarea,[contenteditable]")) return;
+  if (FLIGHT_KEYS.has(event.code)) {
+    event.preventDefault();
+    keys.add(event.code);
+    return;
+  }
+  if (event.repeat) return;
+  if (event.code === "Space" && !event.target.closest("button,summary")) {
+    event.preventDefault();
+    attemptFire();
+  }
+  if (event.code === "KeyT") toggleTactical();
+  if (event.code === "KeyF") setCamera("own");
+  if (event.code === "KeyP") { armAudio(); battle.ping(); }
+  if (event.code === "Escape") { pinned = null; hover = null; }
+  if (/^Digit[1-4]$/.test(event.code)) toggleGun(Number(event.code.slice(-1))-1);
+});
+document.addEventListener("keyup",(event) => keys.delete(event.code));
+window.addEventListener("blur",() => {
+  keys.clear();
+  for (const node of document.querySelectorAll("#helm .held")) node.classList.remove("held");
+  buttonsHeld.clear();
+});
+
+for (const button of document.querySelectorAll("#helm button")) {
+  const key = button.dataset.key;
+  button.addEventListener("pointerdown",(event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    armAudio();
+    button.setPointerCapture(event.pointerId);
+    buttonsHeld.set(key,event.pointerId);
+    button.classList.add("held");
+  });
+  const release = (event) => {
+    if (buttonsHeld.get(key) !== event.pointerId) return;
+    buttonsHeld.delete(key);
+    button.classList.remove("held");
+  };
+  for (const type of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(type,release);
+  button.addEventListener("keydown",(event) => {
+    if (event.code === "Space" || event.code === "Enter") { event.preventDefault(); keys.add(key); }
+  });
+  button.addEventListener("keyup",(event) => {
+    if (event.code === "Space" || event.code === "Enter") keys.delete(key);
+  });
+  button.addEventListener("blur",() => keys.delete(key));
+}
+
+const pinch = () => {
+  const [a,b] = pointers.values();
+  return { x:(a.x+b.x)/2, y:(a.y+b.y)/2, gap:length(a.x-b.x,a.y-b.y) };
+};
+canvas.addEventListener("pointerdown",(event) => {
+  if (event.button === 2) return;
+  event.preventDefault();
+  armAudio();
+  canvas.focus({preventScroll:true});
+  canvas.setPointerCapture(event.pointerId);
+  const point = localPointer(event);
+  pointers.set(event.pointerId,point);
+  if (pointers.size === 1) gesture = { start:point, dragging:event.button === 1 || event.shiftKey, durationStart:performance.now() };
+  if (pointers.size === 2) {
+    gesture.dragging = true;
+    gesture.pinching = pinch();
+  }
+});
+canvas.addEventListener("pointermove",(event) => {
+  const point = localPointer(event);
+  const old = pointers.get(event.pointerId);
+  if (!old) {
+    if (event.pointerType === "mouse") hover = point;
+    return;
+  }
+  pointers.set(event.pointerId,point);
+  if (pointers.size >= 2) {
+    const next = pinch(), previous = gesture.pinching;
+    if (previous?.gap > 1 && next.gap > 1) {
+      panMap(next.x-previous.x,next.y-previous.y);
+      const world = worldAt(next.x,next.y);
+      changeZoom(next.gap/previous.gap);
+      view.scale = Math.max(0.025,baseScale()*view.zoom);
+      const newWorld = worldAt(next.x,next.y);
+      view.x += world.x-newWorld.x;
+      view.y += world.y-newWorld.y;
+    }
+    gesture.pinching = next;
+  } else {
+    if (length(point.x-gesture.start.x,point.y-gesture.start.y) > 5) gesture.dragging = true;
+    if (gesture.dragging) panMap(point.x-old.x,point.y-old.y);
+  }
+});
+function endPointer(event) {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.delete(event.pointerId);
+  if (pointers.size) {
+    gesture.pinching = pointers.size >= 2 ? pinch() : null;
+    return;
+  }
+  if (event.type === "pointerup" && !gesture.dragging) {
+    const point = localPointer(event);
+    if (event.pointerType === "touch" && performance.now()-gesture.durationStart > 460) pickContact(point);
+    else pinned = worldAt(point.x,point.y);
+  }
+  gesture = null;
+}
+for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,endPointer);
+canvas.addEventListener("pointerleave",() => { hover = null; });
+canvas.addEventListener("contextmenu",(event) => { event.preventDefault(); pickContact(localPointer(event)); });
+canvas.addEventListener("wheel",(event) => {
+  event.preventDefault();
+  changeZoom(Math.exp(-Math.sign(event.deltaY)*0.17),localPointer(event));
+},{passive:false});
+
+const narrowScreen = matchMedia("(max-width:640px)");
+function placeHelm() {
+  const helm = byId("helm");
+  if (narrowScreen.matches) byId("mobile-controls").prepend(helm);
+  else byId("flight").append(helm);
+}
+narrowScreen.addEventListener("change",placeHelm);
+placeHelm();
+new ResizeObserver(plotSize).observe(canvas);
+plotSize();
+loadScenario(scenarioIndex);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
