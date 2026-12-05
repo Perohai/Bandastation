@@ -838,27 +838,31 @@
 
 /// Apply a complete set of held axes from one console. A renewal can only extend a live order.
 /datum/overmap/navigation/space/proc/command_manual_helm(datum/tgui/ui, list/params)
-	var/renew = params["renew"]
+	var/renew = params["renew"] == TRUE
 	var/forward = params["forward"]
 	var/side = params["side"]
 	var/yaw = params["yaw"]
-	if(renew != TRUE && (!isnum(forward) || !isnum(side) || !isnum(yaw) || !(forward in list(-1, 0, 1)) || !(side in list(-1, 0, 1)) || !(yaw in list(-1, 0, 1))))
+	if(renew && !manual_ui)
 		return FALSE
-	advance()
+	if(!renew && (!isnum(forward) || !isnum(side) || !isnum(yaw) || !(forward in list(-1, 0, 1)) || !(side in list(-1, 0, 1)) || !(yaw in list(-1, 0, 1))))
+		return FALSE
+	// A live renewal leaves the current impulse intact. Changes of thrust, expiry and cruise transitions need the exact pose.
+	if(!renew || world.time >= manual_until || cruise_phase)
+		advance()
 	var/datum/tgui/owner = manual_ui?.resolve()
 	if(manual_ui && (world.time >= manual_until || !manual_pilot_can_fly(owner) || owner.user != manual_pilot?.resolve()))
 		release_manual_helm()
 		owner = null
 	if(owner && owner != ui)
 		return FALSE
-	if(renew != TRUE && !forward && !side && !yaw)
+	if(!renew && !forward && !side && !yaw)
 		release_manual_helm()
 		return TRUE
 	if(!manual_helm_available() || !manual_pilot_can_fly(ui))
 		return FALSE
 	if(cruise_phase == OVERMAP_CRUISE_BRAKING)
 		return FALSE
-	if(renew == TRUE)
+	if(renew)
 		if(!owner)
 			return FALSE
 		manual_until = world.time + 1 SECONDS

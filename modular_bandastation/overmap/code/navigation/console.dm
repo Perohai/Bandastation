@@ -414,7 +414,10 @@
 		return FALSE
 	if(action == "manual_helm")
 		var/datum/overmap/navigation/space/map = vessel?.get_navigation()
-		return map?.command_manual_helm(ui, params)
+		if(map?.command_manual_helm(ui, params) && params["renew"] != TRUE)
+			// Several input edges can reach the same console in one tick. Show their final state to its viewers.
+			addtimer(CALLBACK(src, PROC_REF(overmap_console_wake)), 1 TICKS, TIMER_UNIQUE)
+		return FALSE
 	if(action == "flight_assist")
 		var/datum/overmap/navigation/space/map = vessel?.get_navigation()
 		if(!map?.manual_pilot_can_fly(ui))
