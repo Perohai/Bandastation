@@ -34,6 +34,8 @@
 /** Initialize vacuum outside a loaded template's footprint. */
 /proc/set_overmap_vacuum(z_level)
 	var/datum/overmap/work_budget/budget = new
-	for(var/turf/open/space/tile in block(locate(1, 1, z_level), locate(world.maxx, world.maxy, z_level)))
-		tile.air ||= tile.space_gas
+	// Make progress across a full row even when every budget check yields on a busy server.
+	for(var/row in 1 to world.maxy)
+		for(var/turf/open/space/tile in block(1, row, z_level, world.maxx, row, z_level))
+			tile.air ||= tile.space_gas
 		budget.yield()
