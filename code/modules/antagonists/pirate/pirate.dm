@@ -11,9 +11,13 @@
 	desensitized_modifier = DESENSITIZED_THRESHOLD
 	var/datum/team/pirate/crew
 
+/// Brief the crew without referring to a ransom on the Mule's unannounced arrival.
 /datum/antagonist/pirate/greet()
 	. = ..()
-	to_chat(owner, "<B>The station refused to pay for your protection. Protect the ship, siphon the credits from the station, and raid it for even more loot.</B>")
+	if(istype(get_area(owner.current), /area/shuttle/overmap_ship/mule))
+		to_chat(owner, span_bold("Вы — космический пират на борту «Мула». Защищайте корабль, грабьте станцию и доставляйте добычу на корабельную грузовую площадку."))
+	else
+		to_chat(owner, "<B>The station refused to pay for your protection. Protect the ship, siphon the credits from the station, and raid it for even more loot.</B>")
 	owner.announce_objectives()
 
 /datum/antagonist/pirate/get_team()

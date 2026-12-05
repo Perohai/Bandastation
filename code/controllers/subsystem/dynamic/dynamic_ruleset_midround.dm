@@ -142,11 +142,15 @@
 #define POSITIVE_ANSWER 1
 #define NEGATIVE_ANSWER 2
 
+/// Start overmap recruitment immediately; legacy maps retain the ransom exchange.
 /datum/dynamic_ruleset/midround/pirates/proc/send_pirate_threat(list/pirate_selection)
 	var/datum/pirate_gang/chosen_gang = pick_n_take(pirate_selection)
 	///If there was nothing to pull from our requested list, stop here.
 	if(!chosen_gang)
 		message_admins("Error attempting to run the space pirate event, as the given pirate gangs list was empty.")
+		return
+	if(SSmapping.current_map?.overmap)
+		spawn_pirates(null, chosen_gang)
 		return
 	//set payoff
 	var/payoff = 0
@@ -187,10 +191,8 @@
 	shuffle_inplace(candidates)
 	if(SSmapping.current_map?.overmap)
 		var/datum/pirate_crew_selection/selection = new(candidates)
-		var/success = selection.recruit_crew()
+		selection.recruit_crew()
 		qdel(selection)
-		if(success)
-			priority_announce(chosen_gang.arrival_announcement, sender_override = chosen_gang.ship_name)
 		return
 
 	var/template_key = "pirate_[chosen_gang.ship_template_id]"
