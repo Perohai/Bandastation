@@ -331,6 +331,10 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/hidden,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/syndi/engineering)
+"aF" = (
+/obj/machinery/porta_turret/syndicate,
+/turf/closed/wall/mineral/plastitanium/wall_fill,
+/area/shuttle/overmap_ship/syndi)
 "aG" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/airalarm/directional/west,
@@ -706,6 +710,10 @@
 /obj/machinery/holopad/secure/ship,
 /obj/structure/cable,
 /turf/open/floor/mineral/plastitanium/red,
+/area/shuttle/overmap_ship/syndi/bridge)
+"bz" = (
+/obj/machinery/porta_turret/syndicate,
+/turf/closed/wall/mineral/plastitanium/wall_fill,
 /area/shuttle/overmap_ship/syndi/bridge)
 "bA" = (
 /obj/structure/cable,
@@ -1365,12 +1373,6 @@
 	},
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/overmap_ship/syndi)
-"kO" = (
-/obj/machinery/porta_turret/syndicate/shuttle{
-	dir = 5
-	},
-/turf/closed/wall/mineral/plastitanium/wall_fill,
-/area/shuttle/overmap_ship/syndi/bridge)
 "mI" = (
 /obj/machinery/overmap_drop_launcher/nukeops{
 	launcher_number = 3;
@@ -1466,12 +1468,6 @@
 /obj/structure/cable/layer1,
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/syndi/engineering/reactor)
-"Ga" = (
-/obj/machinery/porta_turret/syndicate/shuttle{
-	dir = 9
-	},
-/turf/closed/wall/mineral/plastitanium/wall_fill,
-/area/shuttle/overmap_ship/syndi)
 "GH" = (
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/syndi/engineering/reactor)
@@ -1504,22 +1500,10 @@
 /obj/structure/extinguisher_cabinet/directional/south,
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/overmap_ship/syndi)
-"MG" = (
-/obj/machinery/porta_turret/syndicate/shuttle{
-	dir = 9
-	},
-/turf/closed/wall/mineral/plastitanium/wall_fill,
-/area/shuttle/overmap_ship/syndi/bridge)
 "Pd" = (
 /obj/structure/chair/comfy/shuttle/tactical,
 /turf/open/floor/carpet/neon,
 /area/shuttle/overmap_ship/syndi/crew)
-"Sw" = (
-/obj/machinery/porta_turret/syndicate/shuttle{
-	dir = 5
-	},
-/turf/closed/wall/mineral/plastitanium/wall_fill,
-/area/shuttle/overmap_ship/syndi)
 
 (1,1,1) = {"
 aa
@@ -1530,7 +1514,7 @@ aa
 aa
 ah
 ah
-Ga
+aF
 ba
 aV
 ss
@@ -1649,7 +1633,7 @@ aa
 "}
 (7,1,1) = {"
 aa
-MG
+bz
 cc
 cc
 bS
@@ -1775,7 +1759,7 @@ ac
 "}
 (13,1,1) = {"
 aa
-kO
+bz
 cc
 cc
 bS
@@ -1908,7 +1892,7 @@ aa
 aa
 cE
 ah
-Sw
+aF
 bk
 aV
 ae
