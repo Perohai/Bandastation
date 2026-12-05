@@ -18,12 +18,34 @@
 	req_access = list(ACCESS_COMMAND)
 	circuit = /obj/item/circuitboard/computer/overmap_station_traffic
 
-/obj/machinery/computer/overmap_station_traffic/proc/can_operate(mob/user, allow_observer = FALSE)
-	if(QDELETED(src) || QDELETED(user) || !anchored || !is_operational || panel_open)
+/obj/machinery/computer/overmap_station_traffic/Initialize(mapload)
+	. = ..()
+	RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_security_level_changed))
+
+/obj/machinery/computer/overmap_station_traffic/proc/on_security_level_changed(datum/source, new_level)
+	SIGNAL_HANDLER
+	SStgui.update_uis(src)
+
+/obj/machinery/computer/overmap_station_traffic/proc/epsilon_locked()
+	return !overmap_carrier_at(src) && SSsecurity_level?.get_current_level_as_number() == SEC_LEVEL_EPSILON
+
+/obj/machinery/computer/overmap_station_traffic/check_access_list(list/access_list)
+	if(epsilon_locked())
+		return islist(access_list) && (ACCESS_CENT_SPECOPS in access_list)
+	return ..()
+
+/obj/machinery/computer/overmap_station_traffic/proc/console_ready()
+	if(QDELETED(src) || !anchored || !is_operational || panel_open)
 		return FALSE
-	var/datum/overmap/navigation/space/host = overmap_carrier_at(src)
-	return (host || (!istype(get_area(src), /area/shuttle) && is_station_level(z))) \
-		&& ((allow_observer && isobserver(user)) || (can_interact(user) && allowed(user)))
+	return overmap_carrier_at(src) || (!istype(get_area(src), /area/shuttle) && is_station_level(z))
+
+/obj/machinery/computer/overmap_station_traffic/proc/can_operate(mob/user, allow_observer = FALSE)
+	if(QDELETED(user) || !console_ready())
+		return FALSE
+	return (allow_observer && isobserver(user)) || (can_interact(user) && allowed(user))
+
+/obj/machinery/computer/overmap_station_traffic/proc/can_view_epsilon_lock(mob/user)
+	return epsilon_locked() && console_ready() && !QDELETED(user) && can_interact(user)
 
 /obj/machinery/computer/overmap_station_traffic/proc/traffic_sector(datum/overmap/navigation/space/host = overmap_carrier_at(src))
 	var/datum/overmap/sector/space/sector = host ? host.sector : SSovermap.get_sector("epsilon_eridani")
@@ -51,19 +73,19 @@
 
 /obj/machinery/computer/overmap_station_traffic/ui_interact(mob/user, datum/tgui/ui)
 	. = ..()
-	if(!ui && !can_operate(user, allow_observer = TRUE))
+	if(!ui && !can_operate(user, allow_observer = TRUE) && !can_view_epsilon_lock(user))
 		to_chat(user, span_warning("Для работы с ЦУП нужна закреплённая консоль на станции или носителе и доступ командования."))
 		return
 	open_overmap_console(user, ui, "StationTrafficControl")
 
 /obj/machinery/computer/overmap_station_traffic/ui_status(mob/user, datum/ui_state/state)
-	if(!can_operate(user, allow_observer = TRUE))
+	if(!can_operate(user, allow_observer = TRUE) && !can_view_epsilon_lock(user))
 		return UI_CLOSE
 	return overmap_console_status(user, ..())
 
 /obj/machinery/computer/overmap_station_traffic/ui_data(mob/user)
 	if(!can_operate(user, allow_observer = TRUE))
-		return list()
+		return can_view_epsilon_lock(user) ? list("epsilon_locked" = TRUE) : list()
 	var/datum/overmap/navigation/space/host = overmap_carrier_at(src)
 	var/datum/overmap/sector/space/sector = traffic_sector(host)
 	if(QDELETED(sector))
@@ -97,7 +119,17 @@
 	for(var/datum/overmap/site/space/site as anything in service?.berths)
 		if(controls_berth(sector, site, host))
 			docks += list(dock_data(site, approvals[site]))
-	return list("sector" = sector.name, "target" = service?.target?.name || host?.vessel?.name, "docks" = docks, "requests" = requests)
+	var/list/data = list(
+		"sector" = sector.name,
+		"target" = service?.target?.name || host?.vessel?.name,
+		"docks" = docks,
+		"requests" = requests,
+	)
+	if(!host)
+		var/list/lockdown_status = station_docking_lockdown_status()
+		lockdown_status["can_lift"] = can_operate(user)
+		data["lockdown"] = lockdown_status
+	return data
 
 /obj/machinery/computer/overmap_station_traffic/proc/dock_data(datum/overmap/site/space/site, datum/overmap/docking_request/approval)
 	var/obj/docking_port/stationary/overmap_berth/standard/slot = site.berth
@@ -140,9 +172,22 @@
 	. = ..()
 	if(.)
 		return
-	if(!(action in list("approve", "deny")))
+	switch(action)
+		if("approve", "deny")
+			return respond_to_request(ui.user, params["ship_id"], params["token"], action == "approve", params["dock_id"])
+		if("lift_lockdown")
+			return lift_docking_lockdown(ui.user)
+	return FALSE
+
+/** Open all station docking lockdown blast doors from the station Traffic Control console. */
+/obj/machinery/computer/overmap_station_traffic/proc/lift_docking_lockdown(mob/user)
+	if(!can_operate(user) || overmap_carrier_at(src))
 		return FALSE
-	return respond_to_request(ui.user, params["ship_id"], params["token"], action == "approve", params["dock_id"])
+	if(!set_station_docking_lockdown(FALSE))
+		return FALSE
+	playsound(src, 'sound/machines/ping.ogg', 40, FALSE)
+	say("Блокировка зоны стыковки снята.")
+	return TRUE
 
 /** Authorize and submit an operator's response to the exact request shown at this console. */
 /obj/machinery/computer/overmap_station_traffic/proc/respond_to_request(mob/user, ship_id, token, approve, dock_id)

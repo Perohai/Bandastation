@@ -171,11 +171,12 @@
 /datum/overmap/boarding_attempt/station/begin()
 	..()
 	attacker.navigation_notice("Начат абордаж объекта «[reserved_berth.docking_target.name]». Удерживайте дистанцию и скорость до [OVERMAP_BOARDING_SPEED] км/с.")
-	if(!is_station_level(reserved_berth.berth.z))
+	if(!is_station_docking_lockdown_target(reserved_berth, attacker.sector))
 		return
 
-	var/message = "Корабль начал стыковку с причалом «[html_encode(reserved_berth.name)]». До захвата причала [OVERMAP_BOARDING_TIME / (1 SECONDS)] с."
-	overmap_announce_hostile_approach(message, title = "Несанкционированная стыковка")
+	set_station_docking_lockdown(TRUE)
+	var/message = "Внимание. Обнаружена несанкционированная стыковка. Инициирована блокировка зоны стыковки. Прибывающее судно, немедленно доложите о своем статусе в отдел службы безопасности!"
+	overmap_announce_hostile_approach(message, title = "Несанкционированная стыковка", sound_file = 'modular_bandastation/overmap/sound/unauthorized_docking.ogg')
 
 /datum/overmap/boarding_attempt/station/Destroy()
 	if(reservation && reservation.holder == attacker && reservation.phase == "reserved")

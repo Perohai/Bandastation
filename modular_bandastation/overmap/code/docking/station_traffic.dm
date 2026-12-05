@@ -384,7 +384,7 @@
  * Warn players on the station of an unauthorized approach. A title uses the priority announcement layout.
  * The caller must HTML-encode interpolated names in the message.
  */
-/proc/overmap_announce_hostile_approach(message, title)
+/proc/overmap_announce_hostile_approach(message, title, sound_file = 'sound/effects/siren.ogg')
 	var/sender = "Диспетчерская станции"
 	var/content = "[span_bold(sender)]<br>[message]"
 	if(title)
@@ -396,9 +396,116 @@
 		if(isnewplayer(recipient) || !position || !is_station_level(position.z))
 			continue
 		to_chat(recipient, announcement)
-		// The siren must play immediately even if announcement TTS is unavailable.
-		if(!HAS_TRAIT(recipient, TRAIT_DEAF) && recipient.client?.prefs.read_preference(/datum/preference/toggle/sound_announcements))
-			SEND_SOUND(recipient, sound('sound/effects/siren.ogg'))
+		// The alert audio must play immediately even if announcement TTS is unavailable.
+		if(sound_file && !HAS_TRAIT(recipient, TRAIT_DEAF) && recipient.client?.prefs.read_preference(/datum/preference/toggle/sound_announcements))
+			SEND_SOUND(recipient, sound(sound_file))
+
+/// Blast door that automatically seals station docking zones on unauthorized docking and lifts from Traffic Control.
+/obj/machinery/door/poddoor/preopen/docking_lockdown
+	name = "docking zone blast door"
+	desc = "Автоматический гермозатвор, перекрывающий зону доков станции при несанкционированной стыковке. Открывается с консоли центра управления полётами."
+	/// Target closed state requested by docking lockdown or Traffic Control, reconciled if an animation is in flight.
+	var/lockdown_desired_closed = FALSE
+	/// Prevents overlapping async state reconciliation loops on the same door.
+	var/lockdown_updating = FALSE
+	/// Tracks whether Code Epsilon closed this door so lowering the code reopens it.
+	var/epsilon_lockdown = FALSE
+
+/obj/machinery/door/poddoor/preopen/docking_lockdown/Initialize(mapload)
+	. = ..()
+	if(SSsecurity_level)
+		RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_security_level_changed))
+
+/obj/machinery/door/poddoor/preopen/docking_lockdown/proc/on_security_level_changed(datum/source, new_level)
+	SIGNAL_HANDLER
+	if(!is_station_docking_lockdown_door(src))
+		return
+	if(new_level == SEC_LEVEL_EPSILON)
+		epsilon_lockdown = TRUE
+		set_lockdown_closed(TRUE)
+	else if(epsilon_lockdown)
+		epsilon_lockdown = FALSE
+		set_lockdown_closed(FALSE)
+
+/obj/machinery/door/poddoor/preopen/docking_lockdown/proc/is_lockdown_closed()
+	return lockdown_updating ? lockdown_desired_closed : density
+
+/obj/machinery/door/poddoor/preopen/docking_lockdown/proc/set_lockdown_closed(should_close)
+	lockdown_desired_closed = should_close
+	if(lockdown_updating)
+		return
+	lockdown_updating = TRUE
+	INVOKE_ASYNC(src, PROC_REF(apply_lockdown_state))
+
+/obj/machinery/door/poddoor/preopen/docking_lockdown/proc/apply_lockdown_state()
+	var/wait_deadline = world.time + 5 SECONDS
+	while(!QDELETED(src) && isturf(loc))
+		var/target_closed = lockdown_desired_closed
+		if(operating)
+			if(world.time >= wait_deadline)
+				break
+			stoplag(1)
+			continue
+		if(density == target_closed)
+			break
+		if(target_closed)
+			if(!close() && !QDELETED(src) && !density && lockdown_desired_closed == target_closed)
+				break
+		else
+			if(!open() && !QDELETED(src) && density && lockdown_desired_closed == target_closed)
+				break
+		wait_deadline = world.time + 5 SECONDS
+	if(!QDELETED(src))
+		lockdown_updating = FALSE
+
+/// Verify that a boarding target belongs to the main gaming station rather than a carrier, outpost or other site.
+/proc/is_station_docking_lockdown_target(datum/overmap/site/space/site, datum/overmap/sector/space/sector)
+	return !QDELETED(site) && !site.host && !QDELETED(site.berth) && is_station_level(site.berth.z) \
+		&& !QDELETED(sector) && istype(sector.stations[site.docking_target?.id], /datum/overmap/station/home)
+
+/// Check whether a blast door belongs to the main station rather than a docked shuttle or carrier deck.
+/proc/is_station_docking_lockdown_door(obj/machinery/door/poddoor/preopen/docking_lockdown/door)
+	return !QDELETED(door) && isturf(door.loc) && is_station_level(door.z) && !istype(get_area(door), /area/shuttle) && !overmap_carrier_at(door)
+
+/// Count station docking lockdown blast doors and how many are currently closed or sealing.
+/proc/station_docking_lockdown_status()
+	var/total = 0
+	var/closed = 0
+	for(var/obj/machinery/door/poddoor/preopen/docking_lockdown/door as anything in SSmachines?.get_machines_by_type_and_subtypes(/obj/machinery/door/poddoor/preopen/docking_lockdown))
+		if(!is_station_docking_lockdown_door(door))
+			continue
+		total++
+		if(door.is_lockdown_closed())
+			closed++
+	return list("total" = total, "closed" = closed)
+
+/// Seal or open all docking lockdown blast doors on the main station; returns the number of doors transitioned.
+/proc/set_station_docking_lockdown(should_close)
+	var/changed = 0
+	for(var/obj/machinery/door/poddoor/preopen/docking_lockdown/door as anything in SSmachines?.get_machines_by_type_and_subtypes(/obj/machinery/door/poddoor/preopen/docking_lockdown))
+		if(!is_station_docking_lockdown_door(door))
+			continue
+		if(door.is_lockdown_closed() != should_close)
+			changed++
+		door.set_lockdown_closed(should_close)
+	return changed
+
+/// Schedule remote lifting of station docking lockdown 30 seconds after an announced ERT dispatch.
+/proc/schedule_ert_docking_unlock()
+	addtimer(CALLBACK(GLOBAL_PROC_REF(lift_station_docking_lockdown_for_ert)), 30 SECONDS, TIMER_UNIQUE | TIMER_OVERRIDE)
+
+/// Open closed station docking lockdown blast doors for arriving ERT and announce the remote override.
+/proc/lift_station_docking_lockdown_for_ert()
+	var/list/status = station_docking_lockdown_status()
+	if(!status["closed"] || !set_station_docking_lockdown(FALSE))
+		return FALSE
+	priority_announce(
+		"Зона стыковки разблокирована авторизованным удалённым доступом.",
+		"Разблокировка зоны стыковки",
+		sender_override = "Центральное Командование",
+		has_important_message = TRUE,
+	)
+	return TRUE
 
 /datum/overmap/navigation/space/proc/cancel_station_docking()
 	var/datum/overmap/docking_request/request = get_station_docking_request()

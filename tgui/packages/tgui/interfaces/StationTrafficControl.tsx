@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Box, Icon, NoticeBox, Section, Stack } from 'tgui-core/components';
+import {
+  Box,
+  Button,
+  Icon,
+  NoticeBox,
+  Section,
+  Stack,
+} from 'tgui-core/components';
 import { type BooleanLike, classes } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
@@ -39,73 +46,20 @@ type DockingRequest = {
   compatible_docks: string[];
 };
 
+type LockdownStatus = {
+  total: number;
+  closed: number;
+  can_lift?: BooleanLike;
+};
+
 type TrafficData = {
   sector?: string;
   target?: string;
+  epsilon_locked?: BooleanLike;
   docks: Dock[];
   requests: DockingRequest[];
+  lockdown?: LockdownStatus;
 };
-
-const trafficStyles = `
-  .StationTrafficControl__name,
-  .StationTrafficControl__docks td {
-    overflow-wrap: anywhere;
-  }
-
-  .StationTrafficControl__request + .StationTrafficControl__request {
-    border-top: var(--divider-border);
-    margin-top: var(--space-m);
-    padding-top: var(--space-m);
-  }
-
-  .StationTrafficControl__time {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .StationTrafficControl__sectionMeta {
-    display: inline-block;
-    font-weight: normal;
-  }
-
-  .StationTrafficControl__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-s);
-  }
-
-  .StationTrafficControl__select {
-    box-sizing: border-box;
-    width: 100%;
-  }
-
-  .StationTrafficControl .Button {
-    border: 0;
-  }
-
-  .StationTrafficControl__select,
-  .StationTrafficControl .Button {
-    font-family: inherit;
-    font-size: inherit;
-    min-height: 2.25rem;
-  }
-
-  .StationTrafficControl__select:focus-visible,
-  .StationTrafficControl .Button:focus-visible {
-    outline: 2px solid var(--color-text);
-    outline-offset: -2px;
-  }
-
-  .StationTrafficControl__docks td {
-    border-top: var(--divider-border);
-    padding-block: var(--space-s);
-    vertical-align: top;
-  }
-
-  .StationTrafficControl__docks td:first-child {
-    width: 40%;
-  }
-`;
 
 function formatDeadline(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -269,9 +223,86 @@ function DockInventory({ docks }: { docks: Dock[] }) {
   );
 }
 
+function LockdownControl({ lockdown }: { lockdown: LockdownStatus }) {
+  const { act } = useBackend<TrafficData>();
+  const active = lockdown.closed > 0;
+  const canLift =
+    active && lockdown.can_lift !== 0 && lockdown.can_lift !== false;
+
+  return (
+    <Section title="Блокировка зоны стыковки">
+      {active && (
+        <NoticeBox danger className="StationTrafficControl__lockdownNotice">
+          Блокировка зоны стыковки активна: закрыто гермозатворов{' '}
+          {lockdown.closed} из {lockdown.total}.
+        </NoticeBox>
+      )}
+      <Stack align="center" wrap="wrap">
+        <Stack.Item grow basis="14rem" minWidth={0}>
+          <Box color="label">
+            {active
+              ? 'После устранения угрозы поднимите гермозатворы с мостика.'
+              : `Все гермозатворы зоны стыковки открыты (${lockdown.total}).`}
+          </Box>
+        </Stack.Item>
+        <Stack.Item className="StationTrafficControl__actions">
+          <Button
+            className="StationTrafficControl__lockdownButton"
+            icon="lock-open"
+            color={canLift ? 'good' : undefined}
+            disabled={!canLift}
+            onClick={() => act('lift_lockdown')}
+          >
+            Поднять гермозатворы
+          </Button>
+        </Stack.Item>
+      </Stack>
+    </Section>
+  );
+}
+
+function EpsilonLockScreen() {
+  return (
+    <Section fill className="StationTrafficControl__epsilonLock">
+      <Stack fill vertical align="center" justify="center" textAlign="center">
+        <Stack.Item>
+          <Icon
+            name="lock"
+            size={3}
+            color="bad"
+            mb={1.5}
+            aria-hidden="true"
+          />
+        </Stack.Item>
+        <Stack.Item className="StationTrafficControl__epsilonNoticeWrap">
+          <NoticeBox danger>
+            Консоль заблокирована протоколом «Эпсилон»
+          </NoticeBox>
+        </Stack.Item>
+        <Stack.Item>
+          <Box bold fontSize={1.15} mb={0.75}>
+            Управление стыковкой приостановлено
+          </Box>
+          <Box color="label" className="StationTrafficControl__epsilonText">
+            На время действия кода «Эпсилон» просмотр причалов, обработка
+            заявок и снятие блокировки с этой консоли ограничены
+          </Box>
+        </Stack.Item>
+      </Stack>
+    </Section>
+  );
+}
+
 export function StationTrafficControl() {
   const { data } = useBackend<TrafficData>();
-  const { docks = [], requests = [], sector, target } = data;
+  const {
+    docks = [],
+    requests = [],
+    sector,
+    target,
+    lockdown,
+    epsilon_locked,
+  } = data;
   const pending = requests.filter((request) => !request.approved);
   const approved = requests.filter((request) => request.approved);
   const freeDocks = docks.filter((dock) => dock.status === 'free').length;
@@ -279,8 +310,9 @@ export function StationTrafficControl() {
   return (
     <Window title="Центр управления полётами" width={680} height={520}>
       <Window.Content scrollable className="StationTrafficControl">
-        <style>{trafficStyles}</style>
-        {!sector ? (
+        {epsilon_locked ? (
+          <EpsilonLockScreen />
+        ) : !sector ? (
           <NoticeBox danger>Нет связи с диспетчерской сетью.</NoticeBox>
         ) : (
           <>
@@ -290,6 +322,7 @@ export function StationTrafficControl() {
               </Box>
               {target && target !== sector && <Box color="label">{sector}</Box>}
             </Box>
+            {!!lockdown?.total && <LockdownControl lockdown={lockdown} />}
             <Section
               title={
                 <>
