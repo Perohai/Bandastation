@@ -95,8 +95,8 @@
 	uniform = /obj/item/clothing/under/costume/pirate
 	shoes = /obj/item/clothing/shoes/pirate/armored
 	head = /obj/item/clothing/head/costume/pirate/bandana/armored
-	id = /obj/item/card/id/advanced
-	id_trim = /datum/id_trim/pirate
+	id = /obj/item/card/id/advanced/chameleon
+	id_trim = /datum/id_trim/chameleon/mule
 	ear_right = /obj/item/radio/headset/mule
 	back = /obj/item/storage/backpack
 
@@ -165,6 +165,7 @@
 	job_type = /datum/job/away_mission/mule/pilot
 
 /datum/outfit/job/mule/captain
+	id_trim = /datum/id_trim/chameleon/mule/captain
 	name = "Mule captain"
 	uniform = /obj/item/clothing/under/costume/pirate
 	head = /obj/item/clothing/head/costume/pirate/armored
@@ -175,6 +176,7 @@
 	glasses = /obj/item/clothing/glasses/sunglasses
 
 /datum/outfit/job/mule/engineer
+	id_trim = /datum/id_trim/chameleon/mule/engineer
 	name = "Mule engineer"
 	belt = /obj/item/storage/belt/utility/full
 	l_pocket = /obj/item/modular_computer/pda/crew
@@ -184,17 +186,20 @@
 	skillchips = list(/obj/item/skillchip/job/engineer)
 
 /datum/outfit/job/mule/pilot
+	id_trim = /datum/id_trim/chameleon/mule/pilot
 	name = "Mule pilot"
 	suit = /obj/item/clothing/suit/toggle/jacket/trenchcoat
 	glasses = /obj/item/clothing/glasses/sunglasses
 	gloves = /obj/item/clothing/gloves/fingerless
 
 /datum/outfit/job/mule/gunner
+	id_trim = /datum/id_trim/chameleon/mule/gunner
 	name = "Mule gunner"
 	suit = /obj/item/clothing/suit/armor/vest
 	gloves = /obj/item/clothing/gloves/fingerless
 
 /datum/outfit/job/mule/crew
+	id_trim = /datum/id_trim/chameleon/mule/crew
 	name = "Mule boarding crew"
 	suit = /obj/item/clothing/suit/armor/vest
 	gloves = /obj/item/clothing/gloves/fingerless
@@ -215,3 +220,22 @@
 /obj/item/radio/intercom/mule/Initialize(mapload)
 	. = ..()
 	set_frequency(1231)
+
+/// Agent IDs keep their normal copying and disguise tools with a civilian cover.
+/datum/id_trim/chameleon/mule
+	assignment = "Член экипажа «Мула»"
+
+/datum/id_trim/chameleon/mule/captain
+	assignment = "Капитан «Мула»"
+
+/datum/id_trim/chameleon/mule/engineer
+	assignment = "Бортинженер «Мула»"
+
+/datum/id_trim/chameleon/mule/pilot
+	assignment = "Пилот «Мула»"
+
+/datum/id_trim/chameleon/mule/gunner
+	assignment = "Оператор вооружения «Мула»"
+
+/datum/id_trim/chameleon/mule/crew
+	assignment = "Член экипажа «Мула»"
