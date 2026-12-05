@@ -96,6 +96,7 @@
 #include "quirks/_quirks.dme"
 #include "redspace/_redspace.dme"
 #include "revolution_overhaul/_revolution_overhaul.dme"
+#include "roundstart_roster/_roundstart_roster.dme"
 #include "ru_jobs/_ru_jobs.dme"
 #include "security_levels/_security_levels.dme"
 #include "shadow_demon/_shadow_demon.dme"
