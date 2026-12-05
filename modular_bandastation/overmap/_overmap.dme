@@ -119,6 +119,7 @@
 #include "code/relay/relay_admin.dm"
 
 #include "code/missions/mule.dm"
+#include "code/missions/pirate_crew.dm"
 #include "code/tanya/relay_admin.dm"
 #include "code/tanya/normandy_camera.dm"
 #include "code/tanya/relay_camera.dm"

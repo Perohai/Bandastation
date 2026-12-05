@@ -178,12 +178,20 @@
 		else
 			priority_announce(chosen_gang.response_not_enough, sender_override = chosen_gang.ship_name, color_override = chosen_gang.announcement_color)
 
+/// Recruit pirates, then use the map's ship spawning path.
 /datum/dynamic_ruleset/midround/pirates/proc/spawn_pirates(datum/comm_message/threat, datum/pirate_gang/chosen_gang)
 	if(chosen_gang.paid_off)
 		return
 
 	var/list/candidates = SSpolling.poll_ghost_candidates("Do you wish to be considered for a [span_notice("pirate crew of [chosen_gang.name]?")]", check_jobban = ROLE_TRAITOR, alert_pic = /obj/item/claymore/cutlass, role_name_text = "pirate crew")
 	shuffle_inplace(candidates)
+	if(SSmapping.current_map?.overmap)
+		var/datum/pirate_crew_selection/selection = new(candidates)
+		var/success = selection.recruit_crew()
+		qdel(selection)
+		if(success)
+			priority_announce(chosen_gang.arrival_announcement, sender_override = chosen_gang.ship_name)
+		return
 
 	var/template_key = "pirate_[chosen_gang.ship_template_id]"
 	var/datum/map_template/shuttle/pirate/ship = SSmapping.shuttle_templates[template_key]

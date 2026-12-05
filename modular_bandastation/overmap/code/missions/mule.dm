@@ -80,8 +80,13 @@
 		/datum/job/away_mission/mule/crew,
 	)
 
+/// The Mule is crewed exclusively by the midround pirate recruitment.
+/datum/roundstart_away_mission/mule/get_instance_limit()
+	return 0
+
 /datum/job/away_mission/mule
 	abstract_type = /datum/job/away_mission/mule
+	policy_index = ROLE_SPACE_PIRATE
 	supervisors = "капитаном судна"
 	outfit = /datum/outfit/job/mule
 

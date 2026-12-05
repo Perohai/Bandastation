@@ -361,6 +361,7 @@
 #include "oxyloss_suffocation.dm"
 #include "paintings.dm"
 #include "pills.dm"
+#include "pirate_crew.dm"
 #include "placing_on_space.dm"
 #include "plane_double_transform.dm"
 #include "plane_dupe_detector.dm"
