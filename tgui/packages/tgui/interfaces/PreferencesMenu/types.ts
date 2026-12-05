@@ -206,7 +206,12 @@ export type PreferencesMenuData = {
   away_missions?: {
     name: string;
     color: string;
-    roles: { title: string; description: string; slots: number }[];
+    roles: {
+      title: string;
+      display_title?: string | null;
+      description: string;
+      slots: number;
+    }[];
   }[];
 
   keybindings: Record<string, string[]>;

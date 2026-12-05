@@ -14,6 +14,7 @@ export type AntagGroup = [string, Antagonist[]];
 export type OrbitData = {
   alive: Observable[];
   antagonists: Antagonist[];
+  away_crews: Record<string, Observable[]>;
   critical: Critical[];
   dead: Observable[];
   deadchat_controlled: Observable[];

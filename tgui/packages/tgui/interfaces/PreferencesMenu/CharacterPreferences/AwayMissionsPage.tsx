@@ -37,7 +37,7 @@ export function AwayMissionsPage() {
                   className="PreferencesMenu__Department PreferencesMenu__AwayRole"
                 >
                   <div className="PreferencesMenu__AwayRoleDetails">
-                    <strong>{role.title}</strong>
+                    <strong>{role.display_title || role.title}</strong>
                     <p>{role.description}</p>
                   </div>
                   <span className="PreferencesMenu__AwayRoleSlots">
@@ -51,7 +51,7 @@ export function AwayMissionsPage() {
                     ) : (
                       <>
                         <PriorityButtons
-                          jobTitle={role.title}
+                          jobTitle={role.display_title || role.title}
                           priority={priorities?.[role.title] ?? null}
                           createSetPriority={(level) => () =>
                             act('set_away_job_preference', {

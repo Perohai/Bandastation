@@ -137,7 +137,7 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 	if(!SSmapping.current_map?.overmap || !SSovermap.initialized)
 		return destinations
 	for(var/datum/roundstart_away_mission/mission as anything in roundstart_away_missions())
-		if(!mission.get_instance_limit())
+		if(!mission.can_board() || !mission.get_instance_limit())
 			continue
 		var/list/role_rows = list()
 		var/list/role_details = list()
@@ -151,7 +151,7 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 			role_rows[job] = get_job_row(requester, job, availability)
 			role_details[job.title] = list("description" = job.description, "command" = job_type == mission.commander_job)
 		var/limit = mission.get_instance_limit()
-		if(!limit || !length(role_rows))
+		if(!mission.can_board() || !limit || !length(role_rows))
 			continue
 		var/list/details = list("color" = /datum/job_department/away_missions::ui_color, "jobs" = role_details)
 		if(mission.fixed_site_area)
@@ -161,7 +161,7 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 		var/list/boardable_roles = list()
 		for(var/obj/docking_port/mobile/overmap_ship/vessel as anything in vessels)
 			destinations += list(get_away_destination(mission, vessel, role_rows, details, boardable_roles))
-		if(length(vessels) < limit && length(boardable_roles) < length(role_rows))
+		if(mission.allow_latejoin_launch && length(vessels) < limit && length(boardable_roles) < length(role_rows))
 			destinations += list(get_away_destination(mission, null, role_rows, details, boardable_roles))
 	return destinations
 
@@ -173,6 +173,8 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 	for(var/datum/job/away_mission/job as anything in role_rows)
 		var/list/base_row = role_rows[job]
 		var/list/job_data = base_row.Copy()
+		if(job.away_display_title)
+			job_data["public_title"] = job.away_display_title
 		var/capacity = initial(job.total_positions)
 		var/occupied = vessel ? vessel.count_away_crew(job) : (mission.fixed_site_area ? job.current_positions : 0)
 		job_data["open_slots"] = capacity

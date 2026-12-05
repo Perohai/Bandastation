@@ -57,6 +57,7 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 	return data
 
 
+/// Builds the observable sections, including away crews grouped by their assigned mission.
 /datum/orbit_menu/ui_static_data(mob/user)
 	var/list/new_mob_pois = SSpoints_of_interest.get_mob_pois(CALLBACK(src, PROC_REF(validate_mob_poi)), append_dead_role = FALSE)
 	var/list/new_other_pois = SSpoints_of_interest.get_other_pois()
@@ -64,6 +65,7 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 
 	var/list/alive = list()
 	var/list/antagonists = list()
+	var/list/away_crews = list()
 	var/list/critical = list()
 	var/list/deadchat_controlled = list()
 	var/list/dead = list()
@@ -115,6 +117,12 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 			ghosts += list(serialized)
 			continue
 
+		var/datum/job/away_mission/away_job = mob_poi.mind?.assigned_role
+		var/datum/roundstart_away_mission/mission = istype(away_job) ? away_job.get_away_mission() : null
+		if(mission)
+			var/list/crew = (away_crews[mission.name] ||= list())
+			crew += list(serialized)
+
 		if(mob_poi.stat == DEAD)
 			dead += list(serialized)
 			continue
@@ -147,7 +155,8 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 			antagonists += list(serialized)
 			continue
 
-		alive += list(serialized)
+		if(!mission)
+			alive += list(serialized)
 
 	for(var/name in new_other_pois)
 		var/atom/atom_poi = new_other_pois[name]
@@ -173,6 +182,7 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 	return list(
 		"alive" = alive,
 		"antagonists" = antagonists,
+		"away_crews" = away_crews,
 		"critical" = critical,
 		"deadchat_controlled" = deadchat_controlled,
 		"dead" = dead,

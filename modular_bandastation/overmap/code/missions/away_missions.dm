@@ -14,6 +14,8 @@
 	var/datum/memory/briefing_type
 	/// Short registration names suitable for this class of ship.
 	var/list/ship_names = list()
+	/// Whether a lobby player can launch a new hull by requesting a vacancy.
+	var/allow_latejoin_launch = TRUE
 
 /// A diner with a permanent location and one vacancy for each job.
 /datum/roundstart_away_mission/diner
@@ -51,6 +53,14 @@
 /proc/roundstart_away_missions()
 	var/static/list/missions = init_subtypes(/datum/roundstart_away_mission)
 	return missions
+
+/// Decide whether this mission enters the automatic roundstart crew draw.
+/datum/roundstart_away_mission/proc/roll_roundstart()
+	return TRUE
+
+/// Whether lobby players may claim places on a published destination.
+/datum/roundstart_away_mission/proc/can_board()
+	return TRUE
 
 /datum/controller/subsystem/job
 	/// Null means automatic selection. Otherwise only missions with a positive limit may launch.
@@ -101,6 +111,8 @@
 	var/list/mission_pool = list()
 	var/automatic = isnull(away_mission_limits)
 	for(var/datum/roundstart_away_mission/mission as anything in roundstart_away_missions())
+		if(automatic && !mission.roll_roundstart())
+			continue
 		for(var/copy in 1 to mission.get_instance_limit())
 			mission_pool += mission
 	if(!length(mission_pool))
@@ -424,7 +436,7 @@
 			return destination[1]
 		if(!isnull(away_target))
 			return null
-	if(length(vessels) >= mission.get_instance_limit())
+	if(!mission.allow_latejoin_launch || length(vessels) >= mission.get_instance_limit())
 		return null
 	var/datum/callback/validate_claim = CALLBACK(src, PROC_REF(validate_away_latejoin), job, mission, requester, request_mind, editing_slot, destination)
 	try
@@ -440,7 +452,7 @@
 
 /// Validate the original claim after mapping yields. A failed claim discards a freshly loaded hull.
 /mob/dead/new_player/proc/validate_away_latejoin(datum/job/away_mission/job, datum/roundstart_away_mission/mission, client/requester, datum/mind/request_mind, editing_slot, list/destination, obj/docking_port/mobile/overmap_ship/vessel)
-	if(!is_away_latejoin_claim_current(job, requester, request_mind, editing_slot) || !mission.get_instance_limit() || !vessel.has_away_vacancy(job))
+	if(!is_away_latejoin_claim_current(job, requester, request_mind, editing_slot) || !mission.can_board() || !mission.get_instance_limit() || !vessel.has_away_vacancy(job))
 		return FALSE
 	var/turf/arrival = mission.find_latejoin_spawn(vessel)
 	if(!arrival)
@@ -561,7 +573,12 @@
 		for(var/job_type in mission.crew_jobs)
 			var/datum/job/away_mission/job = SSjob.get_job_type(job_type)
 			if(job && job.spawn_positions > 0)
-				roles += list(list("title" = job.title, "description" = job.description, "slots" = job.spawn_positions))
+				roles += list(list(
+					"title" = job.title,
+					"display_title" = job.away_display_title,
+					"description" = job.description,
+					"slots" = job.spawn_positions,
+				))
 		if(length(roles))
 			missions += list(list("name" = mission.name, "color" = /datum/job_department/away_missions::ui_color, "roles" = roles))
 	return list("away_missions" = missions)
@@ -577,6 +594,8 @@
 	total_positions = 1
 	/// Exact board positions indexed by the lobby player assigned to them.
 	var/list/roundstart_spawns
+	/// Optional label shown to the player independently of the saved job title.
+	var/away_display_title
 
 /datum/job/away_mission/config_check()
 	return type != abstract_type && ..()
@@ -597,7 +616,7 @@
 
 /datum/job/away_mission/special_check_latejoin(client/latejoin)
 	var/datum/roundstart_away_mission/mission = get_away_mission()
-	return ..() && SSmapping.current_map?.overmap && SSovermap.initialized && mission?.get_instance_limit()
+	return ..() && SSmapping.current_map?.overmap && SSovermap.initialized && mission?.can_board() && mission.get_instance_limit()
 
 /datum/job/away_mission/get_roundstart_spawn_point(mob/dead/new_player/player)
 	var/turf/destination = LAZYACCESS(roundstart_spawns, player)
@@ -606,7 +625,7 @@
 
 /datum/job/away_mission/get_spawn_message_information()
 	. = ..()
-	.[1] = "<b>Ваша роль на борту: [title].</b>\n"
+	.[1] = "<b>Ваша роль на борту: [away_display_title || title].</b>\n"
 
 /datum/job/away_mission/after_spawn(mob/living/spawned, client/player_client)
 	. = ..()

@@ -91,17 +91,29 @@
 
 	/// Pool to pick pirates from
 	var/list/datum/pirate_gang/pirate_pool
+	/// The ship mission that replaces shuttle pirates on Cyberiad Overmap.
+	var/datum/roundstart_away_mission/mule/overmap_mission
 
 /datum/dynamic_ruleset/midround/pirates/New(list/dynamic_config)
 	. = ..()
-	pirate_pool = default_pirate_pool()
+	if(SSmapping.current_map?.overmap?["station_id"] == "cyberiad")
+		overmap_mission = locate(/datum/roundstart_away_mission/mule) in roundstart_away_missions()
+		name = overmap_mission.name
+		ruleset_flags &= ~RULESET_ADMIN_CONFIGURABLE
+	else
+		pirate_pool = default_pirate_pool()
 
 /datum/dynamic_ruleset/midround/pirates/can_be_selected()
+	if(overmap_mission)
+		return ..() && !overmap_mission.midround_launch_pending && overmap_mission.can_launch_midround()
 	return ..() && !SSmapping.is_planetary() && (GLOB.ghost_role_flags & GHOSTROLE_MIDROUND_EVENT) && length(default_pirate_pool()) > 0
 
-// An abornmal ruleset that selects no players, but just spawns a pirate ship
+/// Launch the appropriate ship for this map. Crew selection happens separately from Dynamic's candidate pool.
 /datum/dynamic_ruleset/midround/pirates/execute()
-	send_pirate_threat(pirate_pool)
+	if(overmap_mission)
+		overmap_mission.launch_midround()
+	else
+		send_pirate_threat(pirate_pool)
 
 /// Returns what pool of pirates to drawn from
 /// Returned list is mutated by the ruleset
