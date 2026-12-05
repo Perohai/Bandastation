@@ -155,15 +155,10 @@
 /turf/open/floor/iron/dark/textured,
 /area/shuttle/overmap_ship/nt_patrol/eva)
 "au" = (
-/obj/effect/turf_decal/stripes/white/line,
-/obj/item/storage/medkit/brute,
-/obj/item/storage/medkit/regular,
 /obj/structure/table/reinforced,
-/obj/item/reagent_containers/cup/bottle/morphine,
-/obj/machinery/airalarm/directional/north,
-/obj/machinery/ship_engine/thruster/directional/northwest,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/nt_patrol/medbay)
+/obj/item/binoculars,
+/turf/open/floor/iron/dark/smooth_large,
+/area/shuttle/overmap_ship/nt_patrol/bridge)
 "av" = (
 /obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
 /turf/open/floor/plating,
@@ -375,13 +370,6 @@
 "aZ" = (
 /obj/structure/cable,
 /obj/machinery/computer/monitor,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/nt_patrol/engineering)
-"ba" = (
-/obj/machinery/portable_atmospherics/canister/plasma,
-/obj/effect/turf_decal/stripes/box,
-/obj/machinery/firealarm/directional/north,
-/obj/machinery/atmospherics/components/unary/portables_connector/visible,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "bb" = (
@@ -741,6 +729,14 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/dark/small,
 /area/shuttle/overmap_ship/nt_patrol/mess)
+"bT" = (
+/obj/effect/turf_decal/stripes/white/line,
+/obj/machinery/ship_engine/thruster/directional/northwest,
+/obj/machinery/vending/medical{
+	all_products_free = 1
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/nt_patrol/medbay)
 "bU" = (
 /obj/structure/cable,
 /obj/machinery/power/apc/auto_name/directional/north,
@@ -801,6 +797,17 @@
 /obj/effect/turf_decal/tile/blue/opposingcorners,
 /turf/open/floor/iron/white/textured,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
+"cd" = (
+/obj/effect/turf_decal/stripes/white/line,
+/obj/structure/closet/wall/medical/directional/north,
+/obj/structure/table/reinforced,
+/obj/item/storage/medkit/regular,
+/obj/item/storage/medkit/brute{
+	pixel_y = 5
+	},
+/obj/item/reagent_containers/cup/bottle/morphine,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/nt_patrol/medbay)
 "ce" = (
 /obj/structure/sign/nanotrasen/directional/north,
 /obj/effect/turf_decal/tile/blue/half/contrasted{
@@ -809,6 +816,13 @@
 /obj/structure/sign/departments/medbay/directional/west,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/nt_patrol/passage)
+"cf" = (
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/obj/effect/turf_decal/stripes/white/line,
+/obj/machinery/stasis,
+/obj/machinery/airalarm/directional/north,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/nt_patrol/medbay)
 "cg" = (
 /obj/effect/turf_decal/tile/dark_blue/full,
 /obj/machinery/button/door{
@@ -855,6 +869,10 @@
 	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/passage)
+"ck" = (
+/obj/machinery/photocopier/gratis/prebuilt,
+/turf/open/floor/iron/dark/smooth_large,
+/area/shuttle/overmap_ship/nt_patrol/bridge)
 "cl" = (
 /obj/structure/sign/nanotrasen,
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
@@ -948,6 +966,12 @@
 	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/armory)
+"cx" = (
+/obj/machinery/power/apc/auto_name/directional/north,
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/obj/effect/turf_decal/stripes/box,
+/turf/open/floor/iron/dark/textured,
+/area/shuttle/overmap_ship/nt_patrol/eva)
 "cy" = (
 /obj/effect/turf_decal/tile/neutral/fourcorners,
 /turf/open/floor/iron/dark/smooth_large,
@@ -1081,6 +1105,12 @@
 /obj/structure/cable,
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
+"cP" = (
+/obj/machinery/portable_atmospherics/canister/plasma,
+/obj/effect/turf_decal/stripes/box,
+/obj/machinery/atmospherics/components/unary/portables_connector/visible,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/nt_patrol/engineering)
 "cQ" = (
 /obj/structure/cable,
 /turf/open/floor/plating,
@@ -1147,11 +1177,6 @@
 /obj/effect/spawner/surgery_tray/full/deployed,
 /turf/open/floor/iron/white/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
-"dc" = (
-/obj/item/binoculars,
-/obj/structure/table/reinforced,
-/turf/open/floor/iron/dark/smooth_large,
-/area/shuttle/overmap_ship/nt_patrol/bridge)
 "dd" = (
 /obj/structure/table/reinforced,
 /obj/item/paper_bin,
@@ -1201,11 +1226,6 @@
 /obj/structure/cable/layer1,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
-"dl" = (
-/obj/effect/turf_decal/stripes/white/line,
-/obj/structure/closet/wall/medical/directional/north,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/nt_patrol/medbay)
 "dn" = (
 /turf/closed/wall/mineral/plastitanium,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
@@ -1415,12 +1435,6 @@
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/iron/white/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
-"qD" = (
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
-/obj/effect/turf_decal/stripes/white/line,
-/obj/machinery/stasis,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/nt_patrol/medbay)
 "se" = (
 /obj/machinery/door/airlock/overmap_docking/ship{
 	dir = 8;
@@ -1618,13 +1632,6 @@
 /obj/effect/turf_decal/tile/blue/opposingcorners,
 /turf/open/floor/iron/white/textured,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
-"Vi" = (
-/obj/machinery/power/apc/auto_name/directional/north,
-/obj/machinery/firealarm/directional/west,
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
-/obj/effect/turf_decal/stripes/box,
-/turf/open/floor/iron/dark/textured,
-/area/shuttle/overmap_ship/nt_patrol/eva)
 "Vn" = (
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
 	dir = 1
@@ -1715,7 +1722,7 @@ kg
 dn
 dn
 dn
-au
+bT
 Uc
 kg
 bc
@@ -1723,7 +1730,7 @@ Zg
 ds
 dw
 Mb
-Vi
+cx
 at
 tJ
 cS
@@ -1741,7 +1748,7 @@ aj
 du
 iM
 kg
-dl
+cd
 jW
 kg
 ac
@@ -1793,7 +1800,7 @@ yT
 de
 db
 kg
-qD
+cf
 XH
 kg
 dJ
@@ -1843,7 +1850,7 @@ aA
 ar
 ai
 Xg
-dc
+ck
 yT
 kg
 bH
@@ -1867,7 +1874,7 @@ aY
 dK
 az
 as
-ai
+au
 aE
 dd
 yT
@@ -1983,7 +1990,7 @@ bM
 aV
 am
 tJ
-ba
+cP
 cJ
 fB
 ag
