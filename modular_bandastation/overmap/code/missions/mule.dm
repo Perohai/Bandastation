@@ -326,3 +326,13 @@
 /obj/item/radio/intercom/mule/Initialize(mapload)
 	. = ..()
 	set_frequency(1231)
+
+/// Mortimer's internal radio cannot receive or transmit.
+/mob/living/basic/bot/medbot/nukie/mule
+	radio_key = null
+	radio_channel = null
+
+/mob/living/basic/bot/medbot/nukie/mule/Initialize(mapload, new_skin)
+	. = ..()
+	internal_radio.set_listening(FALSE)
+	internal_radio.wires.cut(WIRE_TX)
