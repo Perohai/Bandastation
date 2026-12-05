@@ -251,7 +251,7 @@
 	return z == unit.z
 
 /obj/machinery/tanya_relay/centcom/reaches(mob/living/basic/tanya_droid/unit)
-	return ..() || (is_deployed_unit(unit) && is_station_level(unit.z))
+	return is_deployed_unit(unit)
 
 /// A body on this hull stays in local contact as the hull changes sectors.
 /obj/machinery/tanya_relay/proc/aboard_ship(atom/movable/body, obj/docking_port/mobile/overmap_ship/ship)
@@ -284,7 +284,7 @@
 	if(transport)
 		deployed = transport.deploy(unit, destination)
 	else if(station_pod)
-		deployed = istype(src, /obj/machinery/tanya_relay/centcom) && is_station_level(destination.z) && launch_drop_pod(unit, destination, station_drop = TRUE)
+		deployed = istype(src, /obj/machinery/tanya_relay/centcom) && launch_drop_pod(unit, destination, direct_drop = TRUE)
 	else
 		deployed = unit.forceMove(destination)
 	if(!deployed)

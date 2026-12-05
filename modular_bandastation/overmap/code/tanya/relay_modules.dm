@@ -54,6 +54,7 @@
 	network_class = "Командирская"
 	combat_mode_icon = 'modular_bandastation/overmap/icons/droid_relay_commander_combat.dmi'
 	combat_mode_icon_state = "817 combat beret"
+	combat_mode_desc = "Берет сидит безупречно даже поверх тяжёлой боевой экипировки. По её осанке легко понять, кто здесь командует. Спорить с ней вряд ли захочется."
 	health = 300
 	maxHealth = 300
 	regen_per_second = 2
@@ -122,11 +123,15 @@
 	if(!module_ready(source))
 		return COMPONENT_CANCEL_ATTACK_CHAIN
 
-/// Even a carried beacon must not offer a peaceful-mode melee attack path.
-/mob/living/basic/tanya_droid/proc/validate_combat_attack()
+/// Feeding uses the item attack chain, but does not require the droid to be able to deal melee damage.
+/mob/living/basic/tanya_droid/proc/validate_combat_attack(datum/source, obj/item/held, atom/target)
 	SIGNAL_HANDLER
-	if(!combat_mode || combat_mode_timer)
-		return COMPONENT_CANCEL_ATTACK_CHAIN
+	if(combat_mode && !combat_mode_timer)
+		return
+	if(!combat_mode_timer && held == get_active_held_item() && isliving(target))
+		var/datum/component/edible/food = held.GetComponent(/datum/component/edible)
+		food?.TryToEat(target, src)
+	return COMPONENT_CANCEL_ATTACK_CHAIN
 
 /mob/living/basic/tanya_droid/proc/validate_module_fire(obj/item/source, mob/user)
 	SIGNAL_HANDLER
@@ -167,6 +172,7 @@
 	. = ..()
 	if(old_mode == combat_mode)
 		return
+	desc = combat_mode ? combat_mode_desc : initial(desc)
 	if(!combat_mode)
 		clear_order()
 	clear_module_actions()
@@ -413,7 +419,7 @@
 
 /datum/action/cooldown/tanya_grasp
 	name = "Манипулятор"
-	desc = "Захватывает предмет рядом с дроном и удерживает его в руке. Нажмите ещё раз, чтобы положить предмет на пол."
+	desc = "Захватывает предмет рядом с дроном. Чтобы использовать предмет, нажмите на цель. Повторное нажатие на кнопку манипулятора кладёт предмет на пол."
 	button_icon = 'modular_bandastation/overmap/icons/tanya_grasp.dmi'
 	button_icon_state = "grasp"
 	check_flags = AB_CHECK_CONSCIOUS | AB_CHECK_INCAPACITATED

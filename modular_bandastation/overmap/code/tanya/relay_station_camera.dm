@@ -50,9 +50,22 @@
 				covered[tile] = TRUE
 	return covered
 
-/// The Central Command relay deploys onto visible station floors.
-/obj/machinery/tanya_relay/proc/station_deployment_turf(turf/tile, station_pod = FALSE)
-	return istype(src, /obj/machinery/tanya_relay/centcom) && is_station_level(tile?.z) && camera_sees(tile) \
+/// The portable feed can authorize deployment without granting remote machinery access.
+/obj/machinery/tanya_relay/proc/deployment_camera_sees(turf/tile)
+	if(!turf_in_camera_viewport(tile))
+		return FALSE
+	if(camera_sees(tile))
+		return TRUE
+	for(var/obj/item/tanya_normandy_camera/source as anything in normandy_cameras)
+		var/turf/origin = source.transmission_turf(src)
+		if(origin && origin.z == tile.z && get_dist(origin, tile) <= MAX_CAMERA_RANGE && (tile in view(MAX_CAMERA_RANGE, origin)))
+			return TRUE
+	return FALSE
+
+/// Central Command can deploy onto safe terrain covered by its tactical camera network.
+/obj/machinery/tanya_relay/proc/camera_deployment_turf(turf/tile, station_pod = FALSE)
+	return istype(src, /obj/machinery/tanya_relay/centcom) && deployment_camera_sees(tile) \
+		&& !(locate(/obj/effect/pod_landingzone/tanya_payload) in tile) \
 		&& (station_pod ? overmap_drop_turf(tile) : is_safe_turf(tile, no_teleport = TRUE))
 
 /mob/living/basic/tanya_operator/can_interact_with(atom/target, treat_mob_as_adjacent)

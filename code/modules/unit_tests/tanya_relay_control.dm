@@ -303,15 +303,21 @@
 	)
 	for(var/body_type in body_types)
 		var/mob/living/basic/tanya_droid/unit = allocate(body_type)
+		var/datum/action/innate/tanya_tasks/tasks = locate() in unit.actions
+		TEST_ASSERT(tasks?.IsAvailable(), "[body_type] must have access to the task briefing.")
 		var/is_commander = body_type == /mob/living/basic/tanya_droid/commander
 		var/expected_icon = is_commander ? 'modular_bandastation/overmap/icons/droid_relay_commander_combat.dmi' : 'modular_bandastation/overmap/icons/droid_relay_combat.dmi'
 		var/expected_state = is_commander ? "817 combat beret" : "817 combat"
+		var/expected_combat_text = is_commander ? "Берет сидит безупречно" : "Сине-красная броня"
 		TEST_ASSERT_EQUAL(unit.icon_state, "817 base", "[body_type] must start with the regular appearance.")
+		TEST_ASSERT(findtext(jointext(unit.examine(unit), "\n"), "Под аккуратной формой"), "[body_type] must show the normal description on examine.")
 		unit.set_combat_mode(TRUE)
 		TEST_ASSERT_EQUAL(unit.icon, expected_icon, "[body_type] must use its designated combat sheet.")
 		TEST_ASSERT_EQUAL(unit.icon_state, expected_state, "[body_type] must use its designated combat state.")
+		TEST_ASSERT(findtext(jointext(unit.examine(unit), "\n"), expected_combat_text), "[body_type] must show its designated combat description on examine.")
 		unit.set_combat_mode(FALSE)
 		TEST_ASSERT_EQUAL(unit.icon_state, "817 base", "[body_type] must return to the regular appearance.")
+		TEST_ASSERT(findtext(jointext(unit.examine(unit), "\n"), "Под аккуратной формой"), "[body_type] must restore the normal description on examine.")
 
 /datum/unit_test/tanya_relay_combat_transition/Run()
 	var/mob/living/basic/tanya_droid/assault/unit = allocate(/mob/living/basic/tanya_droid/assault, run_loc_floor_bottom_left)
@@ -321,6 +327,7 @@
 	var/timer = unit.combat_mode_timer
 	TEST_ASSERT_EQUAL(timeleft(timer), 5 SECONDS, "The action must start a five-second transition.")
 	TEST_ASSERT(!unit.combat_mode && !action.IsAvailable(), "The normal mode stays active until the transition ends.")
+	TEST_ASSERT_EQUAL(unit.desc, initial(unit.desc), "The description must stay normal during activation.")
 	TEST_ASSERT(!unit.request_combat_mode(TRUE), "A repeated request must leave the running timer alone.")
 	TEST_ASSERT_EQUAL(unit.combat_mode_timer, timer, "A repeated request must not replace the timer.")
 	var/deadline = world.time + 7 SECONDS
@@ -329,6 +336,7 @@
 	unit.set_combat_mode(FALSE, silent = FALSE)
 	TEST_ASSERT_EQUAL(timeleft(unit.combat_mode_timer), 5 SECONDS, "The hotkey must start a five-second switch to normal mode.")
 	TEST_ASSERT(unit.combat_mode && !action.IsAvailable(), "The combat appearance must remain until the transition ends.")
+	TEST_ASSERT_EQUAL(unit.desc, unit.combat_mode_desc, "The description must stay in combat mode during deactivation.")
 	deadline = world.time + 7 SECONDS
 	UNTIL(!unit.combat_mode_timer || world.time >= deadline)
 	TEST_ASSERT(!unit.combat_mode && !unit.combat_mode_timer, "The timer must apply normal mode automatically.")
@@ -415,6 +423,64 @@
 	grasp.set_click_ability(unit)
 	TEST_ASSERT_NULL(unit.get_active_held_item(), "Using the manipulator again must drop the item.")
 	TEST_ASSERT_EQUAL(tool.loc, get_turf(unit), "Dropping must return the actual item to the floor.")
+
+/datum/unit_test/tanya_relay_grasp_interactions/Run()
+	var/turf/home = run_loc_floor_bottom_left
+	var/turf/nearby = get_step(home, EAST)
+	var/mob/living/basic/tanya_droid/unit = allocate(/mob/living/basic/tanya_droid/assault, home)
+	var/datum/action/cooldown/tanya_grasp/grasp = locate() in unit.actions
+	var/mob/living/carbon/human/recipient = allocate(/mob/living/carbon/human, nearby)
+	var/obj/item/food/breadslice/plain/bread = allocate(/obj/item/food/breadslice/plain, home)
+	var/datum/component/edible/food = bread.GetComponent(/datum/component/edible)
+	TEST_ASSERT(grasp.Activate(bread), "The manipulator must pick up food.")
+	unit.ClickOn(recipient, "left=1")
+	var/deadline = world.time + 5 SECONDS
+	UNTIL(food.bitecount || world.time >= deadline)
+	TEST_ASSERT(food.bitecount, "A normal click with food must feed the recipient in peaceful mode.")
+	if(unit.get_active_held_item())
+		grasp.set_click_ability(unit)
+
+	var/obj/item/crowbar/tool = allocate(/obj/item/crowbar, home)
+	TEST_ASSERT(grasp.Activate(tool), "The manipulator must pick up a tool.")
+	var/brute_loss = recipient.get_brute_loss()
+	unit.next_click = 0
+	unit.ClickOn(recipient, "left=1")
+	TEST_ASSERT_EQUAL(recipient.get_brute_loss(), brute_loss, "Using an unsuitable item must not deal melee damage in peaceful mode.")
+	grasp.set_click_ability(unit)
+
+	var/obj/item/reagent_containers/cup/glass/waterbottle/bottle = allocate(/obj/item/reagent_containers/cup/glass/waterbottle, home)
+	TEST_ASSERT(grasp.Activate(bottle), "The manipulator must pick up a bottle of water.")
+	var/water_volume = bottle.reagents.total_volume
+	unit.next_click = 0
+	unit.ClickOn(recipient, "left=1")
+	TEST_ASSERT_EQUAL(bottle.reagents.total_volume, water_volume, "A capped bottle must not dispense water.")
+	unit.next_click = 0
+	unit.ClickOn(bottle, "alt=1;left=1")
+	TEST_ASSERT(bottle.is_open_container(), "The droid must be able to open the bottle with Alt-click.")
+	unit.next_click = 0
+	unit.ClickOn(recipient, "left=1")
+	TEST_ASSERT_EQUAL(bottle.reagents.total_volume, water_volume - bottle.gulp_size, "Using the open bottle must give the recipient a regular gulp.")
+	grasp.set_click_ability(unit)
+
+	var/obj/item/reagent_containers/cup/beaker/beaker = allocate(/obj/item/reagent_containers/cup/beaker, home)
+	TEST_ASSERT(grasp.Activate(beaker), "The manipulator must pick up a beaker.")
+	unit.next_click = 0
+	unit.next_move = 0
+	unit.ClickOn(recipient, "left=1")
+	TEST_ASSERT_EQUAL(beaker.reagents.total_volume, 0, "An empty beaker must not dispense anything.")
+	beaker.reagents.add_reagent(/datum/reagent/water, 10)
+	unit.next_click = 0
+	unit.ClickOn(recipient, "left=1")
+	TEST_ASSERT_EQUAL(beaker.reagents.total_volume, 10 - beaker.gulp_size, "A filled beaker must use the same drinking interaction.")
+	grasp.set_click_ability(unit)
+
+	var/obj/item/disk/nuclear/disk = allocate(/obj/item/disk/nuclear, home)
+	var/obj/machinery/nuclearbomb/device = allocate(/obj/machinery/nuclearbomb, nearby)
+	TEST_ASSERT(grasp.Activate(disk), "The manipulator must pick up the authentication disk.")
+	unit.next_click = 0
+	unit.ClickOn(device, "left=1")
+	TEST_ASSERT_EQUAL(device.auth, disk, "Using an authentication disk must insert it through the native machinery interaction.")
+	TEST_ASSERT_NULL(unit.get_active_held_item(), "Inserting a disk must free the manipulator.")
 
 /// Index the actual Orbit rows by target so other fixtures cannot affect the assertions.
 /datum/unit_test/tanya_relay_orbit/proc/delta_rows(mob/viewer)

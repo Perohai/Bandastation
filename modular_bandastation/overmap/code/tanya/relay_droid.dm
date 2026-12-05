@@ -61,7 +61,7 @@
 
 /mob/living/basic/tanya_droid
 	name = "Delta-817"
-	desc = "Автономный робот с зашифрованной связью с командным реле."
+	desc = "Под аккуратной формой угадываются жёсткие контуры механического корпуса. Холодный взгляд этой женщины даёт понять, что к ней лучше не лезть."
 	icon = 'modular_bandastation/overmap/icons/droid_relay.dmi'
 	icon_state = "droid"
 	icon_living = "droid"
@@ -72,6 +72,8 @@
 	/// Sprite displayed in combat mode. Some chassis use a different sheet.
 	var/combat_mode_icon = 'modular_bandastation/overmap/icons/droid_relay_combat.dmi'
 	var/combat_mode_icon_state = "817 combat"
+	/// Examine description displayed while combat mode is active.
+	var/combat_mode_desc = "Сине-красная броня сразу бросается в глаза. Из-под шлема она смотрит холодно и спокойно. Одного её взгляда хватает, чтобы захотелось освободить проход."
 	/// Pending change between normal and combat mode.
 	var/combat_mode_timer
 	gender = FEMALE
@@ -134,6 +136,7 @@
 	GRANT_ACTION(/datum/action/innate/tanya_hivemind)
 	GRANT_ACTION(/datum/action/innate/tanya_return)
 	GRANT_ACTION(/datum/action/cooldown/tanya_grasp)
+	GRANT_ACTION(/datum/action/innate/tanya_tasks)
 	ADD_TRAIT(src, TRAIT_MEDICAL_HUD, INNATE_TRAIT)
 	ADD_TRAIT(src, TRAIT_SECURITY_HUD, INNATE_TRAIT)
 	initialize_modules()
@@ -414,6 +417,34 @@
 		tanya_ref = unit.tanya_ref
 	var/obj/machinery/tanya_relay/relay = tanya_ref?.resolve()
 	relay?.hivemind(owner)
+
+/datum/action/innate/tanya_tasks
+	name = "Задачи"
+	desc = "Открыть памятку дроида Delta-817."
+	button_icon_state = /datum/action/antag_info::button_icon_state
+	show_to_observers = FALSE
+
+/datum/action/innate/tanya_tasks/Activate()
+	if(!owner?.client)
+		return
+	var/datum/browser/popup = new(owner, "tanya_droid_tasks", "Задачи Delta-817", 490, 380)
+	popup.set_content({"
+		<ol>
+			<li>Подчиняйтесь всем запросам в такой последовательности:
+				<ol>
+					<li>Вёрс Нормандия</li>
+					<li>Таня - ИИ</li>
+					<li>Командирский</li>
+				</ol>
+			</li>
+			<li>Защита жизни Вёрса Нормандии всегда приоритет.</li>
+			<li>Вы молчаливые роботы-убийцы, не общайтесь с экипажем и другими личностями без необходимости.</li>
+			<li>Вы не испытываете эмоции, вы не танцуете, не ковыряетесь в носу и так далее.</li>
+		</ol>
+		<p>Для общения по сети у вас есть рация <code>:f</code> или <code>:а</code>, используйте этот канал для общения между собой.
+		Также у вас есть канал ЦК <code>:н</code> или <code>:y</code>.</p>
+	"})
+	popup.open(use_on_close = FALSE)
 
 /datum/action/innate/tanya_return
 	name = "Покинуть корпус"

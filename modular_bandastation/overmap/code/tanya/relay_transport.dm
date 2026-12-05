@@ -104,7 +104,7 @@
 	return relay?.launch_drop_pod(unit, destination)
 
 /// Put one prepared droid into a native capsule and reserve its landing tile.
-/obj/machinery/tanya_relay/proc/launch_drop_pod(mob/living/basic/tanya_droid/unit, turf/destination, station_drop = FALSE)
+/obj/machinery/tanya_relay/proc/launch_drop_pod(mob/living/basic/tanya_droid/unit, turf/destination, direct_drop = FALSE)
 	if(QDELETED(unit) || unit.stat == DEAD || unit.in_transit || !overmap_drop_turf(destination))
 		return FALSE
 	var/atom/source_location = unit.loc
@@ -116,7 +116,7 @@
 	pod.destination = destination
 	var/obj/docking_port/mobile/overmap_ship/ship = linked_ship()
 	pod.ship_ref = ship ? WEAKREF(ship) : null
-	pod.station_drop = station_drop
+	pod.direct_drop = direct_drop
 	unit.in_transit = TRUE
 	if(!unit.forceMove(pod) || unit.loc != pod)
 		unit.in_transit = FALSE
@@ -142,8 +142,8 @@
 	var/turf/origin
 	/// Precise delivery tile authorized by the transport at launch.
 	var/turf/destination
-	/// Central Command dispatches to a station tile without an overmap site.
-	var/station_drop = FALSE
+	/// Central Command dispatches directly to the authorized tile without an overmap site.
+	var/direct_drop = FALSE
 	/// Ship that dispatched the capsule, used to recover its payload even after the ship moves.
 	var/datum/weakref/ship_ref
 	/// The transport committed the launch and released the source chassis.
@@ -159,8 +159,8 @@
 	if(!broken && !opened)
 		var/mob/living/basic/tanya_droid/unit = locate() in contents
 		var/datum/overmap/site/space/site = unit?.site_ref?.resolve()
-		var/valid_destination = station_drop ? is_station_level(destination?.z) : site?.get_territory()?.contains(destination)
-		if(get_turf(src) != destination || !valid_destination || !overmap_drop_turf(destination, src, exclude_mobs = TRUE))
+		var/valid_destination = direct_drop || site?.get_territory()?.contains(destination)
+		if(!destination || get_turf(src) != destination || !valid_destination || !overmap_drop_turf(destination, src, exclude_mobs = TRUE))
 			qdel(src)
 			return
 		delivering = TRUE
@@ -194,7 +194,7 @@
 			return_turf = get_turf(ship)
 		if(return_turf)
 			unit.forceMove(return_turf)
-		if((onboard_relay || (dispatched && station_drop && relay)) && return_turf && unit.loc == return_turf)
+		if((onboard_relay || (dispatched && direct_drop && relay)) && return_turf && unit.loc == return_turf)
 			relay.stow_unit(unit)
 	origin = null
 	destination = null

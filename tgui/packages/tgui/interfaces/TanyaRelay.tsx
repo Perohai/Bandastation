@@ -44,7 +44,6 @@ type Data = {
   fabricator: number;
   stationCameras: (Option & { viewing: number })[];
   stationDeployment: boolean;
-  watchingStation: boolean;
 };
 
 const statusLabels: Record<string, string> = {
@@ -123,11 +122,9 @@ export function TanyaRelay() {
           ? 'Выберите объект на овермапе.'
           : transport && mode === 'beacon' && !beacon
             ? 'Выберите действующий маяк.'
-            : data.stationDeployment && !data.watchingStation
-              ? 'Откройте камеру на станции.'
-              : chooseDrop && !watching
-                ? 'Откройте камеру дроида в отряде.'
-                : '';
+            : chooseDrop && !watching
+              ? 'Откройте камеру над площадкой высадки.'
+              : '';
   const clickAdvice = dropArmed
     ? 'Нажмите на свободную площадку в игровом окне.'
     : markArmed
@@ -519,9 +516,7 @@ export function TanyaRelay() {
                 }}
               >
                 <option value="">
-                  {data.stationDeployment
-                    ? 'По камере станции'
-                    : 'Рядом с реле'}
+                  {data.stationDeployment ? 'По камере' : 'Рядом с реле'}
                 </option>
                 {!!transportId && !transport && (
                   <option value={transportId} disabled>

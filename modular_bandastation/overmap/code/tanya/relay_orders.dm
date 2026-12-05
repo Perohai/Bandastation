@@ -182,13 +182,13 @@
 			to_chat(operator, span_warning("Выберите живую цель, стену или разрушаемый объект."))
 		return
 	if(click_order == "drop")
-		if(middle_click || !target_visible)
+		if(!left_click)
 			return
 		var/obj/machinery/tanya_transport/transport = drop_transport_ref?.resolve()
 		var/datum/overmap/site/space/site = drop_site_ref?.resolve()
 		var/station_pod = drop_station_pod
-		if(drop_transport_ref ? (!transport || !site || !site_camera_sees(target_turf, site) || !transport.target_valid(src, site.id, target_turf)) : !station_deployment_turf(target_turf, station_pod))
-			to_chat(operator, span_warning("Выберите свободную видимую площадку на выбранном объекте."))
+		if(drop_transport_ref ? (!transport || !site || !site_camera_sees(target_turf, site) || !transport.target_valid(src, site.id, target_turf)) : !camera_deployment_turf(target_turf, station_pod))
+			to_chat(operator, span_warning("Выберите свободную площадку в поле зрения камеры."))
 			return
 		cancel_click_order()
 		INVOKE_ASYNC(src, PROC_REF(request_batch_launch), operator, prepared_chassis.Copy(), transport, site, "aimed", null, target_turf, station_pod)

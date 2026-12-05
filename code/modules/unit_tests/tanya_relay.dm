@@ -300,6 +300,66 @@
 	TEST_ASSERT_EQUAL(get_turf(relay.camera_eye), start, "The relay eye must stay at the last position when the feed ends.")
 	TEST_ASSERT(!relay.set_normandy_camera(source), "A stale selection cannot reopen a disabled feed.")
 
+/// Exercise both direct dispatch methods from each private camera without a live client.
+/obj/machinery/tanya_relay/centcom/test_normandy_receiver/deployment/turf_in_camera_viewport(turf/tile)
+	return tile && tile.z == camera_eye?.z && get_dist(camera_eye, tile) <= MAX_CAMERA_RANGE
+
+/datum/unit_test/tanya_camera_deployment
+	var/turf/landing_pad
+	var/original_pad_type
+
+/datum/unit_test/tanya_camera_deployment/Destroy()
+	. = ..()
+	if(landing_pad)
+		landing_pad.ChangeTurf(original_pad_type, flags = CHANGETURF_NO_AREA_CHANGE)
+
+/datum/unit_test/tanya_camera_deployment/Run()
+	var/turf/home = run_loc_floor_bottom_left
+	var/turf/origin = get_step(home, NORTH)
+	var/turf/landing = get_step(origin, EAST)
+	// The arena's indestructible tiles are not classified as floors for teleportation.
+	original_pad_type = landing.type
+	landing = landing.ChangeTurf(/turf/open/floor/iron, flags = CHANGETURF_NO_AREA_CHANGE)
+	landing_pad = landing
+	TEST_ASSERT(is_safe_turf(landing, no_teleport = TRUE) && overmap_drop_turf(landing), "The landing tile must meet both methods' safety checks.")
+	var/obj/machinery/tanya_relay/centcom/test_normandy_receiver/deployment/relay = allocate(/obj/machinery/tanya_relay/centcom/test_normandy_receiver/deployment, home)
+	var/obj/item/tanya_normandy_camera/source = allocate(/obj/item/tanya_normandy_camera, origin)
+	var/mob/living/carbon/human/carrier = allocate(/mob/living/carbon/human/consistent, origin)
+	TEST_ASSERT(source.pair_receiver(relay) && carrier.put_in_hands(source) && source.attack_self(carrier), "The portable camera must be paired and switched on.")
+	TEST_ASSERT(relay.set_normandy_camera(source), "The relay must open the portable camera.")
+	TEST_ASSERT(!relay.camera_sees(landing), "This fixture must use portable coverage alone, without station cameras.")
+	TEST_ASSERT(relay.deployment_camera_sees(landing), "The portable camera must authorize its visible landing tile.")
+	for(var/feed in list("portable", "droid"))
+		for(var/method in list("portal", "pod"))
+			var/obj/item/tanya_chassis/stock = allocate(/obj/item/tanya_chassis, relay)
+			var/datum/weakref/prepared = WEAKREF(stock)
+			relay.prepared_chassis += prepared
+			TEST_ASSERT(relay.arm_camera_deployment(method), "The [feed] feed must allow arming [method].")
+			var/droid_count = length(relay.droids)
+			relay.handle_tactical_click(landing, list(BUTTON = LEFT_CLICK))
+			var/deadline = world.time + 2 SECONDS
+			UNTIL(length(relay.droids) > droid_count || world.time >= deadline)
+			TEST_ASSERT(length(relay.droids) > droid_count, "The [feed] feed must dispatch a droid via [method].")
+			var/mob/living/basic/tanya_droid/unit = relay.droids[droid_count + 1]
+			allocated += unit
+			if(method == "pod")
+				TEST_ASSERT(unit.in_transit, "The selected capsule must take the native delivery path.")
+				deadline = world.time + 12 SECONDS
+				UNTIL(!unit.in_transit || world.time >= deadline)
+			TEST_ASSERT_EQUAL(unit.loc, landing, "The droid must arrive at the visible tile via [method] from the [feed] feed.")
+			TEST_ASSERT(relay.reaches(unit), "Central Command must retain control of the dispatched body.")
+			qdel(unit)
+		if(feed == "portable")
+			TEST_ASSERT(source.attack_self(carrier), "Switch off the portable camera so the next launches depend on the droid.")
+			carrier.forceMove(get_step(origin, NORTH))
+			var/obj/item/tanya_chassis/camera_stock = allocate(/obj/item/tanya_chassis, relay)
+			TEST_ASSERT(relay.launch(camera_stock, origin), "The observation droid must deploy.")
+			var/mob/living/basic/tanya_droid/observer = relay.droids[1]
+			allocated += observer
+			relay.set_camera(observer)
+			TEST_ASSERT_EQUAL(relay.viewing, observer, "The relay must switch to the observation droid.")
+			TEST_ASSERT(relay.camera_sees(landing), "The observation droid must be the source for the landing tile.")
+
 #ifndef MINIMAL_CENTCOM
 /// The full CentCom map contains the two machines and their shared conduit.
 /datum/unit_test/tanya_relay_centcom/Run()

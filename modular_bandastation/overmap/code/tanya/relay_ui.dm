@@ -69,7 +69,6 @@ GLOBAL_DATUM_INIT(tanya_ui_state, /datum/ui_state/tanya_operator, new)
 	return list(
 		"stationCameras" = station_cameras,
 		"stationDeployment" = istype(src, /obj/machinery/tanya_relay/centcom),
-		"watchingStation" = is_station_level(camera_eye?.z),
 		"units" = units, "stock" = stock, "limit" = profile.deployment_limit, "storageLimit" = profile.storage_limit,
 		"transports" = transports, "beacons" = beacons, "sites" = chart?.known_sites() || list(),
 		"site" = chart?.knows_site(selected_site) ? selected_site.id : null, "watching" = !!camera_eye,
@@ -157,16 +156,7 @@ GLOBAL_DATUM_INIT(tanya_ui_state, /datum/ui_state/tanya_operator, new)
 			var/datum/overmap/site/space/site = selected_site_ref?.resolve()
 			if(action == "choose_drop")
 				if(!transport && istype(src, /obj/machinery/tanya_relay/centcom))
-					if(!is_station_level(camera_eye?.z))
-						return FALSE
-					var/method = params["stationMethod"]
-					if(!(method in list("portal", "pod")))
-						return FALSE
-					cancel_click_order()
-					click_order = "drop"
-					drop_station_pod = method == "pod"
-					to_chat(actor, span_notice("Выберите свободную площадку в поле зрения камеры станции."))
-					return TRUE
+					return arm_camera_deployment(params["stationMethod"])
 				if(!camera_eye || !transport || !site || transport.target_site(src, site.id) != site)
 					to_chat(actor, span_warning("Откройте камеру и войдите в зону прибытия выбранного объекта."))
 					return FALSE
@@ -225,6 +215,16 @@ GLOBAL_DATUM_INIT(tanya_ui_state, /datum/ui_state/tanya_operator, new)
 			return transport
 	return null
 
+/// Arm the map click for a direct dispatch from Central Command.
+/obj/machinery/tanya_relay/proc/arm_camera_deployment(method)
+	if(!camera_eye || !(method in list("portal", "pod")))
+		return FALSE
+	cancel_click_order()
+	click_order = "drop"
+	drop_station_pod = method == "pod"
+	to_chat(operator, span_notice("Выберите свободную площадку в поле зрения камеры."))
+	return TRUE
+
 /// Launch a prepared group, preserving any chassis for which no slot or safe tile remains.
 /obj/machinery/tanya_relay/proc/request_batch_launch(mob/actor, list/batch, obj/machinery/tanya_transport/transport, datum/overmap/site/space/site, mode, obj/item/tanya_beacon/beacon, turf/aim, station_pod = FALSE)
 	if(!can_operate(actor) || !length(batch) || length(droids) >= profile.deployment_limit)
@@ -247,7 +247,7 @@ GLOBAL_DATUM_INIT(tanya_ui_state, /datum/ui_state/tanya_operator, new)
 			return
 		candidates = spiral_range_turfs(2, centre)
 	else if(mode == "aimed")
-		if(!station_deployment_turf(aim, station_pod))
+		if(!camera_deployment_turf(aim, station_pod))
 			return
 		candidates = spiral_range_turfs(2, aim)
 	else
@@ -269,7 +269,7 @@ GLOBAL_DATUM_INIT(tanya_ui_state, /datum/ui_state/tanya_operator, new)
 			if(transport)
 				if(!transport.target_valid(src, site.id, tile) || (mode == "aimed" && !site_camera_sees(tile, site)))
 					continue
-			else if(mode == "aimed" ? !station_deployment_turf(tile, station_pod) : !local_deployment_turf(tile))
+			else if(mode == "aimed" ? !camera_deployment_turf(tile, station_pod) : !local_deployment_turf(tile))
 				continue
 			destination = tile
 			break
