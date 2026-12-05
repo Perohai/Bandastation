@@ -176,7 +176,7 @@
 		),
 	)
 	TEST_ASSERT_NULL(service.create_order(operator_record, service.get_role(operator_record), request), "Cargo must be able to request station supplies and a purchase together.")
-	var/list/lines = service.order_data(operator_record, ACCOUNT_CAR, list())
+	var/list/lines = service.order_data(operator_record, ACCOUNT_CAR)
 	TEST_ASSERT_EQUAL(length(lines), 3, "All three lines must be offered to Cargo.")
 	var/list/boxes = lines[1]
 	var/datum/command_tablet_order/order = service.orders[lines[2]["id"]]
@@ -198,7 +198,7 @@
 	TEST_ASSERT_NULL(service.act_order("propose_order", operator_record, ACCOUNT_CAR, quote, operator), "The quartermaster must be able to quote the goal package.")
 	TEST_ASSERT_NOTNULL(service.act_order("approve_order", operator_record, ACCOUNT_CAR, quote, operator), "The quartermaster must not approve a Cargo quote.")
 	TEST_ASSERT_NOTNULL(service.act_order("approve_order", captain, "adjunct", quote, null), "A read-only role must not approve Cargo spending.")
-	var/list/captain_orders = service.order_data(captain, captain_role, list())
+	var/list/captain_orders = service.order_data(captain, captain_role)
 	TEST_ASSERT(find_row(captain_orders, order.id)?["canApprove"], "The captain must see the Cargo offer as awaiting their approval.")
 	TEST_ASSERT_EQUAL(cargo_account.command_tablet_reserved, 0, "A proposal does not reserve funds before approval.")
 	purchase["payment"] = "department"
@@ -312,28 +312,28 @@
 	TEST_ASSERT_NOTNULL(order, "The PDA must receive the order reference it can use for review.")
 	TEST_ASSERT_EQUAL(order.status, "department_review", "Employee orders must await their head's decision.")
 	TEST_ASSERT_EQUAL(order.recipient_ref, REF(member), "An employee cannot nominate another recipient.")
-	TEST_ASSERT_EQUAL(length(service.order_data(cargo, ACCOUNT_CAR, list())), 0, "Cargo must not see an Engineering request before it has been approved.")
-	TEST_ASSERT_EQUAL(length(service.order_data(cargo, null, list(), cargo_logistics = TRUE)), 0, "Cargo's logistics view must also hide pending requests.")
+	TEST_ASSERT_EQUAL(length(service.order_data(cargo, ACCOUNT_CAR)), 0, "Cargo must not see an Engineering request before it has been approved.")
+	TEST_ASSERT_EQUAL(length(service.order_data(cargo, null, cargo_logistics = TRUE)), 0, "Cargo's logistics view must also hide pending requests.")
 	var/list/decision = list("id" = order.id, "approve" = TRUE)
 	TEST_ASSERT_NOTNULL(service.act_order("review_order", cargo, service.get_role(cargo), decision, null), "Cargo must not approve requests on an Engineering account.")
 	TEST_ASSERT_NOTNULL(service.act_order("propose_order", cargo, service.get_role(cargo), decision, null), "A direct quote action cannot skip departmental review.")
 	TEST_ASSERT_NULL(service.act_order("review_order", head, service.get_role(head), decision, null), "The department's appointed head can forward the request to Cargo.")
 	TEST_ASSERT_EQUAL(order.status, "submitted", "Departmental approval must send the order to the quote stage.")
 	TEST_ASSERT_EQUAL(account.command_tablet_reserved, initial_reserve, "The initial approval must leave the budget unreserved until there is an agreed quote.")
-	var/list/forwarded = service.order_data(cargo, ACCOUNT_CAR, list())
+	var/list/forwarded = service.order_data(cargo, ACCOUNT_CAR)
 	TEST_ASSERT_EQUAL(length(forwarded), 2, "One departmental approval must forward both lines.")
 	TEST_ASSERT_EQUAL(forwarded[2]["groupId"], reply["orderId"], "The second line must share the original PDA order number.")
 	TEST_ASSERT_EQUAL(forwarded[2]["status"], "submitted", "The second line must reach procurement without another review.")
-	TEST_ASSERT_EQUAL(length(service.order_data(cargo, null, list(), cargo_logistics = TRUE)), 2, "Cargo staff can see both lines of the approved request.")
+	TEST_ASSERT_EQUAL(length(service.order_data(cargo, null, cargo_logistics = TRUE)), 2, "Cargo staff can see both lines of the approved request.")
 
 	TEST_ASSERT_NULL(service.create_order(member, null, params, reply), "A second valid request must await a separate review.")
 	var/datum/command_tablet_order/rejected = service.orders[reply["orderId"]]
 	decision = list("id" = rejected.id, "approve" = FALSE, "comment" = "Already in stock")
 	TEST_ASSERT_NULL(service.act_order("review_order", head, service.get_role(head), decision, null), "The head can reject a request with an explanation.")
 	TEST_ASSERT_EQUAL(rejected.status, "rejected", "A rejected request must never enter procurement.")
-	var/list/head_orders = service.order_data(head, ACCOUNT_ENG, list())
+	var/list/head_orders = service.order_data(head, ACCOUNT_ENG)
 	TEST_ASSERT_EQUAL(head_orders[4]["status"], "rejected", "A rejection must close every line in its order.")
-	TEST_ASSERT_EQUAL(length(service.order_data(cargo, ACCOUNT_CAR, list())), 2, "Cargo must not see rejected requests from other departments.")
+	TEST_ASSERT_EQUAL(length(service.order_data(cargo, ACCOUNT_CAR)), 2, "Cargo must not see rejected requests from other departments.")
 
 /// A request for station-made parts goes from the ordering head to its supplier and back for receipt.
 /datum/unit_test/command_tablet_department_order/Run()
@@ -356,10 +356,10 @@
 		"items" = list(list("title" = "Capacitors", "count" = 2), list("title" = "Lasers", "count" = 1)),
 	)
 	TEST_ASSERT_NULL(service.create_order(quartermaster, requester_role, request), "The quartermaster can order parts from Science.")
-	var/list/inbox = service.order_data(director, supplier_role, list())
+	var/list/inbox = service.order_data(director, supplier_role)
 	TEST_ASSERT_EQUAL(length(inbox), 2, "Both items must reach the science head's inbox.")
 	TEST_ASSERT(inbox[1]["canAccept"], "Science must be able to take the order.")
-	TEST_ASSERT_EQUAL(length(service.order_data(outsider, null, list(), cargo_logistics = TRUE)), 0, "Cargo's logistics feed must not expose an internal order.")
+	TEST_ASSERT_EQUAL(length(service.order_data(outsider, null, cargo_logistics = TRUE)), 0, "Cargo's logistics feed must not expose an internal order.")
 	var/datum/command_tablet_order/order = service.orders[inbox[1]["id"]]
 	var/list/action = list("id" = order.id)
 	var/list/refusal = list("id" = inbox[2]["id"], "comment" = "No laser parts")
@@ -367,9 +367,12 @@
 	TEST_ASSERT_NOTNULL(service.act_order("accept_order", quartermaster, requester_role, action, null), "The requesting head cannot take the supplier's action.")
 	TEST_ASSERT_NOTNULL(service.act_order("fulfill_order", director, supplier_role, action, null), "A supplier must accept the request before marking it ready.")
 	TEST_ASSERT_NULL(service.act_order("accept_order", director, supplier_role, action, null), "Science can start preparing the parts.")
-	var/list/history = list()
-	var/list/reviewed = service.order_data(quartermaster, requester_role, history)
+	var/list/reviewed = service.order_data(quartermaster, requester_role)
 	TEST_ASSERT_EQUAL(reviewed[2]["rejectionComment"], refusal["comment"], "A later event on another line must not overwrite the reason for a refusal.")
+	var/list/sources = list()
+	service.order_data(quartermaster, requester_role, sources)
+	TEST_ASSERT_EQUAL(length(sources), 1, "The order journal must include a grouped order only once.")
+	var/list/history = sources[1]
 	TEST_ASSERT_EQUAL(length(history), 3, "The shared history should contain one submission, one refusal and one acceptance.")
 	TEST_ASSERT_EQUAL(history[2]["to"], "Lasers", "The earlier decision on the second line must come first in the journal.")
 	TEST_ASSERT_EQUAL(history[3]["to"], "Capacitors", "The later decision on the first line must follow it in the journal.")
@@ -597,3 +600,29 @@
 	params = list("title" = "Role task", "role" = ACCOUNT_ENG)
 	TEST_ASSERT_NULL(service.create_task(captain, captain_role, params), "A captain can still create a task tied to a leadership role.")
 	TEST_ASSERT_EQUAL(length(service.task_data(engineer, ACCOUNT_ENG)), 2, "The role holder can see the role-bound task as before.")
+
+/// A journal page must stop exposing rows as soon as its visible ledger changes.
+/datum/unit_test/command_tablet_history_visibility/Run()
+	var/datum/command_tablet_session/session = allocate(/datum/command_tablet_session)
+	var/datum/command_tablet_service/previous = allocate(/datum/command_tablet_service)
+	var/datum/command_tablet_service/current = allocate(/datum/command_tablet_service)
+	previous.record_event("order", "Первичное согласование", "Previous")
+	current.record_event("order", "Первичное согласование", "Current")
+	for(var/index in 1 to 50)
+		previous.record_event("order", "Update [index]", "Previous")
+		current.record_event("order", "Update [index]", "Current")
+
+	var/list/data = session.history_data(list(previous.history))
+	TEST_ASSERT_EQUAL(length(data["history"]), 50, "Only the first 50 operations should be sent.")
+	session.history_page = 1
+	data = session.history_data(list(previous.history))
+	TEST_ASSERT_EQUAL(length(data["history"]), 1, "The remaining operation must be available on the second page.")
+	TEST_ASSERT_EQUAL(data["history"][1]["actor"], "Previous", "The page must initially belong to the previous ledger.")
+
+	data = session.history_data(list(current.history))
+	TEST_ASSERT_EQUAL(data["history"][1]["actor"], "Current", "Replacing a visible ledger of the same size must drop the previous page.")
+	session.history_page = 0
+	session.history_query = "пЕРВИЧНОЕ"
+	data = session.history_data(list(current.history))
+	TEST_ASSERT_EQUAL(length(data["history"]), 1, "A search must find the oldest operation outside the unfiltered first page.")
+	TEST_ASSERT_EQUAL(data["history"][1]["actor"], "Current", "Search must return only the currently visible operation.")

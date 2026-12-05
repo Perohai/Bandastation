@@ -102,6 +102,7 @@
 #include "code/command_tablet/acting_access.dm"
 #include "code/command_tablet/work.dm"
 #include "code/command_tablet/orders.dm"
+#include "code/command_tablet/history.dm"
 #include "code/command_tablet/interface.dm"
 #include "code/relay/relay.dm"
 #include "code/relay/relay_camera.dm"

@@ -176,6 +176,12 @@ export type CommandData = {
   tasks: Task[];
   orders: Order[];
   history: HistoryEntry[];
+  historyPage?: number;
+  historyMatches?: number;
+  historyTotal?: number;
+  historyTypes?: Record<string, string> | [];
+  historyAccounts?: BooleanLike;
+  historyMoney?: BooleanLike;
   catalog?: Entry[];
   catalogHub?: string;
   hubs?: Entry[];

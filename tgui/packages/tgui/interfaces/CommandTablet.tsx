@@ -108,13 +108,22 @@ function Workspace() {
   const serverPage = page === 'finance' && view.payment ? 'payment' : page;
   const loadingPage =
     !employee && data.viewPage && data.viewPage !== serverPage;
-  const requestedPage = useRef(data.viewPage);
+  const historyReference = page === 'history' ? view.reference : undefined;
+  const requestedView = useRef<{ page?: string; reference?: string }>({
+    page: data.viewPage,
+  });
   useEffect(() => {
-    if (!employee && requestedPage.current !== serverPage) {
-      requestedPage.current = serverPage;
-      act('set_view', { page: serverPage });
+    if (
+      employee ||
+      (requestedView.current.page === serverPage &&
+        requestedView.current.reference === historyReference)
+    ) {
+      return;
     }
-  }, [act, employee, serverPage]);
+    const next = { page: serverPage, reference: historyReference };
+    requestedView.current = next;
+    act('set_view', next);
+  }, [act, employee, serverPage, historyReference]);
 
   return (
     <div className="CommandTablet">
@@ -248,6 +257,7 @@ function Workspace() {
               <History
                 key={view.reference ?? ''}
                 reference={view.reference}
+                openAll={() => setView({ page: 'history' })}
                 openTask={(reference) => setView({ page: 'tasks', reference })}
                 openOrder={(reference) =>
                   setView({ page: 'orders', reference })

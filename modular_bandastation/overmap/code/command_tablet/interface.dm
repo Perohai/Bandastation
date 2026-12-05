@@ -143,6 +143,7 @@
 	notice = null
 	notice_kind = null
 	view_page = "finance"
+	reset_history()
 	order_reply = null
 
 /datum/command_tablet_session/proc/active_record(mob/living/carbon/human/user, obj/item/command_tablet/tablet) as /datum/record/crew
@@ -204,7 +205,24 @@
 		var/page = params["page"]
 		if(!tablet || !(page in list("finance", "payment", "tasks", "orders", "history", "access")) || (page == "access" && role != COMMAND_TABLET_CAPTAIN))
 			return FALSE
+		if(view_page == "history" || page == "history")
+			reset_history()
+		if(page == "history" && istext(params["reference"]))
+			history_reference = copytext_char(params["reference"], 1, MAX_NAME_LEN + 1)
 		view_page = page
+		return TRUE
+	if(action == "history_filter")
+		var/page = params["page"]
+		if(!tablet || view_page != "history" || !isnum(page) || !IS_FINITE(page) || !ISINTEGER(page) || page < 0)
+			return FALSE
+		// A delayed filter from another order must not replace the current journal.
+		if((params["reference"] || null) != (history_reference || null))
+			return FALSE
+		history_page = page
+		history_type = istext(params["type"]) ? copytext_char(params["type"], 1, MAX_MESSAGE_LEN + 1) : null
+		history_account = istext(params["account"]) ? copytext_char(params["account"], 1, MAX_NAME_LEN + 1) : null
+		history_since = istext(params["since"]) && length(params["since"]) == 5 ? params["since"] : null
+		history_query = istext(params["query"]) ? trim(params["query"], MAX_MESSAGE_LEN + 1) : null
 		return TRUE
 	if(action == "select_catalog_hub" && tablet && role == ACCOUNT_CAR)
 		catalog_hub_ref = WEAKREF(service.find_trade_hub(params["hub"]))
@@ -285,19 +303,21 @@
 		"devices" = list(),
 		"tasks" = list(),
 		"orders" = list(),
-		"history" = list(),
 	)
+	var/show_history = member && tablet && view_page == "history"
+	if(!show_history)
+		data["history"] = list()
 	if(!member)
 		return data
 
 	data["viewPage"] = tablet ? view_page : null
 	data["orderReply"] = order_reply
-	var/show_history = tablet && view_page == "history"
-	data["tasks"] = service.task_data(member, role, include_history = !tablet || view_page == "tasks" || show_history)
-	var/list/history = show_history ? data["history"] : null
+	var/list/task_histories = show_history ? list() : null
+	var/list/history_sources = show_history ? list() : null
+	data["tasks"] = service.task_data(member, role, include_history = !tablet || view_page == "tasks", history_sources = task_histories)
 	var/cargo_logistics = !tablet && service.allows_employee(ACCOUNT_CAR, member)
 	data["cargoLogistics"] = cargo_logistics
-	data["orders"] = service.order_data(member, role, history, cargo_logistics)
+	data["orders"] = service.order_data(member, role, history_sources, cargo_logistics)
 	if(!tablet)
 		var/list/request_departments = list()
 		for(var/department_id in SSeconomy.department_accounts)
@@ -322,12 +342,15 @@
 			"canSpend" = spend,
 		))
 		if(show_history)
-			history += account.command_tablet_history
+			history_sources += list(account.command_tablet_history)
 	if(can_write && (view_page in list("payment", "tasks", "orders", "access")))
 		for(var/datum/record/crew/employee as anything in GLOB.manifest.general)
 			data["crew"] += list(list("id" = REF(employee), "name" = employee.name, "rank" = employee.rank, "canTask" = view_page != "access" && service.allows_employee(role, employee)))
-	if((admin || adjunct) && show_history)
-		history += service.history
+	if(show_history)
+		if(admin || adjunct)
+			history_sources += list(service.history)
+		history_sources += task_histories
+		data += history_data(history_sources)
 	if(admin && view_page == "access")
 		data["devices"] = service.device_data()
 	if(admin && (view_page == "access" || view_page == "tasks"))
@@ -361,7 +384,7 @@
 			result += list(list("id" = serial, "name" = "Планшет №[serial]", "owner" = tablet.last_owner, "frozen" = tablet.frozen))
 	return result
 
-/datum/command_tablet_service/proc/task_data(datum/record/crew/member, role, include_history = TRUE)
+/datum/command_tablet_service/proc/task_data(datum/record/crew/member, role, include_history = TRUE, list/history_sources)
 	var/list/result = list()
 	for(var/task_id in tasks)
 		var/datum/command_tablet_task/task = tasks[task_id]
@@ -370,14 +393,22 @@
 		if(!manages_task && !is_assignee && !(role in list(COMMAND_TABLET_CAPTAIN, COMMAND_TABLET_ADJUTANT)))
 			continue
 		var/is_open = !(task.status in list("closed", "canceled"))
+		var/list/row = list(
+			"id" = task_id,
+			"status" = task.status,
+			"canReport" = is_open && is_assignee && role != COMMAND_TABLET_ADJUTANT,
+			"canClose" = is_open && manages_task,
+		)
+		result += list(row)
+		if(!isnull(history_sources))
+			history_sources += list(task.history)
+			continue
 		var/list/assignee_data = list()
 		for(var/assignee_id in task.assignees)
 			assignee_data += list(list("id" = assignee_id, "name" = task.assignees[assignee_id]))
-		result += list(list(
-			"id" = task_id,
+		row += list(
 			"title" = task.title,
 			"description" = task.description,
-			"status" = task.status,
 			"author" = task.author_name,
 			"target" = task.target_role ? role_names[task.target_role] : task.assignee_names(),
 			"assignees" = assignee_data,
@@ -385,12 +416,10 @@
 			"deadline" = task.deadline,
 			"comment" = task.comment,
 			"history" = include_history ? task.history : null,
-			"canReport" = is_open && is_assignee && role != COMMAND_TABLET_ADJUTANT,
-			"canClose" = is_open && manages_task,
-		))
+		)
 	return result
 
-/datum/command_tablet_service/proc/order_data(datum/record/crew/member, role, list/history, cargo_logistics = FALSE)
+/datum/command_tablet_service/proc/order_data(datum/record/crew/member, role, list/history_sources, cargo_logistics = FALSE)
 	var/list/result = list()
 	for(var/order_id in orders)
 		var/datum/command_tablet_order/order = orders[order_id]
@@ -405,27 +434,41 @@
 		var/cargo_queue = cargo_order && cargo_logistics && sent_to_supplier
 		if(!participant && !cargo_queue)
 			continue
+		var/list/row = list(
+			"id" = order_id,
+			"groupId" = order.group_id(),
+			"status" = order.status,
+			"canReview" = order.can_review(member, manages_budget),
+			"canPropose" = is_cargo && order.can_quote(),
+			"canAccept" = is_supplier && order.can_accept(),
+			"canDecline" = is_supplier && order.status == "awaiting_supplier",
+			"canFulfill" = is_supplier && order.status == "in_progress",
+			"canApprove" = role && role == order_approval_role(order.department_id) && order.status == "proposed" && order.expires > world.time,
+			"canCancel" = order.can_cancel(role, manages_budget),
+			"canDispatch" = is_cargo && order.delivered < order.purchased,
+			"canReceive" = role != COMMAND_TABLET_ADJUTANT && (manages_budget || is_recipient) && order.received < order.delivered,
+		)
+		result += list(row)
+		if(!isnull(history_sources))
+			if(role && order.id == order.group_id())
+				history_sources += list(order.history)
+			continue
 		var/obj/machinery/trade_hub_core/hub = order.hub_ref?.resolve()
 		var/list/pickups = list()
 		if(is_cargo || cargo_queue)
 			for(var/pickup_id in order.pickups)
 				pickups += list(order.pickups[pickup_id])
-		if(role && !isnull(history) && order.id == order.group_id())
-			history += order.history
 		var/list/rejection
 		if(participant && (order.status in list("rejected", "supplier_declined")))
 			var/datum/command_tablet_order/rejected = order.status == "rejected" ? orders[order.group_id()] : order
 			if(length(rejected.history))
 				rejection = rejected.history[rejected.last_event_index || length(rejected.history)]
-		result += list(list(
-			"id" = order_id,
-			"groupId" = order.group_id(),
+		row += list(
 			"title" = order.title,
 			"count" = order.count,
 			"purchased" = order.purchased,
 			"delivered" = order.delivered,
 			"received" = order.received,
-			"status" = order.status,
 			"department" = cargo_order ? SSeconomy.department_accounts[order.department_id] : order_suppliers[department_role(order.department_id)],
 			"departmentId" = order.department_id,
 			"supplier" = order.supplier_role,
@@ -443,16 +486,7 @@
 			"total" = participant && order.unit_price ? order.unit_price * (order.count - order.purchased) : null,
 			"expires" = order.expires ? round_timestamp("hh:mm", order.expires - SSticker.round_start_time) : null,
 			"pickups" = pickups,
-			"canReview" = order.can_review(member, manages_budget),
-			"canPropose" = is_cargo && order.can_quote(),
-			"canAccept" = is_supplier && order.can_accept(),
-			"canDecline" = is_supplier && order.status == "awaiting_supplier",
-			"canFulfill" = is_supplier && order.status == "in_progress",
-			"canApprove" = role && role == order_approval_role(order.department_id) && order.status == "proposed" && order.expires > world.time,
-			"canCancel" = order.can_cancel(role, manages_budget),
-			"canDispatch" = is_cargo && order.delivered < order.purchased,
-			"canReceive" = role != COMMAND_TABLET_ADJUTANT && (manages_budget || is_recipient) && order.received < order.delivered,
-		))
+		)
 	return result
 
 /// Static catalog shared by the tablet and the employee PDA program.
