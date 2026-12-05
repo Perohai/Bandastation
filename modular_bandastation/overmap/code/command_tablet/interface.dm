@@ -410,13 +410,16 @@
 		if(is_cargo || cargo_queue)
 			for(var/pickup_id in order.pickups)
 				pickups += list(order.pickups[pickup_id])
-		if(role && !isnull(history))
+		if(role && !isnull(history) && order.id == order.group_id())
 			history += order.history
 		var/list/rejection
-		if(participant && (order.status in list("rejected", "supplier_declined")) && length(order.history))
-			rejection = order.history[length(order.history)]
+		if(participant && (order.status in list("rejected", "supplier_declined")))
+			var/datum/command_tablet_order/rejected = order.status == "rejected" ? orders[order.group_id()] : order
+			if(length(rejected.history))
+				rejection = rejected.history[rejected.last_event_index || length(rejected.history)]
 		result += list(list(
 			"id" = order_id,
+			"groupId" = order.group_id(),
 			"title" = order.title,
 			"count" = order.count,
 			"purchased" = order.purchased,
@@ -427,6 +430,7 @@
 			"departmentId" = order.department_id,
 			"supplier" = order.supplier_role,
 			"supplierName" = order_suppliers[order.supplier_role],
+			"stationStock" = order.station_stock,
 			"destination" = order.destination,
 			"recipient" = order.recipient_ref,
 			"recipientName" = order.recipient_name,
@@ -441,7 +445,7 @@
 			"pickups" = pickups,
 			"canReview" = order.can_review(member, manages_budget),
 			"canPropose" = is_cargo && order.can_quote(),
-			"canAccept" = is_supplier && order.status == "awaiting_supplier",
+			"canAccept" = is_supplier && order.can_accept(),
 			"canDecline" = is_supplier && order.status == "awaiting_supplier",
 			"canFulfill" = is_supplier && order.status == "in_progress",
 			"canApprove" = role && role == order_approval_role(order.department_id) && order.status == "proposed" && order.expires > world.time,

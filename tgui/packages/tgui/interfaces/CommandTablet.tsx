@@ -3,7 +3,11 @@ import { Icon } from 'tgui-core/components';
 import { useBackend } from '../backend';
 import { NtosWindow, Window } from '../layouts';
 import { Access } from './CommandTablet/Access';
-import { type CommandData, orderActionLabel } from './CommandTablet/data';
+import {
+  type CommandData,
+  groupOrders,
+  orderGroupActionLabel,
+} from './CommandTablet/data';
 import { Finance, type Payment } from './CommandTablet/Finance';
 import { History } from './CommandTablet/History';
 import { Login } from './CommandTablet/Login';
@@ -72,7 +76,7 @@ function Workspace() {
   const employee = !!data.pda;
   const readOnly = !!data.adjunct;
   const pendingOrders = useMemo(
-    () => data.orders?.filter(orderActionLabel).length ?? 0,
+    () => groupOrders(data.orders ?? []).filter(orderGroupActionLabel).length,
     [data.orders],
   );
   const pendingTasks = useMemo(

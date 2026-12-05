@@ -122,7 +122,7 @@ export function History(props: {
   const activeFilters = [type, account, since].filter(Boolean).length;
   const links = useMemo(
     () => ({
-      orders: new Set(orders.map((order) => order.id)),
+      orders: new Set(orders.map((order) => order.groupId ?? order.id)),
       tasks: new Set(tasks.map((task) => task.id)),
     }),
     [orders, tasks],

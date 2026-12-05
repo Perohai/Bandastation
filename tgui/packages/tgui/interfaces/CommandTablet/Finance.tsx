@@ -14,7 +14,10 @@ import { useBackend } from '../../backend';
 import {
   type Budget,
   type CommandData,
+  groupOrders,
   orderActionLabel,
+  orderGroupActionLabel,
+  orderGroupTitle,
   wholeNumber,
 } from './data';
 import { Credits, crewOption, EntrySelect } from './Fields';
@@ -48,7 +51,7 @@ export function Finance(props: {
     return [sources, totals] as const;
   }, [budgets]);
   const orderDecisions = useMemo(
-    () => orders.filter(orderActionLabel),
+    () => groupOrders(orders).filter(orderGroupActionLabel),
     [orders],
   );
   const taskDecisions = useMemo(
@@ -160,9 +163,11 @@ export function Finance(props: {
             {orderDecisions.slice(0, 3).map((order) => (
               <DecisionLink
                 key={order.id}
-                title={order.title}
-                detail={orderActionLabel(order)}
-                onClick={() => openOrders(order.id)}
+                title={orderGroupTitle(order)}
+                detail={orderGroupActionLabel(order)}
+                onClick={() =>
+                  openOrders(order.items.find(orderActionLabel)?.id ?? order.id)
+                }
               />
             ))}
             {orderDecisions.length > 3 && (

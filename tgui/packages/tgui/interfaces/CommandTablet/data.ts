@@ -5,6 +5,8 @@ export type Entry = {
   name: string;
 };
 
+export const cargoSupplier = { id: 'CAR', name: 'Снабжение' };
+
 export type OrderSource = Entry & { supplierRole?: string };
 
 export type Budget = OrderSource & {
@@ -49,6 +51,7 @@ export type Task = {
 
 export type Order = {
   id: string;
+  groupId?: string;
   title: string;
   count: number;
   purchased: number;
@@ -59,6 +62,7 @@ export type Order = {
   departmentId: string;
   supplier?: string;
   supplierName?: string;
+  stationStock?: BooleanLike;
   destination: string;
   recipientName?: string;
   requesterName?: string;
@@ -91,6 +95,7 @@ export type OrderPickup = {
 
 export function orderActionLabel(order: Order) {
   if (order.canReview) return 'Согласовать заявку';
+  if (order.canAccept && order.canPropose) return 'Выбрать способ снабжения';
   if (order.canAccept) return 'Рассмотреть заявку';
   if (order.canFulfill) return 'Отметить готовность';
   if (order.canReceive) return 'Подтвердить получение';
@@ -98,6 +103,34 @@ export function orderActionLabel(order: Order) {
   if (order.canPropose && order.status === 'submitted')
     return 'Подобрать товар';
   if (order.canDispatch) return 'Отметить доставку';
+}
+
+export type OrderGroup = { id: string; items: Order[] };
+
+export function groupOrders(rows: Order[]): OrderGroup[] {
+  const groups = new Map<string, OrderGroup>();
+  for (const row of rows) {
+    const id = row.groupId ?? row.id;
+    const group = groups.get(id);
+    if (group) group.items.push(row);
+    else groups.set(id, { id, items: [row] });
+  }
+  return [...groups.values()];
+}
+
+export function orderGroupTitle({ items }: OrderGroup) {
+  const title = items
+    .slice(0, 2)
+    .map((item) => item.title)
+    .join(', ');
+  return items.length > 2 ? `${title} и ещё ${items.length - 2}` : title;
+}
+
+export function orderGroupActionLabel({ items }: OrderGroup) {
+  for (const item of items) {
+    const action = orderActionLabel(item);
+    if (action) return action;
+  }
 }
 
 export type HistoryEntry = {

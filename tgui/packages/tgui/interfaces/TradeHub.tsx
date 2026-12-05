@@ -58,6 +58,7 @@ type Data = {
   department_reason?: string | null;
   department_orders?: {
     id: string;
+    groupId?: string;
     token: string;
     title: string;
     pack: string;
@@ -919,7 +920,7 @@ function DepartmentOrders({
           <tbody key={order.id}>
             <tr>
               <th scope="row">
-                №{order.id} · {order.title}
+                №{order.groupId ?? order.id} · {order.title}
                 <small>{order.goods}</small>
                 <small>{order.department}</small>
                 {!!order.destination && (
