@@ -71,6 +71,8 @@ export type Contact = Position & {
   vx?: number;
   vy?: number;
   outline?: HullOutline | null;
+  outline_center?: [number, number];
+  radius?: number;
   heading?: number;
   unknown_object?: BooleanLike;
   fauna?: { kind: string; name: string; dead: BooleanLike };
@@ -418,7 +420,18 @@ export type ChartData = Pick<
   | 'survey'
   | 'interference'
   | 'scan_age'
-> & { selected?: NavigationData['selected']; own_outline?: HullOutline | null };
+> & {
+  selected?: NavigationData['selected'];
+  own_outline?: HullOutline | null;
+  own_outline_center?: [number, number];
+  own_radius?: number;
+  combat_sites?: (Position & {
+    id: string;
+    name: string;
+    radius: number;
+    berths?: (Position & { width: number; height: number })[];
+  })[];
+};
 
 export type FiringSector = {
   heading: number;

@@ -84,9 +84,13 @@ export function ShipGlyph() {
 
 export function HullGlyph({
   outline,
+  cellScale,
+  center,
   filled = false,
 }: {
   outline?: HullOutline | null;
+  cellScale?: number;
+  center?: [number, number];
   filled?: boolean;
 }) {
   const rows = outline?.flatMap((band, y) =>
@@ -96,9 +100,10 @@ export function HullGlyph({
   const left = Math.min(...rows.map((row) => row.left));
   const right = Math.max(...rows.map((row) => row.right));
   const height = outline!.length;
-  const scale = 28 / Math.max(height, right - left);
+  const scale = cellScale ?? 28 / Math.max(height, right - left);
+  const [centerX, centerY] = center ?? [(left + right) / 2, height / 2];
   const edge = (x: number, y: number) =>
-    `${(x - (left + right) / 2) * scale},${(y - height / 2) * scale}`;
+    `${(x - centerX) * scale},${(y - centerY) * scale}`;
   const points = [
     ...rows.flatMap(({ left, y }) => [edge(left, y), edge(left, y + 1)]),
     ...rows

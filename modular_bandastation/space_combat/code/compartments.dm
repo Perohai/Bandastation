@@ -8,6 +8,8 @@
 /obj/docking_port/mobile/overmap_ship
 	/// Mapped hull contour with the ship's nose at the top.
 	var/list/radar_outline
+	/// Position of the overmap origin in the outline's tile-edge coordinates (right, down).
+	var/list/radar_outline_center
 
 /** Project all owned decks into nose-relative coordinates for the chart's heading rotation. */
 /obj/docking_port/mobile/overmap_ship/proc/radar_hull_outline()
@@ -44,6 +46,9 @@
 	for(var/row_y = max_y, row_y >= min_y, row_y--)
 		var/list/band = bands["[row_y]"]
 		radar_outline += list(band)
+	var/center_x = (bounds[1] + bounds[3]) / 2 - x
+	var/center_y = (bounds[2] + bounds[4]) / 2 - y
+	radar_outline_center = list(center_x * nose_y - center_y * nose_x + 0.5, max_y - (center_x * nose_x + center_y * nose_y) + 0.5)
 	return radar_outline
 
 /area/shuttle/overmap_ship

@@ -221,7 +221,9 @@
 	if(istype(ship) && ship.vessel && sensor_fix && !cruising \
 		&& (identity || ship.radar_visual_contact((ship.motion.sector_x - position_x()) ** 2 + (ship.motion.sector_y - position_y()) ** 2) || (ship.quiet_running.phase && !unknown_object)))
 		observation["outline"] = ship.vessel.radar_hull_outline()
+		observation["outline_center"] = ship.vessel.radar_outline_center
 		observation["heading"] = ship.motion.heading
+		observation["radius"] = ship.radius
 	return is_new
 
 /** Store a sampled position under the crew's contact number, independent of what produced the echo. */
@@ -347,6 +349,8 @@
 			echo["unknown_object"] = TRUE
 		if(record["outline"])
 			echo["outline"] = record["outline"]
+			echo["outline_center"] = record["outline_center"]
 			echo["heading"] = record["heading"]
+			echo["radius"] = record["radius"]
 		observations += list(echo)
 	return observations

@@ -106,14 +106,14 @@
 	detonated = TRUE
 	// Apply the native explosion response to walls, floors and their contents on this target.
 	var/obj/docking_port/mobile/overmap_ship/hull = target_hull_ref?.resolve()
-	var/datum/overmap/site/space/site = target_site_ref?.resolve()
+	var/datum/overmap/site/space/docking_target/site = target_site_ref?.resolve()
 	var/core_squared = (impact_strength / 3) ** 2
 	var/heavy_squared = (impact_strength * 2 / 3) ** 2
 	var/outer_squared = impact_strength ** 2
 	for(var/turf/tile as anything in RANGE_TURFS(FLOOR(impact_strength, 1), center))
 		if(target_hull_ref && (!hull || !hull.shuttle_areas[get_area(tile)] || !hull.is_in_shuttle_bounds(tile)))
 			continue
-		if(target_site_ref && !site?.territory?.contains(tile))
+		if(target_site_ref && !site?.contains_combat_turf(tile))
 			continue
 		var/distance_squared = (tile.x - center.x) ** 2 + (tile.y - center.y) ** 2
 		if(distance_squared <= core_squared)

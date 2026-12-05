@@ -37,6 +37,17 @@
 	TEST_ASSERT(navigation.kinetic_exposed(), "The target ship must be exposed to sector fire.")
 	site.sector_x = 200
 	site.sector_y = 0
+	var/area/overmap_site/unit_test_standard_dock/deck = new
+	allocated += deck
+	var/turf/bottom = locate(bay.x, bay.y - 3, bay.z)
+	var/turf/top = locate(bay.x, bay.y + 3, bay.z)
+	for(var/turf/tile as anything in block(bottom, top))
+		if(tile.y == bay.y + 1)
+			continue
+		tile = tile.ChangeTurf(/turf/closed/wall)
+		tile.change_area(get_area(tile), deck)
+	var/list/footprint = list(bottom.x, bottom.y, bottom.z, top.x, top.y, top.z)
+	sector.outpost_territories = list("[bay.z]" = allocate(/datum/overmap/site_territory, bay.z, footprint, list((deck) = TRUE)))
 	sector.sites[site.id] = site
 	sector.register_docking_berth(site, "traffic:unit_test", "Test station")
 
@@ -58,6 +69,11 @@
 	shot = launch_test_shot(sector, navigation.motion.sector_y)
 	step_shot(sector, shot, 2 SECONDS)
 	TEST_ASSERT(abs(shot.sector_x - site.sector_x) < 0.05, "A shot within the station's lateral extent must still hit it.")
+
+	sector.place_ship(navigation, navigation.motion.sector_x, 20, navigation.motion.heading)
+	shot = launch_test_shot(sector, navigation.motion.sector_y)
+	step_shot(sector, shot, 2 SECONDS)
+	TEST_ASSERT(abs(shot.sector_x - (navigation.motion.sector_x - navigation.radius)) < 0.05, "An empty gap inside the station outline must leave the shot in flight to the hull behind it.")
 
 	sector.place_ship(navigation, navigation.motion.sector_x, 90, navigation.motion.heading)
 	shot = launch_test_shot(sector, navigation.motion.sector_y)
@@ -87,7 +103,7 @@
 	var/list/deliveries
 
 /// Record the contacted hull; fixed site and worm tests exercise physical delivery separately.
-/datum/overmap/kinetic_shot/unit_test_crossing/project_into_hull(datum/overmap/navigation/space/target, offset_x, offset_y, strength)
+/datum/overmap/kinetic_shot/unit_test_crossing/project_into_hull(datum/overmap/navigation/space/target, offset_x, offset_y, strength, approach_angle)
 	hit_ref = WEAKREF(target)
 	deliveries += src
 
@@ -168,17 +184,44 @@
 
 /datum/unit_test/overmap_kinetic_projection/Run()
 	var/datum/overmap/kinetic_shot/shot = allocate(/datum/overmap/kinetic_shot)
-	shot.direction_x = 0
-	shot.direction_y = 1
 	var/x = round(world.maxx / 2)
 	var/y = round(world.maxy / 2)
 	var/z = run_loc_floor_bottom_left.z
 	var/list/bounds = list(x - 4, y - 10, z, x + 4, y + 10, z)
-	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, 0, -20, 20), locate(x, y - 12, z), "A head-on round must enter along the centre line.")
-	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, -10, -sqrt(300), 20), locate(x - 2, y - 12, z), "A port offset must be preserved on the narrow face.")
-	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, 10, -sqrt(300), 20), locate(x + 2, y - 12, z), "A starboard offset must be preserved on the narrow face.")
-	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 90, 10, -sqrt(300), 20), locate(x - 6, y - 5, z), "Turning the hull must map the same contact halfway across the long face.")
-	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, 20, 0, 20), locate(x + 4, y - 12, z), "A tangential hit must run along the edge of the physical hull.")
+	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, 0), locate(x, y - 12, z), "A head-on round must enter along the centre line.")
+	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, -2), locate(x - 2, y - 12, z), "A port offset must be preserved on the narrow face.")
+	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, 2), locate(x + 2, y - 12, z), "A starboard offset must be preserved on the narrow face.")
+	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 90, 2), locate(x - 6, y - 2, z), "Turning the hull must preserve the same two-tile offset on the long face.")
+	TEST_ASSERT_EQUAL(shot.deck_entry(bounds, 0, 4.25), locate(x + 4, y - 12, z), "A grazing shot inside the outer tile must reach its column.")
+	TEST_ASSERT_NULL(shot.deck_entry(bounds, 0, 4.75), "A shot outside the outer tile must miss the narrow face.")
+
+/// Two parallel sector shots straddle the outer edge of the rotated two-by-three test hull.
+/datum/unit_test/overmap_docking/kinetic_edge_hit/Run()
+	var/datum/overmap/sector/space/sector = navigation.sector
+	sector.place_ship(navigation, 0, 0, dir2angle(ship.preferred_direction) + 90)
+	var/turf/edge = locate(ship.x + 1, ship.y + 2, ship.z)
+	edge = edge.ChangeTurf(/turf/closed/wall)
+	var/turf/center = get_step(edge, SOUTH).ChangeTurf(/turf/closed/wall)
+	for(var/turf/panel as anything in list(edge, center))
+		get_step(panel, EAST).ChangeTurf(/turf/open/space)
+		get_step(get_step(panel, EAST), EAST).ChangeTurf(/turf/open/space)
+	var/datum/overmap/kinetic_shot/miss
+	for(var/offset in list(1.25, 1.75))
+		var/datum/overmap/kinetic_shot/shot = allocate(__IMPLIED_TYPE__)
+		shot.sector_ref = WEAKREF(sector)
+		shot.sector_x = offset
+		shot.sector_y = -20
+		shot.direction_x = 0
+		shot.direction_y = 1
+		shot.remaining = 40
+		shot.start_sector_travel(sector, world.time - 1 SECONDS)
+		miss = shot
+	sector.step_kinetics(world.time - 1 SECONDS, world.time, list((navigation) = list(0, 0)))
+	TEST_ASSERT_EQUAL(miss.sector_y, 20, "The shot clearing the hull by a quarter tile must continue to its full range.")
+	var/deadline = world.time + 3 SECONDS
+	UNTIL(edge.GetComponent(/datum/component/torn_wall) || world.time >= deadline)
+	TEST_ASSERT(edge.GetComponent(/datum/component/torn_wall), "The shot inside the edge must hit the outer wall of the rotated hull.")
+	TEST_ASSERT(!center.GetComponent(/datum/component/torn_wall), "The parallel centre row must remain untouched.")
 
 /// Real shield interception and native hits must drive one crew cue with the strongest result.
 /datum/unit_test/overmap_docking/power/combat_impact_feedback/Run()
@@ -214,9 +257,27 @@
 	TEST_ASSERT_EQUAL(shield.charge, charge_before_hit - initial(round_type.shield_impact), "The shield must absorb the first round")
 	TEST_ASSERT(!navigation.pending_impact_feedback && !navigation.pending_impact_location, "A fully absorbed round must leave the hull impact queue empty")
 	TEST_ASSERT(!navigation.pending_shield_loss, "The first hit must leave the field up")
-	shield.charge = initial(round_type.shield_impact)
-	shot.apply_impact(chart, navigation, null, null, 1, 0)
-	TEST_ASSERT(!shield.raised && navigation.pending_shield_loss, "The second round must register a depleted field without an internal hit")
+	// Both rays clear the deck and would hit the obstacle behind it. Register the later grazing hit first.
+	chart.place_ship(navigation, 0, 0, navigation.motion.heading)
+	chart.contacts += new /datum/overmap/terrain(20, -8, 20, 8)
+	shield.charge = 1.5 * initial(round_type.shield_impact)
+	var/impacts_before = chart.next_kinetic_impact
+	var/datum/overmap/kinetic_shot/first_graze = allocate(__IMPLIED_TYPE__)
+	var/datum/overmap/kinetic_shot/later_graze = allocate(__IMPLIED_TYPE__)
+	for(var/datum/overmap/kinetic_shot/graze as anything in list(later_graze, first_graze))
+		graze.sector_ref = WEAKREF(chart)
+		graze.sector_x = graze == first_graze ? -20 : -25
+		graze.sector_y = 5
+		graze.direction_x = 1
+		graze.direction_y = 0
+		graze.remaining = 55
+		graze.start_sector_travel(chart, world.time - 1 SECONDS)
+	chart.step_kinetics(world.time - 1 SECONDS, world.time, list((navigation) = list(0, 0)))
+	TEST_ASSERT(first_graze.sector_x < 0 && !first_graze.remaining_strength, "The earliest round must stop on the near side of the raised field.")
+	TEST_ASSERT_EQUAL(later_graze.sector_x, 20, "The next round must reach the obstacle beyond the depleted field.")
+	TEST_ASSERT_EQUAL(later_graze.remaining_strength, 0.5, "The remaining field charge must remove half of the later round.")
+	TEST_ASSERT_EQUAL(chart.next_kinetic_impact - impacts_before, 3, "The chart must record two field contacts and one downstream impact.")
+	TEST_ASSERT(!shield.raised && navigation.pending_shield_loss && !navigation.pending_impact_feedback, "Losing the field to a grazing round must register shield loss without an internal hit.")
 
 	var/turf/side = get_step(ship, EAST)
 	var/obj/structure/closet/target = allocate(__IMPLIED_TYPE__, side)

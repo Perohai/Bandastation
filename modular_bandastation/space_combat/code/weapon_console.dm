@@ -59,6 +59,14 @@
 		return list()
 	var/list/data = map.navigation_chart_data(include_navigation = FALSE)
 	data["own_outline"] = hull.radar_hull_outline()
+	data["own_outline_center"] = hull.radar_outline_center
+	data["own_radius"] = map.radius
+	var/datum/overmap/sector/space/sector = map.sector
+	var/list/combat_sites = list()
+	for(var/datum/overmap/site/space/docking_target/site as anything in sector?.fixed_combat_sites)
+		if(map.knows_site(site) && site.has_combat_territory(sector))
+			combat_sites += list(list("id" = site.id, "name" = site.name, "x" = site.sector_x, "y" = site.sector_y, "radius" = site.radius, "berths" = site.get_combat_projection().berths))
+	data["combat_sites"] = combat_sites
 	var/can_control = can_control_weapons(user)
 	data["can_control"] = can_control
 	data["scan_ready"] = can_control && map.observer.can_toggle_active_radar()

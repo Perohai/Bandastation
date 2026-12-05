@@ -22,6 +22,8 @@
 	var/direction_y
 	/// Remaining sector distance, set from the mount’s range at launch.
 	var/remaining
+	/// Fraction left when a grazing round passes through the last charge of a ship's field.
+	var/remaining_strength = 1
 	/// Last integrated time. The final step may use less than the full tick.
 	var/last_update
 	/// Terminal plot echo outlives the simulation until the next UI update.
@@ -181,6 +183,8 @@
 	var/datum/overmap/navigation/space/target
 	var/offset_x
 	var/offset_y
+	var/approach_angle
+	var/list/shield_grazes
 	for(var/datum/overmap/site/space/docking_target/site as anything in sector.fixed_combat_sites)
 		// Resolve impacts at the charted position. The approach radius only gives the station's width across the shot.
 		var/site_x = site.sector_x - sector_x
@@ -193,10 +197,14 @@
 			continue
 		if(!site.has_combat_territory(sector))
 			continue
+		var/hit_x = sector_x + dx * contact - site.sector_x
+		var/hit_y = sector_y + dy * contact - site.sector_y
+		if(!site_entry(site, hit_x, hit_y))
+			continue
 		fixed_target = site
 		fraction = contact
-		offset_x = sector_x + dx * fraction - site.sector_x
-		offset_y = sector_y + dy * fraction - site.sector_y
+		offset_x = hit_x
+		offset_y = hit_y
 	for(var/datum/overmap/navigation/space/candidate as anything in ship_starts)
 		if(QDELETED(candidate) || candidate == emitter || candidate.sector != sector || !candidate.kinetic_exposed())
 			continue
@@ -210,11 +218,26 @@
 		var/contact = contact_fraction(dx, dy, hull_x, hull_y, hull_dx, hull_dy, candidate.radius)
 		if(isnull(contact) || (!isnull(fraction) && contact >= fraction))
 			continue
+		var/hit_x = sector_x - hull_x + (dx - hull_dx) * contact
+		var/hit_y = sector_y - hull_y + (dy - hull_dy) * contact
+		// The course seen aboard a moving target is the shot's motion relative to the hull.
+		var/angle = delta_to_angle(dx - hull_dx, dy - hull_dy)
+		if(!hull_entry(candidate, hit_x, hit_y, angle))
+			if(candidate.vessel.combat_shield_active())
+				var/datum/callback/graze = CALLBACK(src, PROC_REF(graze_shield), sector, candidate, hit_x, hit_y, sector_x + dx * contact, sector_y + dy * contact, to_time)
+				LAZYSET(shield_grazes, graze, contact)
+			continue
 		target = candidate
 		fraction = contact
-		offset_x = sector_x - hull_x + (dx - hull_dx) * contact
-		offset_y = sector_y - hull_y + (dy - hull_dy) * contact
+		offset_x = hit_x
+		offset_y = hit_y
+		approach_angle = angle
 
+	// A prior round can collapse the field in this interval. Keep the shot's downstream contact until charge is settled.
+	for(var/datum/callback/graze as anything in shield_grazes)
+		var/contact = shield_grazes[graze]
+		if(isnull(fraction) || contact < fraction)
+			impacts[graze] = starts_at + contact * distance / speed * (1 SECONDS)
 	if(isnull(fraction) && distance < remaining)
 		sector_x += dx
 		sector_y += dy
@@ -225,58 +248,88 @@
 	sector_y += dy * (isnull(fraction) ? 1 : fraction)
 	finished_at = to_time
 	if(!isnull(fraction))
-		var/datum/callback/impact = CALLBACK(src, PROC_REF(apply_impact), sector, target, fixed_target, worm_target, offset_x, offset_y)
+		var/datum/callback/impact = CALLBACK(src, PROC_REF(apply_impact), sector, target, fixed_target, worm_target, offset_x, offset_y, approach_angle)
 		impacts[impact] = starts_at + fraction * distance / speed * (1 SECONDS)
 
 /// Deliver the resolved contact after all rounds have published their positions for this interval.
-/datum/overmap/kinetic_shot/proc/apply_impact(datum/overmap/sector/space/sector, datum/overmap/navigation/space/target, datum/overmap/site/space/docking_target/fixed_target, datum/overmap/space_worm/worm_target, offset_x, offset_y)
-	if(QDELETED(sector))
+/datum/overmap/kinetic_shot/proc/apply_impact(datum/overmap/sector/space/sector, datum/overmap/navigation/space/target, datum/overmap/site/space/docking_target/fixed_target, datum/overmap/space_worm/worm_target, offset_x, offset_y, approach_angle)
+	if(QDELETED(sector) || remaining_strength <= 0)
 		return
 	if(target)
 		if(QDELETED(target) || QDELETED(target.vessel))
 			return
-		var/obj/machinery/overmap_ship_shield/shield = target.vessel.combat_shield_ref?.resolve()
-		var/impact = initial(projectile_type.shield_impact)
-		var/absorbed = shield?.absorb(impact) || 0
-		if(absorbed)
-			sector.record_kinetic_impact(target, target.motion.sector_x + offset_x, target.motion.sector_y + offset_y, shielded = TRUE)
-			if(!shield.raised)
-				target.queue_impact_feedback(NONE, shield_lost = TRUE)
-		var/strength = 1 - absorbed / impact
+		var/strength = pass_shield(sector, target, offset_x, offset_y)
 		if(strength > 0)
-			project_into_hull(target, offset_x, offset_y, strength)
+			project_into_hull(target, offset_x, offset_y, strength, approach_angle)
 	else if(fixed_target)
 		if(!QDELETED(fixed_target) && fixed_target.has_combat_territory(sector))
 			project_into_site(fixed_target, offset_x, offset_y)
 	else
-		worm_target?.take_damage(initial(projectile_type.damage))
+		worm_target?.take_damage(initial(projectile_type.damage) * remaining_strength)
 		sector.record_kinetic_impact(null, sector_x, sector_y)
 
-/** Map the point and angle of approach into the target map, keeping the lateral offset. */
-/datum/overmap/kinetic_shot/proc/project_into_hull(datum/overmap/navigation/space/target, offset_x, offset_y, strength)
+/// Apply a field at its circular boundary, in the same time order for direct hits and grazing shots.
+/datum/overmap/kinetic_shot/proc/pass_shield(datum/overmap/sector/space/sector, datum/overmap/navigation/space/target, offset_x, offset_y)
+	var/obj/machinery/overmap_ship_shield/shield = target.vessel.combat_shield_ref?.resolve()
+	var/impact = initial(projectile_type.shield_impact) * remaining_strength
+	var/absorbed = shield?.absorb(impact) || 0
+	if(!absorbed)
+		return 1
+	sector.record_kinetic_impact(target, target.motion.sector_x + offset_x, target.motion.sector_y + offset_y, shielded = TRUE)
+	if(!shield.raised)
+		target.queue_impact_feedback(NONE, shield_lost = TRUE)
+	return 1 - absorbed / impact
+
+/// A field can stop a shot that clears the deck. Any part the field cannot absorb continues on the original course.
+/datum/overmap/kinetic_shot/proc/graze_shield(datum/overmap/sector/space/sector, datum/overmap/navigation/space/target, offset_x, offset_y, contact_x, contact_y, to_time)
+	if(remaining_strength <= 0 || QDELETED(sector) || QDELETED(target?.vessel))
+		return
+	remaining_strength *= pass_shield(sector, target, offset_x, offset_y)
+	if(remaining_strength <= 0)
+		sector_x = contact_x
+		sector_y = contact_y
+		finished_at = to_time
+
+/// Project the moving-frame offset in sector units directly onto deck tiles.
+/datum/overmap/kinetic_shot/proc/hull_entry(datum/overmap/navigation/space/target, offset_x, offset_y, approach_angle, list/pixel_offsets)
 	var/obj/docking_port/mobile/overmap_ship/hull = target.vessel
-	var/rotation = target.motion.heading - dir2angle(hull.preferred_direction)
-	var/flight_angle = delta_to_angle(direction_x, direction_y) - rotation
+	var/flight_angle = approach_angle - target.motion.heading + dir2angle(hull.preferred_direction)
 	var/list/corners = hull.return_coords()
 	var/list/bounds = list(
 		min(corners[1], corners[3]), min(corners[2], corners[4]), hull.z,
 		max(corners[1], corners[3]), max(corners[2], corners[4]), hull.z,
 	)
-	var/turf/entry = deck_entry(bounds, flight_angle, offset_x, offset_y, target.radius)
+	var/lateral = offset_x * cos(approach_angle) - offset_y * sin(approach_angle)
+	pixel_offsets ||= list()
+	var/turf/entry = deck_entry(bounds, flight_angle, lateral, pixel_offsets)
+	if(!entry)
+		return null
+	return physical_deck_entry(entry, flight_angle, pixel_offsets, ceil(target.radius * 2 + 8), hull = hull)
+
+/** Map the point and angle of approach into the target map, keeping the lateral offset. */
+/datum/overmap/kinetic_shot/proc/project_into_hull(datum/overmap/navigation/space/target, offset_x, offset_y, strength, approach_angle)
+	if(isnull(approach_angle))
+		approach_angle = delta_to_angle(direction_x, direction_y)
+	var/obj/docking_port/mobile/overmap_ship/hull = target.vessel
+	var/list/pixel_offsets = list()
+	var/turf/entry = hull_entry(target, offset_x, offset_y, approach_angle, pixel_offsets)
 	if(!isspaceturf(entry) || entry.is_transition_turf() || hull.shuttle_areas[get_area(entry)])
 		return
 	var/obj/projectile/bullet/overmap_kinetic/round = new projectile_type(entry)
 	round.target_hull_ref = WEAKREF(hull)
-	fire_incoming(round, flight_angle, strength, ceil(target.radius * 2 + 8), offset_x, offset_y)
+	round.pixel_x = pixel_offsets[1]
+	round.pixel_y = pixel_offsets[2]
+	var/flight_angle = approach_angle - target.motion.heading + dir2angle(hull.preferred_direction)
+	fire_incoming(round, flight_angle, strength, ceil(target.radius * 2 + 8))
 
-/// Map the signed distance from the centre line of the sector hitbox to the same fraction of the deck's projected width.
-/datum/overmap/kinetic_shot/proc/deck_entry(list/bounds, flight_angle, offset_x, offset_y, radius)
+/// Find the near entry turf of a ray displaced by lateral deck tiles, optionally preserving its sub-tile origin.
+/datum/overmap/kinetic_shot/proc/deck_entry(list/bounds, flight_angle, lateral, list/pixel_offsets)
 	var/half_x = (bounds[MAP_MAXX] - bounds[MAP_MINX]) / 2
 	var/half_y = (bounds[MAP_MAXY] - bounds[MAP_MINY]) / 2
 	var/local_dx = sin(flight_angle)
 	var/local_dy = cos(flight_angle)
-	var/fraction = clamp((offset_x * direction_y - offset_y * direction_x) / radius, -1, 1)
-	var/lateral = fraction * (abs(local_dy) * half_x + abs(local_dx) * half_y)
+	if(abs(lateral) >= abs(local_dy) * (half_x + 0.5) + abs(local_dx) * (half_y + 0.5))
+		return null
 	var/x = bounds[MAP_MINX] + half_x + local_dy * lateral
 	var/y = bounds[MAP_MINY] + half_y - local_dx * lateral
 	var/back = INFINITY
@@ -286,12 +339,18 @@
 	if(local_dy)
 		var/edge_y = local_dy > 0 ? max(TRANSITIONEDGE + 2, bounds[MAP_MINY] - 2) : min(world.maxy - TRANSITIONEDGE - 1, bounds[MAP_MAXY] + 2)
 		back = min(back, (y - edge_y) / local_dy)
-	return locate(round(x - local_dx * back, 1), round(y - local_dy * back, 1), bounds[MAP_MINZ])
+	x -= local_dx * back
+	y -= local_dy * back
+	var/turf/entry = locate(round(x, 1), round(y, 1), bounds[MAP_MINZ])
+	if(entry && pixel_offsets)
+		pixel_offsets += (x - entry.x) * ICON_SIZE_X
+		pixel_offsets += (y - entry.y) * ICON_SIZE_Y
+	return entry
 
 /// Both native maps receive the same projectile, damage profile and firing attribution.
-/datum/overmap/kinetic_shot/proc/fire_incoming(obj/projectile/bullet/overmap_kinetic/round, flight_angle, strength, distance, offset_x = 0, offset_y = 0)
-	round.contact_offset_x = offset_x
-	round.contact_offset_y = offset_y
+/datum/overmap/kinetic_shot/proc/fire_incoming(obj/projectile/bullet/overmap_kinetic/round, flight_angle, strength, distance)
+	strength *= remaining_strength
+	round.shield_impact *= strength
 	round.impact_strength *= strength
 	round.damage *= strength
 	round.range = round.maximum_range = distance
@@ -354,9 +413,8 @@
 	/// Fixed installation and sector notified on the first physical hit.
 	var/datum/weakref/target_site_ref
 	var/datum/weakref/target_sector_ref
-	/// Sector contact relative to the target centre, reported upon physical impact.
-	var/contact_offset_x = 0
-	var/contact_offset_y = 0
+	/// A piercing round crosses each docked vessel's field only once.
+	var/list/datum/weakref/checked_guest_shields
 	/// One pulse for the first physical contact of this incoming round.
 	var/recorded_impact = FALSE
 	/// Amount of field charge needed to intercept a complete shell.
@@ -382,6 +440,7 @@
 /obj/projectile/bullet/overmap_kinetic/Destroy()
 	QDEL_NULL(outgoing_shot)
 	target_hull_ref = target_site_ref = target_sector_ref = null
+	checked_guest_shields = null
 	return ..()
 
 /obj/projectile/bullet/overmap_kinetic/Move(atom/newloc, direction, glide_size_override = 0, update_dir = TRUE)
@@ -395,8 +454,8 @@
 
 /obj/projectile/bullet/overmap_kinetic/can_hit_target(atom/target, direct_target, ignore_loc, cross_failed)
 	if(target_site_ref)
-		var/datum/overmap/site/space/site = target_site_ref.resolve()
-		if(!site?.territory?.contains(get_turf(target)))
+		var/datum/overmap/site/space/docking_target/site = target_site_ref.resolve()
+		if(!site?.contains_combat_turf(get_turf(target)))
 			return FALSE
 	if(target_hull_ref)
 		var/obj/docking_port/mobile/overmap_ship/hull = target_hull_ref.resolve()
@@ -405,26 +464,86 @@
 			return FALSE
 	return ..()
 
+/// Intercept at the actual guest hull, after native collision has selected a target through any intervening cover.
+/obj/projectile/bullet/overmap_kinetic/prehit_pierce(atom/target)
+	. = ..()
+	if(!target_site_ref || . == PROJECTILE_PIERCE_PHASE || . == PROJECTILE_DELETE_WITHOUT_HITTING)
+		return
+	var/datum/overmap/site/space/docking_target/site = target_site_ref.resolve()
+	var/obj/docking_port/mobile/overmap_ship/guest = site?.combat_guest_at(get_turf(target))
+	if(!istype(guest))
+		return
+	var/obj/machinery/overmap_ship_shield/shield = guest.combat_shield_ref?.resolve()
+	if(!shield || (guest.combat_shield_ref in checked_guest_shields))
+		return
+	LAZYADD(checked_guest_shields, guest.combat_shield_ref)
+	var/absorbed = shield.absorb(shield_impact)
+	if(!absorbed)
+		return
+	record_deck_impact(get_turf(target), site, shielded = TRUE)
+	if(!shield.raised)
+		guest.get_navigation()?.queue_impact_feedback(NONE, shield_lost = TRUE)
+	if(absorbed >= shield_impact)
+		return PROJECTILE_DELETE_WITHOUT_HITTING
+	var/remaining_strength = 1 - absorbed / shield_impact
+	damage *= remaining_strength
+	impact_strength *= remaining_strength
+	shield_impact -= absorbed
+
+/// Plot the native contact on the same deck geometry as the gunnery chart. A moored guest shares its site's position.
+/obj/projectile/bullet/overmap_kinetic/proc/record_deck_impact(turf/tile, datum/overmap/site/space/docking_target/site, datum/overmap/navigation/space/ship, shielded = FALSE)
+	if(recorded_impact || !tile)
+		return
+	var/hit_x = tile.x
+	var/hit_y = tile.y
+	// Native movement publishes its entry pixels before Bump. Direct bullet_act calls only have a turf.
+	if(fired && last_impact_turf == tile && isnum(entry_x) && isnum(entry_y) && abs(entry_x) <= ICON_SIZE_X / 2 && abs(entry_y) <= ICON_SIZE_Y / 2)
+		hit_x += entry_x / ICON_SIZE_X
+		hit_y += entry_y / ICON_SIZE_Y
+	if(site)
+		var/datum/overmap/sector/space/here = target_sector_ref?.resolve()
+		if(here?.sites[site.id] != site)
+			return
+		var/datum/overmap/site_projection/projection = site.get_combat_projection()
+		var/list/bounds = projection.bounds
+		if(!bounds || !projection.tiles_per_unit)
+			return
+		var/offset_x = (hit_x - (bounds[MAP_MINX] + bounds[MAP_MAXX]) / 2) / projection.tiles_per_unit
+		var/offset_y = (hit_y - (bounds[MAP_MINY] + bounds[MAP_MAXY]) / 2) / projection.tiles_per_unit
+		here.record_kinetic_impact(null, site.sector_x + offset_x, site.sector_y + offset_y, shielded)
+	else if(!QDELETED(ship?.sector) && !QDELETED(ship.vessel))
+		var/list/corners = ship.vessel.return_coords()
+		var/local_x = hit_x - (corners[1] + corners[3]) / 2
+		var/local_y = hit_y - (corners[2] + corners[4]) / 2
+		var/rotation = ship.motion.heading - dir2angle(ship.vessel.preferred_direction)
+		var/offset_x = local_x * cos(rotation) + local_y * sin(rotation)
+		var/offset_y = local_y * cos(rotation) - local_x * sin(rotation)
+		var/datum/overmap/sector/space/here = ship.sector
+		here.record_kinetic_impact(ship, ship.motion.sector_x + offset_x, ship.motion.sector_y + offset_y)
+	else
+		return
+	recorded_impact = TRUE
+
 /obj/projectile/bullet/overmap_kinetic/on_hit(atom/target, blocked = 0, pierce_hit)
 	var/datum/overmap/navigation/space/struck_ship
 	var/turf/impact_location
 	var/feedback
-	if(target_site_ref && !recorded_impact)
+	if(target_site_ref)
 		var/datum/overmap/site/space/docking_target/site = target_site_ref.resolve()
-		var/datum/overmap/sector/space/here = target_sector_ref?.resolve()
-		if(site && here?.sites[site.id] == site)
-			recorded_impact = TRUE
-			here.record_kinetic_impact(null, site.sector_x + contact_offset_x, site.sector_y + contact_offset_y)
-	if(target_hull_ref && !recorded_impact)
+		impact_location = get_turf(target)
+		record_deck_impact(impact_location, site)
+		var/obj/docking_port/mobile/overmap_ship/guest = site?.combat_guest_at(impact_location)
+		if(istype(guest))
+			struck_ship = guest.get_navigation()
+	else if(target_hull_ref && !recorded_impact)
 		var/obj/docking_port/mobile/overmap_ship/hull = target_hull_ref.resolve()
 		var/datum/overmap/navigation/space/ship = hull?.get_navigation()
 		if(!QDELETED(ship?.sector))
-			recorded_impact = TRUE
-			var/datum/overmap/sector/space/here = ship.sector
-			here.record_kinetic_impact(ship, ship.motion.sector_x + contact_offset_x, ship.motion.sector_y + contact_offset_y)
-			struck_ship = ship
 			impact_location = get_turf(target)
-			feedback = !isliving(target) && impact_strength * (1 - blocked / 100) >= OVERMAP_IMPACT_HEAVY_STRENGTH ? OVERMAP_IMPACT_FEEDBACK_HEAVY : OVERMAP_IMPACT_FEEDBACK_HULL
+			record_deck_impact(impact_location, ship = ship)
+			struck_ship = ship
+	if(struck_ship)
+		feedback = !isliving(target) && impact_strength * (1 - blocked / 100) >= OVERMAP_IMPACT_HEAVY_STRENGTH ? OVERMAP_IMPACT_FEEDBACK_HEAVY : OVERMAP_IMPACT_FEEDBACK_HULL
 	if(blocked < 100 && iswallturf(target) && !isindestructiblewall(target))
 		damage_wall(target)
 	. = ..()

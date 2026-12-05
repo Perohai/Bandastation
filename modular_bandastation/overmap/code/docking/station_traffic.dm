@@ -10,6 +10,7 @@
 	var/datum/overmap/docking_service/docking_service
 
 /datum/overmap/site/space/docking_target/Destroy()
+	QDEL_NULL(combat_projection)
 	QDEL_NULL(docking_service)
 	return ..()
 
@@ -83,6 +84,7 @@
 	if(site in berths)
 		return
 	berths += site
+	QDEL_NULL(target.combat_projection)
 	site.docking_target = target
 	RegisterSignal(site, COMSIG_QDELETING, PROC_REF(on_berth_deleted))
 	// Hosted and runtime slots already withdraw their chart in their own teardown.
@@ -145,6 +147,7 @@
 /datum/overmap/docking_service/proc/remove_berth(datum/overmap/site/space/site)
 	if(!berths.Remove(site))
 		return FALSE
+	QDEL_NULL(target.combat_projection)
 	UnregisterSignal(site, COMSIG_QDELETING)
 	if(site.berth)
 		UnregisterSignal(site.berth, COMSIG_QDELETING)

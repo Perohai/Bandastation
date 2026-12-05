@@ -18,7 +18,7 @@
 	var/level
 	var/list/footprint
 	var/list/area/mapped_areas
-	/// Cached bounds of solid terrain on the primary deck.
+	/// Cached horizontal bounds of solid terrain, with the primary deck as the default entry level.
 	var/list/deck_bounds
 
 /datum/overmap/site_territory/New(level, list/footprint, list/areas)
@@ -76,8 +76,9 @@
 
 /// Exclude guest shuttle areas and vacuum when finding the installation's silhouette.
 /datum/overmap/site_territory/proc/projection_bounds()
+	RETURN_TYPE(/list)
 	if(!deck_bounds && footprint)
-		include_deck_tiles(block(footprint[MAP_MINX], footprint[MAP_MINY], level, footprint[MAP_MAXX], footprint[MAP_MAXY], level))
+		include_deck_tiles(block(footprint[MAP_MINX], footprint[MAP_MINY], footprint[MAP_MINZ], footprint[MAP_MAXX], footprint[MAP_MAXY], footprint[MAP_MAXZ]))
 	return deck_bounds
 
 /datum/overmap/site_territory/proc/include_deck_tiles(list/tiles)
@@ -110,7 +111,7 @@
 			return null
 	return null
 
-/// Station areas span the native station levels. Its incoming projectiles use its primary deck.
+/// Station areas span the native station levels.
 /datum/overmap/site_territory/station/get_levels()
 	return SSmapping.levels_by_trait(ZTRAIT_STATION)
 
@@ -122,9 +123,11 @@
 
 /datum/overmap/site_territory/station/projection_bounds()
 	if(!deck_bounds)
+		var/list/levels = get_levels()
 		for(var/area_type in GLOB.the_station_areas)
 			var/area/deck = GLOB.areas_by_type[area_type]
-			include_deck_tiles(deck?.get_turfs_by_zlevel(level))
+			for(var/deck_z in levels)
+				include_deck_tiles(deck?.get_turfs_by_zlevel(deck_z))
 	return deck_bounds
 
 /datum/overmap/site_territory/station/random_drop_turf()

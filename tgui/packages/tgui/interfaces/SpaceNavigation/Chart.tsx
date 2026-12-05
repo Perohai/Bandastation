@@ -546,6 +546,50 @@ export function Chart({
                   ))}
               </g>
             )}
+            {tactical &&
+              data.combat_sites?.map((site) => {
+                const p = point(site.x, site.y);
+                const radius = site.radius * scale;
+                return (
+                  <g
+                    key={site.id}
+                    role="img"
+                    aria-label={site.name}
+                    transform={`translate(${p.x} ${p.y})`}
+                    color="var(--nav-phosphor)"
+                    pointerEvents="none"
+                  >
+                    <circle
+                      r={radius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity={0.65}
+                      strokeDasharray="3 3"
+                    />
+                    {site.berths?.map((berth, index) => (
+                      <rect
+                        key={index}
+                        x={(berth.x - berth.width / 2) * scale}
+                        y={(-berth.y - berth.height / 2) * scale}
+                        width={berth.width * scale}
+                        height={berth.height * scale}
+                        fill="none"
+                        stroke="var(--nav-amber)"
+                        strokeWidth={0.8}
+                        pointerEvents="all"
+                      >
+                        <title>Стыковочный причал</title>
+                      </rect>
+                    ))}
+                    <g transform="scale(.5)">
+                      <StationGlyph />
+                    </g>
+                    <text className="nav-chart-label" x={radius + 4} y={3}>
+                      {site.name}
+                    </text>
+                  </g>
+                );
+              })}
             {data.routes.map((site, siteIndex) => {
               const p = point(site.x, site.y);
               const selectSite =
@@ -728,6 +772,9 @@ export function Chart({
                 (Math.atan2(contact.vx ?? 0, contact.vy ?? 0) * 180) / Math.PI;
               const lost =
                 contact.trackable === 0 || contact.trackable === false;
+              const radius =
+                tactical && contact.radius ? contact.radius * scale : null;
+              const chartedHull = tactical && !!contact.outline?.length;
               return (
                 <g
                   key={contact.id}
@@ -738,13 +785,7 @@ export function Chart({
                   aria-label={`${contact.fauna ? 'Биосигнатура' : 'Контакт'} ${contact.id} · ${contactName(contact)}`}
                   aria-pressed={contact.id === focusedContact}
                   opacity={lost ? 0.45 : 1}
-                  onClick={(event) => {
-                    onContact(contact.id);
-                    if (onAim) {
-                      event.stopPropagation();
-                      onAim({ x: contact.x, y: contact.y });
-                    }
-                  }}
+                  onClick={() => onContact(contact.id)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
@@ -754,7 +795,13 @@ export function Chart({
                   }}
                 >
                   <title>{`К${contact.id} · ${contactName(contact)} · ${contact.stale ? 'Последняя отметка' : `${Math.floor(contact.age)} с`}`}</title>
-                  <circle r={13} fill="transparent" />
+                  <circle
+                    r={radius ?? 13}
+                    fill="transparent"
+                    stroke={radius ? 'var(--nav-phosphor)' : 'none'}
+                    strokeOpacity={0.65}
+                    strokeDasharray="3 3"
+                  />
                   <circle
                     className="nav-marker-focus"
                     r="10"
@@ -779,9 +826,15 @@ export function Chart({
                       <circle r={3} fill="currentColor" />
                     ) : tactical || locked || contact.outline?.length ? (
                       <g
-                        transform={`rotate(${contact.heading ?? course}) scale(.8)`}
+                        transform={`rotate(${contact.heading ?? course}) scale(${chartedHull ? 1 : 0.8})`}
                       >
-                        <HullGlyph outline={contact.outline} />
+                        <HullGlyph
+                          outline={contact.outline}
+                          cellScale={chartedHull ? scale : undefined}
+                          center={
+                            chartedHull ? contact.outline_center : undefined
+                          }
+                        />
                       </g>
                     ) : (
                       <circle r={5} fill="none" stroke="currentColor" />
@@ -870,7 +923,7 @@ export function Chart({
               )}
               {!hideWeaponEffects && !!data.shield_up && (
                 <circle
-                  r={18}
+                  r={tactical && data.own_radius ? data.own_radius * scale : 18}
                   fill="none"
                   stroke="#8bcfdc"
                   strokeWidth={1}
@@ -881,7 +934,11 @@ export function Chart({
               )}
               {!station && (
                 <g transform={`rotate(${data.course})`}>
-                  <HullGlyph outline={data.own_outline} />
+                  <HullGlyph
+                    outline={data.own_outline}
+                    cellScale={tactical ? scale : undefined}
+                    center={tactical ? data.own_outline_center : undefined}
+                  />
                 </g>
               )}
               {muzzleFlashes?.map((flash) => (
@@ -957,7 +1014,7 @@ export function Chart({
                   impact.kind === 'terrain' ? 0 : (impact.offset_y ?? 0);
                 const distance = Math.hypot(offsetX, offsetY);
                 const impactScale =
-                  ownImpact && distance
+                  !tactical && ownImpact && distance
                     ? Math.max(scale, OWN_IMPACT_MIN_RADIUS / distance)
                     : scale;
                 return (
