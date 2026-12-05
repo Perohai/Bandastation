@@ -226,7 +226,7 @@
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /obj/machinery/overmap_autocannon_loader/compact,
 /obj/effect/turf_decal/stripes/box,
-/turf/open/floor/engine/airless,
+/turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
 "aG" = (
 /obj/machinery/overmap_autocannon/heavy/plasma{
@@ -687,7 +687,7 @@
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /obj/machinery/overmap_autocannon_loader/plasma,
 /obj/effect/turf_decal/stripes/box,
-/turf/open/floor/engine/airless,
+/turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
 "bM" = (
 /obj/machinery/door/airlock/highsecurity{
@@ -1135,6 +1135,7 @@
 	name = "Engine Shuttlers";
 	pixel_x = -6
 	},
+/obj/machinery/portable_atmospherics/canister/plasma,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "da" = (
@@ -1142,7 +1143,8 @@
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "db" = (
-/obj/structure/closet/wall/medical/doctor/directional/south,
+/obj/structure/table/reinforced,
+/obj/effect/spawner/surgery_tray/full/deployed,
 /turf/open/floor/iron/white/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
 "dc" = (
@@ -1278,6 +1280,16 @@
 	name = "Боезапас патрульного эсминца";
 	req_access = list("cent_specops")
 	},
+/obj/item/stack/overmap_autocannon_shell/heavy{
+	amount = 8
+	},
+/obj/item/stack/overmap_autocannon_shell/heavy{
+	amount = 8
+	},
+/obj/item/stack/overmap_autocannon_shell/heavy{
+	amount = 8
+	},
+/obj/item/stack/overmap_autocannon_shell/plasma/full,
 /turf/open/floor/iron/dark/small,
 /area/shuttle/overmap_ship/nt_patrol/armory)
 "dz" = (
@@ -1334,10 +1346,10 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/nt_patrol/passage)
 "iM" = (
-/obj/machinery/light/cold/no_nightlight/directional/south,
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
 	dir = 4
 	},
+/obj/structure/closet/wall/medical/doctor/directional/south,
 /turf/open/floor/iron/white/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
 "iU" = (
@@ -1596,6 +1608,7 @@
 "TA" = (
 /obj/structure/cable,
 /obj/machinery/light/directional/east,
+/obj/machinery/portable_atmospherics/canister/plasma,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "Uc" = (

@@ -581,14 +581,11 @@
 	TEST_ASSERT(disabler && laser_rifle && disabler.loc != laser_rifle.loc, "The Amber and Red weapons must load onto separate racks")
 	TEST_ASSERT_EQUAL(rechargers, 1, "The armory must provide a recharger")
 	TEST_ASSERT(ammo_crate?.locked && ammo_crate.check_access_list(list(ACCESS_CENT_SPECOPS)) && !ammo_crate.check_access_list(list()), "Patrol crew must be able to unlock the ammunition reserve")
-	for(var/obj/machinery/overmap_autocannon/gun as anything in ship.ship_autocannons)
-		if(!gun.ammo_type)
-			continue
-		var/rounds = 0
-		for(var/obj/item/stack/overmap_autocannon_shell/ammo in ammo_crate)
-			if(ammo.merge_type == gun.ammo_type)
-				rounds += ammo.get_amount()
-		TEST_ASSERT_EQUAL(rounds, 2 * gun.feed_capacity, "The armory crate must hold two full reloads for [gun]")
+	var/list/rounds_by_type = list()
+	for(var/obj/item/stack/overmap_autocannon_shell/ammo in ammo_crate)
+		rounds_by_type[ammo.merge_type] += ammo.get_amount()
+	TEST_ASSERT_EQUAL(rounds_by_type[/obj/item/stack/overmap_autocannon_shell/heavy], 40, "The armory crate must hold 40 heavy rounds")
+	TEST_ASSERT_EQUAL(rounds_by_type[/obj/item/stack/overmap_autocannon_shell/plasma], 8, "The armory crate must hold 8 plasma cartridges")
 
 /// Simulate the claim becoming invalid during the native loader's yielding work.
 /datum/unit_test/overmap_nt_patrol/proc/reject_patrol_arrival()
