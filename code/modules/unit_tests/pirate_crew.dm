@@ -27,6 +27,30 @@
 	TEST_ASSERT_EQUAL(counts[/datum/job/away_mission/mule/gunner], 1, "A tied gunner draw must award exactly one seat")
 	TEST_ASSERT_EQUAL(counts[/datum/job/away_mission/mule/crew], 4, "Remaining pirates must fill the four boarding crew seats")
 
+/** Existing off-station records must not leak into the station manifest's unassigned section. */
+/datum/unit_test/pirate_manifest/Run()
+	var/datum/record/crew/pirate = allocate(/datum/record/crew)
+	pirate.name = "Manifest test pirate"
+	pirate.trim = ROLE_SPACE_PIRATE
+	var/datum/record/crew/mule = allocate(/datum/record/crew)
+	mule.name = "Manifest test Mule"
+	mule.trim = /datum/job/away_mission/mule/captain::title
+	var/datum/record/crew/assistant = allocate(/datum/record/crew)
+	assistant.name = "Manifest test assistant"
+	assistant.trim = JOB_ASSISTANT
+	var/datum/record/crew/custom = allocate(/datum/record/crew)
+	custom.name = "Manifest test custom"
+	custom.trim = "Manifest test custom rank"
+	var/list/manifest = GLOB.manifest.get_manifest()
+	var/list/names = list()
+	for(var/department in manifest)
+		for(var/list/entry as anything in manifest[department])
+			names += entry["name"]
+	TEST_ASSERT(!(pirate.name in names), "A pirate record must not appear as unassigned station crew")
+	TEST_ASSERT(!(mule.name in names), "A Mule job must stay out of the station manifest")
+	TEST_ASSERT(assistant.name in names, "The station crew must remain visible")
+	TEST_ASSERT(custom.name in names, "Unrecognized custom ranks must retain their existing unassigned display")
+
 /** Exercise the real mapped hull and the placement callback while its registration is still private. */
 /datum/unit_test/pirate_mule_spawn
 	/// Loaded map owned by this test until its yielding cleanup.
