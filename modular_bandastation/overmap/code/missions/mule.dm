@@ -60,6 +60,15 @@
 	monitored_compartment = FALSE
 	vacuum_by_design = TRUE
 
+/// The Mule's lasers are recessed behind a one-tile shuttered deck.
+/obj/machinery/overmap_autocannon/laser/mule/firing_muzzle()
+	var/turf/shutter_tile = get_step(src, dir)
+	if(!istype(shutter_tile, /turf/open/floor/engine/airless) || get_area(shutter_tile) != get_area(src))
+		return ..()
+	if(shutter_tile.is_blocked_turf())
+		return null
+	return clear_muzzle_ahead(shutter_tile)
+
 /// The loader derives hull bounds from the mapped Mule areas around this port.
 /obj/docking_port/mobile/overmap_ship/mule
 	name = "Мул"
