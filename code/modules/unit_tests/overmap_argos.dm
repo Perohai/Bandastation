@@ -249,10 +249,6 @@
 	station_area.power_environ = FALSE
 	station_area.power_change()
 	TEST_ASSERT(!wall.hasPower() && gangway.ship.hasPower(), "Only the station end of the open gangway must lose power")
-	var/obj/item/hatch_obstruction = allocate(/obj/item, get_turf(gangway.ship))
-	TEST_ASSERT(!navigation.depart(instant = TRUE), "Argos must stay docked while its hatch is blocked")
-	TEST_ASSERT(navigation.docked == dock_site && !wall.density, "A blocked ship hatch must leave the unpowered wall open")
-	qdel(hatch_obstruction)
 	RegisterSignal(wall, COMSIG_AIRLOCK_CLOSE, PROC_REF(stop_during_wall_closure))
 	var/departed = navigation.depart(instant = TRUE)
 	UnregisterSignal(wall, COMSIG_AIRLOCK_CLOSE)
@@ -262,7 +258,10 @@
 	TEST_ASSERT(!gangway.busy && !gangway.ship.density && wall.density && !wall.hasPower(), "The cancelled departure must reopen a way back aboard while the wall remains sealed")
 	TEST_ASSERT(!gangway.open_passage() && !gangway.ship.density, "Requesting the full passage during the outage must leave the return hatch open")
 	TEST_ASSERT(findtext(gangway.opening_problem, "секция стыковочной стены обесточена"), "The closed gangway must identify the loss of dock-side power")
-	TEST_ASSERT(navigation.depart(instant = TRUE), "Argos must depart through native relocation even when the dock wall has lost power: [navigation.status]")
+	var/obj/machinery/door/airlock/overmap_docking/ship/hatch = gangway.ship
+	var/obj/item/hatch_obstruction = allocate(/obj/item, get_turf(hatch))
+	TEST_ASSERT(navigation.depart(instant = TRUE), "Argos must depart with an occupied hatch even when the dock wall has lost power: [navigation.status]")
+	TEST_ASSERT(hatch.density && !hatch.operating && hatch_obstruction.loc == hatch.loc, "The sealed ship hatch and its item must relocate together")
 	TEST_ASSERT(wall.density && !wall.operating && !wall.hasPower(), "Departure must leave the unpowered wall closed")
 	TEST_ASSERT_EQUAL(get_turf(ship), flight_anchor, "Departure must return the actual Argos hull to its original flight anchor")
 	TEST_ASSERT_EQUAL(ship.get_docked(), navigation.flight_berth, "Argos must physically occupy its retained flight berth after departure")

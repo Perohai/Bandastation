@@ -521,7 +521,7 @@
 		if(!releasable(departing, revision))
 			problem = "утрачена тяга или отменён приказ"
 		else if(collar && !collar.clear_for_release())
-			problem = "стыковочный шлюз не закрыт или занят"
+			problem = "стыковочный шлюз не закрыт"
 		else
 			problem = "стоянка корабля перекрыта"
 	if(collar)

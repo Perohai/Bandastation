@@ -52,7 +52,7 @@
 	if((remaining_main_outage() && remaining_backup_outage()) || wires.is_cut(WIRE_BOLTS) || !..(DEFAULT_DOOR_CHECKS))
 		return FALSE
 
-	// Native close has already checked for mechanical locks and obstructions.
+	// Native close has already checked for mechanical locks.
 	var/obj/machinery/door/airlock/overmap_docking/ship/ship_endpoint = gangway.ship
 	if(QDELETED(ship_endpoint) || ship_endpoint.gangway != gangway || !ship_endpoint.density || ship_endpoint.operating || !ship_endpoint.hasPower())
 		return FALSE
@@ -118,7 +118,7 @@
 	COOLDOWN_START(src, docking_alert_cooldown, 2 SECONDS)
 	balloon_alert(opener, problem)
 
-/obj/machinery/door/airlock/overmap_docking/close(forced = DEFAULT_DOOR_CHECKS, force_crush = FALSE)
+/obj/machinery/door/airlock/overmap_docking/close(forced = DEFAULT_DOOR_CHECKS, force_crush = FALSE, ignore_obstructions = FALSE)
 	if(force_crush && gangway)
 		return FALSE
 	return ..()
@@ -503,7 +503,7 @@
 	if(busy)
 		return "стыковочный трап занят другой операцией"
 	busy = TRUE
-	var/close_failure = close_endpoints(use_ship_power = TRUE)
+	var/close_failure = close_endpoints(departing = TRUE)
 	if(QDELETED(src))
 		return "стыковочный трап недоступен"
 	if(close_failure)
@@ -570,9 +570,10 @@
 
 /**
  * Close both ends before retracting the passage or sealing a breach.
- * Ship power is available to the wall only during departure. Return the first failure, or null if both ends closed.
+ * During departure, doorway contents stay in place and the wall can draw ship power.
+ * Return the first failure, or null if both ends closed.
  */
-/datum/overmap/dock_gangway/proc/close_endpoints(use_ship_power = FALSE)
+/datum/overmap/dock_gangway/proc/close_endpoints(departing = FALSE)
 	var/close_failure
 	for(var/obj/machinery/door/airlock/overmap_docking/endpoint as anything in list(ship, wall))
 		if(QDELETED(src))
@@ -588,14 +589,14 @@
 		else if(!endpoint.safe)
 			reason = "отключена защита от защемления"
 		else
-			var/atom/movable/obstruction = tile_obstruction(get_turf(endpoint), endpoint, closing = TRUE)
+			var/atom/movable/obstruction = departing ? null : tile_obstruction(get_turf(endpoint), endpoint, closing = TRUE)
 			if(obstruction)
 				reason = isliving(obstruction) ? "в проёме кто-то находится" : "проём занят ([obstruction.name])"
 			else
 				var/close_mode = DEFAULT_DOOR_CHECKS
-				if(use_ship_power && endpoint == wall && (endpoint.machine_stat & NOPOWER))
+				if(departing && endpoint == wall && (endpoint.machine_stat & NOPOWER))
 					close_mode = OVERMAP_DOCK_CLOSE_ON_SHIP_POWER
-				if(!endpoint.close(close_mode))
+				if(!endpoint.close(close_mode, ignore_obstructions = departing))
 					reason = endpoint_close_failure(endpoint, close_mode)
 		if(reason && !close_failure)
 			close_failure = "[endpoint_label] — [reason]"
@@ -737,9 +738,9 @@
 	for(var/obj/machinery/door/airlock/door as anything in doors)
 		if(QDELETED(door))
 			continue
-		if(door.operating || doorway_occupied(door))
-			return "проём шлюза [door.name] занят"
-		if(!door.density && (!door.safe || !door.close()))
+		if(door.operating)
+			return "шлюз [door.name] уже движется"
+		if(!door.density && (!door.safe || !door.close(DEFAULT_DOOR_CHECKS, /* force_crush = */ FALSE, /* ignore_obstructions = */ TRUE)))
 			return "не удалось закрыть шлюз [door.name]"
 	return null
 
@@ -747,7 +748,7 @@
 	if(!busy)
 		return FALSE
 	for(var/obj/machinery/door/airlock/door as anything in doors)
-		if(!QDELETED(door) && (!door.density || door.operating || doorway_occupied(door)))
+		if(!QDELETED(door) && (!door.density || door.operating))
 			return FALSE
 	return TRUE
 
