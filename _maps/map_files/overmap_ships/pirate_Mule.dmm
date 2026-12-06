@@ -303,9 +303,7 @@
 	pixel_x = 1;
 	pixel_y = 11
 	},
-/obj/item/bedsheet/pirate{
-	pixel_y = 12
-	},
+/obj/item/bedsheet/pirate/upper,
 /obj/machinery/light/directional/west,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
@@ -365,9 +363,7 @@
 	pixel_x = 1;
 	pixel_y = 11
 	},
-/obj/item/bedsheet/pirate{
-	pixel_y = 12
-	},
+/obj/item/bedsheet/pirate/upper,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "iq" = (
@@ -1221,6 +1217,24 @@
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/mule/mess)
+"CR" = (
+/obj/structure/rack,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/bot_red,
+/obj/item/restraints/handcuffs/cable/zipties{
+	pixel_x = -7;
+	pixel_y = 4
+	},
+/obj/item/restraints/handcuffs/cable/zipties{
+	pixel_x = 5;
+	pixel_y = -3
+	},
+/obj/item/restraints/handcuffs/cable/zipties{
+	pixel_x = -2
+	},
+/obj/item/storage/box/handcuffs,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/mule/armory)
 "Dk" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
 /turf/closed/wall/mineral/plastitanium,
@@ -1375,6 +1389,12 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
+"GN" = (
+/obj/effect/turf_decal/stripes/box,
+/obj/machinery/ship_engine/thruster/directional/east,
+/obj/machinery/overmap_drop_launcher,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/mule/armory)
 "Hc" = (
 /obj/machinery/power/shuttle_engine/propulsion/standard,
 /turf/open/floor/engine/airless,
@@ -2582,7 +2602,7 @@ rW
 Pv
 WG
 mn
-QR
+CR
 yM
 nn
 eh
@@ -2636,7 +2656,7 @@ Hc
 Pv
 WG
 cL
-tW
+GN
 Bv
 xr
 TG

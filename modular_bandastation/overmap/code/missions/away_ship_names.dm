@@ -11,10 +11,22 @@
 		return
 	ship.away_ship_name = SSovermap.reserve_away_ship_name(src, names)
 	name = "ОКН «[ship.away_ship_name]»"
-	for(var/obj/machinery/computer/overmap_transponder/nt_patrol/transponder in transponders)
-		var/obj/item/circuitboard/computer/overmap_transponder/nt/patrol/board = transponder.circuit
+	for(var/obj/machinery/computer/overmap_transponder/transponder in transponders)
+		var/obj/item/circuitboard/computer/overmap_transponder/board = transponder.circuit
 		if(istype(board) && board.loc == transponder)
 			board.callsign = ship.away_ship_name
+	if(istype(src, /obj/docking_port/mobile/overmap_ship/mule))
+		name = "Торговое судно «[ship.away_ship_name]»"
+		var/list/renamed_areas = list()
+		for(var/turf/tile as anything in return_turfs())
+			var/area/compartment = get_area(tile)
+			if(!(compartment in renamed_areas))
+				renamed_areas += compartment
+				compartment.name = replacetext(compartment.name, "Мул", ship.away_ship_name)
+			for(var/obj/machinery/machine in tile)
+				machine.name = replacetext(machine.name, "Мула", ship.away_ship_name)
+				machine.name = replacetext(machine.name, "Мул", ship.away_ship_name)
+
 
 /** Choose a round-unique callsign, falling back to a serial when the mission's names are taken. */
 /datum/controller/subsystem/overmap/proc/reserve_away_ship_name(obj/docking_port/mobile/overmap_ship/ship, list/names)

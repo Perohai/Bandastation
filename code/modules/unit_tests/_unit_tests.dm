@@ -348,6 +348,7 @@
 #include "overmap_docking.dm"
 #include "overmap_generator.dm"
 #include "overmap_mule.dm"
+#include "pirate_crew.dm"
 #include "overmap_nt_patrol.dm"
 #include "overmap_passage.dm"
 #include "overmap_planet.dm"
