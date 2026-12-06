@@ -6,29 +6,45 @@
 	return check_rights_for(administrator, R_ADMIN) && SSmapping.current_map?.overmap && (SSticker.current_state == GAME_STATE_PREGAME || SSticker.IsRoundInProgress())
 
 /** Choose the round's mission pool and manually launch allowed copies when the round is running. */
-ADMIN_VERB(configure_away_missions, R_ADMIN, "Авейки — управление спавном", "Настроить список выездных миссий, число кораблей и ручной запуск.", ADMIN_CATEGORY_EVENTS)
+ADMIN_VERB(configure_away_missions, R_ADMIN, "Авейки — управление спавном", "Настроить список выездных миссий, число кораблей, гарантированный старт пиратов и ручной запуск.", ADMIN_CATEGORY_EVENTS)
 	if(!SSjob.can_manage_away_missions(user))
 		to_chat(user, span_warning("Управление авейками доступно в лобби или во время раунда с овермапом."), confidential = TRUE)
 		return
 
 	var/starting_state = SSticker.current_state
 	var/list/old_limits = SSjob.away_mission_limits
+	var/datum/roundstart_away_mission/old_forced_mission = SSjob.forced_roundstart_mission
 	var/list/actions = list("Автоматический выбор", "Настроить количество", "Отключить корабельные авейки")
-	if(SSticker.IsRoundInProgress())
+	if(starting_state == GAME_STATE_PREGAME)
+		actions += old_forced_mission ? "Отменить гарантированный спавн «Мула»" : "Гарантировать спавн «Мула» на старте"
+	else if(SSticker.IsRoundInProgress())
 		actions += "Загрузить корабли"
-	var/mode = isnull(old_limits) ? "автовыбор" : (length(old_limits) ? "ручная настройка" : "корабельные авейки отключены")
+	var/mode = isnull(old_limits) ? "автовыбор" : (length(old_limits) || old_forced_mission ? "ручная настройка" : "корабельные авейки отключены")
+	if(old_forced_mission)
+		mode += ". Гарантированный спавн «Мула» включён"
 	var/action = tgui_input_list(user, "Текущий режим: [mode].", "Спавн авеек", actions)
-	if(!(action in actions) || !SSjob.can_manage_away_missions(user) || SSticker.current_state != starting_state || SSjob.away_mission_limits != old_limits)
+	if(!(action in actions) || !SSjob.can_manage_away_missions(user) || SSticker.current_state != starting_state \
+		|| SSjob.away_mission_limits != old_limits || SSjob.forced_roundstart_mission != old_forced_mission)
 		return
 
 	var/list/new_limits
+	var/datum/roundstart_away_mission/new_forced_mission = old_forced_mission
 	var/summary
 	switch(action)
 		if("Автоматический выбор")
 			summary = "включил автоматический выбор авеек"
 		if("Отключить корабельные авейки")
 			new_limits = list()
+			new_forced_mission = null
 			summary = "отключил корабельные авейки. Существующие корабли остаются в раунде"
+		if("Гарантировать спавн «Мула» на старте")
+			new_limits = old_limits
+			new_forced_mission = locate(/datum/roundstart_away_mission/mule) in roundstart_away_missions()
+			summary = "включил гарантированный спавн «Мула» на старте раунда"
+		if("Отменить гарантированный спавн «Мула»")
+			new_limits = old_limits
+			new_forced_mission = null
+			summary = "отменил гарантированный спавн «Мула» на старте раунда"
 		else
 			var/list/choices = list()
 			for(var/datum/roundstart_away_mission/mission as anything in roundstart_away_missions())
@@ -42,23 +58,28 @@ ADMIN_VERB(configure_away_missions, R_ADMIN, "Авейки — управлен�
 				return
 			var/choice = tgui_input_list(user, "Выберите миссию.", "Спавн авеек", choices)
 			var/datum/roundstart_away_mission/mission = choices[choice]
-			if(!mission || !SSjob.can_manage_away_missions(user) || SSticker.current_state != starting_state || SSjob.away_mission_limits != old_limits)
+			if(!mission || !SSjob.can_manage_away_missions(user) || SSticker.current_state != starting_state \
+				|| SSjob.away_mission_limits != old_limits || SSjob.forced_roundstart_mission != old_forced_mission)
 				return
 			if(action == "Загрузить корабли")
 				mission.admin_load_ships(user)
 				return
 
 			var/count = tgui_input_number(user, "Укажите предел числа кораблей. Ноль отключает миссию. В ручном режиме доступны только явно включённые миссии.", mission.name, mission.get_instance_limit(), MAX_AWAY_MISSION_COPIES, 0)
-			if(!ISINTEGER(count) || count < 0 || count > MAX_AWAY_MISSION_COPIES || !SSjob.can_manage_away_missions(user) || SSticker.current_state != starting_state || SSjob.away_mission_limits != old_limits)
+			if(!ISINTEGER(count) || count < 0 || count > MAX_AWAY_MISSION_COPIES || !SSjob.can_manage_away_missions(user) \
+				|| SSticker.current_state != starting_state || SSjob.away_mission_limits != old_limits || SSjob.forced_roundstart_mission != old_forced_mission)
 				return
 			new_limits = old_limits?.Copy() || list()
 			if(count)
 				new_limits[mission.type] = count
 			else
 				new_limits -= mission.type
+				if(mission == new_forced_mission)
+					new_forced_mission = null
 			summary = "установил лимит «[mission.name]» на [count]"
 
 	SSjob.away_mission_limits = new_limits
+	SSjob.forced_roundstart_mission = new_forced_mission
 	SSjob.update_away_job_capacity()
 	log_admin("[key_name(user)] [summary].")
 	message_admins("[key_name_admin(user)] [summary].")

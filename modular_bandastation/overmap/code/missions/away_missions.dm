@@ -63,8 +63,10 @@
 	return TRUE
 
 /datum/controller/subsystem/job
-	/// Null means automatic selection. Otherwise only missions with a positive limit may launch.
+	/// Explicit ship limits. Null means automatic selection.
 	var/list/away_mission_limits
+	/// Mission guaranteed one hull at roundstart, including when no volunteer can crew it.
+	var/datum/roundstart_away_mission/forced_roundstart_mission
 
 /// Set the available crew positions across all permitted copies of each mission.
 /datum/controller/subsystem/job/proc/update_away_job_capacity()
@@ -78,7 +80,7 @@
 		return !QDELETED(GLOB.areas_by_type[fixed_site_area])
 	if(isnull(SSjob.away_mission_limits))
 		return 1
-	return SSjob.away_mission_limits[type] || 0
+	return SSjob.away_mission_limits[type] || (SSjob.forced_roundstart_mission == src)
 
 /// Return the registered copies still available to their crews.
 /datum/roundstart_away_mission/proc/get_loaded_ships()
@@ -111,7 +113,7 @@
 	var/list/mission_pool = list()
 	var/automatic = isnull(away_mission_limits)
 	for(var/datum/roundstart_away_mission/mission as anything in roundstart_away_missions())
-		if(automatic && !mission.roll_roundstart())
+		if(automatic && mission != forced_roundstart_mission && !mission.roll_roundstart())
 			continue
 		for(var/copy in 1 to mission.get_instance_limit())
 			mission_pool += mission
@@ -155,6 +157,19 @@
 	for(var/datum/destination as anything in optional_assignments)
 		var/datum/callback/fill_seats = optional_assignments[destination]
 		fill_seats.Invoke()
+
+	// Give volunteers the normal roundstart draw before publishing an empty hull.
+	if(forced_roundstart_mission && !length(forced_roundstart_mission.get_loaded_ships()))
+		var/datum/roundstart_away_mission/mission = forced_roundstart_mission
+		var/datum/callback/validate_arrival = CALLBACK(mission, TYPE_PROC_REF(/datum/roundstart_away_mission, find_latejoin_spawn))
+		try
+			var/obj/docking_port/mobile/overmap_ship/vessel = SSovermap.load_ship_template(mission.map_path, validate_arrival, pending_templates, new_instance = TRUE)
+			if(vessel)
+				log_game("Roundstart away mission launched without crew: [mission.name] ([vessel.shuttle_id])")
+				return
+		catch(var/exception/load_error)
+			log_mapping("Forced roundstart away mission [mission.name] failed to load: [load_error]")
+		message_admins("Не удалось загрузить «[mission.name]» к началу раунда.")
 
 /// Find eligible volunteers before allocating a level. The assignment is checked again after loading.
 /datum/roundstart_away_mission/proc/find_crew(list/antagonist_minds)
