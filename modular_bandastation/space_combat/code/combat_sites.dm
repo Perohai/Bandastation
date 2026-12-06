@@ -18,7 +18,7 @@
 
 /** One north-up, uniformly scaled deck map. Docking and undocking leave every chart coordinate in place. */
 /datum/overmap/site_projection
-	/// Horizontal limits of the installation and its published berth envelopes, on the default receiving level.
+	/// Horizontal limits of the installation and its published berth envelopes, on the reference level.
 	var/list/bounds
 	/// Physical tiles per sector unit.
 	var/tiles_per_unit
@@ -81,7 +81,7 @@
 	return territory?.contains(tile) || !!combat_guest_at(tile)
 
 /** Use the chart's scale to carry the firing line into local coordinates. */
-/datum/overmap/kinetic_shot/proc/site_entry(datum/overmap/site/space/docking_target/target, offset_x, offset_y, list/pixel_offsets)
+/datum/overmap/kinetic_shot/proc/site_entry(datum/overmap/site/space/docking_target/target, offset_x, offset_y, list/pixel_offsets, probe_only = FALSE)
 	RETURN_TYPE(/turf)
 	var/datum/overmap/site_projection/projection = target.get_combat_projection()
 	if(!projection.bounds)
@@ -91,7 +91,7 @@
 	var/lateral = (offset_x * direction_y - offset_y * direction_x) * projection.tiles_per_unit
 	var/flight_angle = delta_to_angle(direction_x, direction_y)
 	var/turf/entry = deck_entry(projection.bounds, flight_angle, lateral, pixel_offsets)
-	return physical_deck_entry(entry, flight_angle, pixel_offsets, projection.local_range, site = target)
+	return physical_deck_entry(entry, flight_angle, pixel_offsets, projection.local_range, site = target, probe_only = probe_only)
 
 /// Enter the near edge and let actual cover on the receiving deck resolve the hit.
 /datum/overmap/kinetic_shot/proc/project_into_site(datum/overmap/site/space/docking_target/target, offset_x, offset_y)
@@ -109,15 +109,15 @@
 /**
  * The chart has no height. Walk the same tile boundaries as a native round before handing it to a deck.
  * A line through an empty part of the footprint stays in the sector. A line through a moored ship uses
- * that ship's deck and encounters all native cover on its way in.
+ * that ship's deck and encounters all native cover on its way in. Other installation shots choose
+ * uniformly among the occupied decks on the line. Sector probes only need to find one intersection.
  */
-/datum/overmap/kinetic_shot/proc/physical_deck_entry(turf/entry, flight_angle, list/pixel_offsets, distance, obj/docking_port/mobile/overmap_ship/hull, datum/overmap/site/space/docking_target/site)
+/datum/overmap/kinetic_shot/proc/physical_deck_entry(turf/entry, flight_angle, list/pixel_offsets, distance, obj/docking_port/mobile/overmap_ship/hull, datum/overmap/site/space/docking_target/site, probe_only = FALSE)
 	RETURN_TYPE(/turf)
 	if(!entry)
 		return null
 	var/list/levels
 	var/list/guests
-	var/guest_on_other_deck = FALSE
 	if(hull)
 		levels = length(hull.owned_z_levels) > 1 ? hull.owned_z_levels : list(hull.z)
 	else
@@ -126,7 +126,6 @@
 			var/obj/docking_port/mobile/guest = berth.berthed_hull()
 			if(!QDELETED(guest))
 				LAZYADD(guests, guest)
-				guest_on_other_deck ||= guest.z != entry.z
 	var/x = entry.x
 	var/y = entry.y
 	var/dx = sin(flight_angle)
@@ -138,7 +137,7 @@
 	// Match the native round's sub-tile start and cross both axes together at a corner.
 	var/next_x = (0.5 - step_x * pixel_offsets[1] / ICON_SIZE_X) * stride_x
 	var/next_y = (0.5 - step_y * pixel_offsets[2] / ICON_SIZE_Y) * stride_y
-	var/turf/site_entry
+	var/list/crossed_site_levels
 	while(min(next_x, next_y) <= distance)
 		var/crossing = min(next_x, next_y)
 		if(next_x == crossing)
@@ -153,18 +152,22 @@
 			var/turf/tile = locate(x, y, guest.z)
 			if(guest.shuttle_areas[tile.loc] && guest.is_in_shuttle_bounds(tile) && combat_tile_occupied(tile))
 				return locate(entry.x, entry.y, guest.z)
-		if(site_entry?.z == entry.z)
-			continue
 		for(var/level in levels)
+			if(level in crossed_site_levels)
+				continue
 			var/turf/tile = locate(x, y, level)
 			if(hull)
 				if(hull.shuttle_areas[tile.loc] && hull.is_in_shuttle_bounds(tile) && combat_tile_occupied(tile))
 					return locate(entry.x, entry.y, level)
-			else if((!site_entry || level == entry.z) && site.territory.contains(tile) && combat_tile_occupied(tile))
-				site_entry = locate(entry.x, entry.y, level)
-				if(level == entry.z && !guest_on_other_deck)
-					return site_entry
-	return site_entry
+			else if(site.territory.contains(tile) && combat_tile_occupied(tile))
+				if(probe_only)
+					return locate(entry.x, entry.y, level)
+				LAZYADD(crossed_site_levels, level)
+		if(!length(guests) && length(crossed_site_levels) == length(levels))
+			break
+	if(length(crossed_site_levels))
+		return locate(entry.x, entry.y, pick(crossed_site_levels))
+	return null
 
 /** Bare vacuum between decks is transparent. Exposed equipment or crew still makes that tile reachable. */
 /datum/overmap/kinetic_shot/proc/combat_tile_occupied(turf/tile)

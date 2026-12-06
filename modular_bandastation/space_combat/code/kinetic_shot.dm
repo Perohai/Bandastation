@@ -199,7 +199,7 @@
 			continue
 		var/hit_x = sector_x + dx * contact - site.sector_x
 		var/hit_y = sector_y + dy * contact - site.sector_y
-		if(!site_entry(site, hit_x, hit_y))
+		if(!site_entry(site, hit_x, hit_y, probe_only = TRUE))
 			continue
 		fixed_target = site
 		fraction = contact

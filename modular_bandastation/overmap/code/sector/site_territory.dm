@@ -14,11 +14,11 @@
 
 /// Authored maps retain their original area instances and bounds. Generated surfaces and ruins own a volume.
 /datum/overmap/site_territory
-	/// Primary physical deck for a sector shot and for random planetary surface insertions.
+	/// Reference deck for projecting the footprint and for random planetary surface insertions.
 	var/level
 	var/list/footprint
 	var/list/area/mapped_areas
-	/// Cached horizontal bounds of solid terrain, with the primary deck as the default entry level.
+	/// Cached horizontal bounds of solid terrain, with the reference deck as the Z origin.
 	var/list/deck_bounds
 
 /datum/overmap/site_territory/New(level, list/footprint, list/areas)
