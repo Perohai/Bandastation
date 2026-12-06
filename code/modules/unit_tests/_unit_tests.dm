@@ -111,6 +111,12 @@
 // BANDASTATION ADDITION - Lighting regression tests in the sorted include block
 // BEGIN_INCLUDE
 #include "../../../modular_bandastation/augmentation_preferences/code/tests/robotic_eyes_tests.dm"
+#include "../../../modular_bandastation/cyberpsychosis/tests/cyberpsychosis.dm"
+#include "../../../modular_bandastation/cyberpsychosis/tests/existing_effects.dm"
+#include "../../../modular_bandastation/cyberpsychosis/tests/health_scan.dm"
+#include "../../../modular_bandastation/cyberpsychosis/tests/implant.dm"
+#include "../../../modular_bandastation/cyberpsychosis/tests/outcomes.dm"
+#include "../../../modular_bandastation/cyberpsychosis/tests/ssd.dm"
 #include "../../../modular_bandastation/explorers/code/tests.dm"
 #include "../../../modular_bandastation/space_combat/code/combat_site_tests.dm"
 #include "../../../modular_bandastation/space_combat/code/kinetic_tests.dm"
