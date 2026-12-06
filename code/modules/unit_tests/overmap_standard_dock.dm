@@ -732,7 +732,7 @@
 	var/obj/machinery/door/airlock/overmap_docking/ship/unit_test_feedback/test_hatch = allocate(/obj/machinery/door/airlock/overmap_docking/ship/unit_test_feedback, hatch_tile)
 	hatch = test_hatch
 	test_hatch.setDir(hatch_direction)
-	var/mob/living/carbon/human/user = allocate(/mob/living/carbon/human, get_step(test_hatch, WEST))
+	var/mob/living/carbon/human/user = allocate(/mob/living/carbon/human/consistent, get_step(test_hatch, WEST))
 	TEST_ASSERT(test_hatch.try_to_activate_door(user), "The manual interaction must attempt to open the hatch")
 	TEST_ASSERT_EQUAL(test_hatch.problem_viewer, user, "The manual failure alert must go to the player using the hatch")
 	TEST_ASSERT(findtext(test_hatch.personal_problem, "трап не подключён"), "The manual alert must explain the missing connection")
@@ -1709,7 +1709,7 @@
 	TEST_ASSERT(!bomb.anchored, "The team must be able to move the bomb before recovering the station disk")
 	var/turf/pad = get_turf(pod)
 	var/turf/loading_tile
-	for(var/direction as anything in GLOB.cardinals)
+	for(var/direction in GLOB.cardinals)
 		var/turf/candidate = get_step(pad, direction)
 		if(isfloorturf(candidate) && !candidate.is_blocked_turf())
 			loading_tile = candidate

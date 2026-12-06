@@ -192,7 +192,7 @@
 	TEST_ASSERT_EQUAL(length(link.collar?.floors), 1, "A voluntary pair must deploy a sealed native gangway")
 	var/turf/passage = link.collar.floors[1]
 	var/obj/item/crowbar/left_item = allocate(/obj/item/crowbar, passage)
-	var/mob/living/carbon/human/left_passenger = allocate(/mob/living/carbon/human, passage)
+	var/mob/living/carbon/human/left_passenger = allocate(/mob/living/carbon/human/consistent, passage)
 	qdel(flight_blocker)
 	flight_blocker = null
 	var/obj/structure/cable/wire = allocate(/obj/structure/cable, get_turf(ship))

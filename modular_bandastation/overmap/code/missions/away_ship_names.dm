@@ -30,18 +30,18 @@
 /** Check live transponders as well as names retained after their ship departed. */
 /datum/controller/subsystem/overmap/proc/try_reserve_ship_name(obj/docking_port/mobile/overmap_ship/ship, new_name)
 	PRIVATE_PROC(TRUE)
-	var/registry_key = lowertext(new_name)
+	var/registry_key = LOWER_TEXT(new_name)
 	if(used_away_ship_names[registry_key])
 		return FALSE
 
 	for(var/obj/docking_port/mobile/overmap_ship/vessel in SSshuttle.mobile_docking_ports)
 		if(vessel == ship || QDELETED(vessel))
 			continue
-		if(lowertext(vessel.name) == registry_key)
+		if(LOWER_TEXT(vessel.name) == registry_key)
 			return FALSE
 		for(var/obj/machinery/computer/overmap_transponder/transponder as anything in vessel.transponders)
 			var/obj/item/circuitboard/computer/overmap_transponder/board = transponder.circuit
-			if(istype(board) && lowertext(board.callsign) == registry_key)
+			if(istype(board) && LOWER_TEXT(board.callsign) == registry_key)
 				return FALSE
 
 	used_away_ship_names[registry_key] = TRUE

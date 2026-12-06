@@ -25,7 +25,7 @@
 
 /// The certified find, packed, handed over at the corporate trade hub; the hub terminal drives it.
 /datum/expedition_contract_step/deliver
-	text = "упаковать сертифицированную находку в закрытый ящик (аномальную — в ящик для образцов) и сдать на торговом узле NanoTrasen"
+	text = "упаковать сертифицированную находку в закрытый ящик (аномальную — в ящик для образцов) и сдать на торговом узле Nanotrasen"
 
 /// Whether `find` must travel in a specimen crate: anything still carrying anomalous energy does.
 /proc/expedition_find_is_anomalous(atom/movable/find)
@@ -91,7 +91,7 @@
 	if(reason || !can_interact(user))
 		return transaction_result(user, action, id, FALSE, reason || "Не удаётся воспользоваться терминалом.")
 	if(!istype(core))
-		return transaction_result(user, action, id, FALSE, "Контракты принимает только торговый узел NanoTrasen.")
+		return transaction_result(user, action, id, FALSE, "Контракты принимает только торговый узел Nanotrasen.")
 	var/datum/expedition_contract/contract = id ? GLOB.expedition_contracts.contracts[id] : null
 	if(!contract)
 		return transaction_result(user, action, id, FALSE, "Контракт не найден.")

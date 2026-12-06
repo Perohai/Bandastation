@@ -78,7 +78,7 @@
 	var/obj/machinery/ship_engine/thruster/original = spawn_thruster(mount.x, mount.y, EAST)
 	TEST_ASSERT(get_turf(original) == mount, "Map placement must keep the physical mount on the wall")
 	qdel(original)
-	var/mob/living/carbon/human/engineer = allocate(/mob/living/carbon/human, cabin)
+	var/mob/living/carbon/human/engineer = allocate(/mob/living/carbon/human/consistent, cabin)
 	engineer.setDir(NORTHEAST)
 	var/obj/structure/frame/machine/frame = allocate(/obj/structure/frame/machine, cabin)
 	frame.set_anchored(TRUE)

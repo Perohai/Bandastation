@@ -1580,7 +1580,7 @@
 	ship.measure_hull()
 	TEST_ASSERT(navigation.set_engines_running(TRUE) && navigation.command_throttle(100), "The fixture needs an operational drive")
 	var/turf/helm_turf = get_turf(ship)
-	var/mob/living/carbon/human/pilot = allocate(/mob/living/carbon/human, helm_turf)
+	var/mob/living/carbon/human/pilot = allocate(/mob/living/carbon/human/consistent, helm_turf)
 	var/obj/machinery/computer/overmap_navigation/console = allocate(/obj/machinery/computer/overmap_navigation, helm_turf)
 	var/datum/tgui/ui = allocate(/datum/tgui, pilot, console, "SpaceNavigation")
 	// CI has no connected client. Begin at the physics boundary with an accepted order.

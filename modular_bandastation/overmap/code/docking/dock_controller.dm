@@ -445,7 +445,7 @@
 		var/problem = overmap_standard_dock_problem(anchor, dir, slot_width, slot_height, host = host, hangar = hangar)
 		if(problem)
 			return problem
-	var/slot_kind = hangar ? "hangar" : lowertext(dock_class)
+	var/slot_kind = hangar ? "hangar" : LOWER_TEXT(dock_class)
 	var/id = site_id || "runtime_[slot_kind]_[anchor.x]_[anchor.y]_[anchor.z]"
 	if(sector.sites[id])
 		return "На этой площадке уже зарегистрирован причал."

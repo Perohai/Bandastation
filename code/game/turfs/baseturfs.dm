@@ -8,7 +8,7 @@
 		return TRUE
 	if(!islist(baseturfs))
 		return ispath(baseturfs, /turf/open/floor/engine/hull/ceiling)
-	for(var/base as anything in baseturfs)
+	for(var/base in baseturfs)
 		if(ispath(base, /turf/open/floor/engine/hull/ceiling))
 			return TRUE
 	return FALSE

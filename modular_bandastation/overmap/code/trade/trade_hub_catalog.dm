@@ -998,8 +998,8 @@
 	)
 
 /obj/machinery/trade_hub_core/corporate
-	name = "Торговый узел NanoTrasen"
-	specialization = "NanoTrasen · корпоративные поставки"
+	name = "Торговый узел Nanotrasen"
+	specialization = "Nanotrasen · корпоративные поставки"
 	nt_reputation = 70
 	patrol_reputation = 90
 	default_stock = 1
@@ -1161,8 +1161,8 @@
 	contains = list(/obj/item/reagent_containers/hypospray/medipen/stimpack/traitor = 2)
 
 /datum/supply_pack/emergency/patrol_rescue
-	name = "NanoTrasen: патрульный реанимационный комплект"
-	desc = "Компактный дефибриллятор флота NanoTrasen и две аптечки для выездной команды."
+	name = "Nanotrasen: патрульный реанимационный комплект"
+	desc = "Компактный дефибриллятор флота Nanotrasen и две аптечки для выездной команды."
 	crate_name = "реанимационный комплект патруля НТ"
 	order_flags = ORDER_TRADE_HUB_ONLY
 	cost = CARGO_CRATE_VALUE * 15

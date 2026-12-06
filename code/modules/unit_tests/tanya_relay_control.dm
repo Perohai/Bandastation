@@ -249,7 +249,7 @@
 
 /datum/unit_test/tanya_relay_pilot_controls/Run()
 	var/mob/living/basic/tanya_droid/unit = allocate(/mob/living/basic/tanya_droid, run_loc_floor_bottom_left)
-	var/mob/living/carbon/human/human = allocate(/mob/living/carbon/human, run_loc_floor_bottom_left)
+	var/mob/living/carbon/human/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	var/datum/action/innate/tanya_weapon/weapon = locate() in unit.actions
 	var/datum/action/innate/tanya_reload/reload = locate() in unit.actions
 	TEST_ASSERT_EQUAL(unit.icon, unit.normal_mode_icon, "A new droid must use the ordinary-mode sheet.")
@@ -393,7 +393,7 @@
 	var/obj/item/tanya_chassis/stock = allocate(/obj/item/tanya_chassis, relay)
 	TEST_ASSERT(relay.launch(stock, get_step(home, NORTH)), "The pilot droid must deploy.")
 	var/mob/living/basic/tanya_droid/unit = relay.droids[1]
-	var/mob/living/carbon/human/outsider = allocate(/mob/living/carbon/human, home)
+	var/mob/living/carbon/human/outsider = allocate(/mob/living/carbon/human/consistent, home)
 	var/mob/eye/camera/remote/tanya/eye = new(watch_tile, relay)
 	relay.camera_eye = eye
 	TEST_ASSERT_EQUAL(length(SScameras.cameras), camera_count, "Droid bodies and the relay eye must not appear in the station camera registry.")
@@ -429,7 +429,7 @@
 	var/turf/nearby = get_step(home, EAST)
 	var/mob/living/basic/tanya_droid/unit = allocate(/mob/living/basic/tanya_droid/assault, home)
 	var/datum/action/cooldown/tanya_grasp/grasp = locate() in unit.actions
-	var/mob/living/carbon/human/recipient = allocate(/mob/living/carbon/human, nearby)
+	var/mob/living/carbon/human/recipient = allocate(/mob/living/carbon/human/consistent, nearby)
 	var/obj/item/food/breadslice/plain/bread = allocate(/obj/item/food/breadslice/plain, home)
 	var/datum/component/edible/food = bread.GetComponent(/datum/component/edible)
 	TEST_ASSERT(grasp.Activate(bread), "The manipulator must pick up food.")

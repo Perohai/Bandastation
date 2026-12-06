@@ -210,7 +210,7 @@
 			"WitherVit" = 'modular_bandastation/overmap/maps/trade_outpost_withervit.dmm',
 			"Donk Co." = 'modular_bandastation/overmap/maps/trade_outpost_donk_co.dmm',
 			"Interdyne Pharmaceutics" = 'modular_bandastation/overmap/maps/trade_outpost_interdyne.dmm',
-			"NanoTrasen" = 'modular_bandastation/overmap/maps/trade_outpost_nanotrasen.dmm',
+			"Nanotrasen" = 'modular_bandastation/overmap/maps/trade_outpost_nanotrasen.dmm',
 		)
 		if(SSmapping.current_map?.overmap)
 			outpost_maps[/datum/roundstart_away_mission/diner::name] = 'modular_bandastation/overmap/maps/all_american_diner.dmm'

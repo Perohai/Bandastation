@@ -64,7 +64,7 @@
 	name = "Торговый узел Donk Co."
 
 /area/overmap_trade_outpost/corporate
-	name = "Торговый узел NanoTrasen"
+	name = "Торговый узел Nanotrasen"
 
 /area/overmap_trade_outpost/interdyne
 	name = "Торговый узел Interdyne Pharmaceutics"
