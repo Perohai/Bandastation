@@ -86,6 +86,7 @@
 /** Thermal projectiles share sector travel and shield interception with kinetic shells. */
 /obj/projectile/bullet/overmap_kinetic/energy
 	icon = 'modular_bandastation/space_combat/icons/ship_energy_weapons.dmi'
+	icon_state = "laser_bolt"
 	damage_type = BURN
 	shrapnel_type = null
 	embed_type = null
@@ -96,7 +97,6 @@
 
 /obj/projectile/bullet/overmap_kinetic/energy/laser
 	name = "корабельный лазерный импульс"
-	icon_state = "laser_bolt"
 	damage = 65
 	armor_flag = LASER
 	pass_flags = PASSTABLE | PASSGLASS | PASSGRILLE

@@ -411,13 +411,8 @@
 	/// Tracks whether Code Epsilon closed this door so lowering the code reopens it.
 	var/epsilon_lockdown = FALSE
 
-/obj/machinery/door/poddoor/preopen/docking_lockdown/Initialize(mapload)
+/obj/machinery/door/poddoor/preopen/docking_lockdown/check_security_level(datum/source, new_level)
 	. = ..()
-	if(SSsecurity_level)
-		RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_security_level_changed))
-
-/obj/machinery/door/poddoor/preopen/docking_lockdown/proc/on_security_level_changed(datum/source, new_level)
-	SIGNAL_HANDLER
 	if(!is_station_docking_lockdown_door(src))
 		return
 	if(new_level == SEC_LEVEL_EPSILON)

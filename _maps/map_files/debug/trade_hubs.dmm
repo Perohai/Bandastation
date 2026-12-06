@@ -2,7 +2,7 @@
 "af" = (
 /obj/structure/sign/departments/med/directional/north,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "aq" = (
 /obj/structure/table,
 /obj/item/card/id/advanced{
@@ -10,49 +10,49 @@
 	registered_name = "Trade Hub Operator"
 	},
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "aB" = (
 /obj/structure/sign/departments/botany/directional/north,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "cd" = (
 /obj/machinery/trade_hub_core/agricultural{
 	hub_id = "agricultural"
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "cp" = (
 /obj/machinery/trade_hub_core/security{
 	hub_id = "security"
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "dv" = (
 /obj/machinery/trade_hub_core/industrial{
 	hub_id = "industrial"
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "dO" = (
 /obj/machinery/trade_hub_pad/output{
 	hub_id = "service"
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "dY" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "industrial"
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "eK" = (
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "eR" = (
 /obj/structure/sign/departments/restaurant/directional/south,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "hi" = (
 /turf/open/space/basic,
 /area/space)
@@ -62,236 +62,236 @@
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "iz" = (
 /obj/effect/landmark/start/cargo_technician,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "iE" = (
 /obj/machinery/trade_hub_core/research{
 	hub_id = "research"
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "ja" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Торговые хабы: тестовый зал\n\nВерхний ряд слева направо: промышленность, медицина, сельское хозяйство, наука и экспедиции. Нижний ряд: служба безопасности, сервис и снабжение, корпоративные товары. Все семь стендов доступны пешком.\n\n1. Возьмите ID оператора со стола и держите её в руке либо наденьте.\n2. Откройте терминал стенда, изучите предложения и заявки.\n3. Принесите нужный товар на красную площадку ВХОД и нажмите Сдать груз в терминале. За сданную партию карго сразу получает оплату.\n4. Выполните одну из текущих заявок, чтобы пополнить бюджет карго, затем покупайте товары.\n5. Покупки забирайте с белой площадки ВЫХОД. Перед следующей выдачей освободите её.\n\nЗа полной партией следует пополнение соответствующей группы товаров. Когда квота заявки исчерпана, сначала завершается последнее пополнение, затем проходит период ожидания и появляется заявка на другой товар той же группы. Оставшееся время показывает терминал.\n\nВ центре зала на нижнем ряду столов лежат железо слева и стекло справа, на верхнем — пшеница слева и помидоры справа. Стопки листов можно разделять. Пустые ящики стоят вдоль прохода. Терминал показывает актуальные цены, остатки и бюджет карго. Полёты для проверки не нужны."
 	},
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "jg" = (
 /turf/closed/indestructible/reinforced,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "jT" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Промышленность\n\nТерминал этого стенда обслуживает узел industrial.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной."
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "kM" = (
 /obj/machinery/trade_hub_pad/output{
 	hub_id = "medical"
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "lj" = (
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "lm" = (
 /obj/effect/landmark/latejoin,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "lO" = (
 /obj/structure/closet/crate,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "mq" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "security";
 	dir = 1
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "mE" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "corporate";
 	dir = 1
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "ov" = (
 /obj/effect/turf_decal/trimline/purple,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "oB" = (
 /obj/structure/sign/departments/cargo/directional/south,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "oJ" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Сельское хозяйство\n\nТерминал этого стенда обслуживает узел agricultural.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной."
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "rn" = (
 /obj/machinery/trade_hub_pad/output{
 	hub_id = "industrial"
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "sQ" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "security"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "ty" = (
 /obj/machinery/trade_hub_pad/output{
 	hub_id = "research"
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "tF" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Служба безопасности\n\nТерминал этого стенда обслуживает узел security.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной."
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "vH" = (
 /obj/effect/turf_decal/trimline/brown,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "xx" = (
 /obj/effect/turf_decal/trimline/red,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "yk" = (
 /obj/structure/sign/departments/science/directional/north,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "zH" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Наука и экспедиции\n\nТерминал этого стенда обслуживает узел research.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной."
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "zX" = (
 /obj/structure/sign/departments/cargo/directional/north,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "zZ" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "research"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Aq" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "corporate"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "AS" = (
 /obj/structure/sign/departments/security/directional/south,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "BS" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Медицина\n\nТерминал этого стенда обслуживает узел medical.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной."
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "DH" = (
 /obj/effect/landmark/start/assistant,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "ED" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "agricultural"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Fc" = (
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Gj" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "service";
 	dir = 1
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "GA" = (
 /obj/machinery/trade_hub_pad/output{
 	hub_id = "security"
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "IZ" = (
 /obj/machinery/trade_hub_core/corporate{
 	hub_id = "corporate"
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Ji" = (
 /obj/machinery/trade_hub_core/medical{
 	hub_id = "medical"
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Jl" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Сервис и снабжение\n\nТерминал этого стенда обслуживает узел service.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной."
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Kb" = (
 /obj/effect/landmark/start/quartermaster,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Kj" = (
 /obj/machinery/trade_hub_core/service{
 	hub_id = "service"
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Ms" = (
 /obj/effect/turf_decal/trimline/neutral,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Mt" = (
 /obj/structure/table,
 /obj/item/stack/sheet/iron/fifty,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Mz" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "medical"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "MM" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "agricultural"
 	},
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "MN" = (
 /obj/structure/table,
 /obj/item/food/grown/wheat,
@@ -300,54 +300,54 @@
 /obj/item/food/grown/wheat,
 /obj/item/food/grown/wheat,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Nd" = (
 /obj/effect/turf_decal/trimline/green,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Nh" = (
 /obj/structure/table,
 /obj/item/paper{
 	default_raw_text = "# Корпоративные товары\n\nТерминал этого стенда обслуживает узел corporate.\n\nКрасная площадка — приёмка товара. Белая площадка — выдача покупок; оставляйте её свободной.\n\nЗдесь размещён тестовый стенд поставщика товаров для корпоративных проектов."
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "OG" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "service"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "RC" = (
 /obj/effect/landmark/observer_start,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Sh" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "medical"
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Ug" = (
 /obj/structure/table,
 /obj/item/stack/sheet/glass/fifty,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Vr" = (
 /obj/effect/turf_decal/trimline/yellow,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Xi" = (
 /obj/effect/turf_decal/trimline/blue,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "XD" = (
 /obj/machinery/computer/trade_hub{
 	hub_id = "research"
 	},
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Yh" = (
 /obj/structure/table,
 /obj/item/food/grown/tomato,
@@ -356,21 +356,21 @@
 /obj/item/food/grown/tomato,
 /obj/item/food/grown/tomato,
 /turf/open/floor/iron,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Zk" = (
 /obj/machinery/trade_hub_pad/output{
 	hub_id = "corporate"
 	},
 /obj/effect/turf_decal/delivery/white,
 /turf/open/floor/iron/white,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 "Zp" = (
 /obj/machinery/trade_hub_pad/input{
 	hub_id = "industrial"
 	},
 /obj/effect/turf_decal/loading_area/red,
 /turf/open/floor/iron/dark,
-/area/station/trade_hub_test)
+/area/misc/testroom/trade_hubs)
 
 (1,1,1) = {"
 hi

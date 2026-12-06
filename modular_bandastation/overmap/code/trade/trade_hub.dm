@@ -618,13 +618,9 @@
 	desc = "Оставьте площадку свободной для купленного ящика."
 	color = "#66b3e6"
 
-/** Powered, breathable station area for the standalone trade-hub test hall. */
-/area/station/trade_hub_test
+/** Standalone room for testing the trade hubs without the station's utility networks. */
+/area/misc/testroom/trade_hubs
 	name = "Зал проверки торговых узлов"
-	requires_power = FALSE
-	default_gravity = STANDARD_GRAVITY
-	static_lighting = FALSE
-	base_lighting_alpha = 255
 
 /** Local cargo terminal; all transaction permissions and amounts are checked on the server. */
 /obj/machinery/computer/trade_hub
