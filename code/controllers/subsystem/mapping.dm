@@ -785,6 +785,13 @@ ADMIN_VERB(load_away_mission, R_FUN, "Load Away Mission", "Load a specific away 
 		SSweather.generate_holders(z_value, z_value)
 
 /datum/controller/subsystem/mapping/proc/build_area_turfs(z_level, space_guaranteed)
+	// Loading turfs can register area changes before the full z-level is indexed.
+	for(var/area/existing_area as anything in GLOB.areas)
+		if(length(existing_area.turfs_by_zlevel) >= z_level)
+			existing_area.turfs_by_zlevel[z_level] = list()
+		if(length(existing_area.turfs_to_uncontain_by_zlevel) >= z_level)
+			existing_area.turfs_to_uncontain_by_zlevel[z_level] = list()
+
 	// If we know this is filled with default tiles, we can use the default area
 	// Faster
 	if(space_guaranteed)

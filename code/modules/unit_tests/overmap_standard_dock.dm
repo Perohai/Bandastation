@@ -1513,6 +1513,9 @@
 	TEST_ASSERT_EQUAL(nuke_team.get_overmap_ship(), shershen, "The mode must track the launched hull")
 	TEST_ASSERT_EQUAL(nuke_team.load_overmap_ship(), shershen, "Repeated activation must keep the same hull")
 	TEST_ASSERT_NULL(SSshuttle.getShuttle("syndicate"), "Loading the Shershen must not launch the legacy infiltrator")
+	var/assignment_deadline = world.time + 10 SECONDS
+	UNTIL(nuke_team.tracked_nuke || world.time >= assignment_deadline)
+	TEST_ASSERT_NOTNULL(nuke_team.tracked_nuke, "The team must receive its shipboard bomb after the hull loads")
 
 	var/datum/overmap/navigation/space/navigation = shershen.get_navigation()
 	var/datum/overmap/site/space/nukeops_base/base_dock = navigation.docked
@@ -1701,7 +1704,6 @@
 	var/obj/structure/closet/overmap_drop_pod/nukeops/pod = rack.mounted_pod()
 	TEST_ASSERT(istype(pod), "The rack must assemble a capsule capable of carrying the bomb")
 	allocated += pod
-	TEST_ASSERT(nuke_team.assign_nuke(), "The team must receive its shipboard bomb and code")
 	var/obj/machinery/nuclearbomb/syndicate/shershen/bomb = nuke_team.tracked_nuke
 	TEST_ASSERT(istype(bomb) && shershen.is_in_shuttle_bounds(bomb), "The assigned bomb must be the actual Shershen payload")
 	allocated += bomb

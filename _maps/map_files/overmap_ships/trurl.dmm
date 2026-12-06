@@ -11867,9 +11867,6 @@
 /obj/machinery/computer/cryopod/directional/south,
 /turf/open/floor/iron/smooth_large,
 /area/shuttle/overmap_ship/trurl/ert)
-"IC" = (
-/turf/open/space/basic,
-/area/shuttle/overmap_ship/trurl/exterior)
 "ID" = (
 /obj/structure/table/wood/fancy/black,
 /obj/item/kirbyplants/organic/plant21{
@@ -15880,7 +15877,7 @@
 /area/shuttle/overmap_ship/trurl/cabin/soo)
 "US" = (
 /obj/machinery/power/shuttle_engine/propulsion/tritium,
-/turf/open/space/basic,
+/turf/open/floor/engine/airless,
 /area/shuttle/overmap_ship/trurl/exterior)
 "UT" = (
 /obj/structure/chair/comfy/black{
@@ -48204,7 +48201,7 @@ by
 Gs
 xy
 fr
-IC
+yJ
 FM
 FM
 Jh
@@ -54284,7 +54281,7 @@ hk
 bg
 xy
 fr
-IC
+yJ
 FM
 FM
 Jh

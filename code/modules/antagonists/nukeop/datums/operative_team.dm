@@ -10,6 +10,8 @@
 	var/datum/weakref/war_button_ref
 	/// The ship supplied to this team on Cyberiad Overmap.
 	var/datum/weakref/overmap_ship_ref
+	/// In-flight loads that can yield before the ship and its bomb are available.
+	var/overmap_ship_loads = 0
 	/// World time when the team declared war, or null for a covert operation.
 	var/overmap_war_declared_at
 	/// Whether the ship has left the base during this operation.
@@ -34,7 +36,14 @@
 /datum/team/nuclear/proc/load_overmap_ship()
 	if(overmap_ship_ref)
 		return get_overmap_ship()
-	var/obj/docking_port/mobile/overmap_ship/nukeops/ship = SSovermap.load_nukeops_shershen()
+	var/obj/docking_port/mobile/overmap_ship/nukeops/ship
+	overmap_ship_loads++
+	try
+		ship = SSovermap.load_nukeops_shershen()
+	catch(var/exception/failure)
+		overmap_ship_loads--
+		throw failure
+	overmap_ship_loads--
 	if(!ship)
 		return null
 	var/datum/team/nuclear/assigned_team = ship.nuclear_team_ref?.resolve()
@@ -365,6 +374,10 @@
 	SEND_SIGNAL(src, COMSIG_NUKE_TEAM_ADDITION, new_member.current)
 
 /datum/team/nuclear/proc/assign_nuke_delayed(attempts = 0)
+	if(overmap_ship_loads)
+		addtimer(CALLBACK(src, PROC_REF(assign_nuke_delayed), attempts), 5 SECONDS)
+		return
+
 	if(!assign_nuke())
 		if(attempts > 5)
 			stack_trace("Failed to assign nuke to team after multiple attempts. \
