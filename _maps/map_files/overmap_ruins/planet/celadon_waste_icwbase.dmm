@@ -2585,7 +2585,7 @@
 /obj/effect/decal/cleanable/dirt,
 /obj/item/clothing/suit/armor/vest/capcarapace/syndicate,
 /obj/item/folder/red{
-	desc = ""TopSecret" documents from the ICW, dated over a decade past. The bulk of these pages are filled with codewords and ciphers, but in the many pages on pages of spilled papers, the rough message behind these is that this base was setup as an ACLF and Cybersun joint operation, with the last recorded transmission signal code being underlined in heavy red ink."
+	desc = "“TopSecret” documents from the ICW, dated over a decade past. The bulk of these pages are filled with codewords and ciphers, but in the many pages on pages of spilled papers, the rough message behind these is that this base was setup as an ACLF and Cybersun joint operation, with the last recorded transmission signal code being underlined in heavy red ink."
 	},
 /obj/item/clothing/suit/armor/vest,
 /obj/item/clothing/head/helmet,
@@ -9934,13 +9934,13 @@
 	pixel_x = -1
 	},
 /obj/item/folder/red{
-	desc = ""TopSecret" Cybersun Biodynamics documents. A vast majority of the confidential documents require years of investment in internal code terms, prerequisite information and debriefings, and a bare minimum of a doctorate in biomechanical science. What can be gathered is a list of patients designated as potentially viable for the project in question, making notes of each patient's physiology in minute detail, down to their ability to accept nondescript terms for in-house medical procedures. While otherwise impenetrable, there is a personal note from a researcher involved in much less technical, more personal dialogue in Kalixcian Common. These documents are verified with a teal wax seal. These seem  to be a decade old.";
+	desc = "“TopSecret” Cybersun Biodynamics documents. A vast majority of the confidential documents require years of investment in internal code terms, prerequisite information and debriefings, and a bare minimum of a doctorate in biomechanical science. What can be gathered is a list of patients designated as potentially viable for the project in question, making notes of each patient's physiology in minute detail, down to their ability to accept nondescript terms for in-house medical procedures. While otherwise impenetrable, there is a personal note from a researcher involved in much less technical, more personal dialogue in Kalixcian Common. These documents are verified with a teal wax seal. These seem  to be a decade old.";
 	name = "Cybersun research notes";
 	pixel_x = -7;
 	pixel_y = 8
 	},
 /obj/item/folder/red{
-	desc = ""TopSecret" Cybersun Biodynamics documents. A vast majority of the confidential documents require years of investment in internal code terms, prerequisite information and debriefings, and a bare minimum of a doctorate in biomechanical science. What can be gathered is a list of patients designated as potentially viable for the project in question, making notes of each patient's physiology in minute detail, down to their ability to accept nondescript terms for in-house medical procedures. While otherwise impenetrable, there is a personal note from a researcher involved in much less technical, more personal dialogue in Kalixcian Common. These documents are verified with a teal wax seal. These seem  to be a decade old.";
+	desc = "“TopSecret” Cybersun Biodynamics documents. A vast majority of the confidential documents require years of investment in internal code terms, prerequisite information and debriefings, and a bare minimum of a doctorate in biomechanical science. What can be gathered is a list of patients designated as potentially viable for the project in question, making notes of each patient's physiology in minute detail, down to their ability to accept nondescript terms for in-house medical procedures. While otherwise impenetrable, there is a personal note from a researcher involved in much less technical, more personal dialogue in Kalixcian Common. These documents are verified with a teal wax seal. These seem  to be a decade old.";
 	pixel_x = 8;
 	pixel_y = -12
 	},

@@ -158,7 +158,7 @@
 "Ch" = (
 /obj/structure/fluff/empty_cryostasis_sleeper,
 /obj/structure/frame/computer{
-	desc = "An interface between crew and the cryogenic storage oversight systems. This one has a "EMERGENCY-POWER LOSS" Warning burned into the monitor."
+	desc = "An interface between crew and the cryogenic storage oversight systems. This one has a “EMERGENCY-POWER LOSS” Warning burned into the monitor."
 	},
 /obj/effect/decal/remains/human,
 /obj/effect/decal/cleanable/dirt/dust,

@@ -644,7 +644,7 @@
 /area/ruin/space/has_grav/expedition_content/exp_celadon_waste_tradepost/exterior)
 "in" = (
 /obj/vehicle/sealed/mecha/ripley/cargo{
-	name = "improper APLU "ForkliftCertified""
+	name = "improper APLU “ForkliftCertified”"
 	},
 /obj/effect/turf_decal/recharge,
 /obj/structure/sign/warning/no_smoking{
