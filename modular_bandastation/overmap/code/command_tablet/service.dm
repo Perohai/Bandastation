@@ -106,15 +106,18 @@ GLOBAL_DATUM_INIT(command_tablets, /datum/command_tablet_service, new)
 			return card
 	return null
 
-/// Verify personal credentials and the current roster for purchases outside the tablet.
-/datum/command_tablet_service/proc/authenticated_role(mob/living/carbon/human/user)
+/// Identify a crew member by their own ID outside a tablet session.
+/datum/command_tablet_service/proc/authenticated_member(mob/living/carbon/human/user) as /datum/record/crew
 	if(!enabled() || !istype(user))
 		return null
 	var/datum/record/crew/record = find_member(user.mind)
-	var/role = get_role(record)
-	if(role && identity_card(user, record))
-		return role
+	if(identity_card(user, record))
+		return record
 	return null
+
+/// Verify personal credentials and the current roster for purchases outside the tablet.
+/datum/command_tablet_service/proc/authenticated_role(mob/living/carbon/human/user)
+	return get_role(authenticated_member(user))
 
 /datum/command_tablet_service/proc/member_account(datum/record/crew/member) as /datum/bank_account
 	var/datum/mind/mind = record_mind(member)

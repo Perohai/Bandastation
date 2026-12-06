@@ -251,7 +251,7 @@
 				error = service.create_task(member, role, params)
 			if("transfer", "bonus")
 				error = service.transfer(member, role, params, action == "bonus")
-			if("review_order", "propose_order", "approve_order", "return_order", "cancel_order", "dispatch_order", "accept_order", "decline_order", "fulfill_order")
+			if("review_order", "propose_order", "approve_order", "return_order", "cancel_order", "dispatch_order", "accept_order", "decline_order", "fulfill_order", "assign_pickup", "revoke_pickup")
 				error = service.act_order(action, member, role, params, user)
 			else
 				error = "Неизвестное действие."
@@ -345,7 +345,13 @@
 			history_sources += list(account.command_tablet_history)
 	if(can_write && (view_page in list("payment", "tasks", "orders", "access")))
 		for(var/datum/record/crew/employee as anything in GLOB.manifest.general)
-			data["crew"] += list(list("id" = REF(employee), "name" = employee.name, "rank" = employee.rank, "canTask" = view_page != "access" && service.allows_employee(role, employee)))
+			data["crew"] += list(list(
+				"id" = REF(employee),
+				"name" = employee.name,
+				"rank" = employee.rank,
+				"canTask" = view_page != "access" && service.allows_employee(role, employee),
+				"canPickup" = view_page == "orders" && role == ACCOUNT_CAR && service.is_pickup_worker(employee),
+			))
 	if(show_history)
 		if(admin || adjunct)
 			history_sources += list(service.history)
@@ -458,6 +464,11 @@
 		if(is_cargo || cargo_queue)
 			for(var/pickup_id in order.pickups)
 				pickups += list(order.pickups[pickup_id])
+		if(is_cargo && order.has_approved_pickup())
+			var/list/assignees = list()
+			for(var/assignee_id in order.pickup_assignees)
+				assignees += list(list("id" = assignee_id, "name" = order.pickup_assignees[assignee_id]))
+			row["pickupAssignment"] = list("offerRevision" = order.offer_revision, "assignees" = assignees)
 		var/list/rejection
 		if(participant && (order.status in list("rejected", "supplier_declined")))
 			var/datum/command_tablet_order/rejected = order.status == "rejected" ? orders[order.group_id()] : order

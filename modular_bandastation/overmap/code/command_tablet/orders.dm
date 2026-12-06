@@ -28,6 +28,8 @@
 	var/reserved = 0
 	var/expiry_timer
 	var/offer_revision = 0
+	/// Manifest references and names of cargo technicians authorized to collect this offer.
+	var/list/pickup_assignees
 	/// Undelivered crates grouped by the offer under which they were bought.
 	var/list/pickups = list()
 	var/pickup_revision = 0
@@ -193,6 +195,10 @@
 /datum/command_tablet_order/proc/can_quote()
 	return supplier_role == ACCOUNT_CAR && purchased < count && (status in list("submitted", "proposed", "approved"))
 
+/// Pickup assignments apply only to the boxes still available under a live approval.
+/datum/command_tablet_order/proc/has_approved_pickup()
+	return supplier_role == ACCOUNT_CAR && status == "approved" && expires > world.time && purchased < count && hub_ref?.resolve()
+
 /// A requesting department can withdraw an internal order until its supplier marks it ready.
 /datum/command_tablet_order/proc/can_cancel(role, manages_budget)
 	if(supplier_role == ACCOUNT_CAR)
@@ -273,6 +279,11 @@
 			order.status = "approved"
 			order.append_event("Лимит согласован", member.name, "[amount] кр. [comment]")
 			notify_role(ACCOUNT_CAR, "Заявка [order.label()] согласована. Лимит [amount] кр.", tablet_alert = TRUE)
+		if("assign_pickup", "revoke_pickup")
+			var/expected_revision = params["offerRevision"]
+			if(!is_cargo || !order.has_approved_pickup() || !isnum(expected_revision) || expected_revision != order.offer_revision)
+				return "Назначение доступно только по действующему согласованию."
+			return change_pickup_assignment(order, member, params["target"], revoke = action == "revoke_pickup")
 		if("cancel_order")
 			if(!order.can_cancel(role, manages_budget))
 				return "Отмена недоступна."
@@ -351,6 +362,7 @@
 		deltimer(order.expiry_timer)
 	order.status = "proposed"
 	order.offer_revision++
+	order.pickup_assignees = null
 	order.pack_type = pack_type
 	order.pack_name = pack.name
 	order.hub_ref = WEAKREF(hub)
@@ -372,21 +384,57 @@
 		return ACCOUNT_SRV
 	return department_id
 
-/proc/command_tablet_get_purchase(mob/user, obj/machinery/trade_hub_core/core, pack_type, order_id, token) as /datum/command_tablet_order
-	if(!istext(order_id) || !istext(token) || !GLOB.command_tablets.user_is_cargo(user))
+/// Use the actual payroll job, independent of the displayed assignment on an ID.
+/datum/command_tablet_service/proc/is_pickup_worker(datum/record/crew/member)
+	var/datum/bank_account/account = member_account(member)
+	return istype(account?.account_job, /datum/job/cargo_technician)
+
+/// Update one crew member's authority under the current offer.
+/datum/command_tablet_service/proc/change_pickup_assignment(datum/command_tablet_order/order, datum/record/crew/actor, target_id, revoke)
+	if(!istext(target_id))
+		return "Выберите грузчика из манифеста."
+	var/datum/record/crew/worker = crew_member(target_id)
+	var/assigned_name = order.pickup_assignees?[target_id]
+	if(revoke)
+		if(!assigned_name)
+			return "Назначение уже отозвано."
+		order.pickup_assignees -= target_id
+		order.append_event("Отозвана приёмка с узла", actor.name, assigned_name)
+		if(worker)
+			notify_member(worker, "Назначение на приёмку по заявке [order.label()] отозвано.")
 		return null
-	var/datum/command_tablet_order/order = GLOB.command_tablets.orders[order_id]
-	if(order?.status == "approved" && order.hub_ref?.resolve() == core && order.pack_type == pack_type && order.purchase_token() == token)
+	if(!worker || !is_pickup_worker(worker))
+		return "Выберите грузчика из манифеста."
+	if(assigned_name)
+		return null
+	LAZYSET(order.pickup_assignees, target_id, worker.name)
+	order.append_event("Назначена приёмка с узла", actor.name, worker.name)
+	var/obj/machinery/trade_hub_core/hub = order.hub_ref.resolve()
+	notify_member(worker, "Заберите груз по заявке [order.label()] в узле «[hub.name]». Заявка доступна в разделе «Согласованные закупки» терминала узла.")
+	return null
+
+/// An assigned technician may collect only this order, without a tablet role.
+/datum/command_tablet_service/proc/can_collect_order(datum/record/crew/member, datum/command_tablet_order/order)
+	return member && (get_role(member) == ACCOUNT_CAR || (order.pickup_assignees?[REF(member)] && is_pickup_worker(member)))
+
+/proc/command_tablet_get_purchase(mob/user, obj/machinery/trade_hub_core/core, pack_type, order_id, token) as /datum/command_tablet_order
+	if(!istext(order_id) || !istext(token))
+		return null
+	var/datum/command_tablet_service/service = GLOB.command_tablets
+	var/datum/command_tablet_order/order = service.orders[order_id]
+	if(order?.status == "approved" && order.hub_ref?.resolve() == core && order.pack_type == pack_type && order.purchase_token() == token && service.can_collect_order(service.authenticated_member(user), order))
 		return order
 	return null
 
 /proc/command_tablet_purchase_data(mob/user, obj/machinery/trade_hub_core/core)
 	var/list/available_orders = list()
-	if(!GLOB.command_tablets.user_is_cargo(user))
+	var/datum/command_tablet_service/service = GLOB.command_tablets
+	var/datum/record/crew/member = service.authenticated_member(user)
+	if(!member)
 		return available_orders
-	for(var/order_id in GLOB.command_tablets.orders)
-		var/datum/command_tablet_order/order = GLOB.command_tablets.orders[order_id]
-		if(order.status == "approved" && order.expires > world.time && order.hub_ref?.resolve() == core && order.count > order.purchased)
+	for(var/order_id in service.orders)
+		var/datum/command_tablet_order/order = service.orders[order_id]
+		if(order.has_approved_pickup() && order.hub_ref?.resolve() == core && service.can_collect_order(member, order))
 			available_orders += list(list(
 				"id" = order.id,
 				"groupId" = order.group_id(),
@@ -400,14 +448,12 @@
 			))
 	return available_orders
 
-/datum/command_tablet_service/proc/user_is_cargo(mob/living/carbon/human/user)
-	return authenticated_role(user) == ACCOUNT_CAR
-
 /datum/command_tablet_order/proc/purchase_token()
 	return "[id]:[offer_revision]:[purchased]"
 
 /datum/command_tablet_order/proc/validate_purchase(mob/user, obj/machinery/trade_hub_core/core, requested_pack_type, price, token)
-	if(!GLOB.command_tablets.user_is_cargo(user) || status != "approved" || hub_ref?.resolve() != core || pack_type != requested_pack_type)
+	var/datum/command_tablet_service/service = GLOB.command_tablets
+	if(status != "approved" || hub_ref?.resolve() != core || pack_type != requested_pack_type || !service.can_collect_order(service.authenticated_member(user), src))
 		return "Нет действующего согласования для этой покупки."
 	if(token != purchase_token())
 		return "Заявка обновилась после предыдущей покупки или согласования."

@@ -18,12 +18,14 @@
 	TEST_ASSERT(service.set_assignment(captain, "adjunct", adjutant, revoke = TRUE), "The captain must be able to remove an adjutant.")
 	TEST_ASSERT_NULL(service.get_role(adjutant), "A revoked adjutant must lose command access.")
 
-/// A retry must not consume the next box of an order that still has an approved reserve.
+/// A retry must not consume the next box of an order, including when a second operator is assigned to collect it.
 /datum/unit_test/trade_hub/command_tablet_purchase_replay
 	var/list/original_overmap
 	var/datum/command_tablet_service/original_service
 	var/datum/record/crew/operator_record
 	var/datum/record/locked/operator_identity
+	var/datum/record/crew/worker_record
+	var/datum/record/locked/worker_identity
 
 /datum/unit_test/trade_hub/command_tablet_purchase_replay/Run()
 	original_overmap = SSmapping.current_map.overmap
@@ -52,6 +54,23 @@
 
 	var/obj/machinery/computer/trade_hub/terminal = create_terminal(core)
 	operator.forceMove(get_turf(terminal))
+	var/mob/living/carbon/human/consistent/worker = allocate(/mob/living/carbon/human/consistent, get_turf(terminal))
+	worker.real_name = "Cargo Worker"
+	var/datum/mind/worker_mind = allocate(/datum/mind)
+	worker_mind.current = worker
+	worker.mind = worker_mind
+	var/datum/job/worker_job = SSjob.get_job_type(/datum/job/cargo_technician)
+	worker_mind.assigned_role = worker_job
+	var/datum/bank_account/worker_account = allocate(/datum/bank_account, worker.real_name, worker_job)
+	worker.account_id = worker_account.account_id
+	var/obj/item/card/id/advanced/worker_card = allocate(/obj/item/card/id/advanced)
+	worker_card.registered_name = worker.real_name
+	worker_card.set_account(worker_account)
+	worker.put_in_active_hand(worker_card)
+	GLOB.manifest.inject(worker, initial_join = TRUE)
+	worker_record = service.find_member(worker_mind)
+	TEST_ASSERT_NOTNULL(worker_record, "The worker must have a real crew record.")
+	worker_identity = locate(worker_record.lock_ref) in GLOB.manifest.locked
 	var/pack_type = /datum/supply_pack/engineering/tools
 	var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_type]
 	TEST_ASSERT_NOTNULL(pack, "The test pack must belong to the live catalogue.")
@@ -81,7 +100,21 @@
 	TEST_ASSERT(!core.buy("[pack_type]", operator, list(), terminal, order_id = order.id, order_token = confirmation), "A replay must not issue a second crate.")
 	TEST_ASSERT_EQUAL(engineering.account_balance, price, "A replay must leave the remaining reserved funds untouched.")
 	TEST_ASSERT_EQUAL(core.stock[pack_type], 1, "A replay must leave the remaining stock untouched.")
-	TEST_ASSERT(core.buy("[pack_type]", operator, list(), terminal, order_id = order.id, order_token = order.purchase_token()), "A fresh confirmation must still buy the second box.")
+	confirmation = order.purchase_token()
+	var/list/assignment = list("id" = order.id, "target" = REF(worker_record), "offerRevision" = order.offer_revision)
+	TEST_ASSERT(!length(command_tablet_purchase_data(worker, core)), "An unassigned cargo worker must not see the purchase.")
+	TEST_ASSERT_NOTNULL(service.act_order("assign_pickup", worker_record, null, assignment, worker), "A cargo worker cannot assign themselves.")
+	TEST_ASSERT_NULL(service.act_order("assign_pickup", operator_record, ACCOUNT_CAR, assignment, operator), "The quartermaster can assign an approved pickup to a cargo worker.")
+	TEST_ASSERT_EQUAL(length(command_tablet_purchase_data(worker, core)), 1, "The assigned worker must see the order at the terminal.")
+	TEST_ASSERT_NULL(service.authenticated_role(worker), "The pickup must not grant a tablet role.")
+	worker_card.registered_name = operator.real_name
+	TEST_ASSERT(!core.buy("[pack_type]", worker, list(), terminal, order_id = order.id, order_token = confirmation), "An assigned worker must present their own credentials.")
+	worker_card.registered_name = worker.real_name
+	TEST_ASSERT_NULL(service.act_order("revoke_pickup", operator_record, ACCOUNT_CAR, assignment, operator), "The quartermaster can revoke a pickup assignment.")
+	TEST_ASSERT(!core.buy("[pack_type]", worker, list(), terminal, order_id = order.id, order_token = confirmation), "Revocation must invalidate a previously visible purchase.")
+	TEST_ASSERT_EQUAL(engineering.account_balance, price, "Rejected pickups must leave the reserve untouched.")
+	TEST_ASSERT_NULL(service.act_order("assign_pickup", operator_record, ACCOUNT_CAR, assignment, operator), "The worker can be assigned again.")
+	TEST_ASSERT(core.buy("[pack_type]", worker, list(), terminal, order_id = order.id, order_token = confirmation), "An assigned worker must be able to collect the next crate against the same reserve.")
 	TEST_ASSERT_EQUAL(engineering.account_balance, 0, "Both successful issuances must be charged exactly once.")
 	var/list/pickup = order.pickups["[order.offer_revision]"]
 	TEST_ASSERT_EQUAL(pickup?["remaining"], 2, "Both crates must be listed under their issuing hub and offer.")
@@ -101,6 +134,8 @@
 		original_service = null
 	QDEL_NULL(operator_record)
 	QDEL_NULL(operator_identity)
+	QDEL_NULL(worker_record)
+	QDEL_NULL(worker_identity)
 	return ..()
 
 /// A station goal paid by Cargo needs the captain's approval of the quoted purchase.

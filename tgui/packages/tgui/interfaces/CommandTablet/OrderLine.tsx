@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -14,7 +14,7 @@ import {
   type Order,
   wholeNumber,
 } from './data';
-import { Credits, EntrySelect } from './Fields';
+import { Credits, crewOption, EntrySelect } from './Fields';
 
 export function OrderLine({
   order,
@@ -148,6 +148,15 @@ export function OrderLine({
               )}
             </LabeledList>
           </Section>
+        </Stack.Item>
+      )}
+      {!!order.pickupAssignment && (
+        <Stack.Item>
+          <PickupAssignees
+            key={order.pickupAssignment.offerRevision}
+            id={order.id}
+            assignment={order.pickupAssignment}
+          />
         </Stack.Item>
       )}
       {!!(
@@ -353,5 +362,78 @@ export function OrderLine({
         </Stack.Item>
       )}
     </Stack>
+  );
+}
+
+function PickupAssignees({
+  id,
+  assignment,
+}: {
+  id: string;
+  assignment: NonNullable<Order['pickupAssignment']>;
+}) {
+  const { act, data } = useBackend<CommandData>();
+  const { assignees, offerRevision } = assignment;
+  const [target, setTarget] = useState('');
+  const candidates = useMemo(
+    () =>
+      data.crew
+        .filter(
+          (member) =>
+            member.canPickup &&
+            !assignees.some((entry) => entry.id === member.id),
+        )
+        .map(crewOption),
+    [data.crew, assignees],
+  );
+
+  return (
+    <Section title="Приёмка на узле">
+      {assignees.length > 0 && (
+        <Stack wrap="wrap" mb={1}>
+          {assignees.map((member) => (
+            <Stack.Item key={member.id}>
+              <Button
+                icon="xmark"
+                tooltip={`Отозвать назначение: ${member.name}`}
+                onClick={() =>
+                  act('revoke_pickup', { id, target: member.id, offerRevision })
+                }
+              >
+                {member.name}
+              </Button>
+            </Stack.Item>
+          ))}
+        </Stack>
+      )}
+      {candidates.length > 0 && (
+        <Stack wrap="wrap" align="center">
+          <Stack.Item grow>
+            <EntrySelect
+              options={candidates}
+              value={target}
+              onChange={setTarget}
+              placeholder="Выберите грузчика"
+              search
+            />
+          </Stack.Item>
+          <Stack.Item>
+            <Button
+              icon="user-plus"
+              disabled={!candidates.some((member) => member.id === target)}
+              onClick={() => {
+                act('assign_pickup', { id, target, offerRevision });
+                setTarget('');
+              }}
+            >
+              Назначить на приёмку
+            </Button>
+          </Stack.Item>
+        </Stack>
+      )}
+      {!assignees.length && !candidates.length && (
+        <Box color="label">Нет доступных грузчиков.</Box>
+      )}
+    </Section>
   );
 }

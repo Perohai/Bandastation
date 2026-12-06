@@ -19,6 +19,7 @@ export type Budget = OrderSource & {
 export type CrewMember = Entry & {
   rank: string;
   canTask?: BooleanLike;
+  canPickup?: BooleanLike;
 };
 
 export type Role = Entry & {
@@ -74,6 +75,7 @@ export type Order = {
   total?: number;
   expires?: string;
   pickups?: OrderPickup[];
+  pickupAssignment?: { offerRevision: number; assignees: Entry[] };
   canReview?: BooleanLike;
   canAccept?: BooleanLike;
   canDecline?: BooleanLike;
