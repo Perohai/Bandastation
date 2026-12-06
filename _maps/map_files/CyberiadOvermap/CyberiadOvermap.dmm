@@ -4076,10 +4076,9 @@
 /turf/open/floor/grass,
 /area/station/science/genetics)
 "aSC" = (
-/obj/machinery/door/window/brigdoor/left/directional/south{
+/obj/machinery/door/window/brigdoor/left/directional/west{
 	name = "Eva Chamber";
-	req_one_access = list("gateway","mining","cargo","medical");
-	dir = 8
+	req_one_access = list("gateway","mining","cargo","medical")
 	},
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
@@ -7102,9 +7101,7 @@
 /area/station/maintenance/ghetto/central)
 "bCE" = (
 /obj/structure/flora/bush/sparsegrass/style_random,
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /turf/open/floor/grass,
 /area/station/hallway/primary/aft)
 "bCG" = (
@@ -7969,9 +7966,7 @@
 /turf/open/floor/iron/dark/small,
 /area/station/service/kitchen/kitchen_backroom)
 "bNr" = (
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/flora/bush/leavy/style_3,
 /obj/structure/flora/bush/flowers_pp/style_random,
 /turf/open/floor/grass,
@@ -8636,9 +8631,7 @@
 /turf/open/floor/iron/dark,
 /area/station/maintenance/aft)
 "bWH" = (
-/obj/structure/window/reinforced/spawner/directional/south{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /obj/machinery/portable_atmospherics/canister/oxygen,
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
@@ -12987,18 +12980,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/plating,
 /area/station/maintenance/starboard/aft)
-"cVq" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/structure/disposalpipe/segment{
-	dir = 4
-	},
-/obj/structure/disposalpipe/segment{
-	dir = 4
-	},
-/turf/open/floor/iron,
-/area/station/hallway/primary/central/aft)
 "cVs" = (
 /obj/machinery/computer/exodrone_control_console{
 	dir = 1
@@ -15077,9 +15058,7 @@
 /turf/open/floor/iron/smooth,
 /area/station/maintenance/ghetto/port)
 "dsW" = (
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 2
-	},
+/obj/structure/window/reinforced/spawner/directional/south,
 /obj/structure/flora/bush/ferny,
 /turf/open/floor/grass,
 /area/station/hallway/primary/aft)
@@ -16063,10 +16042,9 @@
 "dFy" = (
 /obj/machinery/suit_storage_unit/expedition/heavy,
 /obj/effect/turf_decal/bot,
-/obj/machinery/door/window/brigdoor/left/directional/south{
+/obj/machinery/door/window/brigdoor/left/directional/west{
 	name = "Eva Chamber";
-	req_one_access = list("gateway","mining","cargo","medical");
-	dir = 8
+	req_one_access = list("gateway","mining","cargo","medical")
 	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/station/expedition/office)
@@ -16949,9 +16927,7 @@
 /area/station/engineering/spacepods/boathouse)
 "dRx" = (
 /obj/structure/flora/bush/flowers_br,
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/flora/bush/grassy/style_random,
 /turf/open/floor/grass,
 /area/station/hallway/primary/aft)
@@ -21913,10 +21889,9 @@
 "fcT" = (
 /obj/structure/closet/secure_closet/expedition/leader,
 /obj/effect/turf_decal/bot,
-/obj/machinery/door/window/brigdoor/left/directional/south{
+/obj/machinery/door/window/brigdoor/left/directional/west{
 	name = "Eva Chamber";
-	req_one_access = list("gateway","mining","cargo","medical");
-	dir = 8
+	req_one_access = list("gateway","mining","cargo","medical")
 	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/station/expedition/office)
@@ -27322,9 +27297,8 @@
 "gnT" = (
 /obj/machinery/fax{
 	fax_name = "Представитель ИС";
-	name = "Представитель NanoTrasen"
+	name = "Представитель Nanotrasen"
 	},
-/obj/structure/table/wood,
 /obj/structure/table/wood,
 /obj/machinery/light/directional/west,
 /turf/open/floor/iron/dark,
@@ -29564,9 +29538,7 @@
 /turf/open/floor/iron,
 /area/station/security/prison)
 "gPr" = (
-/obj/structure/window/reinforced/spawner/directional/south{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/rack,
 /obj/item/tank/jetpack/carbondioxide,
 /obj/effect/turf_decal/stripes/line{
@@ -31895,9 +31867,7 @@
 /area/station/commons/locker)
 "hrn" = (
 /obj/structure/flora/bush/ferny,
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 2
-	},
+/obj/structure/window/reinforced/spawner/directional/south,
 /turf/open/floor/grass,
 /area/station/hallway/primary/aft)
 "hru" = (
@@ -32656,9 +32626,7 @@
 /turf/open/floor/wood/parquet/amaranth,
 /area/station/maintenance/ghetto/fore/starboard)
 "hAi" = (
-/obj/structure/window/reinforced/spawner/directional/south{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/rack,
 /obj/item/tank/jetpack/carbondioxide,
 /obj/effect/turf_decal/stripes/line{
@@ -39504,11 +39472,6 @@
 /obj/effect/turf_decal/delivery,
 /turf/open/floor/iron/dark/smooth_large,
 /area/station/engineering/dronefabricator)
-"jeW" = (
-/obj/structure/lattice,
-/obj/structure/lattice,
-/turf/open/space/basic,
-/area/space/nearstation)
 "jfa" = (
 /obj/structure/chair/plastic{
 	dir = 4
@@ -43711,7 +43674,7 @@
 "kew" = (
 /obj/structure/table/wood,
 /obj/structure/transmitter/command{
-	display_name = "Представитель NanoTrasen";
+	display_name = "Представитель Nanotrasen";
 	pixel_x = 8;
 	pixel_y = 4
 	},
@@ -45450,12 +45413,6 @@
 	},
 /turf/open/floor/grass,
 /area/station/maintenance/ghetto/garden)
-"kzp" = (
-/obj/effect/spawner/structure/window/reinforced,
-/obj/structure/cable,
-/obj/structure/cable,
-/turf/open/floor/plating,
-/area/station/engineering/storage/tech)
 "kzB" = (
 /obj/structure/disposalpipe/segment,
 /obj/structure/cable,
@@ -53105,10 +53062,9 @@
 /turf/open/floor/plating,
 /area/station/security/brig)
 "mlh" = (
-/obj/machinery/door/window/brigdoor/left/directional/south{
+/obj/machinery/door/window/brigdoor/left/directional/west{
 	name = "Eva Chamber";
-	req_one_access = list("gateway","mining","cargo","medical");
-	dir = 8
+	req_one_access = list("gateway","mining","cargo","medical")
 	},
 /obj/effect/landmark/start/explorer/pilot,
 /obj/effect/turf_decal/stripes/line{
@@ -60537,7 +60493,6 @@
 	},
 /obj/effect/mapping_helpers/airlock/autoname,
 /obj/effect/mapping_helpers/airlock/access/all/supply/general,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron,
 /area/station/cargo/office)
 "nYm" = (
@@ -64997,9 +64952,7 @@
 /turf/closed/wall,
 /area/station/command/heads_quarters/representative_skrell)
 "pbi" = (
-/obj/structure/window/reinforced/spawner/directional/south{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/tank_dispenser,
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
@@ -71231,10 +71184,9 @@
 	dir = 8
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/door/window/left/directional/east{
+/obj/machinery/door/window/left/directional/west{
 	name = "Incoming Mail";
-	req_access = list("shipping");
-	dir = 8
+	req_access = list("shipping")
 	},
 /obj/structure/cable,
 /obj/effect/turf_decal/loading_area{
@@ -76727,13 +76679,10 @@
 /area/station/service/library/artgallery)
 "rPY" = (
 /obj/structure/closet/secure_closet/expedition_blades,
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 1
-	},
-/obj/machinery/door/window/brigdoor/left/directional/south{
+/obj/structure/window/reinforced/spawner/directional/north,
+/obj/machinery/door/window/brigdoor/left/directional/west{
 	name = "Eva Chamber";
-	req_one_access = list("gateway","mining","cargo","medical");
-	dir = 8
+	req_one_access = list("gateway","mining","cargo","medical")
 	},
 /obj/effect/turf_decal/bot,
 /turf/open/floor/iron/dark/smooth_large,
@@ -78655,8 +78604,8 @@
 /area/station/hallway/primary/central/aft)
 "slt" = (
 /obj/machinery/fax{
-	fax_name = "Представитель NanoTrasen";
-	name = "Представитель NanoTrasen"
+	fax_name = "Представитель Nanotrasen";
+	name = "Представитель Nanotrasen"
 	},
 /obj/structure/table/wood,
 /obj/machinery/light/directional/west,
@@ -78679,7 +78628,6 @@
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/disposalpipe/segment,
 /turf/open/floor/plating,
 /area/station/maintenance/port/aft)
 "slJ" = (
@@ -80120,7 +80068,6 @@
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/disposalpipe/segment,
 /turf/open/floor/plating,
 /area/station/maintenance/port/aft)
 "sDM" = (
@@ -81032,7 +80979,6 @@
 	},
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/dark/smooth_large,
 /area/station/expedition/common)
 "sPh" = (
@@ -95445,7 +95391,6 @@
 "wnW" = (
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/disposalpipe/segment{
 	dir = 10
@@ -100953,7 +100898,6 @@
 /obj/structure/disposalpipe/trunk{
 	dir = 2
 	},
-/obj/machinery/disposal/bin,
 /obj/machinery/firealarm/directional/north,
 /turf/open/floor/wood/large,
 /area/station/medical/psychology)
@@ -102540,9 +102484,7 @@
 /turf/open/floor/plating/reinforced,
 /area/station/cargo/storage)
 "xWb" = (
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 2
-	},
+/obj/structure/window/reinforced/spawner/directional/south,
 /obj/structure/flora/bush/grassy/style_random,
 /obj/structure/flora/bush/flowers_yw/style_random,
 /turf/open/floor/grass,
@@ -103335,9 +103277,7 @@
 /area/station/security/spacepod_pilot)
 "yfl" = (
 /obj/structure/flora/bush/grassy/style_random,
-/obj/structure/window/reinforced/spawner/directional/east{
-	dir = 8
-	},
+/obj/structure/window/reinforced/spawner/directional/west,
 /turf/open/floor/grass,
 /area/station/hallway/primary/aft)
 "yfn" = (
@@ -142964,7 +142904,7 @@ mxm
 mxm
 mxm
 phd
-jeW
+ceC
 ceC
 ceC
 ceC
@@ -197620,7 +197560,7 @@ jFH
 jpk
 xvZ
 btp
-cVq
+vjf
 fng
 cCN
 rhf
@@ -199702,7 +199642,7 @@ rUO
 rUO
 rUO
 wwy
-kzp
+nTW
 wwy
 nTW
 wwy

@@ -373,17 +373,6 @@
 /obj/effect/turf_decal/stripes/full,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/pocketrocket/maintenance/central)
-"aS" = (
-/obj/structure/cable,
-/obj/machinery/power/apc/auto_name/directional/north,
-/obj/structure/closet/wall/directional/west,
-/obj/structure/closet/crate/engineering,
-/obj/item/stack/sheet/iron/fifty,
-/obj/item/stack/sheet/glass/fifty,
-/obj/item/circuitboard/machine/autolathe,
-/obj/item/storage/toolbox/electrical,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/pocketrocket/crew/canteen)
 "aT" = (
 /obj/structure/cable,
 /obj/machinery/telecomms/allinone/ship,
@@ -395,9 +384,8 @@
 /area/shuttle/overmap_ship/pocketrocket/crew/canteen)
 "aV" = (
 /obj/effect/turf_decal/stripes/line,
-/obj/machinery/atmospherics/components/unary/thermomachine/heater/on{
-	dir = 8;
-	piping_layer = 4
+/obj/machinery/atmospherics/components/unary/thermomachine/heater/on/layer4{
+	dir = 8
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/pocketrocket/cargo)
@@ -538,16 +526,6 @@
 "lC" = (
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/pocketrocket/bridge)
-"lE" = (
-/obj/machinery/light{
-	dir = 8
-	},
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 4
-	},
-/obj/effect/decal/cleanable/dirt,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/pocketrocket/crew/canteen)
 "nc" = (
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/pocketrocket/cargo)
@@ -624,9 +602,6 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/carpet/black,
 /area/shuttle/overmap_ship/pocketrocket/bridge)
-"wH" = (
-/turf/closed/wall/mineral/titanium/nodiagonal,
-/area/shuttle/overmap_ship/pocketrocket/cargo)
 "BZ" = (
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/shuttle/overmap_ship/pocketrocket/crew)
@@ -653,6 +628,16 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/pocketrocket/cargo)
+"JV" = (
+/obj/structure/cable,
+/obj/machinery/power/apc/auto_name/directional/north,
+/obj/structure/closet/crate/engineering,
+/obj/item/stack/sheet/iron/fifty,
+/obj/item/stack/sheet/glass/fifty,
+/obj/item/circuitboard/machine/autolathe,
+/obj/item/storage/toolbox/electrical,
+/turf/open/floor/wood,
+/area/shuttle/overmap_ship/pocketrocket/crew/canteen)
 "JW" = (
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/shuttle/overmap_ship/pocketrocket/bridge)
@@ -688,6 +673,17 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/wood,
 /area/shuttle/overmap_ship/pocketrocket/crew/canteen)
+"ZX" = (
+/obj/machinery/light{
+	dir = 8
+	},
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 4
+	},
+/obj/effect/decal/cleanable/dirt,
+/obj/structure/closet/wall/directional/west,
+/turf/open/floor/wood,
+/area/shuttle/overmap_ship/pocketrocket/crew/canteen)
 
 (1,1,1) = {"
 bi
@@ -696,7 +692,7 @@ bi
 aM
 ai
 ai
-wH
+ak
 am
 ak
 bi
@@ -708,9 +704,9 @@ bU
 aN
 aj
 aj
-wH
+ak
 nc
-wH
+ak
 KO
 "}
 (3,1,1) = {"
@@ -720,10 +716,10 @@ av
 ao
 ar
 aK
-wH
+ak
 ap
 ah
-wH
+ak
 "}
 (4,1,1) = {"
 bi
@@ -732,10 +728,10 @@ aR
 aP
 as
 al
-wH
+ak
 ae
 ag
-wH
+ak
 "}
 (5,1,1) = {"
 bi
@@ -747,7 +743,7 @@ Ct
 uX
 Jh
 aD
-wH
+ak
 "}
 (6,1,1) = {"
 bi
@@ -756,7 +752,7 @@ bU
 bU
 bU
 bU
-wH
+ak
 aW
 aV
 KO
@@ -764,14 +760,14 @@ KO
 (7,1,1) = {"
 bi
 hS
-aS
-lE
+JV
+ZX
 at
 hS
 aX
 QX
 an
-wH
+ak
 "}
 (8,1,1) = {"
 bi

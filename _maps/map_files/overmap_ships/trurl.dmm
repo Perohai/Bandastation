@@ -1106,9 +1106,7 @@
 "cu" = (
 /obj/structure/cable/layer1,
 /obj/effect/decal/cleanable/dirt,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /turf/open/floor/catwalk_floor,
 /area/shuttle/overmap_ship/trurl/engine)
@@ -1513,15 +1511,6 @@
 /obj/effect/mapping_helpers/airlock/autoname,
 /obj/effect/mapping_helpers/airlock/cutaiwire,
 /turf/open/floor/iron/dark/smooth_large,
-/area/shuttle/overmap_ship/trurl/fore)
-"dE" = (
-/obj/machinery/door/airlock/overmap_docking/wall{
-	dir = 8
-	},
-/obj/machinery/door/airlock/overmap_docking/wall{
-	dir = 8
-	},
-/turf/open/floor/plating,
 /area/shuttle/overmap_ship/trurl/fore)
 "dF" = (
 /obj/machinery/status_display/evac/directional/north,
@@ -3470,9 +3459,7 @@
 "jo" = (
 /obj/structure/cable/layer1,
 /obj/effect/decal/cleanable/dirt,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /obj/structure/window/reinforced/plasma/spawner/directional/west,
 /turf/open/floor/catwalk_floor,
@@ -4259,9 +4246,7 @@
 /area/shuttle/overmap_ship/trurl/armory)
 "lM" = (
 /obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /turf/open/floor/catwalk_floor,
 /area/shuttle/overmap_ship/trurl/engine)
@@ -5801,9 +5786,7 @@
 /area/shuttle/overmap_ship/trurl/prison/cells)
 "qg" = (
 /obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /obj/structure/window/reinforced/plasma/spawner/directional/west,
 /turf/open/floor/catwalk_floor/iron_dark,
@@ -7309,9 +7292,7 @@
 /area/shuttle/overmap_ship/trurl/control)
 "uV" = (
 /obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /obj/structure/window/reinforced/plasma/spawner/directional/east,
 /turf/open/floor/catwalk_floor/iron_dark,
@@ -9287,9 +9268,7 @@
 /area/shuttle/overmap_ship/trurl/hallway)
 "AV" = (
 /obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/shuttle/overmap_ship/trurl/engine)
@@ -9406,9 +9385,7 @@
 	},
 /area/shuttle/overmap_ship/trurl/srt)
 "Bo" = (
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/shuttle/overmap_ship/trurl/engine)
@@ -15580,9 +15557,7 @@
 /area/shuttle/overmap_ship/trurl/cabin/captain)
 "TZ" = (
 /obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4,
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
 /obj/structure/window/reinforced/plasma/spawner/directional/east,
 /turf/open/floor/catwalk_floor,
@@ -29026,7 +29001,7 @@ dJ
 dJ
 dJ
 dJ
-dE
+dJ
 Ym
 Ym
 Ym

@@ -445,11 +445,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/dark/small,
 /area/shuttle/overmap_ship/nt_patrol/barracks)
-"bk" = (
-/obj/structure/closet/wall/emergency/directional/south,
-/obj/structure/closet/wall/emergency/directional/north,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/nt_patrol/passage)
 "bl" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/effect/landmark/away_mission/nt_patrol_officer,
@@ -476,10 +471,9 @@
 /area/shuttle/overmap_ship/nt_patrol/passage)
 "bo" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/visible,
-/obj/machinery/atmospherics/pipe/heat_exchanging/simple{
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
 	dir = 5;
 	pipe_color = "#00FFFF";
-	piping_layer = 2;
 	color = "#00FFFF"
 	},
 /obj/effect/turf_decal/stripes/line{
@@ -697,9 +691,8 @@
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "bO" = (
-/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on{
-	dir = 1;
-	piping_layer = 2
+/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer2{
+	dir = 1
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
@@ -914,11 +907,10 @@
 /area/shuttle/overmap_ship/nt_patrol/passage)
 "cr" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/visible,
-/obj/machinery/atmospherics/pipe/heat_exchanging/simple{
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
 	dir = 9;
 	color = "#00FFFF";
-	pipe_color = "#00FFFF";
-	piping_layer = 2
+	pipe_color = "#00FFFF"
 	},
 /obj/effect/turf_decal/stripes/line{
 	dir = 6
@@ -1041,11 +1033,10 @@
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "cI" = (
-/obj/machinery/atmospherics/pipe/heat_exchanging/simple{
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
 	dir = 6;
 	pipe_color = "#00FFFF";
-	color = "#00FFFF";
-	piping_layer = 2
+	color = "#00FFFF"
 	},
 /obj/effect/turf_decal/stripes/line{
 	dir = 9
@@ -1139,9 +1130,7 @@
 "cV" = (
 /obj/effect/turf_decal/bot,
 /obj/machinery/light/directional/north,
-/obj/machinery/atmospherics/components/unary/thermomachine/heater/on{
-	piping_layer = 4
-	},
+/obj/machinery/atmospherics/components/unary/thermomachine/heater/on/layer4,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "cX" = (
@@ -1344,10 +1333,6 @@
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
-"dO" = (
-/obj/machinery/light/directional/north,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/nt_patrol/passage)
 "ev" = (
 /obj/structure/table/optable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
@@ -1435,6 +1420,11 @@
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/iron/white/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
+"rQ" = (
+/obj/machinery/light/directional/north,
+/obj/structure/closet/wall/emergency/directional/north,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/nt_patrol/passage)
 "se" = (
 /obj/machinery/door/airlock/overmap_docking/ship{
 	dir = 8;
@@ -1482,6 +1472,10 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/nt_patrol/medbay)
+"wF" = (
+/obj/structure/closet/wall/emergency/directional/south,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/nt_patrol/passage)
 "wJ" = (
 /turf/closed/wall/mineral/plastitanium,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
@@ -2063,7 +2057,7 @@ cm
 bl
 bj
 BI
-dO
+rQ
 OE
 ap
 ao
@@ -2089,7 +2083,7 @@ BI
 bx
 an
 BI
-bk
+wF
 OE
 dy
 cw

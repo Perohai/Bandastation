@@ -413,4 +413,8 @@
 	post_init_icon_state = "thermo_1"
 	on = TRUE
 
+/// Starts on and heats a layer 4 pipe network.
+/obj/machinery/atmospherics/components/unary/thermomachine/heater/on/layer4
+	piping_layer = 4
+
 #undef THERMOMACHINE_POWER_CONVERSION
