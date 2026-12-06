@@ -275,7 +275,8 @@
 	var/moving_parallax = hull_area.space_flight_parallax?.resolve() == navigation.flight_parallax && navigation.flight_parallax
 	deadline = started + 30 SECONDS
 	UNTIL(QDELETED(link) || world.time >= deadline)
-	TEST_ASSERT(QDELETED(link) && navigation.helm_engaged, "The complete release must return the departing hull to pilot control")
+	TEST_ASSERT(QDELETED(link), "The timed cast-off must complete before its deadline")
+	TEST_ASSERT(!navigation.helm_engaged && navigation.motion.speed > 0, "The guest must coast with the helm disengaged after the cast-off")
 	TEST_ASSERT(still_moored && thrust_increased, "Engine demand must rise while the physically coupled hull and its parallax remain still")
 	TEST_ASSERT(in_flight && opening_distance && moving_parallax, "Physical release must precede the remaining automatic outward flight")
 	TEST_ASSERT_EQUAL(data["approach"]?["duration"], 20, "The paired ship's pilot must see the complete twenty-second manoeuvre")
