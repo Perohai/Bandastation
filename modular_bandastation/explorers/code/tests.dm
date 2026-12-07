@@ -206,6 +206,9 @@
 	mainframe.receive_signal(ship_signal)
 	TEST_ASSERT(ship_signal.data["done"], "The compact ship mainframe did not process the corps channel.")
 	TEST_ASSERT_EQUAL(ship_signal.data["frequency_name"], RADIO_CHANNEL_EXPEDITION, "The ship mainframe lost the corps channel name.")
+	qdel(voice)
+	TEST_ASSERT_NULL(voice.GetSource(), "A disposed transmission must release the speaker.")
+	TEST_ASSERT_NULL(voice.GetRadio(), "A disposed transmission must release the radio.")
 
 /// The corps vending machine stocks every piece of corps clothing and the field kit, each with valid renders.
 /datum/unit_test/explorers_wardrobe

@@ -73,7 +73,7 @@
 			original_area = get_area(site)
 			var/area/station/maintenance/maintenance = new
 			allocated += maintenance
-			test_landing = site.ChangeTurf(/turf/open/floor/iron)
+			test_landing = site.ChangeTurf(/turf/open/floor/iron, flags = CHANGETURF_NO_AREA_CHANGE)
 			test_landing.change_area(original_area, maintenance)
 			test_landing.copy_air(SSair.parse_gas_string(OPENTURF_DEFAULT_ATMOS, /datum/gas_mixture/turf))
 			GLOB.generic_maintenance_landmarks += test_landing
@@ -218,7 +218,7 @@
 		original_area = get_area(site)
 		var/area/station/maintenance/maintenance = new
 		allocated += maintenance
-		test_landing = site.ChangeTurf(/turf/open/floor/iron)
+		test_landing = site.ChangeTurf(/turf/open/floor/iron, flags = CHANGETURF_NO_AREA_CHANGE)
 		test_landing.change_area(original_area, maintenance)
 		test_landing.copy_air(SSair.parse_gas_string(OPENTURF_DEFAULT_ATMOS, /datum/gas_mixture/turf))
 		GLOB.generic_maintenance_landmarks += test_landing

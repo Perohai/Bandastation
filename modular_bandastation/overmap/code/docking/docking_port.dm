@@ -193,6 +193,7 @@
 	overmap_consoles.Cut()
 	owned_z_levels.Cut()
 	fusion_cores.Cut()
+	drop_launchers = null
 	QDEL_NULL(overmap_ship)
 	QDEL_LIST_ASSOC_VAL(docking_surfaces)
 	docking_layer_indices.Cut()

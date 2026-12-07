@@ -162,7 +162,10 @@
 	var/turf/mount = get_turf(ship)
 	hull_area.requires_power = TRUE
 	var/obj/structure/cable/wire = allocate(/obj/structure/cable, mount)
-	wire.propagate_if_no_network()
+	var/datum/powernet/grid = allocate(__IMPLIED_TYPE__)
+	grid.add_cable(wire)
+	// Keep the published RTG output stable while the physical projectile flight yields.
+	SSmachines.powernets -= grid
 	var/obj/machinery/power/rtg/abductor/generator = allocate(__IMPLIED_TYPE__, mount)
 	var/obj/machinery/power/apc/apc = allocate(__IMPLIED_TYPE__, mount)
 	allocate(/obj/machinery/power/terminal, mount)
@@ -172,7 +175,7 @@
 	apc.set_machine_stat(apc.machine_stat & ~MAINT)
 	apc.toggle_breaker()
 	generator.process(2)
-	wire.powernet.reset()
+	grid.reset()
 	apc.early_process()
 	var/obj/machinery/overmap_combat_power/bus = allocate(__IMPLIED_TYPE__, mount)
 	bus.connect_to_shuttle(FALSE, ship)
