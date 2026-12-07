@@ -2002,3 +2002,18 @@
 	QDEL_NULL(board)
 	TEST_ASSERT_EQUAL(length(closing_board.contracts), 0, "A deleted board must release its contract registry")
 	TEST_ASSERT(QDELETED(main) && QDELETED(side), "Deleting the board must also delete main and side contracts")
+
+/// Some test maps and disabled ports have no stationary destination.
+/datum/unit_test/shuttle_missing_destination
+	var/obj/docking_port/mobile/shuttle
+
+/datum/unit_test/shuttle_missing_destination/Run()
+	shuttle = new(run_loc_floor_bottom_left)
+	shuttle.create_ripples(null, 1 SECONDS)
+	TEST_ASSERT(!length(shuttle.ripples), "A shuttle without a destination must not create ripples")
+	TEST_ASSERT_EQUAL(shuttle.initiate_docking(null), DOCKING_NULL_DESTINATION, "Docking without a destination must report that the port is missing")
+
+/datum/unit_test/shuttle_missing_destination/Destroy()
+	qdel(shuttle, force = TRUE)
+	shuttle = null
+	return ..()
