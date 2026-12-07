@@ -486,7 +486,7 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/overmap_cruise_controller, APC_PIXEL_
 	parent_type = /datum/design/board/stationtrauma_engine
 	name = /obj/machinery/overmap_cruise_controller::name
 	desc = /obj/machinery/overmap_cruise_controller::desc
-	build_path = /obj/machinery/overmap_cruise_controller
+	build_path = /obj/item/circuitboard/machine/overmap_cruise_controller
 
 #undef OVERMAP_CRUISE_PREP_TIME
 #undef OVERMAP_CRUISE_RUN_TIME

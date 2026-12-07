@@ -140,12 +140,14 @@
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
 "as" = (
+/obj/effect/landmark/away_mission/nt_patrol_pilot,
 /obj/structure/chair/comfy/shuttle{
 	dir = 1
 	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
 "at" = (
+/obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/light/directional/south,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
@@ -189,12 +191,6 @@
 /obj/machinery/computer/overmap_bluespace,
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
-"aB" = (
-/obj/structure/cable/layer1,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/nt_patrol/engineering)
 "aC" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/visible,
 /obj/structure/window/reinforced/plasma/spawner/directional/south,
@@ -754,7 +750,6 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/nt_patrol/passage)
 "bX" = (
-/obj/machinery/light/directional/west,
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
@@ -945,6 +940,7 @@
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/nt_patrol/engineering)
 "cv" = (
+/obj/machinery/light/directional/west,
 /obj/effect/turf_decal/tile/blue/half/contrasted{
 	dir = 8
 	},
@@ -959,6 +955,7 @@
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/armory)
 "cx" = (
+/obj/structure/cable,
 /obj/machinery/power/apc/auto_name/directional/north,
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
 /obj/effect/turf_decal/stripes/box,
@@ -1182,6 +1179,7 @@
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
 "dg" = (
+/obj/structure/cable,
 /obj/effect/mapping_helpers/airlock/autoname,
 /obj/machinery/door/airlock/highsecurity{
 	dir = 4;
@@ -1576,7 +1574,6 @@
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
 /area/shuttle/overmap_ship/nt_patrol/armory)
 "OK" = (
-/obj/effect/landmark/away_mission/nt_patrol_pilot,
 /obj/machinery/firealarm/directional/south,
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/bridge)
@@ -1777,7 +1774,7 @@ dC
 bg
 tJ
 cX
-aB
+aH
 bB
 ah
 ae

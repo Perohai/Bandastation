@@ -88,7 +88,7 @@
 /datum/overmap/navigation/space/radar_signature()
 	if(cruise_phase == OVERMAP_CRUISE_ACTIVE)
 		return 1.5
-	return signature.effective_return(vessel) * ((vessel.fusion_overdrive() || local_boost) ? 1.25 : 1)
+	return signature.effective_return(vessel) * ((vessel?.fusion_overdrive() || local_boost) ? 1.25 : 1)
 
 /datum/overmap/ship_signature/proc/effective_return(obj/docking_port/mobile/overmap_ship/vessel)
 	var/pulse = world.time < radar_pulse_until ? OVERMAP_RADAR_PULSE_RETURN : 0

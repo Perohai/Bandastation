@@ -131,6 +131,24 @@
 	navigation.selected_site_id = site.id
 	navigation.prepared_site = site
 
+/// Place an actual registered thruster on a hull tile, facing out through dir.
+/datum/unit_test/overmap_docking/proc/spawn_thruster(x, y, dir)
+	var/turf/tile = locate(x, y, ship.z)
+	var/obj/machinery/ship_engine/thruster/thruster = allocate(/obj/machinery/ship_engine/thruster, tile)
+	thruster.setDir(dir)
+	thruster.connect_to_shuttle(FALSE, ship)
+	return thruster
+
+/// Symmetric six-nozzle arrangement with the native unmetered equipment policy.
+/datum/unit_test/overmap_docking/proc/install_flight_thrusters()
+	hull_area.requires_power = FALSE
+	spawn_thruster(ship.x, ship.y, EAST)
+	spawn_thruster(ship.x, ship.y + 2, EAST)
+	spawn_thruster(ship.x + 1, ship.y, WEST)
+	spawn_thruster(ship.x + 1, ship.y + 2, WEST)
+	spawn_thruster(ship.x, ship.y + 2, NORTH)
+	spawn_thruster(ship.x + 1, ship.y + 2, NORTH)
+
 /datum/unit_test/overmap_docking/Destroy()
 	qdel(navigation)
 	qdel(ship, force = TRUE)
@@ -1897,21 +1915,18 @@
 	SSovermap.unregister_sector(foreign_sector)
 	if(ruin_floor && original_area)
 		ruin_floor.change_area(get_area(ruin_floor), original_area)
-	if(board)
-		QDEL_LIST(board.customers)
+	QDEL_NULL(board)
 	if(port)
 		qdel(port, force = TRUE)
 	return ..()
 
 /datum/unit_test/expedition_ruin_contract/proc/publish_main(datum/overmap/site/space/planet/planet)
 	RETURN_TYPE(/datum/expedition_contract)
-	var/datum/expedition_contract/survey/main = allocate(/datum/expedition_contract/survey)
+	var/datum/expedition_contract/survey/main = new
 	main.setup(board.customers[1], planet)
 	main.id = "main-[length(board.contracts)]"
 	board.contracts[main.id] = main
 	board.offer_side(main, planet)
-	if(main.side_order)
-		allocated += main.side_order
 	return main
 
 /datum/unit_test/expedition_ruin_contract/proc/load_ruin(datum/overmap/site/space/ruin/site)
@@ -1935,7 +1950,7 @@
 	local_sector.id = "ruin_contract_sector"
 	foreign_sector.id = "ruin_contract_neighbor"
 	TEST_ASSERT(SSovermap.register_sector(local_sector) && SSovermap.register_sector(foreign_sector), "Both charts must be registered")
-	board = allocate(/datum/expedition_contract_board)
+	board = new
 	ruin_floor = run_loc_floor_bottom_left
 	original_area = get_area(ruin_floor)
 	var/area/ruin/space/unit_test_expedition_contract/ruin_area = new
@@ -1982,3 +1997,8 @@
 	TEST_ASSERT_EQUAL(length(main.side_order.bound), 1, "Activation after ruin completion must place the item immediately")
 	TEST_ASSERT_NOTEQUAL(main.side_order.bound[1], find, "Two active orders must not claim the same find")
 	allocated += main.side_order.bound[1]
+
+	var/datum/expedition_contract_board/closing_board = board
+	QDEL_NULL(board)
+	TEST_ASSERT_EQUAL(length(closing_board.contracts), 0, "A deleted board must release its contract registry")
+	TEST_ASSERT(QDELETED(main) && QDELETED(side), "Deleting the board must also delete main and side contracts")

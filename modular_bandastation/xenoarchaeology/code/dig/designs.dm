@@ -15,7 +15,19 @@
 	name = "Набор для раскопок"
 	desc = "Разгрузка с геологическим молотком, кистью, полевым сканером, пробоотборником и сумкой для находок."
 	build_type = AUTOLATHE
-	materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 3, /datum/material/glass = SHEET_MATERIAL_AMOUNT, /datum/material/plastic = SHEET_MATERIAL_AMOUNT)
+	materials = list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 3,
+		/datum/material/glass = SHEET_MATERIAL_AMOUNT,
+		/datum/material/plastic = SHEET_MATERIAL_AMOUNT * 2 + SMALL_MATERIAL_AMOUNT * 2,
+	)
+	transfered_materials = list(
+		/obj/item/storage/belt/excavation/full = /obj/item/storage/belt/excavation::custom_materials,
+		/obj/item/excavation/hammer = /obj/item/excavation/hammer::custom_materials,
+		/obj/item/excavation/brush = /obj/item/excavation/brush::custom_materials,
+		/obj/item/excavation/depth_scanner = /obj/item/excavation/depth_scanner::custom_materials,
+		/obj/item/excavation/core_sampler = /obj/item/excavation/core_sampler::custom_materials,
+		/obj/item/storage/bag/excavation = /obj/item/storage/bag/excavation::custom_materials,
+	)
 	build_path = /obj/item/storage/belt/excavation/full
 	category = list(
 		RND_CATEGORY_INITIAL,

@@ -337,9 +337,11 @@
 	TEST_ASSERT(host_navigation.respond_ship_docking(token, FALSE), "The recipient must decline the actual pending request")
 	TEST_ASSERT(!console.navigation_command("ship_dock", contact["id"]), "Declining a request must not permit an immediate notification repeat")
 	TEST_ASSERT_EQUAL(host_navigation.docking_request_sequence, token, "A cooldown rejection must not publish another recipient token")
-	TEST_ASSERT(console.navigation_command("turn", 15), "The sender must be able to change its helm revision")
-	TEST_ASSERT(!console.navigation_command("ship_dock", contact["id"]), "A manual turn must not reset the sender's docking request cooldown")
-	TEST_ASSERT_EQUAL(host_navigation.docking_request_sequence, token, "A turn followed by a rejected request must leave the token unchanged")
+	var/revision = navigation.control_revision
+	TEST_ASSERT(console.navigation_command("stop"), "The sender must be able to issue a manual helm order")
+	TEST_ASSERT_NOTEQUAL(navigation.control_revision, revision, "The stop order must change the helm revision")
+	TEST_ASSERT(!console.navigation_command("ship_dock", contact["id"]), "A stop order must not reset the sender's docking request cooldown")
+	TEST_ASSERT_EQUAL(host_navigation.docking_request_sequence, token, "A stop order followed by a rejected request must leave the token unchanged")
 	// The elapsed interval is the notification rate contract, not an arbitrary scheduling delay.
 	sleep(30 SECONDS)
 	TEST_ASSERT(console.navigation_command("ship_dock", contact["id"]), "One new docking request must be permitted after the full cooldown")

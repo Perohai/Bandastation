@@ -8,7 +8,7 @@
 	id = "accelerando"
 	alert_type = null
 	status_type = STATUS_EFFECT_UNIQUE
-	tick_interval = 0.5 SECONDS
+	tick_interval = 0.6 SECONDS
 	/// How hard it hit them, for the comedown.
 	var/intensity = 0
 

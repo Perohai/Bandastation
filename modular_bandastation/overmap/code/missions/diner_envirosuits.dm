@@ -7,6 +7,7 @@
 	lefthand_file = 'modular_bandastation/overmap/icons/diner_enviro_lefthand.dmi'
 	righthand_file = 'modular_bandastation/overmap/icons/diner_enviro_righthand.dmi'
 	icon_state = "diner_envirohelm"
+	inhand_icon_state = "diner_envirohelm"
 
 /// Fire-suppressing diner uniform with the running pig embroidered on the back.
 /obj/item/clothing/under/plasmaman/diner

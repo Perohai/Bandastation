@@ -88,9 +88,10 @@
 			reactor.active = TRUE
 			var/datum/gas_mixture/fuel = reactor.airs[1]
 			fuel.adjust_gas(/datum/gas/tritium, 100)
-			// The converter cases need a working core and a primed gas buffer.
+			// Share each hot parcel with the pipe before the core checks its outlet pressure again.
 			for(var/interval in 1 to 15)
 				reactor.process(2)
+				feed.parents[1].reconcile_air()
 			TEST_ASSERT(reactor.output > 0, "The fusion case needs an actual tritium reaction")
 		feed.parents[1].reconcile_air()
 		feed.process_atmos(1)

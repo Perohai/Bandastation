@@ -217,8 +217,11 @@ SUBSYSTEM_DEF(job)
 		sortTim(department.department_jobs, GLOBAL_PROC_REF(cmp_job_display_with_departments_asc))
 		new_joinable_departments += department
 
-	// Department membership takes precedence over a job's general experience type.
 	for(var/experience_type in new_department_experience_jobs_map)
+		if(experience_type == EXP_TYPE_CREW)
+			// An individual department must not replace the shared crew playtime category.
+			new_experience_jobs_map[experience_type] |= new_department_experience_jobs_map[experience_type]
+			continue
 		new_experience_jobs_map[experience_type] = new_department_experience_jobs_map[experience_type]
 
 	all_occupations = new_all_occupations

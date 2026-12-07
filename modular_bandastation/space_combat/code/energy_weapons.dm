@@ -72,6 +72,9 @@
 	reserve_capacity = 4
 	shell_load_time = 2.5 SECONDS
 
+/obj/machinery/overmap_autocannon_loader/plasma/mounted_gun()
+	return mounted_gun_at(get_step(src, dir)) || ..()
+
 /obj/item/stack/overmap_autocannon_shell/plasma
 	name = "плазменные картриджи"
 	singular_name = "плазменный картридж"

@@ -280,6 +280,8 @@
 	TEST_ASSERT(!QDELETED(target) && second.get_territory() == installation, "Losing one berth must preserve the same destination and territory.")
 	first_flight.arrive()
 	TEST_ASSERT(first_flight.result == "landed" && get_turf(first_pod) == ground, "The capsule must land on the same outpost after the first berth disappears.")
+	TEST_ASSERT(first_flight in ship.drop_pod_reports, "The launch console must still have the outcome after touchdown.")
+	TEST_ASSERT_NULL(first_flight.sector, "A completed report must release its flight sector.")
 	var/obj/structure/closet/overmap_drop_pod/lost_pod = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, lost_pod)
 	ADD_TRAIT(passenger, TRAIT_GODMODE, TRAIT_SOURCE_UNIT_TESTS)

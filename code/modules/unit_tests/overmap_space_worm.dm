@@ -96,14 +96,16 @@
 
 /// A sonar fix moves the final waypoint of a pursuit until the pilot takes control.
 /datum/unit_test/overmap_docking/biosignature_pursuit/Run()
+	install_flight_thrusters()
 	var/datum/overmap/sector/space/chart = navigation.sector
 	chart.ready = TRUE
 	chart.contacts += new /datum/overmap/terrain(240, -20, 240, 20)
-	var/datum/overmap/space_worm/worm = allocate(__IMPLIED_TYPE__, chart, 480, 0)
+	// Start beyond the obstacle but within the worm's engine detection range.
+	var/datum/overmap/space_worm/worm = allocate(__IMPLIED_TYPE__, chart, navigation.sensor_range, 0)
 	var/obj/machinery/computer/overmap_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	helm.connect_to_shuttle(FALSE, ship)
 	helm.set_machine_stat(helm.machine_stat & ~NOPOWER)
-	TEST_ASSERT(helm.navigation_command("engine", 1) && helm.navigation_command("throttle", 50), "The pursuit must start under powered helm control.")
+	TEST_ASSERT(helm.navigation_command("engine", 1) && navigation.command_throttle(50), "The pursuit must start under powered helm control.")
 	TEST_ASSERT(navigation.scan_sector(), "The helm must receive the first sonar fix.")
 	var/list/fix = navigation.observer.ship_sensor_observation(WEAKREF(worm))
 	TEST_ASSERT(fix && helm.navigation_command("approach_biosignature", fix["id"], navigation.control_revision), "The helm must engage pursuit of its numbered contact.")
@@ -229,6 +231,7 @@
 	return ..()
 
 /datum/unit_test/overmap_biosignature_rescue/Run()
+	install_flight_thrusters()
 	rescue_sector = navigation.sector
 	rescue_sector.ready = TRUE
 	rescue_sector.id = "unit_test_biosignature_rescue"

@@ -163,6 +163,7 @@
 	TEST_ASSERT(slot.accepts(ship), "The real hull must fit a standard M slot")
 	var/hatches_ready = 0
 	var/bridge_windows = 0
+	var/feed_windows = 0
 	var/obj/machinery/stasis/stasis_bed
 	var/obj/machinery/computer/operating/surgery_monitor
 	var/obj/machinery/fax/bridge_fax
@@ -179,7 +180,7 @@
 			TEST_ASSERT(hatch.require_gangway_access, "The dock must check ERT access at both endpoints")
 			if(!slot.hatch_problem(ship, hatch))
 				hatches_ready++
-		for(var/obj/machinery/power/smes/ship/storage in tile)
+		for(var/obj/machinery/power/smes/engineering/storage in tile)
 			power_storage += storage
 		for(var/obj/machinery/atmospherics/components/unary/vent_pump/vent in tile)
 			vents += vent
@@ -192,18 +193,27 @@
 			TEST_ASSERT(isclosedturf(mount?.hanging_support_atom), "[machine] at [COORD(tile)] must be secured to a wall")
 		if(istype(get_area(tile), /area/shuttle/overmap_ship/nt_patrol/bridge))
 			bridge_fax ||= locate(/obj/machinery/fax) in tile
-			for(var/obj/structure/window/reinforced/plasma/plastitanium/pane in tile)
+			for(var/obj/structure/window/reinforced/plasma/pane in tile)
+				if(istype(pane, /obj/structure/window/reinforced/plasma/plastitanium))
+					bridge_windows++
+				else if(pane.dir == NORTH && (locate(/obj/machinery/overmap_autocannon_loader) in tile))
+					feed_windows++
+				else
+					continue
 				TEST_ASSERT(!CANATMOSPASS(pane, get_step(tile, NORTH), FALSE), "The bridge window at [COORD(tile)] must seal the hull")
-				bridge_windows++
-	TEST_ASSERT_EQUAL(bridge_windows, 11, "The stepped bow must have eleven armored observation panes")
+	TEST_ASSERT_EQUAL(bridge_windows, 6, "The stepped bow must have six armored observation panes")
+	TEST_ASSERT_EQUAL(feed_windows, 2, "Both ammunition feeds must retain their reinforced bridge windows")
 	var/centcom_fax_id = bridge_fax?.special_networks["nanotrasen"]?["fax_id"]
 	TEST_ASSERT(bridge_fax?.is_operational && bridge_fax.visible_to_network && centcom_fax_id && centcom_fax_id != bridge_fax.fax_id, "The bridge fax must reach CentCom under its own return address")
 	TEST_ASSERT(stasis_bed?.stasis_running(), "The patrol medbay must start with a working stasis bed")
 	TEST_ASSERT(surgery_monitor?.is_operational && surgery_monitor.table?.computer == surgery_monitor, "The operating room needs a powered monitor paired with its table")
 	TEST_ASSERT_EQUAL(hatches_ready, 2, "Both long sides must offer a clear native gangway hatch")
-	TEST_ASSERT_EQUAL(length(power_storage), 1, "The patrol hull needs one initialized SMES")
-	var/obj/machinery/power/smes/ship/storage = power_storage[1]
+	TEST_ASSERT_EQUAL(length(power_storage), 2, "The patrol hull needs two initialized SMES units")
+	var/obj/machinery/power/smes/engineering/storage = power_storage[1]
 	TEST_ASSERT(storage.powernet && storage.terminal?.powernet && storage.powernet != storage.terminal.powernet, "The SMES must separate the input and ship powernets")
+	var/obj/machinery/power/smes/engineering/second_storage = power_storage[2]
+	TEST_ASSERT_EQUAL(second_storage.powernet, storage.powernet, "Both SMES units must feed the same ship grid")
+	TEST_ASSERT_EQUAL(second_storage.terminal?.powernet, storage.terminal.powernet, "Both SMES units must receive power on the same input grid")
 	for(var/area/compartment as anything in ship.shuttle_areas)
 		if(compartment.requires_power)
 			TEST_ASSERT_EQUAL(compartment.apc?.terminal?.powernet, storage.powernet, "[compartment] must be connected to the ship grid")
@@ -219,7 +229,7 @@
 		waste ||= scrubber.return_pipenet()
 		TEST_ASSERT_EQUAL(scrubber.return_pipenet(), waste, "All scrubbers must share one pipeline")
 	TEST_ASSERT(supply && waste && supply != waste, "Ship supply and scrubber networks must remain separate")
-	check_reactor(ship, storage, supply, waste)
+	check_reactor(ship, power_storage, supply, waste)
 	check_armory(ship)
 
 	var/list/candidates = list()
@@ -372,29 +382,29 @@
 
 /// Fire the actual mapped mounts and exercise their separate resource requirements.
 /datum/unit_test/overmap_nt_patrol/proc/check_weapons(obj/docking_port/mobile/overmap_ship/ship)
-	TEST_ASSERT_EQUAL(length(ship.ship_autocannons), 4, "All four bow mounts must register with the native hull")
+	TEST_ASSERT_EQUAL(length(ship.ship_autocannons), 5, "All five bow mounts must register with the native hull")
 	var/list/mounts = list()
+	var/list/lasers = list()
 	for(var/obj/machinery/overmap_autocannon/mount as anything in ship.ship_autocannons)
-		mounts[mount.type] = mount
 		TEST_ASSERT(istype(get_area(mount), /area/shuttle/overmap_ship/nt_patrol/exterior) && mount.firing_muzzle(), "[mount] needs a clear muzzle on the exterior bow")
-	var/obj/machinery/overmap_autocannon/gun = mounts[/obj/machinery/overmap_autocannon]
+		if(istype(mount, /obj/machinery/overmap_autocannon/laser))
+			TEST_ASSERT(!mount.ammo_type && !mount.shells && !mount.interior_loader(), "Each laser must operate without a loader or ammunition")
+			lasers += mount
+		else
+			mounts[mount.type] = mount
 	var/obj/machinery/overmap_autocannon/heavy/heavy = mounts[/obj/machinery/overmap_autocannon/heavy]
-	var/obj/machinery/overmap_autocannon/laser/laser = mounts[/obj/machinery/overmap_autocannon/laser]
 	var/obj/machinery/overmap_autocannon/heavy/plasma/plasma = mounts[/obj/machinery/overmap_autocannon/heavy/plasma]
-	TEST_ASSERT(gun && heavy && laser && plasma, "The patrol needs light and heavy kinetics, a laser and a plasma cannon")
+	TEST_ASSERT(heavy && plasma && length(lasers) == 3, "The patrol needs a heavy kinetic mount, a plasma cannon and three lasers")
+	var/obj/machinery/overmap_autocannon/laser/laser = lasers[1]
 	var/obj/machinery/computer/overmap_weapon_console/unmetered = allocate(__IMPLIED_TYPE__, get_turf(laser))
-	TEST_ASSERT(gun.grid_power_ready(unmetered) && !laser.grid_power_ready(unmetered) && !plasma.grid_power_ready(unmetered), "An unmetered shuttle area must not provide free energy weapon shots")
+	TEST_ASSERT(heavy.grid_power_ready(unmetered) && !laser.grid_power_ready(unmetered) && !plasma.grid_power_ready(unmetered), "An unmetered shuttle area must not provide free energy weapon shots")
 	qdel(unmetered)
 	var/obj/structure/overmap_autocannon_barrel/barrel = locate() in get_step(heavy, heavy.dir)
 	TEST_ASSERT(barrel && heavy.firing_muzzle() == get_step(barrel, heavy.dir), "The heavy kinetic round must clear the forward barrel")
 	var/obj/structure/overmap_autocannon_barrel/plasma/focus = locate() in get_step(plasma, plasma.dir)
 	TEST_ASSERT(focus && plasma.firing_muzzle() == get_step(focus, plasma.dir), "The plasma bolt must clear its matching focusing section")
-	var/turf/bow_window = get_step(gun, SOUTH)
-	TEST_ASSERT(locate(/obj/structure/window/reinforced/plasma/plastitanium) in bow_window, "The bow window must remain intact")
-	var/obj/machinery/overmap_autocannon_loader/loader = locate() in get_step(bow_window, SOUTH)
-	TEST_ASSERT(loader && gun.interior_loader() == loader, "The light gun must link through the bow to the bridge tray")
 	var/obj/machinery/overmap_autocannon_loader/compact/tray = heavy.interior_loader()
-	TEST_ASSERT(istype(tray) && tray.mounted_gun() == heavy && tray.reserve_capacity < loader.reserve_capacity, "The heavy mount has its own small interior feed")
+	TEST_ASSERT(istype(tray) && tray.mounted_gun() == heavy, "The heavy mount must link both ways to its compact interior feed")
 	var/obj/machinery/overmap_autocannon_loader/plasma/plasma_tray = plasma.interior_loader()
 	TEST_ASSERT(istype(plasma_tray) && plasma_tray.mounted_gun() == plasma, "The bridge plasma tray must feed the plasma breech")
 	var/original_dir = plasma.dir
@@ -412,8 +422,7 @@
 	plasma.setDir(original_dir)
 	plasma.shells = original_shells
 	plasma_tray.reserve_shells = original_reserve
-	TEST_ASSERT(!laser.ammo_type && !laser.shells && !laser.interior_loader(), "The single-tile laser must operate without a loader or ammunition")
-	var/obj/machinery/computer/overmap_weapon_console/controls = locate() in get_area(loader)
+	var/obj/machinery/computer/overmap_weapon_console/controls = locate() in get_area(tray)
 	TEST_ASSERT_EQUAL(controls?.current_vessel(), ship, "The bridge controls must link to their own hull")
 	if(!original_overmap || !ship.get_navigation()?.sector)
 		return
@@ -425,7 +434,7 @@
 		var/aim_x = map.motion.sector_x + 150 * sin(heading)
 		var/aim_y = map.motion.sector_y + 150 * cos(heading)
 		var/stock = mount.shells
-		if(mount == laser || mount == plasma)
+		if((mount in lasers) || mount == plasma)
 			mount.capacitor_charge = mount.energy_per_shot - 1
 			TEST_ASSERT_EQUAL(mount.readiness(map), "charging", "[mount] must report insufficient charge")
 			TEST_ASSERT(!mount.fire_round(controls, gunner, map, aim_x, aim_y) && mount.shells == stock, "An undercharged [mount] must preserve its ammunition")
@@ -441,7 +450,7 @@
 			stock = plasma.shells
 		TEST_ASSERT_EQUAL(mount.readiness(map), "ready", "[mount] must be ready for fire control")
 		TEST_ASSERT(mount.fire_round(controls, gunner, map, aim_x, aim_y), "The mounted [mount] must fire its native projectile")
-		TEST_ASSERT_EQUAL(mount.shells, stock - (mount != laser), "Only cartridge- or shell-fed mounts may consume ammunition")
+		TEST_ASSERT_EQUAL(mount.shells, stock - !!mount.ammo_type, "Only cartridge- or shell-fed mounts may consume ammunition")
 		TEST_ASSERT_EQUAL(mount.capacitor_charge, charge - mount.energy_per_shot, "[mount] must draw exactly one shot from its capacitor")
 		var/obj/effect/projectile/muzzle/flash = locate(mount.muzzle_flash_type) in mount.firing_muzzle()
 		TEST_ASSERT(flash && flash.light_color == mount.muzzle_flash_color, "A real shot must produce the matching flash and light at the muzzle of [mount]")
@@ -450,7 +459,7 @@
 		TEST_ASSERT(shot && abs(closer_angle_difference(mount.last_shot_heading, delta_to_angle(shot.direction_x, shot.direction_y))) < 0.05, "The plot flash must match the actual sector trajectory of [mount]")
 		TEST_ASSERT(abs(closer_angle_difference(mount.last_shot_heading, heading)) <= 1.51, "Each round must stay within the gun's small aiming spread")
 	var/list/plot = controls.ui_data(gunner)
-	TEST_ASSERT_EQUAL(length(plot["muzzle_flashes"]), 4, "Fire control must publish one flash for each gun that fired")
+	TEST_ASSERT_EQUAL(length(plot["muzzle_flashes"]), 5, "Fire control must publish one flash for each gun that fired")
 	var/obj/projectile/bullet/overmap_kinetic/energy/laser/laser_round = fired_rounds[laser]
 	var/obj/projectile/bullet/overmap_kinetic/heavy/heavy_round = fired_rounds[heavy]
 	var/obj/projectile/bullet/overmap_kinetic/energy/plasma/plasma_round = fired_rounds[plasma]
@@ -466,18 +475,16 @@
 	target.ChangeTurf(/turf/open/indestructible)
 	TEST_ASSERT(kinetic_cracked_wall && plasma_breached_wall, "A full plasma hit must breach fresh hull plating that one heavy kinetic hit only cracks")
 	QDEL_LIST_ASSOC_VAL(fired_rounds)
-	check_salvo(controls, gunner, map, mounts)
+	check_salvo(controls, gunner, map, mounts, lasers)
 	UnregisterSignal(gunner, COMSIG_PROJECTILE_FIRER_BEFORE_FIRE)
 
 /// Submit a battery selection through the mapped console and observe the physical rounds at each muzzle.
-/datum/unit_test/overmap_nt_patrol/proc/check_salvo(obj/machinery/computer/overmap_weapon_console/controls, mob/living/carbon/human/gunner, datum/overmap/navigation/space/map, list/mounts)
-	var/obj/machinery/overmap_autocannon/gun = mounts[/obj/machinery/overmap_autocannon]
+/datum/unit_test/overmap_nt_patrol/proc/check_salvo(obj/machinery/computer/overmap_weapon_console/controls, mob/living/carbon/human/gunner, datum/overmap/navigation/space/map, list/mounts, list/lasers)
 	var/obj/machinery/overmap_autocannon/heavy/heavy = mounts[/obj/machinery/overmap_autocannon/heavy]
-	var/obj/machinery/overmap_autocannon/laser/laser = mounts[/obj/machinery/overmap_autocannon/laser]
+	var/obj/machinery/overmap_autocannon/laser/laser = lasers[1]
+	var/obj/machinery/overmap_autocannon/laser/unselected_laser = lasers[2]
 	var/obj/machinery/overmap_autocannon/heavy/plasma/plasma = mounts[/obj/machinery/overmap_autocannon/heavy/plasma]
-	// A single shell in the light gun ends its burst before it yields. All submissions share one tick.
-	gun.shells = 1
-	gun.capacitor_charge = gun.capacitor_capacity
+	unselected_laser.capacitor_charge = unselected_laser.capacitor_capacity
 	heavy.shells = 0
 	heavy.capacitor_charge = heavy.capacitor_capacity
 	laser.capacitor_charge = laser.capacitor_capacity
@@ -504,31 +511,44 @@
 	TEST_ASSERT(!controls.ui_act("fire", salvo, ui, ui.state), "A repeated salvo during reload must be rejected")
 	TEST_ASSERT_EQUAL(laser.capacitor_charge, laser.capacitor_capacity - laser.energy_per_shot, "A duplicate selection or click must not consume a second laser shot")
 	TEST_ASSERT_EQUAL(plasma.shells, plasma.feed_capacity - 1, "A repeated salvo must not consume a second plasma cartridge")
-	TEST_ASSERT(controls.ui_act("fire", list("weapon" = REF(gun), "x" = aim_x, "y" = aim_y), ui, ui.state), "The single-weapon command must still operate the unselected light gun")
-	TEST_ASSERT(fired_rounds[gun] && !gun.shells, "The light gun must fire its shell on the single-weapon command")
+	TEST_ASSERT(controls.ui_act("fire", list("weapon" = REF(unselected_laser), "x" = aim_x, "y" = aim_y), ui, ui.state), "The single-weapon command must still operate an unselected laser")
+	TEST_ASSERT(fired_rounds[unselected_laser] && unselected_laser.capacitor_charge == unselected_laser.capacitor_capacity - unselected_laser.energy_per_shot, "The unselected laser must spend one shot on the single-weapon command")
 
 /// Verify the mapped power source and propellant route using only the fuel on board.
-/datum/unit_test/overmap_nt_patrol/proc/check_reactor(obj/docking_port/mobile/overmap_ship/ship, obj/machinery/power/smes/ship/storage, datum/pipeline/supply, datum/pipeline/waste)
-	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/reactor = ship.propulsion_core()
-	TEST_ASSERT(reactor?.active, "The patrol hull must bind its running fusion core")
-	TEST_ASSERT(storage in reactor.grid_batteries(), "The mapped core must feed the SMES inlet")
+/datum/unit_test/overmap_nt_patrol/proc/check_reactor(obj/docking_port/mobile/overmap_ship/ship, list/power_storage, datum/pipeline/supply, datum/pipeline/waste)
+	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/turbine/reactor = ship.propulsion_core()
+	TEST_ASSERT(istype(reactor), "The patrol hull must bind its installed plasma turbine")
+	var/list/batteries = reactor.grid_batteries()
+	var/datum/powernet/input_grid
+	for(var/obj/machinery/power/smes/engineering/storage as anything in power_storage)
+		TEST_ASSERT(storage in batteries, "The mapped turbine must feed both SMES inlets")
+		input_grid ||= storage.terminal.powernet
 	var/datum/pipeline/fuel = reactor.parents[1]
 	var/datum/pipeline/exhaust = reactor.parents[2]
 	TEST_ASSERT(fuel && exhaust && fuel != exhaust, "The mapped core needs distinct fuel and exhaust lines")
 	TEST_ASSERT(!(supply in list(fuel, exhaust)) && !(waste in list(fuel, exhaust)), "Reactor gas must not enter the crew atmosphere")
+	var/obj/machinery/portable_atmospherics/canister/plasma/fuel_canister
+	for(var/obj/machinery/atmospherics/components/unary/portables_connector/connector in fuel.other_atmos_machines)
+		var/obj/machinery/portable_atmospherics/canister/plasma/canister = locate() in get_turf(connector)
+		if(!canister)
+			continue
+		TEST_ASSERT(canister.connected_port == connector || canister.connect(connector), "The crew must be able to connect the mapped plasma supply")
+		fuel_canister = canister
+		break
+	TEST_ASSERT_NOTNULL(fuel_canister, "The patrol must carry a plasma canister at the turbine inlet")
+	TEST_ASSERT(reactor.active || reactor.control("power", null, null), "The crew must be able to start the plasma turbine")
 	fuel.reconcile_air()
 	var/list/fuel_gauges = reactor.fuel_reserve()
-	TEST_ASSERT(fuel_gauges[1]["amount"] > 0 && fuel_gauges[1]["capacity"] > 0, "The native fuel gauge must show the tritium tank charge and capacity")
-	var/datum/powernet/input_grid = storage.terminal.powernet
+	TEST_ASSERT(fuel_gauges[1]["amount"] > 0 && fuel_gauges[1]["capacity"] > 0, "The native fuel gauge must show the plasma tank charge and capacity")
 	var/prior_generation = input_grid.newavail
 	for(var/interval in 1 to 30)
 		fuel.reconcile_air()
 		reactor.process(2)
 		if(!reactor.thrust_block_reason())
 			break
-	TEST_ASSERT(!reactor.thrust_block_reason(), "The mapped reactor must warm up on its tritium supply")
-	TEST_ASSERT(reactor.output > 0, "The mapped fuel tank must supply tritium")
-	TEST_ASSERT(input_grid.newavail > prior_generation, "Fusion must charge the actual electrical inlet")
+	TEST_ASSERT(!reactor.thrust_block_reason(), "The mapped turbine must warm up on its plasma supply")
+	TEST_ASSERT(reactor.output > 0, "The mapped fuel tank must supply plasma")
+	TEST_ASSERT(input_grid.newavail > prior_generation, "The turbine must charge the actual electrical inlet")
 	exhaust.reconcile_air()
 	TEST_ASSERT_EQUAL(length(ship.engine_list), 6, "The patrol destroyer needs six nozzles")
 	ship.engines_running = TRUE
@@ -560,8 +580,7 @@
 	var/obj/machinery/door/airlock/highsecurity/armory_hatch
 	var/obj/structure/closet/secure_closet/gear_locker
 	var/obj/structure/closet/crate/secure/weapon/ammo_crate
-	var/obj/item/gun/energy/disabler/smg/disabler
-	var/obj/item/gun/ballistic/automatic/laser/laser_rifle
+	var/armed_racks = 0
 	var/rechargers = 0
 	for(var/turf/tile as anything in ship.return_turfs())
 		if(!istype(get_area(tile), /area/shuttle/overmap_ship/nt_patrol/armory))
@@ -570,15 +589,15 @@
 		gear_locker ||= locate(/obj/structure/closet/secure_closet) in tile
 		ammo_crate ||= locate(/obj/structure/closet/crate/secure/weapon) in tile
 		if(locate(/obj/structure/rack/gunrack) in tile)
-			disabler ||= locate(/obj/item/gun/energy/disabler/smg) in tile
-			laser_rifle ||= locate(/obj/item/gun/ballistic/automatic/laser) in tile
+			TEST_ASSERT((locate(/obj/item/gun/energy/laser/assault) in tile) && (locate(/obj/item/gun/ballistic/automatic/laser) in tile), "Each Red rack must carry an assault laser and a rechargeable laser rifle")
+			armed_racks++
 		if(locate(/obj/machinery/recharger) in tile)
 			rechargers++
 	var/datum/id_trim/nt_patrol/armory/trim = allocate(/datum/id_trim/nt_patrol/armory)
 	TEST_ASSERT(armory_hatch?.check_access_list(trim.access), "The patrol officer's ID must open the armory")
 	TEST_ASSERT(gear_locker?.locked && gear_locker.check_access_list(trim.access) && !gear_locker.check_access_list(list()), "The patrol armory ID must unlock the equipment locker")
 	TEST_ASSERT((locate(/obj/item/shield/riot) in gear_locker) && (locate(/obj/item/clothing/suit/armor/riot) in gear_locker), "The patrol shield and armor must load inside the locker")
-	TEST_ASSERT(disabler && laser_rifle && disabler.loc != laser_rifle.loc, "The Amber and Red weapons must load onto separate racks")
+	TEST_ASSERT_EQUAL(armed_racks, 2, "The armory must have two stocked Red racks")
 	TEST_ASSERT_EQUAL(rechargers, 1, "The armory must provide a recharger")
 	TEST_ASSERT(ammo_crate?.locked && ammo_crate.check_access_list(list(ACCESS_CENT_SPECOPS)) && !ammo_crate.check_access_list(list()), "Patrol crew must be able to unlock the ammunition reserve")
 	var/list/rounds_by_type = list()
