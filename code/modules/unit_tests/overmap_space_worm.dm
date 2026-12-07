@@ -382,5 +382,8 @@
 	TEST_ASSERT(!navigation.approach_biosignature(number), "An earlier measurement must not target the rescued passenger.")
 	TEST_ASSERT(loss.busy() && navigation.docked == target && navigation.connection.active, "Recovery must keep the occupied rescue passage available for the crew.")
 	TEST_ASSERT(!length(loss.casualties) && loss.busy(), "An occupied passage must hold its now empty level against reuse.")
+	TEST_ASSERT_EQUAL(rescuer.pulling, box, "The rescued crate must still be pulled during teardown.")
+	qdel(box)
+	TEST_ASSERT_NULL(box.drift_handler, "Deleting a towed crate must not restart its drift.")
 	TEST_ASSERT(navigation.depart(instant = TRUE), "The crew must be able to cast off after bringing the body aboard.")
 	TEST_ASSERT(!loss.busy(), "After the last person and ship have departed, the empty level must be reusable.")
