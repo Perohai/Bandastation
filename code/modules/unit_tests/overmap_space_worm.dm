@@ -256,7 +256,10 @@
 	TEST_ASSERT_NOTNULL(loss, "The rescue fixture must have a dedicated level.")
 	TEST_ASSERT(navigation.strand(box, EAST), "A container lost overboard must land on a physical open-space level.")
 	box.throwing?.finalize()
-	qdel(box.drift_handler)
+	var/datum/drift_handler/drift = box.drift_handler
+	TEST_ASSERT_NOTNULL(drift, "A stranded crate must drift after the throw ends")
+	qdel(drift)
+	TEST_ASSERT_NULL(drift.parent, "A stopped drift handler must release the stranded crate")
 	TEST_ASSERT_EQUAL(navigation.lost_space(), loss, "Recent losses at this location must share the reserved level.")
 	TEST_ASSERT(loss.has_casualty(survivor) && loss.has_casualty(body) && !loss.has_casualty(rescuer), "Only the two people who went overboard should register.")
 	var/list/bounds = ship.return_coords()
