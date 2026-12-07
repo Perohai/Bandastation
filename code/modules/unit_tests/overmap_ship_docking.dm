@@ -139,6 +139,9 @@
 	var/obj/machinery/overmap_drop_launcher/launcher = allocate(__IMPLIED_TYPE__, get_turf(host_ship))
 	launcher.connect_to_shuttle(FALSE, host_ship)
 	TEST_ASSERT(launcher in host_ship.drop_launchers, "The peer must own its launcher before docking.")
+	var/obj/machinery/ship_engine/thruster/directional/west/thruster = allocate(__IMPLIED_TYPE__, get_turf(host_ship))
+	thruster.connect_to_shuttle(FALSE, host_ship)
+	TEST_ASSERT(thruster in host_ship.thruster_list, "The peer must own its maneuvering thruster before docking.")
 	RegisterSignal(ship, COMSIG_ATOM_AFTER_SHUTTLE_MOVE, PROC_REF(remove_peer))
 	var/datum/overmap/ship_docking/link = allocate(/datum/overmap/ship_docking, navigation, host_navigation)
 	TEST_ASSERT(!link.connect(), "An arrival cannot finish after losing the other hull")
@@ -152,8 +155,11 @@
 		TEST_ASSERT(QDELETED(mooring), "Departure must retire the orphaned mooring")
 	TEST_ASSERT_EQUAL(ship.get_docked(), navigation.flight_berth, "The surviving guest must return to its physical flight berth")
 	TEST_ASSERT(!navigation.ship_docking && !navigation.preparing && !navigation.relocating, "The surviving pilot must regain control")
+	TEST_ASSERT(length(host_ship.underlying_areas_by_turf), "The peer must know which areas lie under its hull.")
 	qdel(host_ship, force = TRUE)
 	TEST_ASSERT(!length(host_ship.drop_launchers), "The deleted hull must release its launcher registry.")
+	TEST_ASSERT(!length(host_ship.underlying_areas_by_turf), "The deleted hull must release its underlying areas.")
+	TEST_ASSERT(!length(host_ship.thruster_list), "The deleted hull must release its maneuvering thruster registry.")
 
 /datum/unit_test/overmap_docking/lost_ship_peer/proc/remove_peer(obj/docking_port/mobile/source)
 	SIGNAL_HANDLER

@@ -215,6 +215,9 @@
 /datum/unit_test/overmap_docking/cargo_callback_failure/Run()
 	var/obj/item/unit_test_docking_fault/cargo = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/obj/item/wrench/tool = allocate(__IMPLIED_TYPE__, get_step(ship, NORTH))
+	// Isolate the callback order from space wind on the open test deck.
+	cargo.anchored = TRUE
+	tool.anchored = TRUE
 	tool.setDir(ship.dir)
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The hull needs working propulsion to depart")
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "A cargo arrival callback must not cancel the committed move: [navigation.status]")
@@ -224,11 +227,13 @@
 	TEST_ASSERT_EQUAL(tool.dir, EAST, "Cargo on a later hull tile must still rotate toward the east-facing berth")
 	TEST_ASSERT_EQUAL(cargo.late_moves, 1, "Late cleanup must still run after the earlier callback fails")
 	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(tool))
+	passenger.pressure_resistance = INFINITY
 	ship.movement_force = list("KNOCKDOWN" = 20 SECONDS, "THROW" = 0)
 	TEST_ASSERT(navigation.depart(instant = TRUE), "A cargo departure callback must not strand the hull: [navigation.status]")
 	TEST_ASSERT_EQUAL(ship.get_docked(), navigation.flight_berth, "The hull must return to its flight berth")
 	TEST_ASSERT_EQUAL(get_turf(cargo), get_turf(ship), "The faulty item must return with the hull")
 	TEST_ASSERT_EQUAL(cargo.late_moves, 2, "The failing departure callback must have run")
+	TEST_ASSERT(ship.is_in_shuttle_bounds(passenger) && get_turf(passenger) == get_turf(tool), "The passenger must return on the tool's hull tile")
 	TEST_ASSERT(passenger.IsParalyzed(), "The movement force must still reach a passenger processed after the faulty cargo")
 	TEST_ASSERT(!site.berth_reservation && !navigation.docked && !navigation.preparing && !navigation.berth_operation, "Departure must release the berth and the helm")
 

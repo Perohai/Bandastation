@@ -104,6 +104,8 @@
 		qdel(assigned_transit, force = TRUE)
 		assigned_transit = null
 	shuttle_areas = null
+	if(force)
+		underlying_areas_by_turf = list()
 	remove_ripples()
 	return ..()
 
