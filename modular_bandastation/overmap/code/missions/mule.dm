@@ -215,8 +215,7 @@
 	id_trim = /datum/id_trim/chameleon/mule/captain
 	name = "Mule captain"
 	uniform = /obj/item/clothing/under/costume/pirate
-	head = null
-	shoes = null
+	head = /obj/item/clothing/head/costume/pirate/captain
 	back = /obj/item/mod/control/pre_equipped/traitor/mule
 	box = null
 	glasses = /obj/item/clothing/glasses/sunglasses
@@ -310,8 +309,9 @@
 	variants = list("corsair" = corsair_skin)
 	return ..()
 
-/// The captain starts in the deployed Corsair suit.
+/// The captain starts with the Corsair suit folded.
 /obj/item/mod/control/pre_equipped/traitor/mule
+	activate_on_outfit_equip = FALSE
 	theme = /datum/mod_theme/syndicate/corsair
 	lefthand_file = 'modular_bandastation/overmap/icons/corsair_lefthand.dmi'
 	righthand_file = 'modular_bandastation/overmap/icons/corsair_righthand.dmi'
