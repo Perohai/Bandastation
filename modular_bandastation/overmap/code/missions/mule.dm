@@ -215,7 +215,7 @@
 	id_trim = /datum/id_trim/chameleon/mule/captain
 	name = "Mule captain"
 	uniform = /obj/item/clothing/under/costume/pirate
-	head = /obj/item/clothing/head/costume/pirate/captain
+	head = /obj/item/clothing/head/costume/pirate/armored
 	back = /obj/item/mod/control/pre_equipped/traitor/mule
 	box = null
 	glasses = /obj/item/clothing/glasses/sunglasses
