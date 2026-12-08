@@ -205,7 +205,10 @@
 /obj/structure/lattice/catwalk,
 /obj/machinery/cell_charger,
 /obj/item/stock_parts/power_store/cell/high,
-/obj/item/wrench,
+/obj/item/holosign_creator/atmos{
+	pixel_y = 6;
+	pixel_x = 3
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "gy" = (
@@ -1063,6 +1066,7 @@
 	},
 /obj/machinery/firealarm/directional/south,
 /obj/effect/turf_decal/bot_red,
+/obj/machinery/autolathe,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "yZ" = (
@@ -1423,7 +1427,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
-/turf/open/floor/iron,
+/turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/barracks)
 "Ia" = (
 /obj/effect/turf_decal/stripes/line{
@@ -1533,6 +1537,12 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
+"KX" = (
+/obj/structure/rack,
+/obj/effect/spawner/random/maintenance/eight,
+/obj/effect/spawner/random/contraband,
+/turf/open/floor/mineral/plastitanium/pod/light,
+/area/shuttle/overmap_ship/mule/storage)
 "Lc" = (
 /turf/closed/wall/mineral/plastitanium,
 /area/shuttle/overmap_ship/mule/engineering)
@@ -1912,6 +1922,14 @@
 /obj/structure/rack,
 /obj/machinery/light/directional/north,
 /obj/structure/cable,
+/obj/item/stack/sheet/iron/fifty{
+	pixel_y = 4;
+	pixel_x = 4
+	},
+/obj/item/stack/sheet/glass{
+	amount = 20;
+	pixel_y = 4
+	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "TG" = (
@@ -2129,6 +2147,7 @@
 /obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
 /obj/structure/lattice/catwalk,
+/obj/item/wrench,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
 "ZD" = (
@@ -2609,8 +2628,8 @@ SK
 xU
 Yv
 iN
-py
-py
+KX
+KX
 py
 Yv
 Ae
