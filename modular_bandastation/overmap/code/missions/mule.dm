@@ -102,6 +102,7 @@
 
 /datum/job/away_mission/mule
 	abstract_type = /datum/job/away_mission/mule
+	paycheck = 0
 	supervisors = "капитаном судна"
 	outfit = /datum/outfit/job/mule
 	policy_override = ROLE_SPACE_PIRATE
@@ -216,7 +217,7 @@
 	uniform = /obj/item/clothing/under/costume/pirate
 	head = /obj/item/clothing/head/costume/pirate/armored
 	gloves = /obj/item/clothing/gloves/combat
-	suit = /obj/item/clothing/suit/costume/pirate/captain/armored
+	suit = null
 	back = /obj/item/mod/control/pre_equipped/traitor/mule
 	box = null
 	glasses = /obj/item/clothing/glasses/sunglasses
@@ -295,7 +296,7 @@
 /datum/id_trim/chameleon/mule/crew
 	assignment = "Член экипажа «Мула»"
 
-/// The captain starts in pirate armor and deploys the MOD manually after removing it.
+/// The captain starts with the Syndicate MOD folded.
 /obj/item/mod/control/pre_equipped/traitor/mule
 	activate_on_outfit_equip = FALSE
 
@@ -323,3 +324,7 @@
 			if(bed.pixel_y > pixel_y)
 				pixel_y = bed.pixel_y
 	return ..()
+
+/// Individually addressable shipboard holopad.
+/obj/machinery/holopad/ship/mule
+	name = "ship holopad"
