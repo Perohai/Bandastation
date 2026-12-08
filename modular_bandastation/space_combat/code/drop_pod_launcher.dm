@@ -46,6 +46,7 @@
 		LAZYADD(vessel.drop_launchers, src)
 
 /obj/machinery/overmap_drop_launcher/Destroy()
+	cancel_assembly()
 	connect_to_shuttle(FALSE, null)
 	pod_ref = null
 	return ..()

@@ -44,7 +44,7 @@
 "aR" = (
 /obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
 /obj/machinery/door/poddoor/preopen{
-	id = "mule_bridge"
+	id = "mule_cell_shutter"
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/holding)
@@ -85,26 +85,16 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/bridge)
 "cD" = (
-/obj/structure/rack,
-/obj/item/storage/toolbox/mechanical{
-	pixel_y = 4
-	},
-/obj/item/flashlight{
-	pixel_x = 3;
-	pixel_y = 3
-	},
-/obj/item/storage/box/lights/bulbs,
-/obj/item/stack/sheet/mineral/plasma{
-	amount = 10
-	},
-/obj/item/multitool,
 /obj/structure/lattice/catwalk,
+/obj/structure/reagent_dispensers/watertank,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "cF" = (
 /obj/effect/turf_decal/bot,
 /obj/structure/lattice/catwalk,
-/obj/structure/closet/radiation,
+/obj/structure/closet/secure_closet/engineering_personal{
+	locked = 0
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "cL" = (
@@ -210,15 +200,12 @@
 /area/shuttle/overmap_ship/mule/reactor)
 "gu" = (
 /obj/structure/table/reinforced,
-/obj/item/crowbar,
-/obj/item/wrench,
-/obj/item/flashlight,
-/obj/item/clothing/head/utility/welding{
-	pixel_y = 7
-	},
 /obj/structure/window/reinforced/plasma/spawner/directional/south,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
 /obj/structure/lattice/catwalk,
+/obj/machinery/cell_charger,
+/obj/item/stock_parts/power_store/cell/high,
+/obj/item/wrench,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "gy" = (
@@ -399,8 +386,13 @@
 	},
 /obj/item/storage/toolbox/mechanical,
 /obj/structure/table/reinforced,
-/obj/item/multitool,
 /obj/structure/lattice/catwalk,
+/obj/item/clothing/head/utility/welding{
+	pixel_y = 7
+	},
+/obj/item/multitool{
+	pixel_y = -3
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "iN" = (
@@ -416,6 +408,11 @@
 /obj/effect/turf_decal/stripes/corner,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/effect/decal/cleanable/dirt,
+/obj/machinery/button/door/directional/east{
+	id = "mule_cell_shutter";
+	name = "Cell Shutter Button";
+	pixel_y = 5
+	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/eva)
 "iV" = (
@@ -504,9 +501,6 @@
 	color = "#00FFFF"
 	},
 /obj/effect/spawner/structure/window/reinforced/plasma,
-/obj/machinery/door/poddoor/shutters/radiation/preopen{
-	id = "raven_core_shutters"
-	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
 "kL" = (
@@ -601,9 +595,6 @@
 /area/shuttle/overmap_ship/mule/storage)
 "mW" = (
 /obj/effect/spawner/structure/window/reinforced/plasma,
-/obj/machinery/door/poddoor/shutters/radiation/preopen{
-	id = "raven_core_shutters"
-	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
 "nn" = (
@@ -637,8 +628,10 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/passage)
 "nu" = (
-/obj/structure/sign/poster/contraband/random/directional/north,
 /obj/effect/decal/cleanable/dirt,
+/obj/structure/fireaxecabinet/directional/north{
+	locked = 0
+	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
 "ol" = (
@@ -896,14 +889,9 @@
 /obj/structure/cable,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/mule/bridge)
-"tW" = (
-/obj/effect/turf_decal/stripes/box,
-/obj/machinery/ship_engine/thruster/directional/east,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/mule/armory)
 "tX" = (
-/obj/structure/rack,
-/obj/effect/spawner/random/maintenance/four,
+/obj/effect/turf_decal/bot_red,
+/obj/structure/extinguisher_cabinet/directional/south,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "uq" = (
@@ -1070,12 +1058,11 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/armory)
 "yR" = (
-/obj/structure/rack,
-/obj/effect/spawner/random/maintenance/four,
 /obj/machinery/button/door/directional/west{
 	id = "mule_storage"
 	},
 /obj/machinery/firealarm/directional/south,
+/obj/effect/turf_decal/bot_red,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "yZ" = (
@@ -1208,12 +1195,15 @@
 "Cn" = (
 /obj/effect/turf_decal/tile/bar/opposingcorners,
 /obj/structure/table/wood,
-/obj/item/pizzabox,
-/obj/item/pizzabox{
+/obj/item/pizzabox/meat,
+/obj/item/pizzabox/meat{
 	pixel_y = 3
 	},
-/obj/item/pizzabox{
+/obj/item/pizzabox/meat{
 	pixel_y = 6
+	},
+/obj/item/pizzabox/meat{
+	pixel_y = 9
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/mule/mess)
@@ -1445,6 +1435,7 @@
 /obj/effect/turf_decal/tile/red/anticorner/contrasted{
 	dir = 8
 	},
+/obj/structure/sign/poster/contraband/random/directional/north,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
 "Ic" = (
@@ -1468,7 +1459,7 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/bridge)
 "IJ" = (
-/obj/machinery/holopad/ship,
+/obj/machinery/holopad/ship/mule,
 /obj/effect/turf_decal/tile/red/fourcorners,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/mule/bridge)
@@ -1712,6 +1703,7 @@
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
 	dir = 1
 	},
+/obj/structure/sign/warning/vacuum/directional/east,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/eva)
 "Pv" = (
@@ -1722,10 +1714,8 @@
 /turf/open/floor/engine/airless,
 /area/shuttle/overmap_ship/mule/exterior)
 "PC" = (
-/obj/structure/table/reinforced,
-/obj/machinery/cell_charger,
-/obj/item/stock_parts/power_store/cell/high,
 /obj/structure/lattice/catwalk,
+/obj/machinery/space_heater,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "PF" = (
@@ -1780,19 +1770,6 @@
 /obj/machinery/atmospherics/components/unary/ship_engine_heater,
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
 /area/shuttle/overmap_ship/mule/engineering)
-"QR" = (
-/obj/structure/rack,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/item/grenade/c4{
-	pixel_x = 9
-	},
-/obj/item/grenade/c4,
-/obj/item/grenade/c4{
-	pixel_x = -8
-	},
-/obj/effect/turf_decal/bot_red,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/mule/armory)
 "QY" = (
 /obj/machinery/door/airlock{
 	name = "Склад";
@@ -1837,9 +1814,6 @@
 	req_access = list("syndicate");
 	req_one_access = list()
 	},
-/obj/machinery/door/poddoor/shutters/radiation/preopen{
-	id = "raven_core_shutters"
-	},
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
@@ -1865,11 +1839,6 @@
 	locked = 0;
 	name = "fridge"
 	},
-/obj/item/storage/box/donkpockets{
-	pixel_x = 2;
-	pixel_y = 3
-	},
-/obj/item/storage/box/donkpockets,
 /obj/item/storage/fancy/donut_box,
 /obj/item/food/cookie,
 /obj/item/food/cookie{
@@ -1879,6 +1848,9 @@
 /obj/item/food/chocolatebar,
 /obj/effect/turf_decal/tile/bar/opposingcorners,
 /obj/machinery/light/directional/south,
+/obj/item/storage/box/donkpockets/donkpocketpizza,
+/obj/item/storage/box/donkpockets/donkpocketpizza,
+/obj/item/knife/kitchen,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/mule/mess)
 "SI" = (
@@ -1915,9 +1887,9 @@
 /area/shuttle/overmap_ship/mule/engineering)
 "Tf" = (
 /obj/structure/rack,
-/obj/effect/spawner/random/maintenance/four,
 /obj/machinery/power/apc/auto_name/directional/north,
 /obj/structure/cable,
+/obj/effect/spawner/random/maintenance/eight,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "TD" = (
@@ -2036,11 +2008,11 @@
 /area/shuttle/overmap_ship/mule/passage)
 "WF" = (
 /obj/effect/turf_decal/bot,
-/obj/structure/reagent_dispensers/watertank,
 /obj/structure/lattice/catwalk,
 /obj/machinery/light/small/directional/north,
 /obj/machinery/power/apc/auto_name/directional/west,
 /obj/structure/cable,
+/obj/structure/reagent_dispensers/fueltank,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "WG" = (
@@ -2100,12 +2072,13 @@
 /area/shuttle/overmap_ship/mule/engineering)
 "Yk" = (
 /obj/machinery/door/airlock/public/glass{
+	id_tag = "mule_cell";
 	name = "Камера содержания";
 	req_access = list("syndicate");
 	req_one_access = list()
 	},
 /obj/machinery/door/poddoor/preopen{
-	id = "mule_bridge"
+	id = "mule_cell_shutter"
 	},
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/mineral/plastitanium/pod/light,
@@ -2175,14 +2148,16 @@
 /area/shuttle/overmap_ship/mule/bridge)
 "ZO" = (
 /obj/machinery/button/door/directional/east{
-	id = "mule_storage";
+	id = "mule_cell_shutter";
+	name = "Cell Shutter Button";
 	pixel_y = 5
 	},
 /obj/machinery/button/door/directional/east{
-	id = "permashut4";
+	id = "mule_cell";
 	name = "Cell Lockdown Button";
+	normaldoorcontrol = 1;
 	pixel_y = -6;
-	req_access = list("brig")
+	specialfunctions = 4
 	},
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/mineral/plastitanium/pod/light,

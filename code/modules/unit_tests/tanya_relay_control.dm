@@ -476,7 +476,9 @@
 	TEST_ASSERT_EQUAL(beaker.reagents.total_volume, 10 - beaker.gulp_size, "A filled beaker must use the same drinking interaction.")
 	grasp.set_click_ability(unit)
 
-	var/obj/item/disk/nuclear/disk = allocate(/obj/item/disk/nuclear, home)
+	// Keep station-bound relocation out of this interaction fixture.
+	var/obj/item/disk/nuclear/disk = allocate(/obj/item/disk/nuclear/fake, home)
+	disk.fake = FALSE
 	var/obj/machinery/nuclearbomb/device = allocate(/obj/machinery/nuclearbomb, nearby)
 	TEST_ASSERT(grasp.Activate(disk), "The manipulator must pick up the authentication disk.")
 	unit.next_click = 0

@@ -131,6 +131,24 @@
 	navigation.selected_site_id = site.id
 	navigation.prepared_site = site
 
+/// Place an actual registered thruster on a hull tile, facing out through dir.
+/datum/unit_test/overmap_docking/proc/spawn_thruster(x, y, dir)
+	var/turf/tile = locate(x, y, ship.z)
+	var/obj/machinery/ship_engine/thruster/thruster = allocate(/obj/machinery/ship_engine/thruster, tile)
+	thruster.setDir(dir)
+	thruster.connect_to_shuttle(FALSE, ship)
+	return thruster
+
+/// Symmetric six-nozzle arrangement with the native unmetered equipment policy.
+/datum/unit_test/overmap_docking/proc/install_flight_thrusters()
+	hull_area.requires_power = FALSE
+	spawn_thruster(ship.x, ship.y, EAST)
+	spawn_thruster(ship.x, ship.y + 2, EAST)
+	spawn_thruster(ship.x + 1, ship.y, WEST)
+	spawn_thruster(ship.x + 1, ship.y + 2, WEST)
+	spawn_thruster(ship.x, ship.y + 2, NORTH)
+	spawn_thruster(ship.x + 1, ship.y + 2, NORTH)
+
 /datum/unit_test/overmap_docking/Destroy()
 	qdel(navigation)
 	qdel(ship, force = TRUE)
@@ -197,6 +215,9 @@
 /datum/unit_test/overmap_docking/cargo_callback_failure/Run()
 	var/obj/item/unit_test_docking_fault/cargo = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/obj/item/wrench/tool = allocate(__IMPLIED_TYPE__, get_step(ship, NORTH))
+	// Isolate the callback order from space wind on the open test deck.
+	cargo.anchored = TRUE
+	tool.anchored = TRUE
 	tool.setDir(ship.dir)
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The hull needs working propulsion to depart")
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "A cargo arrival callback must not cancel the committed move: [navigation.status]")
@@ -206,11 +227,13 @@
 	TEST_ASSERT_EQUAL(tool.dir, EAST, "Cargo on a later hull tile must still rotate toward the east-facing berth")
 	TEST_ASSERT_EQUAL(cargo.late_moves, 1, "Late cleanup must still run after the earlier callback fails")
 	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(tool))
+	passenger.pressure_resistance = INFINITY
 	ship.movement_force = list("KNOCKDOWN" = 20 SECONDS, "THROW" = 0)
 	TEST_ASSERT(navigation.depart(instant = TRUE), "A cargo departure callback must not strand the hull: [navigation.status]")
 	TEST_ASSERT_EQUAL(ship.get_docked(), navigation.flight_berth, "The hull must return to its flight berth")
 	TEST_ASSERT_EQUAL(get_turf(cargo), get_turf(ship), "The faulty item must return with the hull")
 	TEST_ASSERT_EQUAL(cargo.late_moves, 2, "The failing departure callback must have run")
+	TEST_ASSERT(ship.is_in_shuttle_bounds(passenger) && get_turf(passenger) == get_turf(tool), "The passenger must return on the tool's hull tile")
 	TEST_ASSERT(passenger.IsParalyzed(), "The movement force must still reach a passenger processed after the faulty cargo")
 	TEST_ASSERT(!site.berth_reservation && !navigation.docked && !navigation.preparing && !navigation.berth_operation, "Departure must release the berth and the helm")
 
@@ -1897,21 +1920,18 @@
 	SSovermap.unregister_sector(foreign_sector)
 	if(ruin_floor && original_area)
 		ruin_floor.change_area(get_area(ruin_floor), original_area)
-	if(board)
-		QDEL_LIST(board.customers)
+	QDEL_NULL(board)
 	if(port)
 		qdel(port, force = TRUE)
 	return ..()
 
 /datum/unit_test/expedition_ruin_contract/proc/publish_main(datum/overmap/site/space/planet/planet)
 	RETURN_TYPE(/datum/expedition_contract)
-	var/datum/expedition_contract/survey/main = allocate(/datum/expedition_contract/survey)
+	var/datum/expedition_contract/survey/main = new
 	main.setup(board.customers[1], planet)
 	main.id = "main-[length(board.contracts)]"
 	board.contracts[main.id] = main
 	board.offer_side(main, planet)
-	if(main.side_order)
-		allocated += main.side_order
 	return main
 
 /datum/unit_test/expedition_ruin_contract/proc/load_ruin(datum/overmap/site/space/ruin/site)
@@ -1935,7 +1955,7 @@
 	local_sector.id = "ruin_contract_sector"
 	foreign_sector.id = "ruin_contract_neighbor"
 	TEST_ASSERT(SSovermap.register_sector(local_sector) && SSovermap.register_sector(foreign_sector), "Both charts must be registered")
-	board = allocate(/datum/expedition_contract_board)
+	board = new
 	ruin_floor = run_loc_floor_bottom_left
 	original_area = get_area(ruin_floor)
 	var/area/ruin/space/unit_test_expedition_contract/ruin_area = new
@@ -1982,3 +2002,23 @@
 	TEST_ASSERT_EQUAL(length(main.side_order.bound), 1, "Activation after ruin completion must place the item immediately")
 	TEST_ASSERT_NOTEQUAL(main.side_order.bound[1], find, "Two active orders must not claim the same find")
 	allocated += main.side_order.bound[1]
+
+	var/datum/expedition_contract_board/closing_board = board
+	QDEL_NULL(board)
+	TEST_ASSERT_EQUAL(length(closing_board.contracts), 0, "A deleted board must release its contract registry")
+	TEST_ASSERT(QDELETED(main) && QDELETED(side), "Deleting the board must also delete main and side contracts")
+
+/// Some test maps and disabled ports have no stationary destination.
+/datum/unit_test/shuttle_missing_destination
+	var/obj/docking_port/mobile/shuttle
+
+/datum/unit_test/shuttle_missing_destination/Run()
+	shuttle = new(run_loc_floor_bottom_left)
+	shuttle.create_ripples(null, 1 SECONDS)
+	TEST_ASSERT(!length(shuttle.ripples), "A shuttle without a destination must not create ripples")
+	TEST_ASSERT_EQUAL(shuttle.initiate_docking(null), DOCKING_NULL_DESTINATION, "Docking without a destination must report that the port is missing")
+
+/datum/unit_test/shuttle_missing_destination/Destroy()
+	qdel(shuttle, force = TRUE)
+	shuttle = null
+	return ..()

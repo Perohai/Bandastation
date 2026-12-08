@@ -320,6 +320,31 @@
 	category = "Сырьё"
 	group = "Аварийное снабжение"
 
+/** MOD components replenish the fleet's response suits. */
+/datum/trade_hub_request/corporate_response_mod_helmets
+	name = "Шлемы для модсьютов"
+	item_type = /obj/item/mod/construction/helmet
+	unit_reward = 125
+	category = "Компоненты"
+	group = "Снаряжение ОБР"
+	restock_amount = 1
+
+/datum/trade_hub_request/corporate_response_mod_chestplates
+	name = "Нагрудники для модсьютов"
+	item_type = /obj/item/mod/construction/chestplate
+	unit_reward = 125
+	category = "Компоненты"
+	group = "Снаряжение ОБР"
+	restock_amount = 1
+
+/datum/trade_hub_request/corporate_response_mod_gauntlets
+	name = "Перчатки для модсьютов"
+	item_type = /obj/item/mod/construction/gauntlets
+	unit_reward = 125
+	category = "Компоненты"
+	group = "Снаряжение ОБР"
+	restock_amount = 1
+
 /** Industrial silver stocks support toolmaking. */
 /datum/trade_hub_request/industrial_silver
 	name = "Серебряные листы"
@@ -1110,6 +1135,9 @@
 		/datum/trade_hub_request/corporate_ai_boards,
 		/datum/trade_hub_request/corporate_odysseus_main_boards,
 		/datum/trade_hub_request/corporate_odysseus_peripheral_boards,
+		/datum/trade_hub_request/corporate_response_mod_helmets,
+		/datum/trade_hub_request/corporate_response_mod_chestplates,
+		/datum/trade_hub_request/corporate_response_mod_gauntlets,
 	)
 
 /obj/machinery/trade_hub_core/corporate/get_pack_group(datum/supply_pack/pack)

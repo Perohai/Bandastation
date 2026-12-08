@@ -104,6 +104,8 @@
 		qdel(assigned_transit, force = TRUE)
 		assigned_transit = null
 	shuttle_areas = null
+	if(force)
+		underlying_areas_by_turf = list()
 	remove_ripples()
 	return ..()
 
@@ -408,6 +410,8 @@
 	jumpToNullSpace()
 
 /obj/docking_port/mobile/proc/create_ripples(obj/docking_port/stationary/S1, animate_time)
+	if(QDELETED(S1))
+		return
 	var/list/turfs = ripple_area(S1)
 	for(var/t in turfs)
 		ripples += new /obj/effect/abstract/ripple(t, animate_time)

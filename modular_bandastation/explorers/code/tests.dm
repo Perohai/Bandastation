@@ -206,13 +206,16 @@
 	mainframe.receive_signal(ship_signal)
 	TEST_ASSERT(ship_signal.data["done"], "The compact ship mainframe did not process the corps channel.")
 	TEST_ASSERT_EQUAL(ship_signal.data["frequency_name"], RADIO_CHANNEL_EXPEDITION, "The ship mainframe lost the corps channel name.")
+	qdel(voice)
+	TEST_ASSERT_NULL(voice.GetSource(), "A disposed transmission must release the speaker.")
+	TEST_ASSERT_NULL(voice.GetRadio(), "A disposed transmission must release the radio.")
 
 /// The corps vending machine stocks every piece of corps clothing and the field kit, each with valid renders.
 /datum/unit_test/explorers_wardrobe
 
 /datum/unit_test/explorers_wardrobe/Run()
 	var/obj/machinery/vending/wardrobe/expedition_wardrobe/wardrobe = allocate(/obj/machinery/vending/wardrobe/expedition_wardrobe, run_loc_floor_top_right)
-	TEST_ASSERT_EQUAL(length(wardrobe.product_records), 15, "The corps vending machine does not stock its eleven clothing types and four field tools.")
+	TEST_ASSERT_EQUAL(length(wardrobe.product_records), 24, "The corps vending machine does not stock its twenty clothing and carrying items and four field tools.")
 	for(var/datum/data/vending_product/record as anything in wardrobe.product_records)
 		TEST_ASSERT(record.amount > 0, "[record.product_path] is out of stock at round start.")
 		var/obj/item/item = allocate(record.product_path)

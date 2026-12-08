@@ -141,9 +141,10 @@
 	host_navigation.helm_engaged = TRUE
 	host_navigation.throttle = 50
 	var/previous_x = host_navigation.motion.sector_x
-	carrier_sector.advance_to(world.time + 1 SECONDS)
-	TEST_ASSERT_NOTEQUAL(host_navigation.motion.sector_x, previous_x, "Orbital restriction must still allow actual virtual carrier motion")
-	TEST_ASSERT_EQUAL(navigation.motion.sector_x, host_navigation.motion.sector_x, "The upper-deck guest must follow virtual host movement")
+	var/previous_y = host_navigation.motion.sector_y
+	carrier_sector.advance_to(carrier_sector.simulated_until + 1 SECONDS)
+	TEST_ASSERT(host_navigation.motion.sector_x != previous_x || host_navigation.motion.sector_y != previous_y, "Orbital restriction must still allow actual virtual carrier motion")
+	TEST_ASSERT(navigation.motion.sector_x == host_navigation.motion.sector_x && navigation.motion.sector_y == host_navigation.motion.sector_y, "The upper-deck guest must follow virtual host movement")
 	host_navigation.stop()
 	destination_sector = allocate(/datum/overmap/sector/space)
 	destination_sector.id = "unit_test_multideck_destination"

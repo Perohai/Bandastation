@@ -96,14 +96,16 @@
 
 /// A sonar fix moves the final waypoint of a pursuit until the pilot takes control.
 /datum/unit_test/overmap_docking/biosignature_pursuit/Run()
+	install_flight_thrusters()
 	var/datum/overmap/sector/space/chart = navigation.sector
 	chart.ready = TRUE
 	chart.contacts += new /datum/overmap/terrain(240, -20, 240, 20)
-	var/datum/overmap/space_worm/worm = allocate(__IMPLIED_TYPE__, chart, 480, 0)
+	// Start beyond the obstacle but within the worm's engine detection range.
+	var/datum/overmap/space_worm/worm = allocate(__IMPLIED_TYPE__, chart, navigation.sensor_range, 0)
 	var/obj/machinery/computer/overmap_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	helm.connect_to_shuttle(FALSE, ship)
 	helm.set_machine_stat(helm.machine_stat & ~NOPOWER)
-	TEST_ASSERT(helm.navigation_command("engine", 1) && helm.navigation_command("throttle", 50), "The pursuit must start under powered helm control.")
+	TEST_ASSERT(helm.navigation_command("engine", 1) && navigation.command_throttle(50), "The pursuit must start under powered helm control.")
 	TEST_ASSERT(navigation.scan_sector(), "The helm must receive the first sonar fix.")
 	var/list/fix = navigation.observer.ship_sensor_observation(WEAKREF(worm))
 	TEST_ASSERT(fix && helm.navigation_command("approach_biosignature", fix["id"], navigation.control_revision), "The helm must engage pursuit of its numbered contact.")
@@ -229,6 +231,7 @@
 	return ..()
 
 /datum/unit_test/overmap_biosignature_rescue/Run()
+	install_flight_thrusters()
 	rescue_sector = navigation.sector
 	rescue_sector.ready = TRUE
 	rescue_sector.id = "unit_test_biosignature_rescue"
@@ -253,7 +256,10 @@
 	TEST_ASSERT_NOTNULL(loss, "The rescue fixture must have a dedicated level.")
 	TEST_ASSERT(navigation.strand(box, EAST), "A container lost overboard must land on a physical open-space level.")
 	box.throwing?.finalize()
-	qdel(box.drift_handler)
+	var/datum/drift_handler/drift = box.drift_handler
+	TEST_ASSERT_NOTNULL(drift, "A stranded crate must drift after the throw ends")
+	qdel(drift)
+	TEST_ASSERT_NULL(drift.parent, "A stopped drift handler must release the stranded crate")
 	TEST_ASSERT_EQUAL(navigation.lost_space(), loss, "Recent losses at this location must share the reserved level.")
 	TEST_ASSERT(loss.has_casualty(survivor) && loss.has_casualty(body) && !loss.has_casualty(rescuer), "Only the two people who went overboard should register.")
 	var/list/bounds = ship.return_coords()
@@ -376,5 +382,8 @@
 	TEST_ASSERT(!navigation.approach_biosignature(number), "An earlier measurement must not target the rescued passenger.")
 	TEST_ASSERT(loss.busy() && navigation.docked == target && navigation.connection.active, "Recovery must keep the occupied rescue passage available for the crew.")
 	TEST_ASSERT(!length(loss.casualties) && loss.busy(), "An occupied passage must hold its now empty level against reuse.")
+	TEST_ASSERT_EQUAL(rescuer.pulling, box, "The rescued crate must still be pulled during teardown.")
+	qdel(box)
+	TEST_ASSERT_NULL(box.drift_handler, "Deleting a towed crate must not restart its drift.")
 	TEST_ASSERT(navigation.depart(instant = TRUE), "The crew must be able to cast off after bringing the body aboard.")
 	TEST_ASSERT(!loss.busy(), "After the last person and ship have departed, the empty level must be reusable.")

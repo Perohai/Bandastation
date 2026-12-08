@@ -206,6 +206,7 @@
 	inhand_icon_state = "explorer2"
 	worn_icon_state = "explorer2"
 	storage_type = /datum/storage/excavation_belt
+	custom_materials = list(/datum/material/plastic = SHEET_MATERIAL_AMOUNT)
 
 /datum/storage/excavation_belt
 	max_slots = 8

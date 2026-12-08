@@ -17,6 +17,11 @@ GLOBAL_LIST_EMPTY(expedition_journal_programs)
 	for(var/customer_type in subtypesof(/datum/expedition_customer))
 		customers += new customer_type
 
+/datum/expedition_contract_board/Destroy()
+	QDEL_LIST_ASSOC_VAL(contracts)
+	QDEL_LIST(customers)
+	return ..()
+
 /// The first offers, then a wave every EXPEDITION_CONTRACT_WAVE_DELAY.
 /datum/expedition_contract_board/proc/start()
 	if(started)

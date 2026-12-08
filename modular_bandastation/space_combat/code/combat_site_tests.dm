@@ -162,7 +162,10 @@
 	var/turf/mount = get_turf(ship)
 	hull_area.requires_power = TRUE
 	var/obj/structure/cable/wire = allocate(/obj/structure/cable, mount)
-	wire.propagate_if_no_network()
+	var/datum/powernet/grid = allocate(__IMPLIED_TYPE__)
+	grid.add_cable(wire)
+	// Keep the published RTG output stable while the physical projectile flight yields.
+	SSmachines.powernets -= grid
 	var/obj/machinery/power/rtg/abductor/generator = allocate(__IMPLIED_TYPE__, mount)
 	var/obj/machinery/power/apc/apc = allocate(__IMPLIED_TYPE__, mount)
 	allocate(/obj/machinery/power/terminal, mount)
@@ -172,7 +175,7 @@
 	apc.set_machine_stat(apc.machine_stat & ~MAINT)
 	apc.toggle_breaker()
 	generator.process(2)
-	wire.powernet.reset()
+	grid.reset()
 	apc.early_process()
 	var/obj/machinery/overmap_combat_power/bus = allocate(__IMPLIED_TYPE__, mount)
 	bus.connect_to_shuttle(FALSE, ship)
@@ -280,6 +283,8 @@
 	TEST_ASSERT(!QDELETED(target) && second.get_territory() == installation, "Losing one berth must preserve the same destination and territory.")
 	first_flight.arrive()
 	TEST_ASSERT(first_flight.result == "landed" && get_turf(first_pod) == ground, "The capsule must land on the same outpost after the first berth disappears.")
+	TEST_ASSERT(first_flight in ship.drop_pod_reports, "The launch console must still have the outcome after touchdown.")
+	TEST_ASSERT_NULL(first_flight.sector, "A completed report must release its flight sector.")
 	var/obj/structure/closet/overmap_drop_pod/lost_pod = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, lost_pod)
 	ADD_TRAIT(passenger, TRAIT_GODMODE, TRAIT_SOURCE_UNIT_TESTS)

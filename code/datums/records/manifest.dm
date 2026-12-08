@@ -36,6 +36,8 @@ GLOBAL_DATUM_INIT(manifest, /datum/manifest, new)
 		var/name = target.name
 		var/rank = target.rank // user-visible job
 		var/trim = target.trim // internal jobs by trim type
+		if(trim == ROLE_SPACE_PIRATE || target.initial_rank == ROLE_SPACE_PIRATE)
+			continue
 		var/datum/job/job = SSjob.get_job(trim)
 		if(istype(job, /datum/job/away_mission) || istype(SSjob.get_job(target.initial_rank), /datum/job/away_mission))
 			continue

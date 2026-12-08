@@ -72,6 +72,8 @@
 		/datum/design/board/stationtrauma_large_engine,
 		/datum/design/board/stationtrauma_maneuvering_thruster,
 		/datum/design/board/stationtrauma_converter,
+		/datum/design/board/stationtrauma_large_converter,
+		/datum/design/board/stationtrauma_plasma_converter,
 		/datum/design/board/stationtrauma_ship_generator,
 		/datum/design/board/overmap_fusion_core,
 		/datum/design/board/stationtrauma_plasma_core,

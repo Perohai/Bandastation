@@ -33,6 +33,7 @@
 	desc = "Установите на соседний пол, стоя со стороны герметичного помещения. Шлюз будет направлен от вас наружу, к месту стыковки."
 	icon = 'icons/obj/devices/circuitry_n_data.dmi'
 	icon_state = "flatpack"
+	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 4, /datum/material/glass = HALF_SHEET_MATERIAL_AMOUNT)
 	/// The finished docking endpoint this kit installs.
 	var/obj/machinery/door/airlock/overmap_docking/endpoint_type
 

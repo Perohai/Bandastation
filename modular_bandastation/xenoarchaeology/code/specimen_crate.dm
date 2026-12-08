@@ -21,6 +21,10 @@
 	icon = 'modular_bandastation/xenoarchaeology/icons/specimen_crate.dmi'
 	icon_state = "specimen"
 	base_icon_state = "specimen"
+	custom_materials = list(
+		/datum/material/iron = SHEET_MATERIAL_AMOUNT * 5,
+		/datum/material/plastic = SHEET_MATERIAL_AMOUNT * 2,
+	)
 	allow_dense = TRUE
 	allow_objects = TRUE
 	storage_capacity = 10

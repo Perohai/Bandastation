@@ -174,7 +174,10 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 		var/list/base_row = role_rows[job]
 		var/list/job_data = base_row.Copy()
 		if(job.away_display_title)
-			job_data["public_title"] = job.away_display_title
+			var/public_title = job.away_display_title
+			if(istype(mission, /datum/roundstart_away_mission/mule) && vessel?.overmap_ship?.away_ship_name)
+				public_title = replacetext(public_title, "Мула", vessel.overmap_ship.away_ship_name)
+			job_data["public_title"] = public_title
 		var/capacity = initial(job.total_positions)
 		var/occupied = vessel ? vessel.count_away_crew(job) : (mission.fixed_site_area ? job.current_positions : 0)
 		job_data["open_slots"] = capacity

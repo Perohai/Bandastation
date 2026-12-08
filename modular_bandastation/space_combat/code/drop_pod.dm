@@ -133,6 +133,7 @@
 	var/datum/weakref/target_ref
 	/// Fixed chart destination, which can lose its berth during flight.
 	var/datum/weakref/site_ref
+	/// Launch sector, needed only while the capsule is in flight.
 	var/datum/overmap/sector/space/sector
 	var/number
 	var/capsule_name
@@ -180,6 +181,7 @@
 		LAZYREMOVE(source.drop_pod_reports, src)
 	if(sector)
 		LAZYREMOVE(sector.active_drop_pods, src)
+		sector = null
 	return ..()
 
 /datum/overmap/drop_flight/proc/finish(outcome)
@@ -187,7 +189,9 @@
 		return
 	result = outcome
 	STOP_PROCESSING(SSfastprocess, src)
-	LAZYREMOVE(sector.active_drop_pods, src)
+	if(sector)
+		LAZYREMOVE(sector.active_drop_pods, src)
+		sector = null
 	pod = null
 	QDEL_IN(src, OVERMAP_DROP_POD_REPORT_TIME)
 

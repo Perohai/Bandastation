@@ -250,8 +250,8 @@
 	TEST_ASSERT(navigation.relocate(pad), "The installation must rotate through actual native hull movement")
 	TEST_ASSERT(block.parents[1] != block.parents[2], "Hull rotation must not turn a restricted pipe into an unrestricted bypass")
 	var/deadline = world.time + 5 SECONDS
-	UNTIL(supply.powernet == battery.powernet || world.time >= deadline)
-	TEST_ASSERT_EQUAL(supply.powernet, battery.powernet, "The rotated cable cut must still allow the intended finite battery supply")
+	UNTIL((supply.powernet && supply.powernet == battery.powernet) || world.time >= deadline)
+	TEST_ASSERT(supply.powernet && supply.powernet == battery.powernet, "The rotated cable cut must still allow the intended finite battery supply")
 	for(var/interval in 1 to 20)
 		burn()
 		if(ship.engine_output(nozzle) > 0)

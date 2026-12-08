@@ -351,11 +351,17 @@ Possible to do for anyone motivated enough:
 			if(usr.loc == loc)
 				var/list/callnames = list()
 				for(var/I in holopads)
-					var/area/A = get_area(I)
-					if(A && holocall_reachable(I))
-						LAZYADD(callnames[A], I)
+					var/obj/machinery/holopad/target = I
+					var/area/A = get_area(target)
+					if(A && target != src && holocall_reachable(target))
+						if(istype(target, /obj/machinery/holopad/ship/mule))
+							var/obj/docking_port/mobile/overmap_ship/vessel = SSshuttle.get_containing_shuttle(target)
+							var/label = "[vessel?.name || A.name] — голопад [REF(target)]"
+							LAZYADD(callnames[label], target)
+						else
+							LAZYADD(callnames[A], target)
 				callnames -= get_area(src)
-				var/result = tgui_input_list(usr, "Choose an area to call", "Holocall", sort_names(callnames))
+				var/result = tgui_input_list(usr, "Choose an area to call", "Holocall", sortTim(callnames.Copy(), GLOBAL_PROC_REF(cmp_holocall_destination)))
 				if(isnull(result))
 					return
 				if(QDELETED(usr) || outgoing_call)
@@ -999,3 +1005,9 @@ For the other part of the code, check silicon say.dm. Particularly robot talk.*/
 #undef CAN_HEAR_RECORD_MODE
 #undef HOLOGRAM_POWER_USAGE
 #undef HOLOPAD_PASSIVE_POWER_USAGE
+
+/// Sort area destinations and individually named ship holopads together.
+/proc/cmp_holocall_destination(a, b)
+	var/name_a = istext(a) ? a : a:name
+	var/name_b = istext(b) ? b : b:name
+	return sorttext(name_b, name_a)

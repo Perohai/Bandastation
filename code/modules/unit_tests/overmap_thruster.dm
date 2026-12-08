@@ -10,14 +10,6 @@
 	hull_area.requires_power = TRUE
 	hull_area.power_equip = TRUE
 
-/// Place an actual registered thruster on a hull tile, facing out through dir.
-/datum/unit_test/overmap_thruster/proc/spawn_thruster(x, y, dir)
-	var/turf/tile = locate(x, y, ship.z)
-	var/obj/machinery/ship_engine/thruster/thruster = allocate(/obj/machinery/ship_engine/thruster, tile)
-	thruster.setDir(dir)
-	thruster.connect_to_shuttle(FALSE, ship)
-	return thruster
-
 /// A nose nozzle pushing right must spin the hull clockwise even though it also shoves it sideways.
 /datum/unit_test/overmap_thruster/nose_sign/Run()
 	spawn_thruster(ship.x, ship.y + 2, WEST)
@@ -131,16 +123,6 @@
 	chart.advance_to(start + 0.4 SECONDS)
 	TEST_ASSERT_EQUAL(navigation.motion.speed, speed, "Once the cell is depleted, the same held order must coast")
 	TEST_ASSERT_EQUAL(navigation.forward_thrust, 0, "An unfunded request must show zero thrust")
-
-/// Symmetric six-nozzle arrangement with the native unmetered equipment policy.
-/datum/unit_test/overmap_thruster/proc/install_flight_thrusters()
-	hull_area.requires_power = FALSE
-	spawn_thruster(ship.x, ship.y, EAST)
-	spawn_thruster(ship.x, ship.y + 2, EAST)
-	spawn_thruster(ship.x + 1, ship.y, WEST)
-	spawn_thruster(ship.x + 1, ship.y + 2, WEST)
-	spawn_thruster(ship.x, ship.y + 2, NORTH)
-	spawn_thruster(ship.x + 1, ship.y + 2, NORTH)
 
 /datum/unit_test/overmap_thruster/flight_assist/Run()
 	install_flight_thrusters()

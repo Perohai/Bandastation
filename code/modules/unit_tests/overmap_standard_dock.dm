@@ -707,12 +707,12 @@
 	/// Most recent personal alert.
 	var/personal_problem
 	/// Recipient of the personal alert.
-	var/mob/problem_viewer
+	var/datum/weakref/problem_viewer_ref
 	/// Most recent alert for nearby viewers.
 	var/local_problem
 
 /obj/machinery/door/airlock/overmap_docking/ship/unit_test_feedback/balloon_alert(mob/viewer, text)
-	problem_viewer = viewer
+	problem_viewer_ref = WEAKREF(viewer)
 	personal_problem = text
 
 /obj/machinery/door/airlock/overmap_docking/ship/unit_test_feedback/balloon_alert_to_viewers(message, self_message, vision_distance, list/ignored_mobs)
@@ -727,7 +727,7 @@
 	test_hatch.setDir(hatch_direction)
 	var/mob/living/carbon/human/user = allocate(/mob/living/carbon/human/consistent, get_step(test_hatch, WEST))
 	TEST_ASSERT(test_hatch.try_to_activate_door(user), "The manual interaction must attempt to open the hatch")
-	TEST_ASSERT_EQUAL(test_hatch.problem_viewer, user, "The manual failure alert must go to the player using the hatch")
+	TEST_ASSERT_EQUAL(test_hatch.problem_viewer_ref?.resolve(), user, "The manual failure alert must go to the player using the hatch")
 	TEST_ASSERT(findtext(test_hatch.personal_problem, "трап не подключён"), "The manual alert must explain the missing connection")
 	TEST_ASSERT_NULL(test_hatch.local_problem, "Manual feedback must not alert nearby viewers")
 
