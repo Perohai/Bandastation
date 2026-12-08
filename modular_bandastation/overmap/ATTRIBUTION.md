@@ -14,15 +14,6 @@
 и [контроллер крейсерской тяги](icons/cruise_controller.dmi). Все пиксели нарисованы
 с нуля. [Лицензия CC BY-SA 3.0](LICENSE-ASSETS-CC-BY-SA-3.0.txt)
 
-## МОД «Корсар»
-
-Оригинальный рисунок герметизированного костюма в четырёх ракурсах выполнил и
-предоставил автор задачи. Рисунок адаптирован в слои 32×32, подготовлены открытые
-детали, иконки предметов и кадры в обеих руках. Для эскиза сложенного блока
-управления использовался OpenAI ImageGen. [Надетый МОД](icons/corsair_worn.dmi) ·
-[Предметы](icons/corsair_items.dmi) · [Левая рука](icons/corsair_lefthand.dmi) ·
-[Правая рука](icons/corsair_righthand.dmi) · [Лицензия CC BY-SA 3.0](LICENSE-ASSETS-CC-BY-SA-3.0.txt)
-
 ## Символика торговых узлов
 
 Плакаты, флаги, выставочные штандарты, настенные знаки и наклейки собраны в `icons/trade_insignia.dmi`, напольные рисунки — в `icons/trade_floor_logos.dmi`, варианты для рук — в `icons/trade_standards_lefthand.dmi` и `icons/trade_standards_righthand.dmi`. Адаптация для BandaStation. [Лицензия CC BY-SA 3.0](LICENSE-ASSETS-CC-BY-SA-3.0.txt)
