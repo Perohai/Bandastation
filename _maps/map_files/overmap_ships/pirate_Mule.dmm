@@ -92,7 +92,7 @@
 "cF" = (
 /obj/effect/turf_decal/bot,
 /obj/structure/lattice/catwalk,
-/obj/structure/closet/secure_closet/engineering_personal{
+/obj/structure/closet/secure_closet/engineering_electrical{
 	locked = 0
 	},
 /turf/open/floor/plating,
@@ -1537,12 +1537,6 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
-"KX" = (
-/obj/structure/rack,
-/obj/effect/spawner/random/maintenance/eight,
-/obj/effect/spawner/random/contraband,
-/turf/open/floor/mineral/plastitanium/pod/light,
-/area/shuttle/overmap_ship/mule/storage)
 "Lc" = (
 /turf/closed/wall/mineral/plastitanium,
 /area/shuttle/overmap_ship/mule/engineering)
@@ -1827,6 +1821,12 @@
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
+"RX" = (
+/obj/structure/rack,
+/obj/effect/spawner/random/maintenance/eight,
+/obj/effect/spawner/random/contraband,
+/turf/open/floor/mineral/plastitanium/pod/light,
+/area/shuttle/overmap_ship/mule/storage)
 "Sc" = (
 /obj/structure/cable,
 /obj/machinery/light/directional/east,
@@ -2628,8 +2628,8 @@ SK
 xU
 Yv
 iN
-KX
-KX
+RX
+RX
 py
 Yv
 Ae
