@@ -14,3 +14,5 @@
 #include "code/drop_pod_launcher.dm"
 #include "code/drop_pod_console.dm"
 #include "code/boarding.dm"
+#include "code/harpoon_weapon.dm"
+#include "code/harpoon_link.dm"

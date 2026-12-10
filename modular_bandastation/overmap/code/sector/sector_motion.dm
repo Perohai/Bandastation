@@ -10,6 +10,11 @@
 	var/speed = 0
 	/// Start of the next movement interval, in world.time units.
 	var/last_update
+	/// Pair forces sampled before the sector moves any hull; never limited by engine thrust caps.
+	var/external_acceleration_x = 0
+	var/external_acceleration_y = 0
+	/// Start of the taut portion of the current common interval, in world.time units.
+	var/external_from = 0
 
 /datum/overmap/motion/New()
 	last_update = world.time
@@ -116,6 +121,12 @@
 				ship_starts[ship] = list(ship.motion.sector_x, ship.motion.sector_y)
 	var/list/effects = list()
 	for(var/datum/overmap/navigation/ship as anything in members)
+		if(!QDELETED(ship) && ship.sector == src)
+			ship.motion.external_acceleration_x = ship.motion.external_acceleration_y = 0
+	for(var/datum/overmap/navigation/space/ship as anything in members)
+		if(!QDELETED(ship) && ship.sector == src && ship.harpoon_link?.attacker == ship)
+			ship.harpoon_link.prepare_step(start, timestamp)
+	for(var/datum/overmap/navigation/ship as anything in members)
 		if(!QDELETED(ship) && ship.sector == src && ship.is_operational())
 			ship.step_in_sector(src, timestamp, effects)
 	for(var/datum/overmap/navigation/ship as anything in members)
@@ -142,8 +153,9 @@
 	var/seconds = max(0, timestamp - state.last_update) / (1 SECONDS)
 	if(!seconds)
 		return
+	var/force_seconds = max(0, timestamp - max(state.last_update, state.external_from)) / (1 SECONDS)
 	state.last_update = timestamp
-	if(ship.arrival_pending || (!ship.helm_engaged && !state.speed && !state.angular_velocity))
+	if(ship.arrival_pending || (!ship.helm_engaged && !state.speed && !state.angular_velocity && !state.external_acceleration_x && !state.external_acceleration_y))
 		return
 	var/datum/overmap/site/site = ship.flight_destination()
 	if(ship.autopilot_is_steering())
@@ -156,6 +168,10 @@
 			ship.autopilot.steer(ship)
 	var/available = ship.autopilot_is_steering() ? ship.flight_speed_order(site) : 0
 	var/list/step = ship.propulsion_step(seconds, available)
+	step[1] += state.external_acceleration_x * force_seconds ** 2 / 2
+	step[2] += state.external_acceleration_y * force_seconds ** 2 / 2
+	step[3] += state.external_acceleration_x * force_seconds
+	step[4] += state.external_acceleration_y * force_seconds
 	var/list/impact = trace_terrain(state.sector_x, state.sector_y, step[1], step[2], ship.radius)
 	var/distance = sqrt(step[1] ** 2 + step[2] ** 2)
 	var/fraction = impact && impact[2] < 1 ? max(0, impact[2] - 1 / max(1, distance)) : 1

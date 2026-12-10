@@ -366,9 +366,14 @@
 	parent_type = /datum/unit_test/overmap_docking/ship_pair
 
 /datum/unit_test/overmap_docking/physical_boarding/Run()
-	TEST_ASSERT(ship_sector.set_ship_velocity(navigation, 0.5, 0.05, 2) && ship_sector.set_ship_velocity(host_navigation, 0.5, -0.05, -0.25), "Give both real hulls linear impulses and independent spin")
+	ship_sector.set_ship_velocity(navigation, 6, 0, 0)
+	ship_sector.set_ship_velocity(host_navigation, -6, 0, 0)
+	TEST_ASSERT(navigation.boarding_problem(host_navigation), "Equal absolute speeds in opposite directions must reject boarding")
+	ship_sector.set_ship_velocity(host_navigation, 5, 0, 0)
+	TEST_ASSERT_NULL(navigation.boarding_problem(host_navigation), "The relative-speed boundary of one must admit two fast hulls")
+	TEST_ASSERT(ship_sector.set_ship_velocity(navigation, 6, 0.05, 2) && ship_sector.set_ship_velocity(host_navigation, 6, -0.05, -0.25), "Give both real hulls high linear speed and independent spin")
 	TEST_ASSERT(!navigation.can_join_ship(host_navigation), "Matched linear speeds cannot admit a fast-spinning hull")
-	ship_sector.set_ship_velocity(navigation, 0.5, 0.05, 0.25)
+	ship_sector.set_ship_velocity(navigation, 6, 0.05, 0.25)
 	TEST_ASSERT(navigation.can_join_ship(host_navigation), "Slow relative motion and bounded spin permit approach")
 	var/guest_mass = max(1, ship.hull_mass)
 	var/host_mass = max(1, host_ship.hull_mass)
@@ -381,8 +386,28 @@
 	TEST_ASSERT_EQUAL(ship.z, host_ship.z, "The whole guest hull must reach the host level")
 	var/datum/overmap/ship_docking/boarding/link = navigation.ship_docking
 	TEST_ASSERT(istype(link) && link.flush && length(link.collar?.floors) == 1, "One physical collar must bridge the hatches")
-	TEST_ASSERT(navigation.motion.velocity_x == 0.5 && host_navigation.motion.velocity_x == 0.5 && abs(navigation.motion.velocity_y - shared_y) < 0.001 && abs(host_navigation.motion.velocity_y - shared_y) < 0.001, "Capture must conserve the pair's combined linear momentum")
+	TEST_ASSERT(navigation.motion.velocity_x == 6 && host_navigation.motion.velocity_x == 6 && abs(navigation.motion.velocity_y - shared_y) < 0.001 && abs(host_navigation.motion.velocity_y - shared_y) < 0.001, "Capture must conserve the pair's combined linear momentum at high speed")
 	TEST_ASSERT(!navigation.motion.angular_velocity && !host_navigation.motion.angular_velocity, "The physical collar must lock both spins")
+	// Point the attacker's real main drive against the drift; the target has no drive to contribute.
+	STOP_PROCESSING(SSfastprocess, ship_sector)
+	var/start = world.time
+	ship_sector.advance_to(start)
+	ship_sector.place_ship_at_boundary(navigation, navigation.motion.sector_x, navigation.motion.sector_y, 270, 6, 0, start)
+	ship_sector.place_ship_at_boundary(host_navigation, host_navigation.motion.sector_x, host_navigation.motion.sector_y, host_navigation.motion.heading, 6, 0, start)
+	var/expected_acceleration = navigation.get_drive_acceleration() * guest_mass / (guest_mass + host_mass)
+	TEST_ASSERT(expected_acceleration > 0, "The attacker must supply its own real drive")
+	ship_sector.advance_to(start + 1 SECONDS)
+	TEST_ASSERT(abs(navigation.motion.velocity_x - (6 - expected_acceleration)) < 0.001, "Counterthrust must accelerate the combined mass, not each hull as an independent powered ship")
+	TEST_ASSERT_EQUAL(navigation.motion.velocity_x, host_navigation.motion.velocity_x, "The powerless target must share the attacker's braking impulse")
+	TEST_ASSERT(navigation.set_engines_running(FALSE), "Cut only the attacker's engines")
+	var/coast_speed = navigation.motion.velocity_x
+	ship_sector.advance_to(start + 2 SECONDS)
+	TEST_ASSERT_EQUAL(navigation.motion.velocity_x, coast_speed, "Without the attacker's engines the captured pair must coast")
+	TEST_ASSERT(navigation.set_engines_running(TRUE), "Restore the attacker's own propulsion")
+	ship_sector.advance_to(start + 20 SECONDS)
+	TEST_ASSERT(navigation.motion.speed == 0 && host_navigation.motion.speed == 0, "The real attacking drive must stop both hulls without reversing their drift")
+	TEST_ASSERT(!navigation.braking && !navigation.commanded_thrust(), "A stopped pair must cease automatic engine demand")
+	START_PROCESSING(SSfastprocess, ship_sector)
 	var/coupled_x = navigation.motion.sector_x
 	var/turf/passage = link.collar.floors[1]
 	var/obj/machinery/computer/overmap_navigation/initiator = allocate(/obj/machinery/computer/overmap_navigation, get_turf(ship))
@@ -408,4 +433,192 @@
 	TEST_ASSERT_EQUAL(ship.get_docked(), navigation.flight_berth, "The guest returns to its own native berth")
 	TEST_ASSERT(isspaceturf(passage) && !host_navigation.ship_docking, "The host regains open space at the hatch")
 	TEST_ASSERT_EQUAL(get_turf(left_item), passage, "The item must remain in space where the gangway was")
-	TEST_ASSERT(navigation.motion.sector_x > coupled_x && navigation.motion.velocity_x == 0.5 && host_navigation.motion.velocity_x == 0.5, "The pair must drift while coupled and retain its linear velocity on release")
+	TEST_ASSERT(navigation.motion.sector_x == coupled_x && navigation.motion.speed == 0 && host_navigation.motion.speed == 0, "The stopped pair must remain stopped through the normal release")
+
+/** Real counterthrust must carry the peer's mass without borrowing any of the peer's engines. */
+/datum/unit_test/overmap_docking/boarding_counterthrust
+	parent_type = /datum/unit_test/overmap_docking/ship_pair
+
+/datum/unit_test/overmap_docking/boarding_counterthrust/Run()
+	STOP_PROCESSING(SSfastprocess, ship_sector)
+	install_flight_thrusters()
+	ship.hull_mass = 100
+	host_ship.hull_mass = 200
+	var/obj/machinery/power/shuttle_engine/own_drive = ship.engine_list[1]
+	own_drive.crew_enabled = FALSE
+	var/obj/machinery/power/shuttle_engine/peer_drive = allocate(__IMPLIED_TYPE__, get_turf(host_ship))
+	peer_drive.anchored = TRUE
+	peer_drive.engine_state = initial(peer_drive.engine_state)
+	peer_drive.connect_to_shuttle(TRUE, host_ship)
+	TEST_ASSERT(host_navigation.set_engines_running(TRUE), "The peer needs a real engine to prove it cannot contribute")
+	var/datum/overmap/ship_docking/boarding/link = allocate(__IMPLIED_TYPE__, navigation, host_navigation)
+	navigation.braking = navigation.helm_engaged = TRUE
+	ship_sector.place_ship_at_boundary(navigation, 500, 500, 90, 6, 0)
+	var/seconds = 0.2
+	var/list/authority = navigation.thruster_authority(seconds, 1)
+	var/list/solo = navigation.controlled_step(seconds, 6, 0, 90, 0, 0, 0, 1, authority, apply_thrust = FALSE, follow_route = FALSE)
+	TEST_ASSERT(solo[3] < 6, "The attacker's actual reverse nozzles must supply a counter-impulse")
+	var/list/paired = link.braking_step(seconds)
+	TEST_ASSERT(abs((6 - paired[3]) - (6 - solo[3]) / 3) < 0.00001, "The same native nozzles must produce one third of the solo acceleration when carrying 100 + 200 mass")
+	TEST_ASSERT(!navigation.applied_main_throttle && !host_navigation.commanded_thrust(), "Only the attacker's maneuvering nozzles may fire in this setup")
+	for(var/obj/machinery/ship_engine/thruster/thruster as anything in ship.thruster_list.Copy())
+		qdel(thruster)
+	paired = link.braking_step(seconds)
+	TEST_ASSERT(paired[3] == 6 && paired[4] == 0, "Losing the attacker's nozzles must leave drift even while the peer's drive is running")
+
+/** Real exterior impact and a funded emitter shared by the field motion and teardown regressions. */
+/datum/unit_test/overmap_docking/harpoon
+	parent_type = /datum/unit_test/overmap_docking/ship_pair
+	abstract_type = /datum/unit_test/overmap_docking/harpoon
+	/// Owned source emitter; the test capacitor stands in for previously paid weapons energy.
+	var/obj/machinery/overmap_autocannon/harpoon/emitter
+	/// Real exterior wall hit by the incoming charge.
+	var/turf/anchor_wall
+
+/datum/unit_test/overmap_docking/harpoon/New()
+	..()
+	navigation.set_engines_running(FALSE)
+	STOP_PROCESSING(SSfastprocess, ship_sector)
+	ship_sector.place_ship(navigation, 500, 500, 90)
+	ship_sector.place_ship(host_navigation, 550, 500, 90)
+	ship.hull_mass = 100
+	host_ship.hull_mass = 200
+	ship.combat_power_managed = TRUE
+	emitter = allocate(/obj/machinery/overmap_autocannon/harpoon, get_turf(ship))
+	emitter.connect_to_shuttle(FALSE, ship)
+	emitter.capacitor_charge = emitter.capacitor_capacity
+	anchor_wall = locate(host_ship.x, host_ship.y, host_ship.z)
+	anchor_wall = anchor_wall.ChangeTurf(/turf/closed/wall)
+
+/datum/unit_test/overmap_docking/harpoon/Destroy()
+	emitter = null
+	anchor_wall = null
+	return ..()
+
+/** Use native projectile travel, bounds checks and on_hit rather than constructing a link in the test. */
+/datum/unit_test/overmap_docking/harpoon/proc/fire_anchor()
+	var/obj/projectile/bullet/overmap_kinetic/energy/harpoon/charge = allocate(__IMPLIED_TYPE__, get_step(anchor_wall, WEST))
+	charge.source_navigation_ref = WEAKREF(navigation)
+	charge.emitter_ref = WEAKREF(emitter)
+	charge.target_hull_ref = WEAKREF(host_ship)
+	charge.fire(90)
+	var/deadline = world.time + 3 SECONDS
+	UNTIL(navigation.harpoon_link || world.time >= deadline)
+	return navigation.harpoon_link
+
+/** A native incoming charge must accept mapped exterior areas and solid windows as hull supports. */
+/datum/unit_test/overmap_docking/harpoon/exterior_contacts/Run()
+	var/area/hull_area = get_area(anchor_wall)
+	for(var/direction in list(WEST, SOUTH))
+		var/turf/exterior = get_step(anchor_wall, direction)
+		exterior.change_area(get_area(exterior), hull_area)
+	var/datum/overmap/harpoon_link/link = fire_anchor()
+	TEST_ASSERT(link, "Ship-owned exterior space must not make a real outer wall impossible to anchor")
+	qdel(link)
+	anchor_wall = anchor_wall.ChangeTurf(/turf/open/floor/plating)
+	var/obj/structure/window/reinforced/fulltile/window = allocate(__IMPLIED_TYPE__, anchor_wall)
+	link = fire_anchor()
+	TEST_ASSERT(link && link.anchor.support == window, "A solid fulltile window must accept the incoming anchor and own its support")
+	qdel(window)
+	TEST_ASSERT(!navigation.harpoon_link && !host_navigation.harpoon_link, "Destroying the window must release the attached field")
+	anchor_wall = anchor_wall.ChangeTurf(/turf/closed/wall)
+	ship_sector.place_ship(host_navigation, 550, 500, dir2angle(host_ship.preferred_direction))
+	var/datum/overmap/kinetic_shot/harpoon/shot = allocate(__IMPLIED_TYPE__)
+	shot.projectile_type = /obj/projectile/bullet/overmap_kinetic/energy/harpoon
+	shot.source_ref = WEAKREF(navigation)
+	shot.weapon_ref = WEAKREF(emitter)
+	// The sector-to-deck projection must carry the source refs to the physical incoming charge.
+	shot.project_into_hull(host_navigation, 0, -1, 1, 90)
+	var/deadline = world.time + 3 SECONDS
+	UNTIL(navigation.harpoon_link || world.time >= deadline)
+	TEST_ASSERT(navigation.harpoon_link?.anchor.attachment == anchor_wall, "Sector projection must create the same real hull anchor, including through ship-owned exterior space")
+
+/** An idle, engine-off pair must move under field tension while conserving both components of momentum. */
+/datum/unit_test/overmap_docking/harpoon/motion/Run()
+	var/datum/overmap/harpoon_link/link = fire_anchor()
+	TEST_ASSERT(link && host_navigation.harpoon_link == link, "A real exterior charge must create exactly one shared field")
+	TEST_ASSERT(!navigation.can_harpoon(host_navigation, emitter), "An occupied hull cannot accept another link")
+	var/start = world.time
+	ship_sector.simulated_until = start
+	ship_sector.start_motion_interval(navigation, start)
+	ship_sector.start_motion_interval(host_navigation, start)
+	link.length = 80
+	ship_sector.advance_to(start + 1 SECONDS)
+	TEST_ASSERT(navigation.motion.velocity_x == 0 && host_navigation.motion.velocity_x == 0, "Slack cannot attract an idle pair")
+	link.mode = "in"
+	link.length = 45
+	ship_sector.advance_to(start + 2 SECONDS)
+	TEST_ASSERT(navigation.motion.velocity_x > 0 && host_navigation.motion.velocity_x < 0, "A taut field must accelerate both engine-off hulls toward each other")
+	TEST_ASSERT(abs(navigation.motion.velocity_x * 100 + host_navigation.motion.velocity_x * 200) < 0.001, "Internal field force must conserve total linear momentum")
+	TEST_ASSERT(navigation.motion.velocity_y == 0 && host_navigation.motion.velocity_y == 0, "A radial field cannot create transverse momentum")
+	TEST_ASSERT(abs(navigation.motion.velocity_x + host_navigation.motion.velocity_x * 2) < 0.001, "The lighter hull must receive twice the acceleration")
+	var/first_speed = navigation.motion.velocity_x
+	ship_sector.advance_to(start + 2 SECONDS)
+	TEST_ASSERT_EQUAL(navigation.motion.velocity_x, first_speed, "Reading an already-published interval cannot apply another impulse")
+	emitter.capacitor_charge = 0
+	ship_sector.advance_to(start + 3 SECONDS)
+	TEST_ASSERT(!navigation.harpoon_link && !host_navigation.harpoon_link, "An empty weapons capacitor must release both endpoints")
+	TEST_ASSERT_EQUAL(navigation.motion.velocity_x, first_speed, "Power loss preserves the last physical velocity")
+
+/** Destroying an anchor cancels only its own boarding reservation; ordinary boarding survives a field release. */
+/datum/unit_test/overmap_docking/harpoon/release/Run()
+	var/datum/overmap/harpoon_link/link = fire_anchor()
+	TEST_ASSERT(link, "The charge must attach before checking reservation cleanup")
+	navigation.observer.record_ship_observation(host_ship.shuttle_id, host_navigation, "active")
+	var/list/contact = navigation.observer.ship_sensor_observation(host_ship.shuttle_id)
+	TEST_ASSERT(navigation.request_boarding(contact["id"], link), "The field may start a real boarding reservation")
+	qdel(link.anchor)
+	TEST_ASSERT(!navigation.harpoon_link && !host_navigation.harpoon_link && !navigation.boarding_attempt && !host_navigation.boarding_attempt, "Anchor destruction must clear both ends and its associated attempt")
+	link = fire_anchor()
+	TEST_ASSERT(link && navigation.request_boarding(contact["id"]), "Ordinary boarding remains available with a field present")
+	qdel(link.anchor)
+	TEST_ASSERT(navigation.boarding_attempt && navigation.boarding_attempt == host_navigation.boarding_attempt, "A release must not cancel an independently started attempt")
+	qdel(navigation.boarding_attempt)
+
+/** A physical overload must collapse before injecting an artificial impulse into either hull. */
+/datum/unit_test/overmap_docking/harpoon/overload/Run()
+	var/datum/overmap/harpoon_link/link = fire_anchor()
+	TEST_ASSERT(link, "A native anchor impact must create the field")
+	var/start = world.time
+	ship_sector.simulated_until = start
+	ship_sector.place_ship_at_boundary(navigation, 500, 500, 90, 0, 0, start)
+	ship_sector.place_ship_at_boundary(host_navigation, 550, 500, 90, 10, 0, start)
+	ship_sector.advance_to(start + 1 SECONDS)
+	TEST_ASSERT(!navigation.harpoon_link && !host_navigation.harpoon_link, "Excessive radial separation must collapse the overloaded field")
+	TEST_ASSERT(navigation.motion.velocity_x == 0 && host_navigation.motion.velocity_x == 10, "Collapse must preserve both pre-existing velocities without a snap impulse")
+
+/** Reeling a massive pair must respect the winch's force rating instead of instantly breaking its field. */
+/datum/unit_test/overmap_docking/harpoon/heavy_reel/Run()
+	ship.hull_mass = host_ship.hull_mass = 2000
+	var/datum/overmap/harpoon_link/link = fire_anchor()
+	TEST_ASSERT(link, "The charge must attach to the heavy pair")
+	var/start = world.time
+	ship_sector.simulated_until = start
+	ship_sector.start_motion_interval(navigation, start)
+	ship_sector.start_motion_interval(host_navigation, start)
+	link.mode = "in"
+	ship_sector.advance_to(start + 1 SECONDS)
+	TEST_ASSERT(navigation.harpoon_link == link && link.integrity == 100, "The winch must stall or slow under its own rated load, without overload damage")
+	TEST_ASSERT(navigation.motion.velocity_x > 0 && host_navigation.motion.velocity_x < 0, "A force-limited winch must still close an unresisting pair")
+
+/** Slack take-up and pair motion must remain consistent across partial instrument-driven sector steps. */
+/datum/unit_test/overmap_docking/harpoon/partial_steps/Run()
+	var/datum/overmap/harpoon_link/link = fire_anchor()
+	TEST_ASSERT(link, "The charge must attach before comparing common motion intervals")
+	var/start = world.time
+	ship_sector.simulated_until = start
+	ship_sector.place_ship_at_boundary(navigation, 500, 500, 90, 0, 0, start)
+	ship_sector.place_ship_at_boundary(host_navigation, 550, 500, 90, 1, 0, start)
+	link.length = 50.05
+	ship_sector.advance_to(start + 1 SECONDS)
+	var/coarse_speed = navigation.motion.velocity_x
+	TEST_ASSERT(coarse_speed > 0 && host_navigation.motion.velocity_x < 1, "Crossing slack inside a bounded step must create tension")
+	TEST_ASSERT(abs(100 * coarse_speed + 200 * host_navigation.motion.velocity_x - 200) < 0.001, "Slack take-up must preserve total momentum")
+	start = ship_sector.simulated_until
+	ship_sector.place_ship_at_boundary(navigation, 500, 500, 90, 0, 0, start)
+	ship_sector.place_ship_at_boundary(host_navigation, 550, 500, 90, 1, 0, start)
+	link.length = 50.05
+	for(var/index in 1 to 20)
+		ship_sector.advance_to(start + index * 0.5)
+	TEST_ASSERT(abs(navigation.motion.velocity_x - coarse_speed) < 0.02, "Partial simulation steps must give comparable soft-field motion: coarse [coarse_speed], fine [navigation.motion.velocity_x]")
+	TEST_ASSERT(abs(100 * navigation.motion.velocity_x + 200 * host_navigation.motion.velocity_x - 200) < 0.001, "Partial UI updates must not apply one endpoint's impulse twice")

@@ -6,6 +6,7 @@ import { useBackend } from '../backend';
 import { Window } from '../layouts';
 import { Chart, type MuzzleFlash } from './SpaceNavigation/Chart';
 import { ZoomKnob } from './SpaceNavigation/DisplayArt';
+import { Harpoon } from './SpaceNavigation/Harpoon';
 import {
   type ChartData,
   contactName,
@@ -240,55 +241,63 @@ function FireControl({ data }: { data: Data }) {
             </div>
           </section>
 
-          <section
-            className="SpaceNavigation__contacts ShipWeapons__contacts"
-            aria-labelledby="gunnery-contacts-label"
-          >
-            <div
-              className="SpaceNavigation__screen-label"
-              id="gunnery-contacts-label"
+          {data.harpoon ? (
+            <Harpoon
+              field={data.harpoon}
+              scale={data.au_scale}
+              canControl={!!data.can_control}
+            />
+          ) : (
+            <section
+              className="SpaceNavigation__contacts ShipWeapons__contacts"
+              aria-labelledby="gunnery-contacts-label"
             >
-              ЦЕЛИ
-              <ListPages
-                page={visibleContactPage}
-                count={contactPages}
-                onPage={setContactPage}
-                label="Контакты"
-              />
-            </div>
-            <div className="SpaceNavigation__routes">
-              {data.ship_contacts
-                .slice(
-                  visibleContactPage * contactsPerPage,
-                  (visibleContactPage + 1) * contactsPerPage,
-                )
-                .map((record) => {
-                  const label = `К${record.id} · ${contactName(record)}`;
-                  return (
-                    <Button
-                      key={record.id}
-                      {...buttonRole}
-                      selected={record.id === focusedContact}
-                      aria-pressed={record.id === focusedContact}
-                      onClick={() => {
-                        setFocusedContact(record.id);
-                        setAimPoint({ x: record.x, y: record.y });
-                      }}
-                      onMouseEnter={() =>
-                        setHoveredTarget(`contact:${record.id}`)
-                      }
-                      onMouseLeave={() => setHoveredTarget(null)}
-                    >
-                      <span title={label}>{label}</span>
-                      <span>{contactDistance(data, record)}</span>
-                    </Button>
-                  );
-                })}
-              {!data.ship_contacts.length && (
-                <p className="SpaceNavigation__help">Нет отметок</p>
-              )}
-            </div>
-          </section>
+              <div
+                className="SpaceNavigation__screen-label"
+                id="gunnery-contacts-label"
+              >
+                ЦЕЛИ
+                <ListPages
+                  page={visibleContactPage}
+                  count={contactPages}
+                  onPage={setContactPage}
+                  label="Контакты"
+                />
+              </div>
+              <div className="SpaceNavigation__routes">
+                {data.ship_contacts
+                  .slice(
+                    visibleContactPage * contactsPerPage,
+                    (visibleContactPage + 1) * contactsPerPage,
+                  )
+                  .map((record) => {
+                    const label = `К${record.id} · ${contactName(record)}`;
+                    return (
+                      <Button
+                        key={record.id}
+                        {...buttonRole}
+                        selected={record.id === focusedContact}
+                        aria-pressed={record.id === focusedContact}
+                        onClick={() => {
+                          setFocusedContact(record.id);
+                          setAimPoint({ x: record.x, y: record.y });
+                        }}
+                        onMouseEnter={() =>
+                          setHoveredTarget(`contact:${record.id}`)
+                        }
+                        onMouseLeave={() => setHoveredTarget(null)}
+                      >
+                        <span title={label}>{label}</span>
+                        <span>{contactDistance(data, record)}</span>
+                      </Button>
+                    );
+                  })}
+                {!data.ship_contacts.length && (
+                  <p className="SpaceNavigation__help">Нет отметок</p>
+                )}
+              </div>
+            </section>
+          )}
         </aside>
       </div>
 

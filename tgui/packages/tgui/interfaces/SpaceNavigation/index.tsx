@@ -11,6 +11,7 @@ import { Descent } from './Descent';
 import { navigationZoomLevels, ZoomKnob } from './DisplayArt';
 import { Docking } from './Docking';
 import { FuelGauges, ThrustDial } from './Fuel';
+import { Harpoon } from './Harpoon';
 import { Scanner } from './Scanner';
 import {
   contactName,
@@ -273,6 +274,9 @@ function Navigation({ data }: { data: NavigationData }) {
             ))}
           </div>
           <aside className="SpaceNavigation__contacts" aria-label="Объекты">
+            {data.harpoon && (
+              <Harpoon field={data.harpoon} scale={data.au_scale} />
+            )}
             <div className="SpaceNavigation__screen-label">
               <span>ОБЗОР</span>
               {panel !== 'scanner' && overviewPages > 1 && (
@@ -928,7 +932,7 @@ function Navigation({ data }: { data: NavigationData }) {
           <span>{boardingStatus || clearanceStatus || data.status}</span>
           {boarding?.incoming && (
             <span className="SpaceNavigation__boarding-warning">
-              Разгон выше 1 км/с сорвёт захват
+              Превышение допустимой относительной скорости сорвёт захват
             </span>
           )}
           {data.quiet_phase && (

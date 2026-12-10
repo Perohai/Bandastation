@@ -63,10 +63,31 @@
 
 /// Hostile capture keeps the target free to manoeuvre for this long.
 #define OVERMAP_BOARDING_TIME (OVERMAP_SPACE_MOORING_TIME + 15 SECONDS)
-/// Highest absolute speed of either hull during a hostile approach, in sector units per second.
+/// Highest relative ship speed (absolute for a fixed installation), in sector units per second.
 #define OVERMAP_BOARDING_SPEED 1
 /// Uninterrupted powered preparation to break a hostile collar.
 #define OVERMAP_BOARDING_RELEASE_TIME (90 SECONDS)
+
+/// Prototype energy tether: sector distance, winch speed and rated force in native motion units.
+#define OVERMAP_HARPOON_RANGE 104
+#define OVERMAP_HARPOON_REEL_SPEED 1
+#define OVERMAP_HARPOON_FORCE 250
+/// Spring and critical damping coefficients per unit of reduced mass, in native seconds.
+#define OVERMAP_HARPOON_STIFFNESS 0.25
+#define OVERMAP_HARPOON_DAMPING 1
+/// Winch headroom and bridge warning as fractions of the field's rated force.
+#define OVERMAP_HARPOON_WINCH_LOAD 0.9
+#define OVERMAP_HARPOON_WARNING_LOAD 0.75
+/// Field integrity falls only above rated load; a 150% shock collapses it immediately.
+#define OVERMAP_HARPOON_INTEGRITY 100
+#define OVERMAP_HARPOON_BREAK_LOAD 1.5
+#define OVERMAP_HARPOON_WEAR 20
+/// The field's capacitor draws from the existing weapons circuit.
+#define OVERMAP_HARPOON_HOLD_POWER (1 KILO WATTS)
+#define OVERMAP_HARPOON_REEL_POWER (4 KILO WATTS)
+#define OVERMAP_HARPOON_HOLD "hold"
+#define OVERMAP_HARPOON_IN "in"
+#define OVERMAP_HARPOON_OUT "out"
 
 /** Registers the ship combat module: hull hits and the ship-to-ship combat built on them. */
 /datum/modpack/space_combat

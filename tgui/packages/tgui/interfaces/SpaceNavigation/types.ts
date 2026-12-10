@@ -39,6 +39,7 @@ export function stealthStatusLabel(stealth: StealthTelemetry | undefined) {
 }
 
 export const weaponStatusLabels = {
+  tethered: 'Силовая связь активна',
   ready: 'Готово',
   firing: 'Ведёт огонь',
   charging: 'Накопитель заряжается',
@@ -200,7 +201,25 @@ export const cruisePhaseLabels = [
   'Перезагрузка корабельных систем',
 ] as const;
 
+export type HarpoonTelemetry = {
+  incoming: BooleanLike;
+  contact: number | null;
+  x: number | null;
+  y: number | null;
+  length: number;
+  load: number;
+  integrity: number;
+  mode: 'hold' | 'in' | 'out';
+  anchor_area: string | null;
+  relative_speed: number;
+  release_eta: number | null;
+  boarding_eta: number | null;
+  boarding_problem: string | null;
+};
+
 export type NavigationData = Position & {
+  /** Powered anchor telemetry, using only existing sensor observations. */
+  harpoon?: HarpoonTelemetry | null;
   cruise?: CruiseTelemetry;
   flight_assist?: BooleanLike;
   thrusters?: ThrusterMarker[];
@@ -404,6 +423,7 @@ export type ChartData = Pick<
   | 'zones'
   | 'terrain'
   | 'ship_contacts'
+  | 'harpoon'
   | 'kinetic_shots'
   | 'drop_pods'
   | 'impact_waves'

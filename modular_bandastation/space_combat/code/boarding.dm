@@ -7,10 +7,8 @@
 	if(QDELETED(defender) || defender == src || sector != defender.sector || !available_for_ship_docking(attempt) || !defender.available_for_ship_docking(attempt) \
 		|| jump || defender.jump || berth_operation || defender.berth_operation)
 		return "один из кораблей вышел из свободного полёта"
-	if(defender.motion.speed > OVERMAP_BOARDING_SPEED)
-		return "цель разогналась выше [OVERMAP_BOARDING_SPEED] км/с"
-	if(motion.speed > OVERMAP_BOARDING_SPEED)
-		return "наш корабль разогнался выше [OVERMAP_BOARDING_SPEED] км/с"
+	if((motion.velocity_x - defender.motion.velocity_x) ** 2 + (motion.velocity_y - defender.motion.velocity_y) ** 2 > OVERMAP_BOARDING_SPEED ** 2)
+		return "превышена допустимая относительная скорость"
 	if((motion.sector_x - defender.motion.sector_x) ** 2 + (motion.sector_y - defender.motion.sector_y) ** 2 > OVERMAP_SPACE_DOCK_RANGE ** 2)
 		return "корабли вне дистанции захвата"
 	return null
@@ -24,7 +22,8 @@
 		if(contact && !boarding_problem(sector.get_ship_navigation(id)))
 			. += contact["id"]
 
-/datum/overmap/navigation/space/proc/request_boarding(number)
+/** Reserve a sensor contact; a field-initiated attempt is also owned by that exact live field. */
+/datum/overmap/navigation/space/proc/request_boarding(number, datum/overmap/harpoon_link/required_link)
 	if(!ISINTEGER(number) || number < 1 || !available_for_ship_docking())
 		return FALSE
 	var/datum/overmap/navigation/space/defender
@@ -37,6 +36,8 @@
 		return FALSE
 	advance()
 	defender.advance()
+	if(required_link && (QDELETED(required_link) || harpoon_link != required_link || required_link.attacker != src || required_link.defender != defender || !required_link.valid()))
+		return FALSE
 	var/problem = boarding_problem(defender)
 	if(problem)
 		navigation_notice("Абордаж недоступен: [problem].")
@@ -46,6 +47,8 @@
 		navigation_notice("Абордаж недоступен: у обоих бортов нужен свободный внешний шлюз.")
 		qdel(attempt)
 		return FALSE
+	if(required_link)
+		required_link.boarding_ref = WEAKREF(attempt)
 	attempt.begin()
 	return TRUE
 
@@ -109,6 +112,7 @@
 	attacker = defender = null
 	return ..()
 
+/** Start the shared hostile countdown while leaving both pilots in control. */
 /datum/overmap/boarding_attempt/proc/begin()
 	attacker.boarding_attempt = src
 	end_time = world.time + OVERMAP_BOARDING_TIME
@@ -117,7 +121,7 @@
 		return
 	defender.boarding_attempt = src
 	defender.observer.record_ship_observation(attacker.vessel.shuttle_id, attacker, "signal")
-	defender.navigation_notice("ВНИМАНИЕ. Начата принудительная стыковка. До захвата [OVERMAP_BOARDING_TIME / (1 SECONDS)] с. Разгон выше [OVERMAP_BOARDING_SPEED] км/с сорвёт абордаж.", 'sound/effects/siren.ogg')
+	defender.navigation_notice("ВНИМАНИЕ. Начата принудительная стыковка. До захвата [OVERMAP_BOARDING_TIME / (1 SECONDS)] с. Превышение допустимой относительной скорости сорвёт абордаж.", 'sound/effects/siren.ogg')
 	attacker.navigation_notice("Начат абордаж. Удерживайте оба борта в зоне захвата.")
 
 /datum/overmap/boarding_attempt/proc/display_data(datum/overmap/navigation/space/observer)
@@ -233,6 +237,10 @@
 	var/vx = (first.motion.velocity_x * first_mass + second.motion.velocity_x * second_mass) / (first_mass + second_mass)
 	var/vy = (first.motion.velocity_y * first_mass + second.motion.velocity_y * second_mass) / (first_mass + second_mass)
 	first.sector.capture_pair(src, vx, vy)
+	first.braking = first.helm_engaged = !!first.motion.speed
+	if(first.braking)
+		first.navigation_notice("Абордажный захват завершён. Наши двигатели тормозят оба корабля.")
+		second.navigation_notice("Атакующий корабль тормозит оба борта своими двигателями.")
 
 /// The coupled hulls share their combined linear momentum and can no longer turn independently.
 /datum/overmap/sector/proc/capture_pair(datum/overmap/ship_docking/boarding/pair, vx, vy)
@@ -247,6 +255,8 @@
 
 /datum/overmap/ship_docking/boarding/Destroy()
 	release_helm = null
+	if(!QDELETED(first) && first.ship_docking == src && first.braking)
+		first.clear_flight_order("Абордажное торможение завершено")
 	var/list/hulls = list(first, second)
 	. = ..()
 	for(var/datum/overmap/navigation/space/ship as anything in hulls)
@@ -315,8 +325,9 @@
 	start_motion_interval(second, timestamp)
 	if(first.preparing || second.preparing || !pair.flush || pair.closing || !seconds || !first.motion.speed)
 		return
-	var/dx = first.motion.velocity_x * seconds
-	var/dy = first.motion.velocity_y * seconds
+	var/list/step = pair.braking_step(seconds)
+	var/dx = step[1]
+	var/dy = step[2]
 	var/fraction = 1
 	var/datum/overmap/navigation/space/struck
 	var/datum/overmap/terrain/obstacle
@@ -332,4 +343,22 @@
 		effects += CALLBACK(struck, TYPE_PROC_REF(/datum/overmap/navigation, on_collision), obstacle, first.motion.speed)
 	for(var/datum/overmap/navigation/space/ship as anything in hulls)
 		var/datum/overmap/motion/state = ship.motion
-		place_ship_at_boundary(ship, state.sector_x + dx * fraction, state.sector_y + dy * fraction, state.heading, obstacle ? 0 : state.velocity_x, obstacle ? 0 : state.velocity_y, timestamp)
+		place_ship_at_boundary(ship, state.sector_x + dx * fraction, state.sector_y + dy * fraction, state.heading, obstacle ? 0 : step[3], obstacle ? 0 : step[4], timestamp)
+	if(!first.motion.speed && first.braking)
+		first.clear_flight_order("Абордажная пара остановлена")
+		first.navigation_notice("Оба корабля остановлены.")
+		second.navigation_notice("Оба корабля остановлены.")
+
+/** Brake the combined mass using only the attacker's funded drive and maneuvering nozzles. */
+/datum/overmap/ship_docking/boarding/proc/braking_step(seconds)
+	first.forward_thrust = first.lateral_thrust = 0
+	first.automatic_throttle = first.applied_main_throttle = 0
+	if(!first.braking || !first.vessel.engines_running)
+		return overmap_motion_step(seconds, first.motion.velocity_x, first.motion.velocity_y, first.motion.heading, 0)
+	var/limit = first.quiet_running.quiet_throttle_limit() / 100
+	var/own_mass = max(1, first.vessel.hull_mass)
+	var/mass_fraction = own_mass / (own_mass + max(1, second.vessel.hull_mass))
+	var/list/authority = first.thruster_authority(seconds, limit)
+	for(var/key in list("forward", "reverse", "left", "right", "forward_nominal", "reverse_nominal", "left_nominal", "right_nominal"))
+		authority[key] *= mass_fraction
+	return first.controlled_step(seconds, first.motion.velocity_x, first.motion.velocity_y, first.motion.heading, 0, 0, first.get_drive_acceleration() * mass_fraction, limit, authority, apply_thrust = TRUE, follow_route = FALSE, translation_scale = mass_fraction)

@@ -82,6 +82,7 @@
 		/datum/design/board/overmap_combat_power,
 		/datum/design/board/overmap_cruise_controller,
 		/datum/design/board/overmap_ship_shield,
+		/datum/design/board/overmap_harpoon,
 	)
 
 /obj/machinery/computer/overmap_navigation/ui_interact(mob/user, datum/tgui/ui)
@@ -100,7 +101,7 @@
 		|| map.cruise_phase || length(map.cruise_impacts) \
 		|| map.berth_operation || map.arrival_pending || map.current_jump() || map.ship_docking \
 		|| map.motion.speed || map.motion.angular_velocity || map.observer.active_radar_enabled || map.observer.next_scan > world.time \
-		|| !!map.boarding_attempt || !!map.docked?.landing || !!map.quiet_running.phase \
+		|| !!map.boarding_attempt || !!map.harpoon_link || !!map.docked?.landing || !!map.quiet_running.phase \
 		|| length(sector?.kinetic_shots) || length(sector?.kinetic_impacts) || length(sector?.active_drop_pods)
 
 /obj/machinery/computer/overmap_navigation/ui_status(mob/user, datum/ui_state/state)
@@ -128,12 +129,13 @@
 	var/live_radar = cruise_system_available(OVERMAP_CRUISE_RADAR)
 	var/list/data = list(
 		"x" = motion.sector_x, "y" = motion.sector_y,
-		"vx" = motion.velocity_x, "vy" = motion.velocity_y, "trajectory" = include_navigation ? predict_trajectory() : list(),
+		"vx" = motion.velocity_x, "vy" = motion.velocity_y, "trajectory" = include_navigation && !harpoon_link ? predict_trajectory() : list(),
 		"course" = motion.heading,
 		"preparing" = preparing, "relocating" = relocating,
 		"routes" = include_navigation ? known_sites(helm = TRUE) : list(), "path" = include_navigation ? autopilot.chart_path() : null,
 		"zones" = include_navigation ? encounter_data() : list(), "terrain" = include_navigation && live_radar ? terrain_data() : list(),
 		"ship_contacts" = snapshot["ship_contacts"],
+		"harpoon" = harpoon_link?.display_data(src),
 		"kinetic_shots" = include_weapon_effects ? snapshot["kinetic_shots"] : null,
 		"drop_pods" = include_navigation ? snapshot["drop_pods"] : null,
 		"impact_waves" = include_weapon_effects ? snapshot["impact_waves"] : null,

@@ -765,6 +765,28 @@ export function Chart({
                 />
               );
             })}
+            {data.harpoon &&
+              data.harpoon.x !== null &&
+              data.harpoon.y !== null && (
+                <line
+                  x1={own.x}
+                  y1={own.y}
+                  x2={point(data.harpoon.x, data.harpoon.y).x}
+                  y2={point(data.harpoon.x, data.harpoon.y).y}
+                  stroke={
+                    data.harpoon.load > 100
+                      ? 'var(--color-bad)'
+                      : data.harpoon.load >= 75
+                        ? 'var(--color-average)'
+                        : 'var(--color-primary)'
+                  }
+                  strokeWidth={2}
+                  strokeDasharray={data.harpoon.load === 0 ? '4 4' : undefined}
+                  pointerEvents="none"
+                >
+                  <title>Силовая связь · {data.harpoon.load}%</title>
+                </line>
+              )}
             {data.ship_contacts.map((contact) => {
               const p = point(contact.x, contact.y);
               const locked = !tactical && data.target_lock?.id === contact.id;

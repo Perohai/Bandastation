@@ -124,6 +124,22 @@
 	if(QDELETED(map))
 		return FALSE
 	switch(action)
+		if("harpoon")
+			map.advance()
+			var/datum/overmap/harpoon_link/link = map.harpoon_link
+			if(!link || link.attacker != map || !link.valid() || link.release_at)
+				return FALSE
+			var/command = params["command"]
+			if(command in list(OVERMAP_HARPOON_HOLD, OVERMAP_HARPOON_IN, OVERMAP_HARPOON_OUT))
+				link.mode = command
+				return TRUE
+			if(command == "release")
+				link.release_at = world.time + 3 SECONDS
+				return TRUE
+			if(command == "board")
+				var/list/contact = map.observer.ship_sensor_observation(link.defender.vessel.shuttle_id)
+				return contact && map.request_boarding(contact["id"], link)
+			return FALSE
 		if("scan")
 			return map.observer.toggle_active_radar()
 		if("fire")

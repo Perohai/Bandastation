@@ -414,6 +414,8 @@
 			return
 		if(QDELETED(src))
 			return
+	QDEL_NULL(first.harpoon_link)
+	QDEL_NULL(second.harpoon_link)
 	latch_motion()
 	first.preparing = second.preparing = FALSE
 	for(var/datum/overmap/navigation/space/ship as anything in list(first, second))

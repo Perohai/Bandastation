@@ -65,6 +65,7 @@
 	return ..()
 
 /datum/overmap/navigation/space/Destroy()
+	QDEL_NULL(harpoon_link)
 	QDEL_NULL(flight_parallax)
 	QDEL_NULL(cruise_start_sound)
 	quiet_running = null
@@ -507,7 +508,7 @@
 	return nominal ? limit * clamp(change / seconds, -available, available) / nominal : 0
 
 /// Resolve the requested velocity change into the available forces, leaving unavailable components as drift.
-/datum/overmap/navigation/space/proc/controlled_step(seconds, vx, vy, heading, omega, target_speed, drive_acceleration, limit, list/authority, apply_thrust, follow_route = TRUE, assist = FALSE, speed_limit = 0, boosted = FALSE)
+/datum/overmap/navigation/space/proc/controlled_step(seconds, vx, vy, heading, omega, target_speed, drive_acceleration, limit, list/authority, apply_thrust, follow_route = TRUE, assist = FALSE, speed_limit = 0, boosted = FALSE, translation_scale = 1)
 	var/cruising = assist && cruise_phase == OVERMAP_CRUISE_ACTIVE
 	var/cruise_brake = !assist && cruise_phase == OVERMAP_CRUISE_BRAKING
 	var/automatic = !assist && follow_route && autopilot.is_active()
@@ -588,7 +589,9 @@
 	var/rcs_right = right_nominal ? limit * right / right_nominal : 0
 	var/list/sample = apply_thrust ? null : authority["sample"]
 	var/list/actual = rcs_motion(rcs_right, yaw, 0, rcs_forward, burn, apply_thrust, damping ? omega : 0, sample, side_gain)
-	var/local_right = actual[1]
+	// A physical boarding collar adds carried mass, while only this hull's nozzles spend power.
+	actual[2] *= translation_scale
+	var/local_right = actual[1] * translation_scale
 	var/alpha = limited_yaw_acceleration(omega, actual[3], burn)
 	var/actual_mid = heading + omega * burn / 2 + alpha * burn ** 2 / 8
 	if(assist)
@@ -622,7 +625,7 @@
 			brake_decelerating = drive_acceleration || authority["forward"] || authority["reverse"] || authority["left"] || authority["right"]
 		brake_partial = partial
 		if(local_forward || local_right)
-			publish_thrust(local_forward * burn_fraction, local_right * burn_fraction)
+			publish_thrust(local_forward * burn_fraction / translation_scale, local_right * burn_fraction / translation_scale)
 	return step
 
 /// Counterthrust available when flying a leg nose first.

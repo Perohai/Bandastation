@@ -2167,6 +2167,13 @@
 /obj/structure/barricade/sandbags,
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/overmap_ship/mule/cargo)
+"aa" = (
+/obj/structure/lattice/catwalk,
+/obj/machinery/overmap_autocannon/harpoon/mule{
+	dir = 1
+	},
+/turf/open/floor/engine/airless,
+/area/shuttle/overmap_ship/mule/exterior)
 
 (1,1,1) = {"
 jr
@@ -2548,7 +2555,7 @@ rW
 "}
 (15,1,1) = {"
 Pv
-SS
+aa
 cL
 VE
 di

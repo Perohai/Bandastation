@@ -16,10 +16,14 @@
 	var/feed_capacity = 9
 	/// Type carried all the way from the muzzle to an incoming hull impact.
 	var/projectile_type = /obj/projectile/bullet/overmap_kinetic
+	/// Sector trajectory type; specialized rounds retain the same swept collision and ordering.
+	var/shot_type = /datum/overmap/kinetic_shot
 	/// Maximum aim and travel distance from the hull center, in sector metres.
 	var/sector_range = OVERMAP_AUTOCANNON_RANGE
 	/// Maximum traverse to either side of the mount axis, in degrees.
 	var/half_arc = OVERMAP_AUTOCANNON_ARC
+	/// A one-tile exterior shutter deck can stand between the mount and open space.
+	var/recessed = FALSE
 	var/burst_size = 3
 	var/reload_time = OVERMAP_AUTOCANNON_RELOAD
 	var/firing_sound = 'sound/items/weapons/gun/l6/shot.ogg'
@@ -145,7 +149,12 @@
 				if(!QDELETED(loader) && loader.mounted_gun() == src)
 					return loader
 
+/** Resolve the launch turf without firing through a closed shutter or a solid muzzle obstruction. */
 /obj/machinery/overmap_autocannon/proc/firing_muzzle()
+	if(recessed)
+		var/turf/shutter_tile = get_step(src, dir)
+		if(istype(shutter_tile, /turf/open/floor/engine/airless) && get_area(shutter_tile) == get_area(src))
+			return shutter_tile.is_blocked_turf() ? null : clear_muzzle_ahead(shutter_tile)
 	return clear_muzzle_ahead(src)
 
 /obj/machinery/overmap_autocannon/proc/clear_muzzle_ahead(atom/barrel)
@@ -245,7 +254,7 @@
 		return FALSE
 	if(ammo_type)
 		shells--
-	var/datum/overmap/kinetic_shot/shot = new
+	var/datum/overmap/kinetic_shot/shot = new shot_type
 	shot.projectile_type = projectile_type
 	shot.sector_ref = WEAKREF(map.sector)
 	shot.source_ref = WEAKREF(map)
