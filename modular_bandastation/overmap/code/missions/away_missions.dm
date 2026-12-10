@@ -669,6 +669,7 @@
 	paycheck = 1000
 	externally_funded_paycheck = TRUE
 	outfit = /datum/outfit/job/nt_patrol/commander
+	l_pocket = /obj/item/modular_computer/pda/crew/freight_command
 
 /// Patrol crew member responsible for navigation and docking.
 /datum/job/away_mission/nt_patrol_pilot

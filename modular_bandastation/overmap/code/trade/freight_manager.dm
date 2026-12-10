@@ -338,11 +338,11 @@
 			freight_session = new(living_user, ship, camera, TRUE, src)
 			selected_turf_ref = null
 			update_camera_screen()
-			SStgui.update_uis(src)
+			SStgui.update_uis(computer)
 			return TRUE
 		if("clear_selection")
 			selected_turf_ref = null
-			SStgui.update_uis(src)
+			SStgui.update_uis(computer)
 			return TRUE
 		if("accept")
 			if(!selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "ACCEPT") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
@@ -360,7 +360,7 @@
 				return FALSE
 			if(!ship.set_freight_access(living_user.mind, params["member"], requested_permissions))
 				return FALSE
-			SStgui.update_uis(src)
+			SStgui.update_uis(computer)
 			return TRUE
 	return FALSE
 
@@ -392,7 +392,7 @@
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	if(!camera || camera.freight_cached_origin != get_turf(camera) || world.time >= camera.freight_cached_until)
 		update_camera_screen()
-		SStgui.update_uis(src)
+		SStgui.update_uis(computer)
 	return .
 
 /datum/computer_file/program/freight_manager/proc/update_camera_screen()
@@ -455,5 +455,17 @@
 	if(clicked_turf.z != selected_z)
 		return COMSIG_MOB_CANCEL_CLICKON
 	selected_turf_ref = WEAKREF(clicked_turf)
-	SStgui.update_uis(src)
+	SStgui.update_uis(computer)
 	return COMSIG_MOB_CANCEL_CLICKON
+
+/// Standard command PDA for away-mission captains; access remains attached to their mind.
+/obj/item/modular_computer/pda/crew/freight_command
+	starting_programs = list(/datum/computer_file/program/freight_manager)
+
+/// Preserve the Mule's original PDA styling and inherited setup.
+/obj/item/modular_computer/pda/crew/mule/freight_command/Initialize(mapload)
+	. = ..()
+	if(!find_file_by_name("freight_manager"))
+		var/datum/computer_file/program/freight_manager/program = new
+		if(!store_file(program))
+			qdel(program)

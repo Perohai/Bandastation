@@ -144,6 +144,7 @@
 
 /datum/job/away_mission/mule/captain
 	outfit = /datum/outfit/job/mule/captain
+	belt = /obj/item/modular_computer/pda/crew/mule/freight_command
 	title = "Капитан «Мула»"
 	away_display_title = "Капитан пиратов «Мула»"
 	description = "Командует пиратским экипажем и выбирает цели для налётов."
