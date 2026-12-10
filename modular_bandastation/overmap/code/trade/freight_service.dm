@@ -675,7 +675,7 @@
 /// Remote boards are informational; accept_freight_offer still requires a physical source dock.
 /datum/overmap/ship/proc/freight_trade_nodes(atom/communications_origin)
 	var/list/nodes = list()
-	if(QDELETED(communications_origin))
+	if(!communications_origin || QDELETED(communications_origin))
 		return nodes
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	var/datum/overmap/sector/space/sector = navigation?.sector
