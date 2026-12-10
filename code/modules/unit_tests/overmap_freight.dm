@@ -268,6 +268,7 @@
 	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "VIEW"), "Ordinary crew receive no automatic freight permissions.")
 	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list("VIEW", "ACCEPT", "DELIVER")), "The captain can grant the logistics profile.")
 	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW") && entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "DELIVER"), "The logistics profile grants its three explicit permissions.")
+	TEST_ASSERT(!entity.set_freight_access(crew.mind, REF(logistician.mind), list("ACCEPT")), "Operational rights cannot be granted without the required VIEW permission.")
 	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "FINANCE_VIEW") && !entity.freight_has_permission(logistician.mind, "MANAGE_ACCESS"), "A logistics profile cannot inspect finances or administer access.")
 	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list("VIEW", "FINANCE_VIEW")), "The captain can replace the assigned profile.")
 	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "FINANCE_VIEW"), "Replacing a profile removes permissions not in the new set.")

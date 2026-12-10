@@ -644,6 +644,8 @@
 			return FALSE
 		if(!(permission in permissions))
 			permissions += permission
+	if(length(permissions) && !("VIEW" in permissions))
+		return FALSE
 	var/list/previous = freight_permissions_for(target)
 	var/unchanged = length(previous) == length(permissions)
 	if(unchanged)
