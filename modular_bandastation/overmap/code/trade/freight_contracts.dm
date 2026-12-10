@@ -199,6 +199,10 @@
 			freight_passenger_retry_at = world.time + (1 MINUTES)
 	freight_reservations -= offer_id
 
+/// Generated passenger ghost roles must never become free ransom or export income.
+/mob/living
+	var/freight_contract_passenger = FALSE
+
 /datum/overmap_freight_contract
 	var/datum/weakref/ship_ref
 	var/datum/weakref/sector_ref
@@ -235,6 +239,8 @@
 		RegisterSignal(payload, COMSIG_QDELETING, PROC_REF(payload_deleted))
 		RegisterSignal(payload, COMSIG_MOVABLE_MOVED, PROC_REF(payload_moved))
 		if(isliving(payload))
+			var/mob/living/passenger = payload
+			passenger.freight_contract_passenger = TRUE
 			RegisterSignal(payload, COMSIG_LIVING_DEATH, PROC_REF(passenger_died))
 		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
 			RegisterSignal(payload, COMSIG_ATOM_INTEGRITY_CHANGED, PROC_REF(container_damaged))
@@ -467,9 +473,6 @@
 	var/datum/weakref/session_camera_ref
 	var/session_generation = 0
 	var/datum/freight_reputation_view/reputation_view
-	var/freight_camera_view
-	var/datum/weakref/freight_camera_view_ref
-	var/freight_camera_view_expires_at = 0
 
 /obj/machinery/computer/camera_advanced/freight_contract/Initialize(mapload)
 	. = ..()
@@ -1252,8 +1255,6 @@
 	session_hull_ref = null
 	session_camera_ref = null
 	session_generation++
-	freight_camera_view = null
-	freight_camera_view_ref = null
 	SStgui.close_uis(src)
 	QDEL_NULL(reputation_view)
 	end_processing()
