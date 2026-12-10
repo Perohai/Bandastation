@@ -597,7 +597,31 @@
 	if(ui_status(user, ui_state(user)) != UI_INTERACTIVE)
 		return
 	. = ..()
-	open_overmap_console(user, ui, "FreightContracts")
+	open_freight_window(user, "FreightContracts", "Транспортные контракты")
+
+/// A single machinery source can host both the manifest and the separate reputation window.
+/obj/machinery/computer/camera_advanced/freight_contract/proc/open_freight_window(mob/user, interface, title)
+	if(ui_status(user, ui_state(user)) < UI_UPDATE)
+		return null
+	var/datum/tgui/ui
+	for(var/datum/tgui/open_ui as anything in open_uis)
+		if(open_ui.user == user && open_ui.interface == interface)
+			ui = open_ui
+			break
+	if(ui)
+		ui.process_status()
+		if(ui.status <= UI_CLOSE)
+			ui.close()
+			ui = null
+		else
+			ui.send_update()
+			return ui
+	ui = new(user, src, interface, title)
+	ui.window_key = "[REF(src)]-[interface]"
+	if(!ui.open())
+		qdel(ui)
+		return null
+	return ui
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_data(mob/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
@@ -657,7 +681,7 @@
 /obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
 	if(!operator_valid(user, get_turf(eyeobj)))
 		return
-	return open_overmap_console(user, null, "FreightReputation", "Репутация корпораций")
+	return open_freight_window(user, "FreightReputation", "Репутация корпораций")
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if(..())
