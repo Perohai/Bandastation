@@ -656,7 +656,7 @@
 	if(!terminal || !terminal.is_operational || terminal.panel_open)
 		return null
 	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-	if(!core?.is_operational || terminal.get_core() != core)
+	if(!core?.is_operational || core.panel_open || terminal.get_core() != core)
 		return null
 	for(var/turf/tile in range(1, terminal))
 		if(get_area(tile) == get_area(terminal) && overmap_freight_clear_tile(tile))
