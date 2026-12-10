@@ -512,7 +512,8 @@
 	if(!overmap_freight_is_corporation(outpost))
 		return null
 	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-	if(!core?.is_operational || core.panel_open)
+	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
+	if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 		return null
 	return outpost
 
@@ -527,7 +528,8 @@
 		if(!overmap_freight_is_corporation(destination_name) || destination_name == source_name)
 			continue
 		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z)
-		if(!core?.is_operational || core.panel_open)
+		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(site.berth.z)
+		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 			continue
 		if(istype(site.berth, /obj/docking_port/stationary/overmap_berth/standard))
 			var/obj/docking_port/stationary/overmap_berth/standard/slot = site.berth
