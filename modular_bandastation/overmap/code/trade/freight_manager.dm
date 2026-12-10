@@ -132,7 +132,7 @@
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
-	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && overmap_freight_camera_belongs_to_hull(camera, hull)
+	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && overmap_freight_camera_belongs_to_hull(camera, hull)
 
 /datum/computer_file/program/freight_camera_prototype/on_start(mob/living/user)
 	if(!..())
@@ -204,6 +204,10 @@
 /datum/computer_file/program/freight_camera_prototype/ui_close(mob/user)
 	if(viewer_ref?.resolve() == user)
 		release_camera_session()
+	return ..()
+
+/datum/computer_file/program/freight_camera_prototype/background_program(mob/user)
+	release_camera_session()
 	return ..()
 
 /datum/computer_file/program/freight_camera_prototype/kill_program(mob/user)
