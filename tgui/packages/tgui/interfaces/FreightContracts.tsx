@@ -32,6 +32,8 @@ type Data = {
   cooldown: number;
   limit: number;
   active_count: number;
+  reserved_count: number;
+  passenger_cooldown: number;
   offers: Offer[];
   contracts: Contract[];
 };
@@ -45,8 +47,11 @@ const kindLabels: Record<string, string> = {
 export const FreightContracts = () => {
   const { act, data } = useBackend<Data>();
   const [tab, setTab] = useState<'offers' | 'manifest'>('offers');
-  const { outpost, tile, pending, cooldown, limit, active_count, offers, contracts } = data;
-  const blocked = pending || cooldown > 0 || active_count >= limit;
+  const {
+    outpost, tile, pending, cooldown, limit, active_count,
+    reserved_count, passenger_cooldown, offers, contracts,
+  } = data;
+  const blocked = cooldown > 0 || active_count + reserved_count >= limit;
 
   return (
     <Window width={560} height={600} title="Транспортные контракты">
@@ -58,8 +63,9 @@ export const FreightContracts = () => {
             Перемещайте камеру клавишами движения. Для выбора клетки используйте Ctrl + ЛКМ.
             Контейнер занимает выбранную клетку и две соседние к востоку.
           </Box>
-          <Box mt={1}>Активные контракты: {active_count}/{limit}</Box>
-          {!!pending && <NoticeBox>Ожидание ответа пассажиров...</NoticeBox>}
+          <Box mt={1}>Активные контракты: {active_count}/{limit} · Резерв: {reserved_count}</Box>
+          {!!pending && <NoticeBox>Поиск пассажира. Обычные перевозки остаются доступны.</NoticeBox>}
+          {!!passenger_cooldown && <Box color="average">Повторный поиск пассажира через {passenger_cooldown} с</Box>}
           {!!cooldown && <Box color="average">Новый заказ через {cooldown} с</Box>}
           <Stack mt={1}>
             <Stack.Item grow>
@@ -84,19 +90,19 @@ export const FreightContracts = () => {
           <Section title="Контракты корпорации">
             {!outpost && <NoticeBox>Для получения заказов пристыкуйтесь к торговому узлу.</NoticeBox>}
             {!!outpost && !offers.length && (
-              <NoticeBox>Нет доступных предложений. Обновление доски происходит раз в пять минут или при изменении уровня репутации.</NoticeBox>
+              <NoticeBox>Нет доступных предложений. Доска каждой корпорации обновляется раз в пять минут. Репутация определяет число доступных заказов.</NoticeBox>
             )}
             {offers.map((offer) => (
               <Stack key={offer.id} align="center" mb={1}>
                 <Stack.Item grow>
                   <Box>{offer.destination}</Box>
                   <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
-                  {!offer.ready && <Box color="bad">Выбранная клетка занята или не видна камере</Box>}
+                  {!offer.ready && <Box color="bad">Недоступно: проверьте выбранную клетку, резерв и поиск пассажира</Box>}
                 </Stack.Item>
                 <Stack.Item>
                   <Button
                     icon="truck-loading"
-                    disabled={blocked || !offer.ready || !tile}
+                    disabled={blocked || !offer.ready || !tile || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
                     onClick={() => act('accept', { id: offer.id, tile })}
                   >
                     Принять
