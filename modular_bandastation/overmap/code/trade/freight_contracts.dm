@@ -766,24 +766,6 @@
 	INVOKE_ASYNC(ship, PROC_REF(accept_freight_offer), freight_session, offer_id, tile)
 	return TRUE
 
-/datum/outfit/freight_passenger)
-		else if(kind == "heavy")
-			payload = new /obj/structure/shipping_container/freight_contract(tile)
-		else
-			payload = new /obj/structure/closet/crate/freight_contract(tile)
-		if(!QDELETED(payload) && !QDELETED(ship) && !QDELETED(navigation) && session_generation == generation && get_hull() == hull && get_cargo_camera(hull) == camera && operator_valid(user, tile, hull, camera, TRUE) && navigation.sector == sector && current_outpost(navigation) == source_name && (destination_name in freight_routes(ship, navigation, source_name, TRUE)) && ship.freight_reservations[offer_id] == reservation && payload.loc == tile && placement_clear(tile, kind, hull, camera, TRUE, except_payload = payload))
-			success = ship.commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
-	catch(var/exception/problem)
-		discard_unowned_freight_payload(payload)
-		throw problem
-	if(!success)
-		discard_unowned_freight_payload(payload)
-		return FALSE
-	if(isliving(payload) && !QDELETED(payload))
-		to_chat(payload, span_boldnotice("Вы гражданский пассажир. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через грузовую консоль по прибытии."))
-	to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: 30 минут."))
-	return TRUE
-
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"
 	uniform = /obj/item/clothing/under/color/grey
