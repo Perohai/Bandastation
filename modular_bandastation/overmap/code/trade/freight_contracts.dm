@@ -643,7 +643,7 @@
 	session_camera_ref = WEAKREF(camera)
 	session_generation++
 	QDEL_NULL(freight_session)
-	freight_session = new(user, hull.overmap_ship, camera, FALSE)
+	freight_session = new(user, hull.overmap_ship, camera, FALSE, src)
 	if(!eyeobj)
 		eyeobj = new /mob/eye/camera/remote/freight_contract(get_turf(camera), src)
 		SEND_SIGNAL(src, COMSIG_ADVANCED_CAMERA_EYE_CREATED, eyeobj)

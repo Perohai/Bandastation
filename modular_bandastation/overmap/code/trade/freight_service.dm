@@ -221,24 +221,44 @@
 	var/active = TRUE
 	var/require_on_hull = FALSE
 	var/cargo_link
+	var/datum/weakref/console_ref
+	var/datum/weakref/program_ref
 
-/datum/freight_operation_session/New(mob/living/user, datum/overmap/ship/ship, obj/machinery/camera/freight_contract/camera, require_on_hull = FALSE)
+/datum/freight_operation_session/New(mob/living/user, datum/overmap/ship/ship, obj/machinery/camera/freight_contract/camera, require_on_hull = FALSE, datum/interface_owner)
 	. = ..()
 	user_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
 	camera_ref = WEAKREF(camera)
 	src.require_on_hull = require_on_hull
 	cargo_link = camera?.cargo_link
+	if(istype(interface_owner, /obj/machinery/computer/camera_advanced/freight_contract))
+		console_ref = WEAKREF(interface_owner)
+	else if(istype(interface_owner, /datum/computer_file/program/freight_manager))
+		program_ref = WEAKREF(interface_owner)
 
-/datum/freight_operation_session/proc/is_valid(mob/living/user, turf/tile, fresh = FALSE)
-	if(QDELETED(src) || !active || QDELETED(user) || !user.client || user_ref?.resolve() != user)
+/datum/freight_operation_session/proc/is_valid(mob/living/user, turf/tile, fresh = FALSE, permission = "VIEW")
+	if(QDELETED(user) || !user.client || !is_authorized(user, tile, fresh, permission))
+		return FALSE
+	if(console_ref)
+		var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref.resolve()
+		if(QDELETED(console) || console.freight_session != src || !console.session_valid(user))
+			return FALSE
+	if(program_ref)
+		var/datum/computer_file/program/freight_manager/program = program_ref.resolve()
+		if(QDELETED(program) || program.freight_session != src || program.computer?.active_program != program || !program.computer.enabled)
+			return FALSE
+	return TRUE
+
+/// Domain checks are independently testable without creating a real BYOND client.
+/datum/freight_operation_session/proc/is_authorized(mob/living/user, turf/tile, fresh = FALSE, permission = "VIEW")
+	if(QDELETED(src) || !active || QDELETED(user) || user_ref?.resolve() != user)
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	if(QDELETED(ship) || !ship.is_registered() || QDELETED(hull) || hull.overmap_ship != ship || !overmap_freight_crew_member(user.mind, hull))
 		return FALSE
-	if(!ship.freight_has_permission(user.mind, "VIEW"))
+	if(!ship.freight_has_permission(user.mind, "VIEW") || !ship.freight_has_permission(user.mind, permission))
 		return FALSE
 	if(require_on_hull)
 		var/turf/user_turf = get_turf(user)
@@ -255,6 +275,8 @@
 	user_ref = null
 	ship_ref = null
 	camera_ref = null
+	console_ref = null
+	program_ref = null
 
 /datum/freight_operation_session/Destroy()
 	invalidate()
@@ -341,7 +363,7 @@
 /datum/overmap/ship/proc/accept_freight_offer(datum/freight_operation_session/session, offer_id, turf/tile)
 	var/mob/living/user = session?.user_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = session?.camera_ref?.resolve()
-	if(session?.ship_ref?.resolve() != src || !istext(offer_id) || !session.is_valid(user, tile, TRUE))
+	if(!tile || QDELETED(session) || session.ship_ref?.resolve() != src || !istext(offer_id) || !session.is_valid(user, tile, TRUE))
 		return FALSE
 	if(!freight_has_permission(user.mind, "ACCEPT"))
 		to_chat(user, span_warning("Нет разрешения ACCEPT на принятие контрактов."))
@@ -385,7 +407,7 @@
 	var/kind = offer["kind"]
 	var/reward = offer["reward"]
 	var/list/reservation = freight_reservations[offer_id]
-	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, tile, TRUE))
+	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, tile, TRUE, "ACCEPT"))
 		return FALSE
 	var/mob/dead/observer/chosen
 	if(kind == "passenger")
@@ -400,7 +422,7 @@
 			return FALSE
 		chosen = pick(eligible)
 	// The session, reservation and physical route must survive every yielding step.
-	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, tile, TRUE) || freight_current_outpost() != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || !overmap_freight_placement_clear(tile, kind, port, camera, TRUE))
+	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, tile, TRUE, "ACCEPT") || freight_current_outpost() != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || !overmap_freight_placement_clear(tile, kind, port, camera, TRUE))
 		return FALSE
 	var/atom/movable/payload
 	var/success = FALSE
@@ -415,7 +437,7 @@
 			payload = new /obj/structure/shipping_container/freight_contract(tile)
 		else
 			payload = new /obj/structure/closet/crate/freight_contract(tile)
-		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, tile, TRUE) && freight_current_outpost() == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && payload.loc == tile && overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload))
+		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, tile, TRUE, "ACCEPT") && freight_current_outpost() == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && payload.loc == tile && overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload))
 			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
 	catch(var/exception/problem)
 		discard_unowned_freight_payload(payload)
@@ -446,7 +468,7 @@
 /// Deliver one selected payload. Passenger consent may yield; the session is revalidated afterward.
 /datum/overmap/ship/proc/deliver_freight_contract(datum/freight_operation_session/session, contract_id, turf/tile)
 	var/mob/living/user = session?.user_ref?.resolve()
-	if(session?.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE))
+	if(!tile || QDELETED(session) || session.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE, "DELIVER"))
 		return FALSE
 	if(!freight_has_permission(user.mind, "DELIVER"))
 		to_chat(user, span_warning("Нет разрешения DELIVER на сдачу грузов."))
@@ -479,7 +501,7 @@
 				throw problem
 			if(QDELETED(contract))
 				return FALSE
-			if(consent != "Да" || QDELETED(passenger) || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE) || freight_current_outpost() != destination_name)
+			if(consent != "Да" || QDELETED(passenger) || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER") || freight_current_outpost() != destination_name)
 				contract.settling = FALSE
 				return FALSE
 			return settle_freight_delivery(session, user, contract, navigation, tile, exit_tile)
@@ -492,7 +514,7 @@
 /datum/overmap/ship/proc/settle_freight_delivery(datum/freight_operation_session/session, mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
 	if(QDELETED(contract))
 		return FALSE
-	if(QDELETED(session) || !session.is_valid(user, tile, TRUE))
+	if(QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER"))
 		contract.settling = FALSE
 		return FALSE
 	var/success = FALSE
@@ -510,7 +532,7 @@
 
 /// Low-level delivery commit. Callers must hold a valid freight operation session before invoking it.
 /datum/overmap/ship/proc/commit_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
-	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost() != contract.destination_name || !contract.check_validity())
+	if(QDELETED(src) || QDELETED(contract) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost() != contract.destination_name || !contract.check_validity())
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	if(!freight_payload_at(payload, tile))
@@ -761,7 +783,7 @@
 				continue
 			program.alert_pending = TRUE
 			if(computer.enabled)
-				computer.alert_call(program, message)
+				computer.alert_call(program, "Новое событие корабельной логистики.")
 			break
 	catch(var/exception/problem)
 		stack_trace("Freight notification failed for [REF(recipient)]: [problem]")

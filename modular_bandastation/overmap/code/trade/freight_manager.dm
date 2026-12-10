@@ -191,7 +191,7 @@
 	camera_ref = WEAKREF(camera)
 	if(!freight_session || freight_session.ship_ref?.resolve() != ship || freight_session.camera_ref?.resolve() != camera || freight_session.user_ref?.resolve() != user)
 		QDEL_NULL(freight_session)
-		freight_session = new(user, ship, camera, TRUE)
+		freight_session = new(user, ship, camera, TRUE, src)
 	selected_z = selected_deck
 	visible_decks = available_decks.Copy()
 	if(register_click_signal)
@@ -210,7 +210,7 @@
 /datum/computer_file/program/freight_manager/on_start(mob/living/user)
 	if(!..())
 		return FALSE
-	if(!bind_camera_session(user) || !camera_session_valid(user))
+	if(!bind_camera_session(user) || !freight_session?.is_authorized(user))
 		to_chat(user, span_warning("Логистика недоступна: требуется находиться на корабле, иметь разрешение VIEW и рабочую грузовую камеру."))
 		release_camera_session()
 		return FALSE
@@ -335,7 +335,7 @@
 			selected_z = requested_z
 			camera_ref = WEAKREF(camera)
 			QDEL_NULL(freight_session)
-			freight_session = new(living_user, ship, camera, TRUE)
+			freight_session = new(living_user, ship, camera, TRUE, src)
 			selected_turf_ref = null
 			update_camera_screen()
 			SStgui.update_uis(src)
