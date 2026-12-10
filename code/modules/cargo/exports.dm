@@ -180,6 +180,9 @@ Then the player gets the profit from selling his own wasted time.
 
 /// Checks if the item is fit for export datum.
 /datum/export/proc/applies_to(obj/exported_item, apply_elastic = TRUE, export_markets)
+	// Contract cargo is not a free recyclable crate or pirate export. The caller still owns its normal unsold-item deletion policy.
+	if(istype(exported_item, /obj/structure/closet/crate/freight_contract) || istype(exported_item, /obj/structure/shipping_container/freight_contract))
+		return FALSE
 	for(var/found_market in export_markets)
 		if(!is_type_in_typecache(exported_item, export_types))
 			continue
