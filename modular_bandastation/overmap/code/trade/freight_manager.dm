@@ -137,6 +137,7 @@
 	var/datum/weakref/ship_ref
 	var/datum/weakref/camera_ref
 	var/datum/weakref/selected_turf_ref
+	var/datum/freight_operation_session/freight_session
 	var/selected_z
 	var/list/visible_decks = list()
 
@@ -156,6 +157,7 @@
 		UnregisterSignal(viewer, COMSIG_MOB_CLICKON)
 		cam_screen?.hide_from(viewer)
 	cam_screen?.set_display(null)
+	QDEL_NULL(freight_session)
 	viewer_ref = null
 	ship_ref = null
 	camera_ref = null
@@ -187,6 +189,9 @@
 	viewer_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
 	camera_ref = WEAKREF(camera)
+	if(!freight_session || freight_session.ship_ref?.resolve() != ship || freight_session.camera_ref?.resolve() != camera || freight_session.user_ref?.resolve() != user)
+		QDEL_NULL(freight_session)
+		freight_session = new(user, ship, camera, TRUE)
 	selected_z = selected_deck
 	visible_decks = available_decks.Copy()
 	if(register_click_signal)
@@ -200,7 +205,7 @@
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
-	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && overmap_freight_camera_belongs_to_hull(camera, hull)
+	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && freight_session?.is_valid(user, null, FALSE)
 
 /datum/computer_file/program/freight_camera_prototype/on_start(mob/living/user)
 	if(!..())

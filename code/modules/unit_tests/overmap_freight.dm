@@ -408,7 +408,7 @@
 	var/turf/payment_tile = get_turf(console)
 	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
 	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
-	TEST_ASSERT(console.settle_freight_delivery(operator, contract, navigation, get_turf(crate)), "The same server settlement used by the live console must deliver the registered payload.")
+	TEST_ASSERT(entity.commit_freight_delivery(operator, contract, navigation, get_turf(crate)), "The ship-owned settlement used by both interfaces must deliver the registered payload.")
 	TEST_ASSERT(QDELETED(crate), "Material settlement consumes the delivered crate.")
 	var/datum/bank_account/remote/freight_account = entity.get_freight_account()
 	TEST_ASSERT_NOTNULL(freight_account, "The ship owns a dedicated freight account.")
@@ -426,7 +426,7 @@
 	var/obj/item/holochip/payment = locate(/obj/item/holochip) in payment_tile
 	TEST_ASSERT(!payment, "Ship-account settlement does not create physical cash.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Delivery raises the issuing standing exactly once.")
-	TEST_ASSERT(!console.settle_freight_delivery(operator, contract, navigation, payment_tile), "A repeated settlement cannot pay again.")
+	TEST_ASSERT(!entity.commit_freight_delivery(operator, contract, navigation, payment_tile), "A repeated settlement cannot pay again.")
 	TEST_ASSERT_EQUAL(freight_account.account_balance, 500, "Repeated settlement cannot change the ship balance.")
 	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "Repeated settlement cannot duplicate the ledger entry.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Repeated settlement cannot change standing.")
