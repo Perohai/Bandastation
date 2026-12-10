@@ -12,6 +12,8 @@
 /datum/overmap/ship
 	var/list/freight_contracts = list()
 	var/freight_pending = FALSE
+	var/freight_passenger_retry_at = 0
+	var/list/freight_reservations = list()
 	var/freight_next_offer = 0
 	var/list/freight_reputation = list()
 	var/list/freight_completed_by_corporation = list()
@@ -19,10 +21,9 @@
 	var/list/freight_last_change_by_corporation = list()
 	var/list/freight_camera_refs = list()
 	var/list/freight_camera_scan_retry = list()
-	var/list/freight_offer_board
-	var/freight_offer_source
-	var/freight_offer_band
-	var/freight_offer_refresh_at = 0
+	var/list/freight_offer_boards = list()
+	var/list/freight_route_cache = list()
+	var/list/freight_route_cache_until = list()
 	var/freight_offer_serial = 0
 
 /datum/overmap/ship/proc/freight_reputation_for(corporation)
@@ -85,66 +86,110 @@
 			active_count++
 	return active_count
 
-/datum/overmap/ship/proc/freight_offer_board_needs_refresh(corporation)
-	var/current_band = overmap_freight_offer_count(freight_reputation_for(corporation))
-	return isnull(freight_offer_board) || freight_offer_source != corporation || freight_offer_band != current_band || world.time >= freight_offer_refresh_at
-
-/datum/overmap/ship/proc/refresh_freight_offer_board(corporation, list/destinations)
-	freight_offer_source = corporation
-	freight_offer_band = overmap_freight_offer_count(freight_reputation_for(corporation))
-	freight_offer_refresh_at = world.time + FREIGHT_OFFER_REFRESH
-	freight_offer_board = list()
+/// Keep an independently timed, stable candidate order for each corporation.
+/// A reputation change adjusts the visible budget, not the random order or consumed IDs.
+/datum/overmap/ship/proc/freight_board(corporation)
+	var/list/board = freight_offer_boards[corporation]
+	if(board && (world.time < board["refresh_at"] || length(freight_reservations)))
+		return board
+	if(!overmap_freight_is_corporation(corporation))
+		return null
 	var/list/candidates = list()
-	var/list/standard_offers = list()
-	for(var/destination in destinations)
+	for(var/destination in overmap_freight_corporations())
+		if(destination == corporation)
+			continue
 		for(var/kind in list("crate", "heavy", "passenger"))
-			var/list/offer = list(
+			freight_offer_serial++
+			candidates += list(list(
+				"id" = "[REF(src)]-freight-[freight_offer_serial]",
 				"destination" = destination,
 				"kind" = kind,
 				"reward" = overmap_freight_reward(kind),
-			)
-			candidates += list(offer)
-			if(kind == "crate")
-				standard_offers += list(offer)
-	var/offers_to_publish = min(freight_offer_band, length(candidates))
-	if(!offers_to_publish)
-		return
-	/// Always leave one recoverable, non-passenger job on the board at every reputation tier.
-	if(length(standard_offers))
-		var/list/guaranteed_offer = pick(standard_offers)
-		for(var/candidate_index in 1 to length(candidates))
-			var/list/candidate = candidates[candidate_index]
-			if(candidate["destination"] == guaranteed_offer["destination"] && candidate["kind"] == guaranteed_offer["kind"])
-				candidates.Cut(candidate_index, candidate_index + 1)
-				break
-		freight_offer_serial++
-		guaranteed_offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
-		freight_offer_board += list(guaranteed_offer)
-		offers_to_publish--
-	if(offers_to_publish)
-		for(var/index in 1 to offers_to_publish)
-			var/selected_index = rand(1, length(candidates))
-			var/list/offer = candidates[selected_index]
-			candidates.Cut(selected_index, selected_index + 1)
-			freight_offer_serial++
-			offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
-			freight_offer_board += list(offer)
+			))
+	shuffle_inplace(candidates)
+	board = list("offers" = candidates, "used" = 0, "refresh_at" = world.time + FREIGHT_OFFER_REFRESH)
+	freight_offer_boards[corporation] = board
+	return board
 
-/datum/overmap/ship/proc/find_freight_offer(offer_id)
-	for(var/list/offer as anything in freight_offer_board)
-		if(offer["id"] == offer_id)
-			return offer
-	return null
+/// Project a stable board onto the presently usable routes. The first available ordinary
+/// crate is always included, even at zero standing. Reservations consume offer budget.
+/datum/overmap/ship/proc/visible_freight_offers(corporation, list/routes)
+	var/list/result = list()
+	var/list/board = freight_board(corporation)
+	if(!board)
+		return result
+	var/list/pool = board["offers"]
+	var/budget = max(0, overmap_freight_offer_count(freight_reputation_for(corporation)) - board["used"])
+	if(!budget)
+		return result
+	for(var/list/offer as anything in pool)
+		if(offer["kind"] == "crate" && (offer["destination"] in routes) && !freight_reservations[offer["id"]])
+			result += list(offer)
+			break
+	for(var/list/offer as anything in pool)
+		if(length(result) >= budget)
+			break
+		if(!(offer["destination"] in routes) || (offer in result) || freight_reservations[offer["id"]])
+			continue
+		result += list(offer)
+	// Pending offers count against the budget even though they are no longer displayed.
+	var/reserved_count = 0
+	for(var/id in freight_reservations)
+		var/list/reservation = freight_reservations[id]
+		if(reservation["source"] == corporation)
+			reserved_count++
+	var/remaining = max(0, budget - reserved_count)
+	if(length(result) > remaining)
+		result.Cut(remaining + 1)
+	return result
 
-/datum/overmap/ship/proc/consume_freight_offer(offer_id)
-	if(!length(freight_offer_board))
+/datum/overmap/ship/proc/consume_freight_offer(corporation, offer_id)
+	var/list/board = freight_offer_boards[corporation]
+	var/list/pool = board?["offers"]
+	if(!length(pool))
 		return FALSE
-	for(var/index in 1 to length(freight_offer_board))
-		var/list/offer = freight_offer_board[index]
+	for(var/index in 1 to length(pool))
+		var/list/offer = pool[index]
 		if(offer["id"] == offer_id)
-			freight_offer_board.Cut(index, index + 1)
+			pool.Cut(index, index + 1)
+			board["used"]++
 			return TRUE
 	return FALSE
+
+/datum/overmap/ship/proc/freight_tile_reserved(turf/tile, kind, except_id)
+	if(!tile)
+		return TRUE
+	var/end_x = tile.x + (kind == "heavy" ? 2 : 0)
+	for(var/id in freight_reservations)
+		if(id == except_id)
+			continue
+		var/list/reservation = freight_reservations[id]
+		var/turf/other = reservation["tile"]
+		if(other && other.z == tile.z && other.y == tile.y && other.x <= end_x && tile.x <= other.x + (reservation["kind"] == "heavy" ? 2 : 0))
+			return TRUE
+	return FALSE
+
+/datum/overmap/ship/proc/reserve_freight_offer(corporation, list/offer, turf/tile)
+	var/id = offer["id"]
+	var/kind = offer["kind"]
+	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= 4)
+		return FALSE
+	if(kind == "passenger" && (freight_pending || world.time < freight_passenger_retry_at))
+		return FALSE
+	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind)
+	if(kind == "passenger")
+		freight_pending = TRUE
+	return TRUE
+
+/datum/overmap/ship/proc/release_freight_offer(offer_id, success)
+	var/list/reservation = freight_reservations[offer_id]
+	if(!reservation)
+		return
+	if(reservation["kind"] == "passenger")
+		freight_pending = FALSE
+		if(!success)
+			freight_passenger_retry_at = world.time + (1 MINUTES)
+	freight_reservations -= offer_id
 
 /datum/overmap_freight_contract
 	var/datum/weakref/ship_ref
@@ -292,7 +337,7 @@
 			fail("Груз вскрыт или повреждён")
 			return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(handing_off || ship?.navigation?.berth_operation || ship?.navigation?.jump || ship?.navigation?.ship_docking)
+	if(handing_off || ship?.navigation?.berth_operation || ship?.navigation?.jump)
 		return TRUE
 	if(!freight_payload_on_hull(payload, ship?.port))
 		fail("Груз покинул корабль")
@@ -696,81 +741,105 @@
 		destinations |= destination_name
 	return destinations
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, offer_id, turf/selected_tile)
-	var/turf/tile = selected_tile
+/// Route checks are shared by consoles on the ship for display; acceptance always rechecks.
+/obj/machinery/computer/camera_advanced/freight_contract/proc/freight_routes(datum/overmap/ship/ship, datum/overmap/navigation/space/navigation, corporation, fresh = FALSE)
+	if(!fresh && world.time < ship.freight_route_cache_until[corporation])
+		return ship.freight_route_cache[corporation]
+	var/list/routes = available_destinations(navigation, corporation)
+	ship.freight_route_cache[corporation] = routes
+	ship.freight_route_cache_until[corporation] = world.time + (2 SECONDS)
+	return routes
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, offer_id, turf/tile)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
-	if(!operator_valid(user, tile) || !ship || !istext(offer_id))
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
+	if(!ship || !istext(offer_id) || !operator_valid(user, tile, hull, camera, TRUE))
 		return
 	var/source_name = current_outpost(navigation)
 	if(!source_name)
 		to_chat(user, span_warning("Для получения контракта требуется стыковка с действующим торговым узлом."))
 		return
-	ship.prune_freight_contracts()
-	if(ship.freight_pending || ship.active_freight_contract_count() >= 4 || world.time < ship.freight_next_offer)
-		to_chat(user, span_warning("Достигнут лимит активных контрактов или действует задержка между заказами."))
+	if(world.time < ship.freight_next_offer)
 		return
-	if(ship.freight_offer_board_needs_refresh(source_name))
-		ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
-	var/list/offer = ship.find_freight_offer(offer_id)
-	if(!offer)
-		to_chat(user, span_warning("Предложение уже недоступно. Обновите список контрактов."))
+	var/list/routes = freight_routes(ship, navigation, source_name, TRUE)
+	var/list/offer
+	for(var/list/candidate as anything in ship.visible_freight_offers(source_name, routes))
+		if(candidate["id"] == offer_id)
+			offer = candidate
+			break
+	if(!offer || !placement_clear(tile, offer["kind"], hull, camera, TRUE) || !ship.reserve_freight_offer(source_name, offer, tile))
+		to_chat(user, span_warning("Предложение, место погрузки или свободный слот недоступны."))
 		return
+	var/success = FALSE
+	try
+		success = finish_freight_accept(user, hull, ship, navigation, camera, source_name, offer, tile, session_generation)
+	catch(var/exception/problem)
+		if(!QDELETED(ship))
+			ship.release_freight_offer(offer_id, FALSE)
+		throw problem
+	if(!QDELETED(ship))
+		ship.release_freight_offer(offer_id, success)
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/finish_freight_accept(mob/living/user, obj/docking_port/mobile/overmap_ship/hull, datum/overmap/ship/ship, datum/overmap/navigation/space/navigation, obj/machinery/camera/freight_contract/camera, source_name, list/offer, turf/tile, generation)
+	var/offer_id = offer["id"]
 	var/destination_name = offer["destination"]
 	var/kind = offer["kind"]
 	var/reward = offer["reward"]
-	if(!(destination_name in available_destinations(navigation, source_name)) || !reward || !placement_clear(tile, kind))
-		to_chat(user, span_warning("Маршрут или место погрузки больше недоступны."))
-		return
 	var/datum/overmap/sector/space/sector = navigation.sector
-	var/atom/movable/payload
+	var/mob/dead/observer/chosen
 	if(kind == "passenger")
-		ship.freight_pending = TRUE
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Отправиться пассажиром из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
-		if(!QDELETED(ship))
-			ship.freight_pending = FALSE
-		if(QDELETED(ship) || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || navigation.sector != sector || current_outpost(navigation) != source_name || !placement_clear(tile, kind))
-			return
-		if(ship.freight_offer_board_needs_refresh(source_name))
-			ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
-		if(!ship.find_freight_offer(offer_id) || !(destination_name in available_destinations(navigation, source_name)))
-			to_chat(user, span_warning("Предложение или причал назначения изменились, пока ожидался пассажир."))
-			return
 		var/list/eligible = list()
 		for(var/mob/dead/observer/ghost in candidates)
 			if(ghost.client && ghost.key)
 				eligible += ghost
 		if(!length(eligible))
-			to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира."))
-			return
-		var/mob/dead/observer/chosen = pick(eligible)
+			to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира. Повторите через минуту."))
+			return FALSE
+		chosen = pick(eligible)
+	// The original session, reservation and physical route must survive every yielding step.
+	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || navigation.sector != sector || current_outpost(navigation) != source_name || !(destination_name in freight_routes(ship, navigation, source_name, TRUE)) || !ship.freight_reservations[offer_id] || !placement_clear(tile, kind, hull, camera, TRUE))
+		return FALSE
+	var/atom/movable/payload
+	if(kind == "passenger")
+		if(QDELETED(chosen) || !chosen.client || !chosen.key)
+			return FALSE
 		var/mob/living/carbon/human/passenger = new(tile)
 		passenger.equipOutfit(/datum/outfit/freight_passenger)
-		passenger.key = chosen.key
-		if(!passenger.client)
-			qdel(passenger)
-			return
-		to_chat(passenger, span_boldnotice("Вы гражданский пассажир. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через грузовую консоль по прибытии."))
 		payload = passenger
 	else if(kind == "heavy")
 		payload = new /obj/structure/shipping_container/freight_contract(tile)
 	else
 		payload = new /obj/structure/closet/crate/freight_contract(tile)
-	if(QDELETED(payload) || QDELETED(ship) || QDELETED(navigation) || get_hull() != hull || current_outpost(navigation) != source_name || !ship.find_freight_offer(offer_id))
-		if(payload && !isliving(payload))
-			qdel(payload)
-		return
+	if(QDELETED(payload))
+		return FALSE
+	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || current_outpost(navigation) != source_name || !ship.freight_reservations[offer_id])
+		qdel(payload)
+		return FALSE
 	if(!isliving(payload))
 		payload.name = "[payload.name] — [destination_name]"
-	var/datum/overmap_freight_contract/contract = new(ship, sector, source_name, destination_name, kind, reward, payload)
-	if(QDELETED(contract) || !ship.consume_freight_offer(offer_id))
+	else
+		if(QDELETED(chosen) || !chosen.client || !chosen.key)
+			qdel(payload)
+			return FALSE
+		var/mob/living/passenger = payload
+		passenger.key = chosen.key
+		if(!passenger.client)
+			qdel(passenger)
+			return FALSE
+	if(!ship.consume_freight_offer(source_name, offer_id))
+		// The board cannot rotate while a reservation exists. Do not delete a possessed mob.
 		if(!isliving(payload))
 			qdel(payload)
-		qdel(contract)
-		return
-	ship.freight_next_offer = world.time + 30 SECONDS
+		return FALSE
+	new /datum/overmap_freight_contract(ship, sector, source_name, destination_name, kind, reward, payload)
+	if(isliving(payload))
+		to_chat(payload, span_boldnotice("Вы гражданский пассажир. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через грузовую консоль по прибытии."))
+	ship.freight_next_offer = world.time + (30 SECONDS)
 	to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: 30 минут."))
+	return TRUE
 
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"
@@ -1001,18 +1070,17 @@
 		active_count = ship.active_freight_contract_count()
 		reputation = ship.freight_reputation_data()
 		if(source_name)
-			if(ship.freight_offer_board_needs_refresh(source_name))
-				ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
-			if(length(ship.freight_offer_board))
+			var/list/board_offers = ship.visible_freight_offers(source_name, freight_routes(ship, navigation, source_name))
+			if(length(board_offers))
 				var/clear_small = placement_clear(tile, "crate")
 				var/clear_heavy = clear_small && placement_clear(tile, "heavy")
-				for(var/list/offer as anything in ship.freight_offer_board)
+				for(var/list/offer as anything in board_offers)
 					offers += list(list(
 						"id" = offer["id"],
 						"destination" = offer["destination"],
 						"kind" = offer["kind"],
 						"reward" = offer["reward"],
-						"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small),
+						"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small) && !ship.freight_tile_reserved(tile, offer["kind"]) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
 			var/atom/movable/payload = contract.payload_ref?.resolve()
@@ -1038,6 +1106,8 @@
 		"cooldown" = ship ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
 		"limit" = 4,
 		"active_count" = active_count,
+		"reserved_count" = ship ? length(ship.freight_reservations) : 0,
+		"passenger_cooldown" = ship ? max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))) : 0,
 		"offers" = offers,
 		"contracts" = contracts,
 		"reputation" = reputation,
@@ -1098,7 +1168,7 @@
 			action.Remove(user)
 	if(!QDELETED(eyeobj))
 		eyeobj.assign_user(null)
-	if(user?.remote_control == eyeobj)
+	if(user && user.remote_control == eyeobj)
 		user.remote_control = null
 	if(user?.client && should_supress_view_changes)
 		user.client.view_size.unsupress()
