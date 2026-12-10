@@ -406,8 +406,10 @@
 		return
 	if(!isliving(user) || !can_use(user) || (current_user && !QDELETED(current_user)))
 		return
-	if(!eyeobj && !CreateEye())
-		return
+	if(!eyeobj)
+		if(!CreateEye())
+			return
+		SEND_SIGNAL(src, COMSIG_ADVANCED_CAMERA_EYE_CREATED, eyeobj)
 	eyeobj.setLoc(get_turf(camera), TRUE)
 	give_eye_control(user)
 	ui_interact(user)
