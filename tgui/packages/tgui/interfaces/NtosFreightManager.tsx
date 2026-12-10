@@ -1,0 +1,468 @@
+import { useState } from 'react';
+import {
+  Box,
+  Button,
+  ByondUi,
+  LabeledList,
+  NoticeBox,
+  ProgressBar,
+  Section,
+  Stack,
+} from 'tgui-core/components';
+import { useBackend } from '../backend';
+import { NtosWindow } from '../layouts';
+
+type Page = 'overview' | 'offers' | 'manifest' | 'camera' | 'reputation' | 'finance' | 'access';
+
+type Offer = {
+  id: string;
+  destination: string;
+  kind: string;
+  reward: number;
+  ready: boolean;
+};
+
+type Contract = {
+  id: string;
+  name: string;
+  destination: string;
+  source: string;
+  kind: string;
+  reward: number;
+  seconds: number;
+  selected: boolean;
+  ready: boolean;
+  status: 'active' | 'failed' | 'completed';
+  failure_reason?: string;
+};
+
+type Standing = {
+  name: string;
+  value: number;
+  tier: string;
+  completed: number;
+  failed: number;
+  last_delta?: number;
+  last_reason?: string;
+};
+
+type FinanceEntry = {
+  time: string;
+  type: string;
+  contract: string;
+  source: string;
+  destination: string;
+  amount: number;
+  balance: number;
+};
+
+type CrewMember = {
+  id: string;
+  name: string;
+  role: string;
+  status: string;
+  isCaptain: boolean;
+  permissions: string[];
+};
+
+type AccessProfile = {
+  id: string;
+  name: string;
+  permissions: string[];
+};
+
+type AccessHistory = {
+  time: string;
+  event: string;
+  actor: string;
+  target: string;
+  before: string[];
+  after: string[];
+};
+
+type Data = {
+  missing: boolean;
+  reason?: string;
+  mapRef: string;
+  ship: string;
+  camera: string;
+  decks: number[];
+  selectedDeck: number;
+  selectedTile: string | null;
+  tile: string | null;
+  outpost: string | null;
+  connectionStatus: string;
+  permissions: string[];
+  canAccept: boolean;
+  canDeliver: boolean;
+  canViewFinance: boolean;
+  canManageAccess: boolean;
+  activeCount: number;
+  reservedCount: number;
+  limit: number;
+  pending: boolean;
+  cooldown: number;
+  passengerCooldown: number;
+  offers: Offer[];
+  contracts: Contract[];
+  reputation: Standing[];
+  finance?: {
+    balance: number;
+    history: FinanceEntry[];
+  } | null;
+  access?: {
+    members: CrewMember[];
+    history: AccessHistory[];
+    profiles: AccessProfile[];
+  } | null;
+};
+
+const kindLabels: Record<string, string> = {
+  crate: 'Ящик · 1 тайл',
+  heavy: 'Контейнер · 3×1 тайла',
+  passenger: 'Пассажир · гост-роль',
+};
+
+const permissionLabels: Record<string, string> = {
+  VIEW: 'Просмотр',
+  ACCEPT: 'Принятие заказов',
+  DELIVER: 'Сдача грузов',
+  FINANCE_VIEW: 'Финансы',
+  MANAGE_ACCESS: 'Управление доступом',
+};
+
+export const NtosFreightManager = () => {
+  const { act, data } = useBackend<Data>();
+  const [page, setPage] = useState<Page>('overview');
+  const [selectedMember, setSelectedMember] = useState<string | null>(null);
+
+  if (data.missing) {
+    return (
+      <NtosWindow width={920} height={700}>
+        <NtosWindow.Content>
+          <NoticeBox danger>
+            {data.reason || 'Корабельная логистика недоступна.'}
+          </NoticeBox>
+        </NtosWindow.Content>
+      </NtosWindow>
+    );
+  }
+
+  const accessMembers = data.access?.members || [];
+  const activeMember =
+    accessMembers.find((member) => member.id === selectedMember) ||
+    accessMembers.find((member) => !member.isCaptain);
+
+  const renderOverview = () => (
+    <Stack vertical fill>
+      <Section title="Состояние корабля">
+        <LabeledList>
+          <LabeledList.Item label="Корабль">{data.ship}</LabeledList.Item>
+          <LabeledList.Item label="Связь">{data.connectionStatus}</LabeledList.Item>
+          <LabeledList.Item label="Палуба">Z-{data.selectedDeck}</LabeledList.Item>
+          <LabeledList.Item label="Выбранный тайл">{data.selectedTile || 'Не выбран'}</LabeledList.Item>
+          <LabeledList.Item label="Активные контракты">
+            {data.activeCount}/{data.limit} · резерв {data.reservedCount}
+          </LabeledList.Item>
+        </LabeledList>
+        {!!data.pending && (
+          <NoticeBox>Ожидается ответ на предложение пассажирской перевозки.</NoticeBox>
+        )}
+        {!!data.cooldown && (
+          <Box color="average">Следующее принятие заказа через {data.cooldown} с</Box>
+        )}
+      </Section>
+      <Section title="Быстрый переход">
+        <Stack>
+          <Stack.Item grow>
+            <Button fluid icon="list" onClick={() => setPage('offers')}>
+              Заказы ({data.offers.length})
+            </Button>
+          </Stack.Item>
+          <Stack.Item grow>
+            <Button fluid icon="clipboard-list" onClick={() => setPage('manifest')}>
+              Манифест ({data.contracts.length})
+            </Button>
+          </Stack.Item>
+          <Stack.Item grow>
+            <Button fluid icon="video" onClick={() => setPage('camera')}>
+              Камера
+            </Button>
+          </Stack.Item>
+        </Stack>
+      </Section>
+      <Section title="Разрешения">
+        {data.permissions.map((permission) => (
+          <Box key={permission}>{permissionLabels[permission] || permission}</Box>
+        ))}
+      </Section>
+      {!!data.canViewFinance && (
+        <Section title="Счёт корабля">
+          <Box bold>{data.finance?.balance ?? 0} кредитов</Box>
+          <Button mt={1} onClick={() => setPage('finance')}>
+            Открыть финансовую историю
+          </Button>
+        </Section>
+      )}
+    </Stack>
+  );
+
+  const renderOffers = () => (
+    <Section title="Предложения торгового узла">
+      {!data.outpost && (
+        <NoticeBox>Для принятия заказов требуется физическая стыковка с торговым узлом.</NoticeBox>
+      )}
+      {!!data.outpost && !data.offers.length && (
+        <NoticeBox>Нет доступных предложений по текущим маршрутам.</NoticeBox>
+      )}
+      {data.offers.map((offer) => (
+        <Stack key={offer.id} align="center" mb={1}>
+          <Stack.Item grow>
+            <Box bold>{offer.destination}</Box>
+            <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
+            {!offer.ready && (
+              <Box color="bad">Недоступно: выберите свободный тайл в поле зрения камеры.</Box>
+            )}
+          </Stack.Item>
+          <Stack.Item>
+            <Button
+              icon="truck-loading"
+              disabled={!data.canAccept || !offer.ready || !data.tile || data.cooldown > 0}
+              onClick={() => act('accept', { id: offer.id, tile: data.tile })}
+            >
+              Принять
+            </Button>
+          </Stack.Item>
+        </Stack>
+      ))}
+    </Section>
+  );
+
+  const renderManifest = () => (
+    <Section title="Манифест корабля">
+      {!data.contracts.length && <NoticeBox>Контрактов пока нет.</NoticeBox>}
+      {data.contracts.map((contract) => (
+        <Section key={contract.id} title={contract.name || 'Транспортный контракт'} level={2}>
+          <Box>{contract.source} → {contract.destination}</Box>
+          <Box color="label">
+            {kindLabels[contract.kind]} · {contract.reward} кр.
+            {contract.status === 'active' && (
+              <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
+            )}
+          </Box>
+          {contract.status === 'failed' ? (
+            <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
+          ) : contract.status === 'completed' ? (
+            <Box color="good">Доставлен. Награда перечислена на счёт корабля.</Box>
+          ) : (
+            <>
+              <Box color={contract.selected ? 'good' : 'label'}>
+                {contract.selected ? 'Груз выбран камерой' : 'Наведите камеру на груз'}
+              </Box>
+              <Button
+                mt={1}
+                icon="check"
+                disabled={!data.canDeliver || !contract.ready || !data.tile}
+                onClick={() => act('deliver', { id: contract.id, tile: data.tile })}
+              >
+                {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
+              </Button>
+            </>
+          )}
+        </Section>
+      ))}
+    </Section>
+  );
+
+  const renderCamera = () => (
+    <Stack vertical fill>
+      <Section title="Выбор палубы">
+        <Stack align="center">
+          {data.decks.map((z) => (
+            <Stack.Item key={z}>
+              <Button selected={data.selectedDeck === z} onClick={() => act('select_deck', { z })}>
+                Z-{z}
+              </Button>
+            </Stack.Item>
+          ))}
+          <Stack.Item grow />
+          <Stack.Item>
+            <Button
+              icon="times"
+              disabled={!data.selectedTile}
+              onClick={() => act('clear_selection')}
+            >
+              Сбросить выбор
+            </Button>
+          </Stack.Item>
+        </Stack>
+      </Section>
+      <Section fill title="Грузовая камера">
+        <ByondUi
+          height="100%"
+          width="100%"
+          params={{ id: data.mapRef, type: 'map' }}
+        />
+      </Section>
+      <NoticeBox info>
+        {data.selectedTile
+          ? 'Выбранный тайл: ' + data.selectedTile
+          : 'Выберите тайл внутри грузовой зоны. Размещение контейнера проверяется сервером.'}
+      </NoticeBox>
+    </Stack>
+  );
+
+  const renderReputation = () => (
+    <Section title="Репутация корпораций">
+      {data.reputation.map((standing) => (
+        <Section key={standing.name} level={2} title={standing.name}>
+          <Stack align="center">
+            <Stack.Item grow>
+              <Box color={standing.value >= 60 ? 'good' : standing.value < 40 ? 'bad' : 'label'}>
+                {standing.tier}
+              </Box>
+            </Stack.Item>
+            <Stack.Item>{standing.value}/100</Stack.Item>
+          </Stack>
+          <ProgressBar value={standing.value} maxValue={100}>
+            {standing.value}/100
+          </ProgressBar>
+          <Box color="label">
+            Успешно: {standing.completed} · Провалено: {standing.failed}
+          </Box>
+          {!!standing.last_reason && (
+            <Box color="label">
+              Последнее изменение: {standing.last_delta && standing.last_delta > 0 ? '+' : ''}
+              {standing.last_delta || 0} · {standing.last_reason}
+            </Box>
+          )}
+        </Section>
+      ))}
+    </Section>
+  );
+
+  const renderFinance = () => (
+    <Stack vertical fill>
+      <Section title="Счёт корабля">
+        <Box bold fontSize="24px">{data.finance?.balance ?? 0} кр.</Box>
+        <Box color="label">Награды за выполненные контракты поступают на общий счёт корабля.</Box>
+      </Section>
+      <Section title="История операций">
+        {!data.finance?.history.length && <NoticeBox>Операций пока нет.</NoticeBox>}
+        {data.finance?.history.map((entry, index) => (
+          <Section key={entry.time + '-' + index} level={2} title={entry.contract}>
+            <Box>{entry.source} → {entry.destination}</Box>
+            <Box color="good">+{entry.amount} кр. · Баланс {entry.balance} кр.</Box>
+            <Box color="label">{entry.time}</Box>
+          </Section>
+        ))}
+      </Section>
+    </Stack>
+  );
+
+  const renderAccess = () => (
+    <Stack vertical fill>
+      <Section title="Экипаж и разрешения">
+        {!accessMembers.length && <NoticeBox>В списке нет доступных членов экипажа.</NoticeBox>}
+        {accessMembers.map((member) => (
+          <Button
+            key={member.id}
+            fluid
+            selected={activeMember?.id === member.id}
+            onClick={() => setSelectedMember(member.id)}
+          >
+            <Stack align="center">
+              <Stack.Item grow>
+                <Box bold>{member.name}</Box>
+                <Box color="label">{member.role} · {member.status}</Box>
+              </Stack.Item>
+              <Stack.Item>
+                {member.isCaptain
+                  ? 'Капитан'
+                  : member.permissions.map((p) => permissionLabels[p] || p).join(', ') || 'Нет доступа'}
+              </Stack.Item>
+            </Stack>
+          </Button>
+        ))}
+      </Section>
+      {!!activeMember && !activeMember.isCaptain && (
+        <Section title={'Изменить права: ' + activeMember.name}>
+          <Box color="label">Выберите профиль. Новое назначение полностью заменяет прежний набор прав.</Box>
+          <Stack mt={1}>
+            {data.access?.profiles.map((profile) => (
+              <Stack.Item key={profile.id}>
+                <Button
+                  fluid
+                  onClick={() => act('set_access', { member: activeMember.id, permissions: profile.permissions })}
+                >
+                  {profile.name}
+                </Button>
+              </Stack.Item>
+            ))}
+          </Stack>
+          <Button
+            mt={1}
+            color="bad"
+            icon="times"
+            onClick={() => act('set_access', { member: activeMember.id, permissions: [] })}
+          >
+            Отозвать все права
+          </Button>
+        </Section>
+      )}
+      <Section title="Журнал изменений">
+        {!data.access?.history.length && <NoticeBox>Изменений пока нет.</NoticeBox>}
+        {data.access?.history.slice().reverse().map((entry, index) => (
+          <Box key={entry.time + '-' + index} mb={1}>
+            <Box bold>{entry.event}</Box>
+            <Box>{entry.actor} → {entry.target}</Box>
+            <Box color="label">
+              {entry.time} · {entry.before.join(', ') || 'нет'} → {entry.after.join(', ') || 'нет'}
+            </Box>
+          </Box>
+        ))}
+      </Section>
+    </Stack>
+  );
+
+  const pages: { id: Page; label: string }[] = [
+    { id: 'overview', label: 'Обзор' },
+    { id: 'offers', label: 'Заказы' },
+    { id: 'manifest', label: 'Манифест' },
+    { id: 'camera', label: 'Камера' },
+    { id: 'reputation', label: 'Репутация' },
+    ...(data.canViewFinance ? [{ id: 'finance' as Page, label: 'Финансы' }] : []),
+    ...(data.canManageAccess ? [{ id: 'access' as Page, label: 'Доступ' }] : []),
+  ];
+
+  const pageContent: Record<Page, React.JSX.Element> = {
+    overview: renderOverview(),
+    offers: renderOffers(),
+    manifest: renderManifest(),
+    camera: renderCamera(),
+    reputation: renderReputation(),
+    finance: renderFinance(),
+    access: renderAccess(),
+  };
+
+  const visiblePage = pages.some((item) => item.id === page) ? page : 'overview';
+
+  return (
+    <NtosWindow width={960} height={740}>
+      <NtosWindow.Content scrollable>
+        <Section title={'Корабельная логистика · ' + data.ship}>
+          <Stack>
+            {pages.map((item) => (
+              <Stack.Item key={item.id}>
+                <Button selected={visiblePage === item.id} onClick={() => setPage(item.id)}>
+                  {item.label}
+                </Button>
+              </Stack.Item>
+            ))}
+          </Stack>
+        </Section>
+        {pageContent[visiblePage]}
+      </NtosWindow.Content>
+    </NtosWindow>
+  );
+};
