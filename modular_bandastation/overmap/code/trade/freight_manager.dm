@@ -91,7 +91,7 @@
 		freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
 	return found
 
-/// Camera lookup is shared by the stationary console and the PDA prototype.
+/// Camera lookup is shared by the stationary console and the PDA Freight Manager.
 /proc/overmap_freight_camera_belongs_to_hull(obj/machinery/camera/freight_contract/camera, obj/docking_port/mobile/overmap_ship/hull)
 	if(QDELETED(camera) || QDELETED(hull))
 		return FALSE
