@@ -542,7 +542,10 @@
 	if(!istype(hull) || QDELETED(hull) || !hull.overmap_ship?.is_registered())
 		return FALSE
 	var/datum/overmap/navigation/space/navigation = hull.overmap_ship.navigation
-	return navigation?.vessel == hull && overmap_freight_physical_dock(navigation) && navigation.docked.berth.z == z && overmap_freight_is_corporation(navigation.sector?.trade_outpost_names?["[z]"])
+	if(navigation?.vessel != hull || !overmap_freight_physical_dock(navigation) || navigation.docked.berth.z != z)
+		return FALSE
+	var/datum/overmap/sector/space/sector = navigation.sector
+	return istype(sector) && overmap_freight_is_corporation(sector.trade_outpost_names?["[z]"])
 
 /// A registered away-mission seat is authoritative. Cargo S is a station-owned supply shuttle
 /// with no away roster; its mapped supply access corresponds to the supply department's jobs.
