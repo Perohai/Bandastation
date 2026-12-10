@@ -288,6 +288,12 @@
 	TEST_ASSERT(!logistics_session.is_authorized(logistician, lower, TRUE, "DELIVER"), "Revoking DELIVER invalidates pending delivery without revoking VIEW.")
 	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "FINANCE_VIEW"), "Replacing a profile removes permissions not in the new set.")
 	TEST_ASSERT_NOTNULL(entity.freight_finance_data(logistician.mind), "A financial profile can read the ship finance ledger.")
+	var/datum/bank_account/remote/ship_account = entity.get_freight_account()
+	TEST_ASSERT_NOTNULL(ship_account, "The ship account was not created for its first financial read.")
+	ship_account.account_balance = 1234
+	var/list/finance_page = entity.freight_finance_data(logistician.mind)
+	TEST_ASSERT_EQUAL(finance_page["balance"], 1234, "The finance page must preserve the actual ship account balance.")
+	TEST_ASSERT(findtext(ship_account.account_holder, host_ship.port.name), "The ship account name must preserve the actual vessel name.")
 	TEST_ASSERT(isnull(entity.freight_access_data(logistician.mind)), "A financial profile cannot read the crew access roster.")
 	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list()), "The captain can revoke all access.")
 	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "VIEW"), "Revoked crew lose access immediately.")
@@ -295,6 +301,14 @@
 	TEST_ASSERT(!entity.set_freight_access(logistician.mind, REF(stranger.mind), list("VIEW")), "A non-captain cannot grant permissions.")
 	var/list/access_page = entity.freight_access_data(crew.mind)
 	TEST_ASSERT_NOTNULL(access_page, "The captain can open the ship access roster.")
+	var/list/logistician_entry
+	for(var/list/member as anything in access_page["members"])
+		if(member["id"] == REF(logistician.mind))
+			logistician_entry = member
+	TEST_ASSERT(istext(logistician_entry?["name"]) && logistician_entry["name"] != "1", "The access roster must display the crew member's name, not a logical boolean.")
+	TEST_ASSERT(istext(logistician_entry?["role"]) && logistician_entry["role"] != "1", "The access roster must display the crew member's role, not a logical boolean.")
+	var/list/first_access_event = access_page["history"][1]
+	TEST_ASSERT(istext(first_access_event["actor"]) && istext(first_access_event["target"]), "The access audit must preserve readable actor and target names.")
 	TEST_ASSERT_EQUAL(length(entity.freight_access_history), 3, "Grant, profile change and revoke are audited.")
 
 
