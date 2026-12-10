@@ -43,14 +43,14 @@
 		var/failed_count = freight_failed_by_corporation[corporation]
 		freight_failed_by_corporation[corporation] = (isnull(failed_count) ? 0 : failed_count) + 1
 	var/applied_delta = new_value - old_value
-	if(!applied_delta)
-		return new_value
-	freight_reputation[corporation] = new_value
 	freight_last_change_by_corporation[corporation] = list(
 		"delta" = applied_delta,
 		"reason" = reason,
 		"time" = world.time,
 	)
+	if(!applied_delta)
+		return new_value
+	freight_reputation[corporation] = new_value
 	var/hull_name = port ? port.name : "unknown hull"
 	log_game("Freight reputation for [corporation] on [hull_name] changed by [applied_delta] to [new_value]: [reason]")
 	return new_value
