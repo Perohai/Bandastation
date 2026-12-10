@@ -22,6 +22,20 @@ type Offer = {
   ready: boolean;
 };
 
+type TradeNode = {
+  name: string;
+  level: number;
+  connected: boolean;
+  infrastructure: string;
+  current: boolean;
+  offerCount: number;
+  routeCount: number;
+  reputation: number;
+  activeCount: number;
+  routes: string[];
+  offers: Offer[];
+};
+
 type Contract = {
   id: string;
   name: string;
@@ -103,7 +117,7 @@ type Data = {
   pending: boolean;
   cooldown: number;
   passengerCooldown: number;
-  offers: Offer[];
+  nodes: TradeNode[];
   contracts: Contract[];
   reputation: Standing[];
   finance?: {
@@ -135,6 +149,7 @@ export const NtosFreightManager = () => {
   const { act, data } = useBackend<Data>();
   const [page, setPage] = useState<Page>('overview');
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
   if (data.missing) {
     return (
@@ -152,6 +167,10 @@ export const NtosFreightManager = () => {
   const activeMember =
     accessMembers.find((member) => member.id === selectedMember) ||
     accessMembers.find((member) => !member.isCaptain);
+  const activeNode =
+    data.nodes.find((node) => node.name === selectedNode) ||
+    data.nodes.find((node) => node.current) ||
+    data.nodes[0];
 
   const renderOverview = () => (
     <Stack vertical fill>
@@ -176,7 +195,7 @@ export const NtosFreightManager = () => {
         <Stack>
           <Stack.Item grow>
             <Button fluid icon="list" onClick={() => setPage('offers')}>
-              Заказы ({data.offers.length})
+              Заказы ({data.nodes.reduce((count, node) => count + node.offerCount, 0)})
             </Button>
           </Stack.Item>
           <Stack.Item grow>
@@ -190,6 +209,33 @@ export const NtosFreightManager = () => {
             </Button>
           </Stack.Item>
         </Stack>
+      </Section>
+      <Section title="Торговые узлы в радиусе связи">
+        {!data.nodes.length && <NoticeBox>Нет доступных торговых узлов в радиусе связи.</NoticeBox>}
+        {data.nodes.map((node) => (
+          <Button
+            key={node.name}
+            fluid
+            mb={1}
+            onClick={() => {
+              setSelectedNode(node.name);
+              setPage('offers');
+            }}
+          >
+            <Stack align="center">
+              <Stack.Item grow>
+                <Box bold>{node.name}</Box>
+                <Box color="label">
+                  Z-{node.level} · {node.infrastructure} · репутация {node.reputation}/100
+                </Box>
+              </Stack.Item>
+              <Stack.Item>
+                {node.current ? 'Текущий узел' : 'Удалённый'}
+                {' · '}{node.offerCount} заказов · {node.routeCount} маршрутов
+              </Stack.Item>
+            </Stack>
+          </Button>
+        ))}
       </Section>
       <Section title="Разрешения">
         {data.permissions.map((permission) => (
@@ -208,34 +254,59 @@ export const NtosFreightManager = () => {
   );
 
   const renderOffers = () => (
-    <Section title="Предложения торгового узла">
-      {!data.outpost && (
-        <NoticeBox>Для принятия заказов требуется физическая стыковка с торговым узлом.</NoticeBox>
-      )}
-      {!!data.outpost && !data.offers.length && (
-        <NoticeBox>Нет доступных предложений по текущим маршрутам.</NoticeBox>
-      )}
-      {data.offers.map((offer) => (
-        <Stack key={offer.id} align="center" mb={1}>
-          <Stack.Item grow>
-            <Box bold>{offer.destination}</Box>
-            <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
-            {!offer.ready && (
-              <Box color="bad">Недоступно: выберите свободный тайл в поле зрения камеры.</Box>
-            )}
-          </Stack.Item>
-          <Stack.Item>
-            <Button
-              icon="truck-loading"
-              disabled={!data.canAccept || !offer.ready || !data.tile || data.cooldown > 0}
-              onClick={() => act('accept', { id: offer.id, tile: data.tile })}
-            >
-              Принять
-            </Button>
-          </Stack.Item>
+    <Stack vertical fill>
+      <Section title="Торговые узлы в радиусе связи">
+        {!data.nodes.length && (
+          <NoticeBox>Нет доступных торговых узлов. Удалённые предложения появятся после восстановления связи.</NoticeBox>
+        )}
+        <Stack>
+          {data.nodes.map((node) => (
+            <Stack.Item key={node.name}>
+              <Button
+                selected={activeNode?.name === node.name}
+                onClick={() => setSelectedNode(node.name)}
+              >
+                {node.name}{node.current ? ' · Текущий' : ''}
+              </Button>
+            </Stack.Item>
+          ))}
         </Stack>
-      ))}
-    </Section>
+      </Section>
+      {!!activeNode && (
+        <Section title={'Предложения: ' + activeNode.name}>
+          <Box color="label">
+            {activeNode.current
+              ? 'Корабль пристыкован к источнику: доступно принятие после серверной проверки.'
+              : 'Удалённый просмотр. Принятие станет доступно только после физической стыковки с этим узлом.'}
+          </Box>
+          {!activeNode.offers.length && <NoticeBox>Нет доступных предложений по текущим маршрутам.</NoticeBox>}
+          {activeNode.offers.map((offer) => (
+            <Stack key={offer.id} align="center" mb={1}>
+              <Stack.Item grow>
+                <Box bold>{offer.destination}</Box>
+                <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
+                {!offer.ready && (
+                  <Box color="bad">
+                    {activeNode.current
+                      ? 'Недоступно: выберите свободный тайл в поле зрения камеры.'
+                      : 'Только просмотр: требуется стыковка с узлом-источником.'}
+                  </Box>
+                )}
+              </Stack.Item>
+              <Stack.Item>
+                <Button
+                  icon="truck-loading"
+                  disabled={!data.canAccept || !activeNode.current || !offer.ready || !data.tile || data.cooldown > 0}
+                  onClick={() => act('accept', { id: offer.id, tile: data.tile })}
+                >
+                  Принять
+                </Button>
+              </Stack.Item>
+            </Stack>
+          ))}
+        </Section>
+      )}
+    </Stack>
   );
 
   const renderManifest = () => (

@@ -669,3 +669,57 @@
 		freight_access_history.Cut(1, 2)
 	return TRUE
 
+
+
+/// Discover only operational trade hubs in the current sector that pass the native SecurEye communications check.
+/// Remote boards are informational; accept_freight_offer still requires a physical source dock.
+/datum/overmap/ship/proc/freight_trade_nodes()
+	var/list/nodes = list()
+	var/datum/overmap/navigation/space/navigation = src.navigation
+	var/datum/overmap/sector/space/sector = navigation?.sector
+	if(!is_registered() || !navigation || navigation.vessel != port || QDELETED(sector))
+		return nodes
+	var/current_outpost = freight_current_outpost()
+	var/list/seen_levels = list()
+	for(var/site_id in sector.sites)
+		var/datum/overmap/site/space/site = sector.sites[site_id]
+		if(QDELETED(site?.berth) || site.failed)
+			continue
+		var/level = site.berth.z
+		var/level_key = "[level]"
+		if(seen_levels[level_key])
+			continue
+		var/corporation = sector.trade_outpost_names?[level_key]
+		if(!overmap_freight_is_corporation(corporation))
+			continue
+		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
+		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
+		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
+			continue
+		if(!overmap_comms_in_range(port, terminal))
+			continue
+		seen_levels[level_key] = TRUE
+		var/list/routes = freight_routes(corporation)
+		var/list/offers = visible_freight_offers(corporation, routes)
+		var/list/node_offers = list()
+		for(var/list/offer as anything in offers)
+			node_offers += list(offer.Copy())
+		var/active_count = 0
+		for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
+			if(contract.status == FREIGHT_CONTRACT_ACTIVE && (contract.source_name == corporation || contract.destination_name == corporation))
+				active_count++
+		nodes += list(list(
+			"name" = corporation,
+			"level" = level,
+			"connected" = TRUE,
+			"infrastructure" = "Исправна",
+			"current" = current_outpost == corporation,
+			"offerCount" = length(node_offers),
+			"routeCount" = length(routes),
+			"reputation" = freight_reputation_for(corporation),
+			"activeCount" = active_count,
+			"routes" = routes.Copy(),
+			"offers" = node_offers,
+		))
+	return nodes
+

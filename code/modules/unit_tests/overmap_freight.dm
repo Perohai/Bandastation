@@ -441,6 +441,15 @@
 	var/turf/payment_tile = get_turf(console)
 	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
 	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
+	var/list/trade_nodes = entity.freight_trade_nodes()
+	var/list/donk_node
+	for(var/list/node as anything in trade_nodes)
+		if(node["name"] == "Donk Co.")
+			donk_node = node
+	TEST_ASSERT_NOTNULL(donk_node, "The connected trade node is visible through the native communications-range check.")
+	TEST_ASSERT(donk_node["current"] && donk_node["connected"], "The physically docked node is marked as the current connected node.")
+	TEST_ASSERT(islist(donk_node["offers"]) && islist(donk_node["routes"]), "The remote node card carries informational offers and routes.")
+
 	TEST_ASSERT(entity.commit_freight_delivery(operator, contract, navigation, get_turf(crate)), "The ship-owned settlement used by both interfaces must deliver the registered payload.")
 	TEST_ASSERT(QDELETED(crate), "Material settlement consumes the delivered crate.")
 	var/datum/bank_account/remote/freight_account = entity.get_freight_account()

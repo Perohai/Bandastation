@@ -248,23 +248,17 @@
 	var/can_view_finance = ship.freight_has_permission(living_user.mind, "FINANCE_VIEW")
 	var/can_manage_access = ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")
 	var/source_name = ship.freight_current_outpost()
-	var/list/offers = list()
-	if(source_name)
-		var/list/routes = ship.freight_routes(source_name)
-		var/list/board_offers = ship.visible_freight_offers(source_name, routes)
-		for(var/list/offer as anything in board_offers)
+	var/list/nodes = ship.freight_trade_nodes()
+	for(var/list/node as anything in nodes)
+		var/list/node_offers = node["offers"]
+		for(var/list/offer as anything in node_offers)
 			var/ready = FALSE
-			if(selected_turf)
+			if(node["current"] && source_name == node["name"] && can_accept && selected_turf)
 				ready = overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, TRUE) && !ship.freight_tile_reserved(selected_turf, offer["kind"])
 			if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
 				ready = FALSE
-			offers += list(list(
-				"id" = offer["id"],
-				"destination" = offer["destination"],
-				"kind" = offer["kind"],
-				"reward" = offer["reward"],
-				"ready" = ready,
-			))
+			offer["ready"] = ready
+		node["offerCount"] = length(node_offers)
 
 	var/list/contracts = list()
 	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
@@ -298,7 +292,7 @@
 		"selectedTile" = selected_turf ? "X [selected_turf.x] · Y [selected_turf.y] · Z [selected_turf.z]" : null,
 		"tile" = selected_turf ? "[selected_turf.x], [selected_turf.y]" : null,
 		"outpost" = source_name,
-		"connectionStatus" = source_name ? "Стыковка: [source_name]" : "Нет действующей стыковки с торговым узлом",
+		"connectionStatus" = length(nodes) ? "Связь установлена: [length(nodes)] торговых узлов" : "Нет торговых узлов в радиусе связи",
 		"permissions" = permissions,
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
@@ -310,7 +304,7 @@
 		"pending" = !!ship.freight_pending,
 		"cooldown" = max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))),
 		"passengerCooldown" = max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))),
-		"offers" = offers,
+		"nodes" = nodes,
 		"contracts" = contracts,
 		"reputation" = ship.freight_reputation_data(),
 		"finance" = finance,
