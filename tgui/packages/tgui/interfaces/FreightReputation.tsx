@@ -13,7 +13,6 @@ type CorporationStanding = {
 };
 
 type Data = {
-  outpost: string | null;
   reputation: CorporationStanding[];
 };
 
