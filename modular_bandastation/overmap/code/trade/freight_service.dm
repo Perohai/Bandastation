@@ -359,6 +359,10 @@
 
 
 /// Accept one offer using an interface-issued session. This is the only live entry point for acceptance.
+/datum/overmap/ship/proc/freight_offer_cooldown_ready()
+	return world.time >= freight_next_offer
+
+/// Accept one offer using an interface-issued session. This is the only live entry point for acceptance.
 /datum/overmap/ship/proc/accept_freight_offer(datum/freight_operation_session/session, offer_id, turf/tile)
 	var/mob/living/user = session?.user_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = session?.camera_ref?.resolve()
@@ -371,7 +375,7 @@
 	if(!source_name)
 		to_chat(user, span_warning("Для получения контракта требуется стыковка с действующим торговым узлом."))
 		return FALSE
-	if(world.time < freight_next_offer)
+	if(!freight_offer_cooldown_ready())
 		return FALSE
 	var/list/routes = freight_routes(source_name, TRUE)
 	var/list/offer
@@ -420,6 +424,9 @@
 				to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира. Повторите через минуту."))
 			return FALSE
 		chosen = pick(eligible)
+	// Another operation may have committed while the passenger poll was yielding.
+	if(!freight_offer_cooldown_ready())
+		return FALSE
 	// The session, reservation and physical route must survive every yielding step.
 	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, tile, TRUE, "ACCEPT") || freight_current_outpost() != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || !overmap_freight_placement_clear(tile, kind, port, camera, TRUE))
 		return FALSE
