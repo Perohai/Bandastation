@@ -506,7 +506,7 @@
 	for(var/obj/item/item in input_tile)
 		candidates += item
 	for(var/obj/structure/closet/crate/crate in input_tile)
-		if(!crate.opened)
+		if(!crate.opened || istype(crate, /obj/structure/closet/crate/freight_contract))
 			continue
 		candidates += crate
 		for(var/obj/item/item in crate)
@@ -515,7 +515,7 @@
 
 /// Return the units one object can supply, checking its current location and container.
 /proc/trade_hub_offered_quantity(obj/offered, turf/input_tile)
-	if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1))
+	if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || overmap_freight_protected_passenger_inside(offered))
 		return 0
 	if(istype(offered, /obj/structure/closet/crate))
 		var/obj/structure/closet/crate/crate = offered
@@ -525,7 +525,7 @@
 		return 0
 	if(item.loc != input_tile)
 		var/obj/structure/closet/crate/holder = item.loc
-		if(!istype(holder) || !holder.opened || holder.loc != input_tile)
+		if(!istype(holder) || overmap_freight_export_cargo(holder) || !holder.opened || holder.loc != input_tile)
 			return 0
 	var/obj/item/stack/stack = astype(item)
 	if(!stack)
