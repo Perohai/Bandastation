@@ -271,7 +271,6 @@
 /// The runtime hull check prevents equal mapper keys from connecting two ships.
 /obj/machinery/camera/freight_contract
 	name = "камера грузового отсека"
-	c_tag = "Freight cargo bay"
 	start_active = TRUE
 	network = list("freight_contract")
 	var/cargo_link = "freight"
