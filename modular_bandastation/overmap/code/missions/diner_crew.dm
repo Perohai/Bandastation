@@ -18,8 +18,6 @@
 	supervisors = null
 	tgui_icon = FA_ICON_CLIPBOARD_LIST
 	outfit = /datum/outfit/job/diner/manager
-	l_pocket = /obj/item/modular_computer/pda/crew/freight_command
-	pda_slot = ITEM_SLOT_LPOCKET
 	plasmaman_outfit = /datum/outfit/plasmaman/diner/manager
 
 /// Cooks meals and keeps the diner stocked.
@@ -137,6 +135,8 @@
 	name = /datum/job/away_mission/diner/manager::title
 	jobtype = /datum/job/away_mission/diner/manager
 	id_trim = /datum/id_trim/diner/manager
+	l_pocket = /obj/item/modular_computer/pda/crew/freight_command
+	pda_slot = ITEM_SLOT_LPOCKET
 	uniform = /obj/item/clothing/under/suit/burgundy/diner
 	shoes = /obj/item/clothing/shoes/laceup
 
