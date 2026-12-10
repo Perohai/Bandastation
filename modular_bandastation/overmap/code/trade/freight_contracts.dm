@@ -94,16 +94,28 @@
 	freight_offer_refresh_at = world.time + FREIGHT_OFFER_REFRESH
 	freight_offer_board = list()
 	var/list/candidates = list()
+	var/list/standard_offers = list()
 	for(var/destination in destinations)
 		for(var/kind in list("crate", "heavy", "passenger"))
-			candidates += list(list(
+			var/list/offer = list(
 				"destination" = destination,
 				"kind" = kind,
 				"reward" = overmap_freight_reward(kind),
-			))
+			)
+			candidates += list(offer)
+			if(kind == "crate")
+				standard_offers += list(offer)
 	var/offers_to_publish = min(freight_offer_band, length(candidates))
 	if(!offers_to_publish)
 		return
+	/// Always leave one recoverable, non-passenger job on the board at every reputation tier.
+	if(length(standard_offers))
+		var/list/guaranteed_offer = pick(standard_offers)
+		candidates -= list(guaranteed_offer)
+		freight_offer_serial++
+		guaranteed_offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
+		freight_offer_board += list(guaranteed_offer)
+		offers_to_publish--
 	for(var/index in 1 to offers_to_publish)
 		var/selected_index = rand(1, length(candidates))
 		var/list/offer = candidates[selected_index]
