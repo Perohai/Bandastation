@@ -47,6 +47,9 @@ Then the player gets the profit from selling his own wasted time.
 	if(!external_report)
 		external_report = new
 
+	// Refuse the complete export transaction if it would consume a protected passenger or their holder.
+	if(overmap_freight_protected_passenger_inside(exported_atom))
+		return external_report
 	var/list/contents = exported_atom.get_all_contents_ignoring(ignore_typecache)
 
 	// We go backwards, so it'll be innermost objects sold first. We also make sure nothing is accidentally delete before everything is sold.
@@ -79,11 +82,10 @@ Then the player gets the profit from selling his own wasted time.
 
 /// The main bit responsible for selling the item. Shared by export_single_item() and export_item_and_contents()
 /proc/_export_loop(atom/movable/exported_atom, apply_elastic = TRUE, dry_run = FALSE, datum/export_report/external_report, export_markets)
-	// A generated freight passenger is not ransom cargo, even in a delete-unsold market.
-	if(isliving(exported_atom))
-		var/mob/living/passenger = exported_atom
-		if(passenger.freight_contract_passenger)
-			return EXPORT_SOLD_DONT_DELETE
+	if(overmap_freight_protected_passenger_inside(exported_atom))
+		return EXPORT_SOLD_DONT_DELETE
+	if(overmap_freight_export_cargo(exported_atom))
+		return EXPORT_NOT_SOLD
 	var/sold = EXPORT_NOT_SOLD
 	for(var/datum/export/export as anything in GLOB.exports_list)
 		if(export.applies_to(exported_atom, apply_elastic, export_markets))
@@ -185,12 +187,7 @@ Then the player gets the profit from selling his own wasted time.
 
 /// Checks if the item is fit for export datum.
 /datum/export/proc/applies_to(obj/exported_item, apply_elastic = TRUE, export_markets)
-	if(isliving(exported_item))
-		var/mob/living/passenger = exported_item
-		if(passenger.freight_contract_passenger)
-			return FALSE
-	// Contract cargo is not a free recyclable crate or pirate export. The caller still owns its normal unsold-item deletion policy.
-	if(istype(exported_item, /obj/structure/closet/crate/freight_contract) || istype(exported_item, /obj/structure/shipping_container/freight_contract))
+	if(overmap_freight_export_cargo(exported_item) || overmap_freight_protected_passenger_inside(exported_item))
 		return FALSE
 	for(var/found_market in export_markets)
 		if(!is_type_in_typecache(exported_item, export_types))
