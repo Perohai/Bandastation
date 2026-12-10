@@ -422,15 +422,15 @@
 /// Passengers leave alive on a clear public floor by a terminal of the receiving hub.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/passenger_exit(datum/overmap/navigation/space/navigation)
 	var/level = navigation.docked?.berth?.z
-	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
-		if(terminal.z != level || !terminal.is_operational || terminal.panel_open)
-			continue
-		var/obj/machinery/trade_hub_core/core = terminal.get_core()
-		if(!core?.is_operational)
-			continue
-		for(var/turf/tile in range(1, terminal))
-			if(get_area(tile) == get_area(terminal) && overmap_freight_clear_tile(tile))
-				return tile
+	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
+	if(!terminal || !terminal.is_operational || terminal.panel_open)
+		return null
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
+	if(!core?.is_operational || terminal.get_core() != core)
+		return null
+	for(var/turf/tile in range(1, terminal))
+		if(get_area(tile) == get_area(terminal) && overmap_freight_clear_tile(tile))
+			return tile
 	return null
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user, contract_id, turf/selected_tile)
@@ -446,8 +446,10 @@
 		return
 	ship.prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts.Copy())
+		if((contract_id && REF(contract) != contract_id) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector)
+			continue
 		var/atom/movable/payload = contract.payload_ref?.resolve()
-		if((contract_id && REF(contract) != contract_id) || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector || !payload || !freight_payload_at(payload, tile) || !contract.valid())
+		if(!payload || !freight_payload_at(payload, tile) || !contract.check_validity())
 			continue
 		contract.settling = TRUE
 		if(isliving(payload))
@@ -460,30 +462,33 @@
 			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
 			if(QDELETED(contract))
 				return
-			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
+			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.check_validity() || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
 				contract.settling = FALSE
 				return
 			passenger.forceMove(exit_tile)
-			if(passenger.loc != exit_tile)
+			if(passenger.loc != exit_tile || !contract.complete())
 				contract.settling = FALSE
 				return
 		else
 			if(length(payload.contents))
-				contract.settling = FALSE
-				to_chat(user, span_warning("В ящике находятся посторонние предметы или существа. Сдача запрещена."))
+				contract.fail("В транспортный груз добавлены посторонние предметы")
+				to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
 				return
 			if(istype(payload, /obj/structure/shipping_container/freight_contract))
 				for(var/turf/part in payload.locs)
 					if(!(get_area(part) in hull.shuttle_areas))
-						contract.settling = FALSE
+						contract.fail("Контейнер покинул грузовой отсек")
 						return
+			if(!contract.complete())
+				contract.settling = FALSE
+				return
 			qdel(payload)
 		var/reward = contract.reward
-		qdel(contract)
 		trade_hub_give_cash(user, get_turf(src), reward)
-		to_chat(user, span_notice("Доставка завершена. Выплачено [reward] кредитов."))
+		to_chat(user, span_notice("Доставка завершена. Репутация [contract.source_name] повышена. Выплачено [reward] кредитов."))
 		return
-	to_chat(user, span_warning("На выбранном тайле нет действующего груза для данного узла."))
+	to_chat(user, span_warning("На выбранном тайле нет активного контракта для этого узла."))
+
 
 /datum/action/innate/freight_contract_offer
 	name = "Транспортные контракты"
