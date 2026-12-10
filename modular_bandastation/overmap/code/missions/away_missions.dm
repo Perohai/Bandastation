@@ -669,7 +669,6 @@
 	paycheck = 1000
 	externally_funded_paycheck = TRUE
 	outfit = /datum/outfit/job/nt_patrol/commander
-	l_pocket = /obj/item/modular_computer/pda/crew/freight_command
 
 /// Patrol crew member responsible for navigation and docking.
 /datum/job/away_mission/nt_patrol_pilot
@@ -820,6 +819,8 @@
 	name = "Командир патруля НТ"
 	jobtype = /datum/job/away_mission/nt_patrol_commander
 	id_trim = /datum/id_trim/nt_patrol/armory/commander
+	l_pocket = /obj/item/modular_computer/pda/crew/freight_command
+	pda_slot = ITEM_SLOT_LPOCKET
 	head = /obj/item/clothing/head/helmet/marine
 	suit = /obj/item/clothing/suit/armor/vest/marine
 	suit_store = /obj/item/gun/energy/e_gun/nuclear
