@@ -1039,40 +1039,73 @@
 				contract.settling = FALSE
 				to_chat(user, span_warning("Пассажир должен быть в сознании, свободен и иметь место для высадки."))
 				return
-			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
+			var/consent
+			try
+				consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
+			catch(var/exception/problem)
+				if(!QDELETED(contract))
+					contract.settling = FALSE
+				throw problem
 			if(QDELETED(contract))
 				return
-			if(QDELETED(passenger))
+			if(consent != "Да" || QDELETED(passenger) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE))
 				contract.settling = FALSE
 				return
-			if(consent != "Да" || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.check_validity() || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
-				contract.settling = FALSE
-				return
-			contract.handing_off = TRUE
-			passenger.forceMove(exit_tile)
-			contract.handing_off = FALSE
-			if(QDELETED(passenger) || passenger.loc != exit_tile || !contract.complete())
-				contract.settling = FALSE
-				return
+			settle_freight_delivery(user, contract, navigation, tile, exit_tile)
 		else
-			if(length(payload.contents))
-				contract.fail("В транспортный груз добавлены посторонние предметы")
-				to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
-				return
-			if(istype(payload, /obj/structure/shipping_container/freight_contract))
-				for(var/turf/part in payload.locs)
-					if(!hull_contains(part, hull))
-						contract.fail("Контейнер покинул грузовой отсек")
-						return
-			if(!contract.complete())
-				contract.settling = FALSE
-				return
-			qdel(payload)
-		var/reward = contract.reward
-		trade_hub_give_cash(user, get_turf(src), reward)
-		to_chat(user, span_notice("Доставка завершена. Репутация [contract.source_name] повышена. Выплачено [reward] кредитов."))
+			settle_freight_delivery(user, contract, navigation, tile)
 		return
 	to_chat(user, span_warning("На выбранном тайле нет активного контракта для этого узла."))
+
+/// Server-side settlement shared by the material and consented passenger delivery paths.
+/// The UI caller must first validate the live operator session and fresh camera visibility.
+/obj/machinery/computer/camera_advanced/freight_contract/proc/settle_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
+	if(QDELETED(contract))
+		return FALSE
+	var/success = FALSE
+	try
+		success = commit_freight_delivery(user, contract, navigation, tile, exit_tile)
+	catch(var/exception/problem)
+		if(!QDELETED(contract))
+			contract.handing_off = FALSE
+			contract.settling = FALSE
+			contract.check_validity()
+		throw problem
+	if(!QDELETED(contract))
+		contract.settling = FALSE
+	return success
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/commit_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
+	var/turf/counter = get_turf(src)
+	if(!counter || QDELETED(navigation) || QDELETED(navigation.vessel) || contract.ship_ref?.resolve() != navigation.vessel.overmap_ship || contract.sector_ref?.resolve() != navigation.sector || current_outpost(navigation) != contract.destination_name || !contract.check_validity())
+		return FALSE
+	var/atom/movable/payload = contract.payload_ref?.resolve()
+	if(!freight_payload_at(payload, tile))
+		return FALSE
+	if(isliving(payload))
+		var/mob/living/passenger = payload
+		if(!exit_tile || passenger_exit(navigation) != exit_tile || !overmap_freight_clear_tile(exit_tile) || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
+			return FALSE
+		contract.handing_off = TRUE
+		passenger.forceMove(exit_tile)
+		if(QDELETED(contract))
+			return FALSE
+		contract.handing_off = FALSE
+		if(QDELETED(passenger) || passenger.loc != exit_tile)
+			contract.check_validity()
+			return FALSE
+	else if(length(payload.contents))
+		contract.fail("В транспортный груз добавлены посторонние предметы")
+		to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
+		return FALSE
+	if(!contract.complete())
+		return FALSE
+	// Mark the contract completed before creating the actual payout; a second call cannot pay again.
+	trade_hub_give_cash(user, counter, contract.reward)
+	if(!isliving(payload))
+		qdel(payload)
+	to_chat(user, span_notice("Доставка завершена. Репутация [contract.source_name] повышена. Выплачено [contract.reward] кредитов."))
+	return TRUE
 
 
 /datum/action/innate/freight_contract_offer
