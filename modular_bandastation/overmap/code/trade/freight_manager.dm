@@ -340,7 +340,7 @@
 		cam_screen.show_camera(display_turfs, size_x, size_y)
 	cam_screen.set_display(camera)
 
-//datum/computer_file/program/freight_camera_prototype/proc/on_map_click(mob/source, atom/target, list/modifiers)
+/datum/computer_file/program/freight_camera_prototype/proc/on_map_click(mob/source, atom/target, list/modifiers)
 	SIGNAL_HANDLER
 	if(source != viewer_ref?.resolve() || !isliving(source))
 		return
