@@ -137,6 +137,10 @@
 	},
 /turf/open/floor/iron,
 /area/overmap_trade_outpost/industrial)
+"av" = (
+/obj/machinery/computer/camera_advanced/freight_contract,
+/turf/open/floor/iron,
+/area/overmap_trade_outpost/industrial)
 
 (1,1,1) = {"
 aa
@@ -1225,7 +1229,7 @@ aa
 ad
 ac
 ac
-ac
+av
 aj
 aj
 ae
