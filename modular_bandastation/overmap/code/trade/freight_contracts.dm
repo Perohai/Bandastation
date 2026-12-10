@@ -35,14 +35,14 @@
 		return freight_reputation_for(corporation)
 	var/old_value = freight_reputation_for(corporation)
 	var/new_value = clamp(old_value + amount, 0, 100)
+	if(amount > 0)
+		freight_completed_by_corporation[corporation] = (freight_completed_by_corporation[corporation] || 0) + 1
+	else
+		freight_failed_by_corporation[corporation] = (freight_failed_by_corporation[corporation] || 0) + 1
 	var/applied_delta = new_value - old_value
 	if(!applied_delta)
 		return new_value
 	freight_reputation[corporation] = new_value
-	if(applied_delta > 0)
-		freight_completed_by_corporation[corporation] = (freight_completed_by_corporation[corporation] || 0) + 1
-	else
-		freight_failed_by_corporation[corporation] = (freight_failed_by_corporation[corporation] || 0) + 1
 	freight_last_change_by_corporation[corporation] = list(
 		"delta" = applied_delta,
 		"reason" = reason,
