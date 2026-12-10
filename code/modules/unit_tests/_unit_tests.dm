@@ -346,6 +346,7 @@
 #include "overmap_carrier.dm"
 #include "overmap_carrier_multideck.dm"
 #include "overmap_docking.dm"
+#include "overmap_freight.dm"
 #include "overmap_generator.dm"
 #include "overmap_mule.dm"
 #include "overmap_nt_patrol.dm"
