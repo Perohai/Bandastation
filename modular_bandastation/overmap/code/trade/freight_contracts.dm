@@ -303,16 +303,17 @@
 	if(payload)
 		if(istype(payload, /obj/structure/closet/crate/freight_contract))
 			var/obj/structure/closet/crate/freight_contract/crate = payload
-			if(crate.freight_contract_ref?.resolve() == src)
+			if(IS_WEAKREF_OF(src, crate.freight_contract_ref))
 				crate.freight_contract_ref = null
 		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
 			var/obj/structure/shipping_container/freight_contract/container = payload
-			if(container.freight_contract_ref?.resolve() == src)
+			if(IS_WEAKREF_OF(src, container.freight_contract_ref))
 				container.freight_contract_ref = null
 	return ..()
 
-/datum/overmap_freight_contract/proc/ship_deleted(datum/source)
+/datum/overmap_freight_contract/proc/ship_deleted(datum/overmap/ship/source)
 	SIGNAL_HANDLER
+	source.freight_contracts -= src
 	qdel(src)
 
 /datum/overmap_freight_contract/proc/payload_deleted(atom/source)
@@ -982,7 +983,7 @@
 		return TRUE
 	if(consumed && !QDELETED(src) && freight_offer_boards[source_name] == board)
 		// Restore the same ID in its original order, never generate a replacement offer.
-		pool.Insert(min(index, length(pool) + 1), offer)
+		pool.Insert(min(index, length(pool) + 1), list(offer))
 		board["used"]--
 	if(!QDELETED(contract))
 		qdel(contract)
