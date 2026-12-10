@@ -15,9 +15,12 @@
 	var/operation_id = contract.operation_id
 	if(contract.reward_paid || !operation_id)
 		return FALSE
+	var/amount = contract.rated_fare()
 	var/datum/bank_account/remote/account = get_freight_account()
-	if(!account || !account.adjust_money(contract.reward, "Транспортный контракт: [contract.payload_name]", "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
+	if(!account || !account.adjust_money(amount, "Транспортный контракт: [contract.payload_name]", "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
 		return FALSE
+	contract.fare_before_rating = contract.reward
+	contract.reward = amount
 	contract.reward_paid = TRUE
 	record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
@@ -26,6 +29,8 @@
 		"source" = contract.source_name,
 		"destination" = contract.destination_name,
 		"amount" = contract.reward,
+		"rating" = contract.kind == "passenger" ? contract.trip_rating : null,
+		"fare" = contract.fare_before_rating,
 		"balance" = account.account_balance,
 		"id" = operation_id,
 	))
@@ -76,3 +81,9 @@
 	))
 	to_chat(recipient, span_notice("[reason]: [amount] кр."))
 	return TRUE
+
+/// Unrated trips retain their fare. Ratings apply to the final, possibly modified fare once.
+/datum/overmap_freight_contract/proc/rated_fare()
+	if(reward_paid || kind != "passenger" || !(trip_rating in list(1, 2, 3, 4, 5)))
+		return reward
+	return round(reward * (0.4 + 0.2 * trip_rating))

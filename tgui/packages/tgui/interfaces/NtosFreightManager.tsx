@@ -52,6 +52,8 @@ type Contract = {
   selected: boolean;
   ready: boolean;
   status: 'active' | 'failed' | 'completed';
+  rating: number;
+  fare: number | null;
   failure_reason?: string;
   incident?: string;
   incidentSeconds: number;
@@ -75,6 +77,8 @@ type FinanceEntry = {
   destination: string;
   amount: number;
   balance: number;
+  rating?: number | null;
+  fare?: number;
 };
 
 type CrewMember = {
@@ -339,6 +343,13 @@ export const NtosFreightManager = () => {
               <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
             )}
           </Box>
+          {contract.kind === 'passenger' && (
+            <Box color="label">
+              {contract.status === 'completed'
+                ? `Оценка: ${contract.rating ? contract.rating + '/5' : 'без оценки'} · Тариф ${contract.fare} кр.`
+                : 'Пассажир оценит поездку при высадке. Выплата от 60% до 140% тарифа.'}
+            </Box>
+          )}
           {contract.incident && (
             <NoticeBox danger={contract.incidentSeconds > 0}>
               {contract.incidentSeconds > 0 && `${contract.incidentSeconds} с · `}
@@ -484,6 +495,11 @@ export const NtosFreightManager = () => {
             <Box color={entry.amount > 0 ? 'good' : 'average'}>
               {entry.amount > 0 ? '+' : ''}{entry.amount} кр. · Баланс {entry.balance} кр.
             </Box>
+            {entry.rating != null && entry.fare != null && (
+              <Box color="label">
+                {entry.rating ? `Оценка ${entry.rating}/5` : 'Без оценки'} · Тариф {entry.fare} кр.
+              </Box>
+            )}
             <Box color="label">{entry.time}</Box>
           </Section>
         ))}

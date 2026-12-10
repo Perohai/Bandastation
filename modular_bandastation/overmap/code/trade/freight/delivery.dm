@@ -42,18 +42,29 @@
 				contract.settling = FALSE
 				to_chat(user, span_warning("Пассажир должен быть в сознании, свободен и иметь место для высадки."))
 				return FALSE
+			var/datum/mind/passenger_mind = passenger.mind
+			var/passenger_key = passenger.ckey
 			var/consent
+			var/rating = 0
 			try
 				consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
+				if(consent == "Да" && !QDELETED(contract) && !contract.trip_rating_locked && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost() == destination_name)
+					rating = contract.request_trip_rating(passenger)
 			catch(var/exception/problem)
 				if(!QDELETED(contract))
 					contract.settling = FALSE
 				throw problem
 			if(QDELETED(contract))
 				return FALSE
-			if(consent != "Да" || QDELETED(passenger) || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER") || freight_current_outpost() != destination_name)
+			if(consent != "Да" || QDELETED(passenger) || passenger.mind != passenger_mind || passenger.ckey != passenger_key || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER") || freight_current_outpost() != destination_name)
 				contract.settling = FALSE
 				return FALSE
+			if(!contract.check_validity() || !freight_payload_at(passenger, tile) || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
+				contract.settling = FALSE
+				return FALSE
+			if(!contract.trip_rating_locked)
+				contract.trip_rating = rating
+				contract.trip_rating_locked = TRUE
 			return settle_freight_delivery(session, user, contract, navigation, tile, exit_tile)
 		return settle_freight_delivery(session, user, contract, navigation, tile)
 	if(user?.client)

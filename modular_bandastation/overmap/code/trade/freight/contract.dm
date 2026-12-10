@@ -12,6 +12,10 @@
 	var/deadline
 	var/express = FALSE
 	var/deadline_warning_sent = FALSE
+	var/trip_rating = 0
+	var/trip_rating_locked = FALSE
+	/// Original fare is retained after payment for the receipt and round-trip retries.
+	var/fare_before_rating
 	var/passenger_title
 	var/passenger_specialty
 	var/datum/weakref/passenger_agent
@@ -263,6 +267,11 @@
 	resolved_at = world.time
 	ship?.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
 	finish_tracking()
+	if(kind == "passenger" && pay_reward)
+		var/review = trip_rating ? "[trip_rating]/5" : "без оценки"
+		ship?.notify_freight_crew("Оценка поездки: [review]. Тариф [fare_before_rating] кр., выплата [reward] кр.")
+		var/mob/living/passenger = payload_ref?.resolve()
+		to_chat(passenger, span_notice("Поездка завершена. [review]. Перевозчику выплачено [reward] кр."))
 	ship?.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
 	if(pay_reward)
 		ship?.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")

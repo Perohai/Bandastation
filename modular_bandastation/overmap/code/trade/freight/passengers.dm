@@ -77,7 +77,7 @@
 	passenger_title = offer["shipment"]
 	passenger_specialty = offer["specialty"]
 	to_chat(passenger, span_boldnotice("[offer["shipment"]] · [source_name] → [destination_name]. [offer["brief"]]"))
-	to_chat(passenger, span_notice("При стыковке оставайтесь в зоне камеры трюма и подтвердите высадку по запросу экипажа."))
+	to_chat(passenger, span_notice("При стыковке оставайтесь в зоне камеры трюма и подтвердите высадку по запросу экипажа. Затем оцените поездку от 1 до 5: выплата составит от 60% до 140% тарифа. Можно пропустить отзыв."))
 	var/expertise
 	switch(passenger_specialty)
 		if("cold")
@@ -186,3 +186,13 @@
 		else if(istype(candidate, /obj/machinery/camera/freight_contract) || (agent.operation == "records" && istype(candidate, /obj/machinery/computer/overmap_navigation)))
 			return candidate
 	return null
+
+/// Cancel and timeout skip the review. Only a validated delivery may store the result.
+/datum/overmap_freight_contract/proc/request_trip_rating(mob/living/passenger)
+	var/list/options = list()
+	for(var/stars in 1 to 5)
+		var/amount = round(reward * (0.4 + 0.2 * stars))
+		options["[stars]/5 · [amount] кр. перевозчику"] = stars
+	options["Без оценки · [reward] кр. перевозчику"] = 0
+	var/choice = tgui_input_list(passenger, "Оцените обслуживание, комфорт и безопасность. От оценки зависит выплата за этот рейс. Отмена или пропуск сохранят тариф [reward] кр.", "Оценка поездки", options, timeout = 20 SECONDS)
+	return choice in options ? options[choice] : 0

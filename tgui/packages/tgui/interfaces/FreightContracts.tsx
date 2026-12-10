@@ -26,6 +26,8 @@ type Contract = {
   selected: boolean;
   ready: boolean;
   status: 'active' | 'failed' | 'completed';
+  rating: number;
+  fare: number | null;
   failure_reason?: string;
   incident?: string;
   incidentSeconds: number;
@@ -137,6 +139,13 @@ export const FreightContracts = () => {
                     <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
                   )}
                 </Box>
+                {contract.kind === 'passenger' && (
+                  <Box color="label">
+                    {contract.status === 'completed'
+                      ? `Оценка: ${contract.rating ? contract.rating + '/5' : 'без оценки'} · Тариф ${contract.fare} кр.`
+                      : 'Пассажир оценит поездку при высадке. Выплата от 60% до 140% тарифа.'}
+                  </Box>
+                )}
                 {contract.incident && (
                   <NoticeBox danger={contract.incidentSeconds > 0}>
                     {contract.incidentSeconds > 0 && `${contract.incidentSeconds} с · `}

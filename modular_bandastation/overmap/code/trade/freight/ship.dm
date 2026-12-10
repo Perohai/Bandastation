@@ -51,6 +51,8 @@
 			"kind" = contract.kind,
 			"express" = contract.express,
 			"reward" = contract.reward,
+			"rating" = contract.trip_rating,
+			"fare" = contract.fare_before_rating,
 			"seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))),
 			"selected" = selected,
 			"status" = contract.status,
