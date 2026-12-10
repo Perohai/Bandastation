@@ -1,3 +1,64 @@
+/datum/overmap/ship
+	/// Per-deck camera cache used by the PDA; the legacy console resolver remains unique-camera-only.
+	var/list/freight_camera_deck_refs = list()
+	var/list/freight_camera_deck_scan_retry = list()
+
+/// Resolve the unique freight camera for one physical deck.
+/// Multiple cameras with the same link on the same deck are treated as ambiguous.
+ /datum/overmap/ship/proc/get_freight_camera_for_deck(cargo_link, deck_z)
+	RETURN_TYPE(/obj/machinery/camera/freight_contract)
+	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link) || !isnum(deck_z) || !port.contains_deck(deck_z))
+		return null
+
+	var/cache_key = "[cargo_link]#[deck_z]"
+	var/datum/weakref/camera_ref = freight_camera_deck_refs[cache_key]
+	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
+	if(cached_camera && cached_camera.z == deck_z && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && overmap_freight_camera_belongs_to_hull(cached_camera, port))
+		return cached_camera
+
+	freight_camera_deck_refs -= cache_key
+	if(world.time < freight_camera_deck_scan_retry[cache_key])
+		return null
+
+	var/obj/machinery/camera/freight_contract/found
+	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
+		if(camera.z != deck_z || camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
+			continue
+		if(found)
+			freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
+			return null
+		found = camera
+
+	if(found)
+		freight_camera_deck_refs[cache_key] = WEAKREF(found)
+		freight_camera_deck_scan_retry -= cache_key
+	else
+		freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
+	return found
+
+/// Return only decks with exactly one active freight camera for this hull and cargo link.
+ /datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
+	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
+		return list()
+
+	var/list/candidate_decks = list()
+	var/list/duplicate_decks = list()
+	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
+		if(camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
+			continue
+		if(camera.z in candidate_decks)
+			duplicate_decks |= camera.z
+		else
+			candidate_decks += camera.z
+
+	var/list/available_decks = list()
+	for(var/deck_z in candidate_decks)
+		if(deck_z in duplicate_decks)
+			continue
+		if(get_freight_camera_for_deck(cargo_link, deck_z))
+			available_decks += deck_z
+	return available_decks
+
 /// Shared lookup for the single mapped freight camera associated with a hull and cargo link.
 /// The weak cache avoids rescanning the machine registry during ordinary PDA and console refreshes.
 /datum/overmap/ship/proc/get_freight_camera(cargo_link)
