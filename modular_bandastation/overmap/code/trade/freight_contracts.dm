@@ -17,6 +17,7 @@
 	var/list/freight_failed_by_corporation = list()
 	var/list/freight_last_change_by_corporation = list()
 	var/list/freight_camera_refs = list()
+	var/list/freight_camera_scan_retry = list()
 	var/list/freight_offer_board
 	var/freight_offer_source
 	var/freight_offer_band
@@ -354,15 +355,21 @@
 	if(cached_camera && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && SSshuttle.get_containing_shuttle(cached_camera) == hull && (get_area(cached_camera) in hull.shuttle_areas))
 		return cached_camera
 	ship.freight_camera_refs -= cargo_link
+	if(world.time < ship.freight_camera_scan_retry[cargo_link])
+		return null
 	var/obj/machinery/camera/freight_contract/found
 	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
 		if(camera.cargo_link != cargo_link || !(get_area(camera) in hull.shuttle_areas) || SSshuttle.get_containing_shuttle(camera) != hull || !camera.can_use())
 			continue
 		if(found)
+			ship.freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
 			return null
 		found = camera
 	if(found)
 		ship.freight_camera_refs[cargo_link] = WEAKREF(found)
+		ship.freight_camera_scan_retry -= cargo_link
+	else
+		ship.freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
 	return found
 
 /obj/machinery/computer/camera_advanced/freight_contract/can_use(mob/living/user)
@@ -450,21 +457,28 @@
 /// A weak cache avoids scanning every trade core on each TGUI refresh.
 /proc/overmap_freight_core_at_level(level)
 	var/static/list/core_refs = list()
+	var/static/list/core_scan_retry = list()
 	var/cache_key = "[level]"
 	var/datum/weakref/cached_ref = core_refs[cache_key]
 	var/obj/machinery/trade_hub_core/cached_core = cached_ref?.resolve()
 	if(cached_core && cached_core.z == level)
 		return cached_core
 	core_refs -= cache_key
+	if(world.time < core_scan_retry[cache_key])
+		return null
 	var/obj/machinery/trade_hub_core/found
 	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
 		if(core.z != level)
 			continue
 		if(found)
+			core_scan_retry[cache_key] = world.time + (2 SECONDS)
 			return null
 		found = core
 	if(found)
 		core_refs[cache_key] = WEAKREF(found)
+		core_scan_retry -= cache_key
+	else
+		core_scan_retry[cache_key] = world.time + (2 SECONDS)
 	return found
 
 /// The passenger exit is resolved once per level and revalidated when used.
