@@ -286,6 +286,9 @@
 	/// Weak links are revalidated on every use; outpost consoles resolve the ship currently docked here.
 	var/datum/weakref/linked_hull_ref
 	var/freight_hull_scan_retry_at = 0
+	var/freight_camera_view
+	var/datum/weakref/freight_camera_view_ref
+	var/freight_camera_view_expires_at = 0
 
 /obj/machinery/computer/camera_advanced/freight_contract/Initialize(mapload)
 	. = ..()
@@ -389,10 +392,17 @@
 	give_eye_control(user)
 	ui_interact(user)
 
+/obj/machinery/computer/camera_advanced/freight_contract/proc/get_cached_camera_view(obj/machinery/camera/freight_contract/camera)
+	if(freight_camera_view_ref?.resolve() != camera || world.time >= freight_camera_view_expires_at)
+		freight_camera_view = camera.can_see()
+		freight_camera_view_ref = WEAKREF(camera)
+		freight_camera_view_expires_at = world.time + (1 SECONDS)
+	return freight_camera_view
+
 /obj/machinery/computer/camera_advanced/freight_contract/proc/camera_covers(turf/tile)
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera()
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
-	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || length(camera.can_see() & list(tile)))
+	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || length(get_cached_camera_view(camera) & list(tile)))
 
 /mob/eye/camera/remote/freight_contract
 	visible_to_user = TRUE
