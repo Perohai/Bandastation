@@ -317,6 +317,16 @@
 /obj/machinery/camera/freight_contract/unit_test_visibility/can_see()
 	return test_sight.Copy()
 
+/// A map click must not be mistaken for a normal gameplay click or another app's map.
+/datum/unit_test/freight_map_control/Run()
+	var/map_id = "freight_camera_test_map"
+	TEST_ASSERT(overmap_freight_map_control_matches(map_id, map_id), "An exact native control ID is accepted.")
+	TEST_ASSERT(overmap_freight_map_control_matches("tgui_window.[map_id]", map_id), "A fully qualified control ID is accepted.")
+	TEST_ASSERT(!overmap_freight_map_control_matches("mainwindow.map", map_id), "Normal gameplay clicks must not be consumed by Freight Manager.")
+	TEST_ASSERT(!overmap_freight_map_control_matches("another_[map_id]", map_id), "A different map ID must not be accepted.")
+	TEST_ASSERT(!overmap_freight_map_control_matches(null, map_id), "Missing control metadata must fail closed.")
+	TEST_ASSERT(!overmap_freight_map_control_matches("mainwindow.map", null), "A missing freight map must fail closed.")
+
 /datum/unit_test/overmap_docking/freight_visibility/Run()
 	var/turf/origin = get_turf(ship)
 	var/turf/target = get_step(origin, NORTH)
