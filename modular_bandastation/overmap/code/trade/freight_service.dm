@@ -125,7 +125,7 @@
 	if(QDELETED(src) || QDELETED(port))
 		return null
 	if(!freight_account || QDELETED(freight_account))
-		var/ship_name = port.name || "Неизвестный корабль"
+		var/ship_name = port.name ? port.name : "Неизвестный корабль"
 		freight_account = new /datum/bank_account/remote("Счёт корабля «[ship_name]»", null, 1, FALSE)
 		freight_account.pay_token = null
 	return freight_account
@@ -165,7 +165,7 @@
 	for(var/list/entry as anything in freight_finance_history)
 		history += list(entry.Copy())
 	return list(
-		"balance" = account?.account_balance || 0,
+		"balance" = account ? account.account_balance : 0,
 		"history" = history,
 	)
 
@@ -637,10 +637,18 @@
 		var/turf/current_turf = get_turf(current)
 		var/onboard = current_turf && port.contains_deck(current_turf.z) && port.shuttle_areas[get_area(current_turf)]
 		var/status = !current ? "Нет тела" : current.stat == DEAD ? "Мёртв" : onboard ? "На борту" : "Вне борта"
+		var/member_name = record?.name
+		if(!member_name)
+			member_name = current?.real_name
+		if(!member_name)
+			member_name = "Неизвестный член экипажа"
+		var/member_role = mind.assigned_role?.title
+		if(!member_role)
+			member_role = "Без должности"
 		members += list(list(
 			"id" = REF(mind),
-			"name" = record?.name || current?.real_name || "Неизвестный член экипажа",
-			"role" = mind.assigned_role?.title || "Без должности",
+			"name" = member_name,
+			"role" = member_role,
 			"status" = status,
 			"isCaptain" = freight_is_captain(mind),
 			"permissions" = freight_permissions_for(mind),
@@ -693,19 +701,27 @@
 	var/event = !length(old_permissions) && length(permissions) ? "Выдан доступ" : length(old_permissions) && !length(permissions) ? "Доступ отозван" : "Права изменены"
 	var/datum/record/crew/actor_record = GLOB.command_tablets?.find_member(actor)
 	var/datum/record/crew/target_record = GLOB.command_tablets?.find_member(target)
+	var/actor_name = actor_record?.name
+	if(!actor_name)
+		actor_name = actor.current?.real_name
+	var/target_name = target_record?.name
+	if(!target_name)
+		target_name = target.current?.real_name
+	var/history_actor_name = actor_name ? actor_name : "Неизвестный капитан"
+	var/history_target_name = target_name ? target_name : "Неизвестный член экипажа"
+	var/notification_actor_name = actor_name ? actor_name : "Капитан"
+	var/notification_target_name = target_name ? target_name : "члена экипажа"
 	freight_access_history += list(list(
 		"time" = round_timestamp("hh:mm"),
 		"event" = event,
-		"actor" = actor_record?.name || actor.current?.real_name || "Неизвестный капитан",
-		"target" = target_record?.name || target.current?.real_name || "Неизвестный член экипажа",
+		"actor" = history_actor_name,
+		"target" = history_target_name,
 		"before" = old_permissions,
 		"after" = permissions.Copy(),
 	))
 	if(length(freight_access_history) > 100)
 		freight_access_history.Cut(1, 2)
-	var/actor_name = actor_record?.name || actor.current?.real_name || "Капитан"
-	var/target_name = target_record?.name || target.current?.real_name || "члена экипажа"
-	notify_freight_crew("[event]: [actor_name] изменил права доступа для [target_name].", "MANAGE_ACCESS")
+	notify_freight_crew("[event]: [notification_actor_name] изменил права доступа для [notification_target_name].", "MANAGE_ACCESS")
 	if(freight_has_permission(target, "VIEW"))
 		notify_freight_member(target, "Капитан изменил ваши разрешения корабельной логистики.", "VIEW")
 	return TRUE

@@ -25,7 +25,7 @@
 		// Spawners resolve at delivery, and livestock packs can replace or add animals in generate().
 		if(ispath(item_type, /obj/effect/spawner) || ispath(item_type, /mob))
 			return list()
-		var/amount = contains[item_type] || 1
+		var/amount = isnull(contains[item_type]) ? 1 : contains[item_type]
 		if(ispath(item_type, /obj/item/stack))
 			var/obj/item/stack/stack_type = item_type
 			amount *= initial(stack_type.amount)
@@ -59,7 +59,8 @@
 			for(var/pack_id in core.stock)
 				var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_id]
 				if(pack)
-					manifests[pack_id] ||= pack.trade_manifest()
+					if(isnull(manifests[pack_id]))
+						manifests[pack_id] = pack.trade_manifest()
 					offers[pack_id] = list(
 						"stock" = core.stock[pack_id], "price" = pack.get_cost(),
 						"contents" = manifests[pack_id],
@@ -91,11 +92,17 @@
 				"rate_percent" = quote["rate"],
 				"rate_seconds_left" = reward_market["seconds_left"],
 			))
+		var/input_problem = trade_hub_machine_reason(core, "Ядро узла")
+		if(isnull(input_problem))
+			input_problem = core.get_input_reason()
+		var/output_problem = trade_hub_machine_reason(core, "Ядро узла")
+		if(isnull(output_problem))
+			output_problem = core.get_output_reason()
 		hubs += list(list(
 			"core" = WEAKREF(core),
 			"name" = outpost_name,
-			"input_problem" = trade_hub_machine_reason(core, "Ядро узла") || core.get_input_reason(),
-			"output_problem" = trade_hub_machine_reason(core, "Ядро узла") || core.get_output_reason(),
+			"input_problem" = input_problem,
+			"output_problem" = output_problem,
 			"offers" = offers,
 			"requests" = requests,
 		))

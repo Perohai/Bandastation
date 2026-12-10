@@ -84,7 +84,9 @@
 /obj/machinery/trade_hub_core/proc/sell_rewards(id, list/quote, list/result, mob/user, obj/machinery/computer/trade_hub/cash_terminal)
 	if(!(id in reward_market_names))
 		return trade_result(result, FALSE, "Этот товар не участвует в выкупе.")
-	var/reason = get_trade_reason() || get_input_reason()
+	var/reason = get_trade_reason()
+	if(isnull(reason))
+		reason = get_input_reason()
 	if(reason)
 		return trade_result(result, FALSE, reason)
 
