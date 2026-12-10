@@ -377,7 +377,7 @@
 
 /// Outpost consoles intentionally control a docked ship across the berth, not only nearby cameras.
 /obj/machinery/computer/camera_advanced/freight_contract/process()
-	if(!current_user || QDELETED(current_user) || !can_use(current_user) || QDELETED(eyeobj) || !get_cargo_camera())
+	if(!current_user || QDELETED(current_user) || !can_use(current_user) || QDELETED(eyeobj) || !camera_covers(get_turf(eyeobj)))
 		unset_machine()
 		return PROCESS_KILL
 
