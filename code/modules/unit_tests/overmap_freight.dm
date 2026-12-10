@@ -458,7 +458,7 @@ contract.settling = TRUE
 	var/list/trade_nodes = entity.freight_trade_nodes(console)
 	var/list/donk_node
 	for(var/list/node as anything in trade_nodes)
-		if(node["name"] == "Donk Co.")
+		if(node["name"] == "Donk Co." && node["current"])
 			donk_node = node
 	TEST_ASSERT_NOTNULL(donk_node, "The connected trade node is visible through the native communications-range check.")
 	TEST_ASSERT(donk_node["current"] && donk_node["connected"], "The physically docked node is marked as the current connected node.")

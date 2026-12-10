@@ -732,7 +732,7 @@
 			if(contract.status == "active" && (contract.source_name == corporation || contract.destination_name == corporation))
 				active_count++
 		nodes += list(list(
-			"id" = level_key,
+			"id" = "[REF(sector)]#[level_key]#[corporation]",
 			"name" = corporation,
 			"level" = level,
 			"connected" = TRUE,
