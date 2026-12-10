@@ -1,0 +1,174 @@
+/// Dispose of an unsuccessful spawn only if ownership was never transferred.
+/proc/discard_unowned_freight_payload(atom/movable/payload)
+	if(QDELETED(payload))
+		return
+	if(ismob(payload))
+		var/mob/body = payload
+		if(body.key || body.client)
+			return
+	qdel(payload)
+
+/// The reservation owns the exact offer and loading tile until this transaction commits.
+/// Once a key has moved, never delete its mob or restore the already committed offer.
+/datum/overmap/ship/proc/commit_freight_payload(datum/overmap/sector/space/sector, source_name, list/offer, turf/tile, token, atom/movable/payload, mob/dead/observer/chosen)
+	var/offer_id = offer["id"]
+	var/kind = offer["kind"]
+	var/list/reservation = freight_reservations[offer_id]
+	var/list/board = freight_offer_boards[source_name]
+	var/list/pool = board?["offers"]
+	if(QDELETED(src) || QDELETED(payload) || !sector || navigation?.sector != sector || !reservation || reservation["token"] != token || reservation["source"] != source_name || reservation["tile"] != tile || reservation["kind"] != kind || !pool || payload.loc != tile || !freight_payload_on_hull(payload, port))
+		return FALSE
+	var/index = pool.Find(offer)
+	if(!index || offer["reward"] != overmap_freight_reward(kind))
+		return FALSE
+	var/mob/living/passenger
+	switch(kind)
+		if("passenger")
+			passenger = payload
+			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || !chosen.ckey)
+				return FALSE
+		if("heavy")
+			if(!istype(payload, /obj/structure/shipping_container/freight_contract))
+				return FALSE
+		if("crate")
+			if(!istype(payload, /obj/structure/closet/crate/freight_contract))
+				return FALSE
+		else
+			return FALSE
+	if(!passenger)
+		payload.name = "[payload.name]: [offer["shipment"]] → [offer["destination"]]"
+	var/datum/overmap_freight_contract/contract
+	var/consumed = FALSE
+	var/exception/problem
+	try
+		contract = new(src, sector, source_name, offer["destination"], kind, freight_quote(kind, reservation["express"]), payload, deferred = TRUE, express = reservation["express"])
+		if(!QDELETED(contract) && freight_reservations[offer_id] == reservation && (!passenger || (!QDELETED(chosen) && chosen.client && chosen.ckey)))
+			consumed = consume_freight_offer(source_name, offer_id)
+			if(consumed && passenger)
+				passenger.PossessByPlayer(chosen.ckey)
+	catch(var/exception/failure)
+		problem = failure
+	// PossessByPlayer can run login/logout code. A transferred key, even if disconnected,
+	// is a committed role and must retain its contract, not be deleted on rollback.
+	var/owned = passenger && !QDELETED(passenger) && (passenger.key || passenger.client)
+	if(consumed && (owned || (!passenger && !problem && !QDELETED(payload) && !QDELETED(contract))))
+		if(!QDELETED(contract))
+			contract.start_freight_tracking()
+			contract.check_validity()
+			if(contract.status == FREIGHT_CONTRACT_ACTIVE)
+				notify_freight_crew("Принят новый контракт: [contract.payload_name] → [contract.destination_name].", "VIEW")
+		if(!QDELETED(src))
+			freight_next_offer = world.time + (30 SECONDS)
+		if(problem)
+			stack_trace("Freight possession raised after ownership transfer: [problem]")
+		return TRUE
+	if(consumed && !QDELETED(src) && freight_offer_boards[source_name] == board)
+		// Restore the same ID in its original order, never generate a replacement offer.
+		pool.Insert(min(index, length(pool) + 1), list(offer))
+		board["used"]--
+	if(!QDELETED(contract))
+		qdel(contract)
+	if(problem)
+		throw problem
+	return FALSE
+
+/// Whether the ship-wide contract acceptance cooldown has elapsed.
+/datum/overmap/ship/proc/freight_offer_cooldown_ready()
+	return world.time >= freight_next_offer
+
+/// Accept one offer using an interface-issued session. This is the only live entry point for acceptance.
+/datum/overmap/ship/proc/accept_freight_offer(datum/freight_operation_session/session, offer_id, turf/tile, express = FALSE)
+	var/mob/living/user = session?.user_ref?.resolve()
+	var/obj/machinery/camera/freight_contract/camera = session?.camera_ref?.resolve()
+	if(!tile || QDELETED(session) || session.ship_ref?.resolve() != src || !istext(offer_id) || !session.is_valid(user, tile, TRUE))
+		return FALSE
+	if(!freight_has_permission(user.mind, "ACCEPT"))
+		to_chat(user, span_warning("Нет разрешения ACCEPT на принятие контрактов."))
+		return FALSE
+	var/source_name = freight_current_outpost()
+	if(!source_name)
+		to_chat(user, span_warning("Для получения контракта требуется стыковка с действующим торговым узлом."))
+		return FALSE
+	if(!freight_offer_cooldown_ready())
+		return FALSE
+	var/list/routes = freight_routes(source_name, TRUE)
+	var/list/offer
+	for(var/list/candidate as anything in visible_freight_offers(source_name, routes))
+		if(candidate["id"] == offer_id)
+			offer = candidate
+			break
+	if(!offer || !overmap_freight_placement_clear(tile, offer["kind"], port, camera, TRUE) || !reserve_freight_offer(source_name, offer, tile))
+		to_chat(user, span_warning("Предложение, место погрузки или свободный слот недоступны."))
+		return FALSE
+	var/list/reservation = freight_reservations[offer_id]
+	reservation["express"] = express
+	var/token = reservation["token"]
+	var/success = FALSE
+	try
+		success = finish_freight_accept(session, source_name, offer, tile, token)
+	catch(var/exception/problem)
+		if(!QDELETED(src))
+			release_freight_offer(offer_id, FALSE, token)
+		throw problem
+	if(!QDELETED(src))
+		release_freight_offer(offer_id, success, token)
+	return success
+
+/// Continue acceptance after optional ghost polling; every yield is followed by full session and route validation.
+/datum/overmap/ship/proc/finish_freight_accept(datum/freight_operation_session/session, source_name, list/offer, turf/tile, token)
+	var/mob/living/user = session?.user_ref?.resolve()
+	var/obj/machinery/camera/freight_contract/camera = session?.camera_ref?.resolve()
+	var/datum/overmap/navigation/space/navigation = src.navigation
+	var/datum/overmap/sector/space/sector = navigation?.sector
+	var/offer_id = offer["id"]
+	var/destination_name = offer["destination"]
+	var/kind = offer["kind"]
+	var/list/reservation = freight_reservations[offer_id]
+	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, tile, TRUE, "ACCEPT"))
+		return FALSE
+	var/mob/dead/observer/chosen
+	if(kind == "passenger")
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Летите из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
+		var/list/eligible = list()
+		for(var/mob/dead/observer/ghost in candidates)
+			if(ghost.client && ghost.key)
+				eligible += ghost
+		if(!length(eligible))
+			if(user?.client)
+				to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира. Повторите через минуту."))
+			return FALSE
+		chosen = pick(eligible)
+	// Another operation may have committed while the passenger poll was yielding.
+	if(QDELETED(src) || !freight_offer_cooldown_ready())
+		return FALSE
+	// The session, reservation and physical route must survive every yielding step.
+	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, tile, TRUE, "ACCEPT") || freight_current_outpost() != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || !overmap_freight_placement_clear(tile, kind, port, camera, TRUE))
+		return FALSE
+	var/atom/movable/payload
+	var/success = FALSE
+	try
+		if(kind == "passenger")
+			if(QDELETED(chosen) || !chosen.client || !chosen.ckey)
+				return FALSE
+			var/mob/living/carbon/human/passenger = new(tile)
+			payload = passenger
+			passenger.equipOutfit(/datum/outfit/freight_passenger)
+		else if(kind == "heavy")
+			payload = new /obj/structure/shipping_container/freight_contract(tile)
+		else
+			payload = new /obj/structure/closet/crate/freight_contract(tile)
+		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, tile, TRUE, "ACCEPT") && freight_current_outpost() == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && payload.loc == tile && overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload))
+			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
+	catch(var/exception/problem)
+		discard_unowned_freight_payload(payload)
+		throw problem
+	if(!success)
+		discard_unowned_freight_payload(payload)
+		return FALSE
+	if(isliving(payload) && !QDELETED(payload))
+		to_chat(payload, span_boldnotice("Ваша роль в рейсе — [offer["shipment"]]. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через интерфейс доставки по прибытии."))
+	if(user?.client)
+		var/reward = freight_quote(kind, reservation["express"])
+		var/minutes = reservation["express"] ? 15 : 30
+		to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: [minutes] мин."))
+	return TRUE

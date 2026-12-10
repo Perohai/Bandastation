@@ -1,0 +1,255 @@
+/datum/overmap_freight_contract
+	var/datum/weakref/ship_ref
+	var/datum/weakref/sector_ref
+	var/datum/weakref/payload_ref
+	var/destination_name
+	var/source_name
+	var/payload_name
+	var/reward
+	var/operation_id
+	var/reward_paid = FALSE
+	var/kind
+	var/deadline
+	var/express = FALSE
+	var/deadline_warning_sent = FALSE
+	var/resolved_at
+	var/status = FREIGHT_CONTRACT_ACTIVE
+	var/failure_reason
+	/// Registered before possession, but not settleable until acceptance commits.
+	var/accepting = FALSE
+	var/settling = FALSE
+	var/handing_off = FALSE
+	var/deadline_timer
+	var/audit_timer
+	var/history_timer
+	/// Movement subscriptions for every movable container holding a passenger.
+	var/list/payload_holder_refs = list()
+
+/datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload, deferred = FALSE, express = FALSE)
+	. = ..()
+	accepting = deferred
+	ship_ref = WEAKREF(ship)
+	sector_ref = WEAKREF(sector)
+	payload_ref = WEAKREF(payload)
+	src.source_name = source_name
+	src.destination_name = destination_name
+	src.kind = kind
+	src.reward = reward
+	ship.freight_contract_serial++
+	operation_id = "freight-[ship.freight_contract_serial]"
+	payload_name = payload?.name
+	src.express = express
+	ship.freight_contracts += src
+	RegisterSignal(ship, COMSIG_QDELETING, PROC_REF(ship_deleted))
+	if(payload)
+		RegisterSignal(payload, COMSIG_QDELETING, PROC_REF(payload_deleted))
+		RegisterSignal(payload, COMSIG_MOVABLE_MOVED, PROC_REF(payload_moved))
+		if(isliving(payload))
+			var/mob/living/passenger = payload
+			passenger.freight_contract_passenger = TRUE
+			RegisterSignal(payload, COMSIG_LIVING_DEATH, PROC_REF(passenger_died))
+			refresh_payload_holder_signals()
+		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+			RegisterSignal(payload, COMSIG_ATOM_INTEGRITY_CHANGED, PROC_REF(container_damaged))
+	if(istype(payload, /obj/structure/closet/crate/freight_contract))
+		var/obj/structure/closet/crate/freight_contract/crate = payload
+		crate.freight_contract_ref = WEAKREF(src)
+	else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+		var/obj/structure/shipping_container/freight_contract/container = payload
+		container.freight_contract_ref = WEAKREF(src)
+	if(!accepting)
+		start_freight_tracking()
+
+/datum/overmap_freight_contract/proc/start_freight_tracking()
+	if(deadline_timer || status != FREIGHT_CONTRACT_ACTIVE)
+		return
+	accepting = FALSE
+	var/duration = express ? (15 MINUTES) : (30 MINUTES)
+	deadline = world.time + duration
+	deadline_timer = addtimer(CALLBACK(src, PROC_REF(expire)), duration, TIMER_STOPPABLE)
+	schedule_audit()
+
+/datum/overmap_freight_contract/Destroy()
+	stop_tracking()
+	if(history_timer)
+		deltimer(history_timer)
+		history_timer = null
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(ship)
+		UnregisterSignal(ship, COMSIG_QDELETING)
+		ship.freight_contracts -= src
+	if(payload)
+		if(istype(payload, /obj/structure/closet/crate/freight_contract))
+			var/obj/structure/closet/crate/freight_contract/crate = payload
+			if(IS_WEAKREF_OF(src, crate.freight_contract_ref))
+				crate.freight_contract_ref = null
+		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+			var/obj/structure/shipping_container/freight_contract/container = payload
+			if(IS_WEAKREF_OF(src, container.freight_contract_ref))
+				container.freight_contract_ref = null
+	return ..()
+
+/datum/overmap_freight_contract/proc/ship_deleted(datum/overmap/ship/source)
+	SIGNAL_HANDLER
+	source.freight_contracts -= src
+	qdel(src)
+
+/datum/overmap_freight_contract/proc/payload_deleted(atom/source)
+	SIGNAL_HANDLER
+	fail("Груз уничтожен или потерян")
+
+/// Track every movable ancestor so briefly moving a container cannot hide its passenger off-hull.
+/datum/overmap_freight_contract/proc/refresh_payload_holder_signals()
+	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
+		var/atom/movable/old_holder = holder_ref?.resolve()
+		if(old_holder)
+			UnregisterSignal(old_holder, COMSIG_MOVABLE_MOVED)
+	payload_holder_refs.Cut()
+	var/atom/movable/payload = payload_ref?.resolve()
+	var/atom/current_location = payload?.loc
+	while(ismovable(current_location))
+		var/atom/movable/holder = current_location
+		RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(payload_holder_moved))
+		payload_holder_refs += WEAKREF(holder)
+		current_location = holder.loc
+
+/datum/overmap_freight_contract/proc/payload_holder_moved(atom/movable/source)
+	SIGNAL_HANDLER
+	if(status != FREIGHT_CONTRACT_ACTIVE || handing_off)
+		return
+	if(check_validity())
+		refresh_payload_holder_signals()
+		schedule_audit()
+
+/// Only active contracts own timers. Movement is deferred because native shuttle moves
+/// update the hull and its turfs in multiple steps; the periodic audit also sees
+/// movement of a container holding a passenger.
+/datum/overmap_freight_contract/proc/schedule_audit(delay = FREIGHT_AUDIT_INTERVAL)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || audit_timer)
+		return
+	audit_timer = addtimer(CALLBACK(src, PROC_REF(audit)), delay, TIMER_STOPPABLE)
+
+/datum/overmap_freight_contract/proc/payload_moved(atom/movable/source)
+	SIGNAL_HANDLER
+	if(status != FREIGHT_CONTRACT_ACTIVE || handing_off)
+		return
+	if(check_validity())
+		refresh_payload_holder_signals()
+		schedule_audit()
+
+/datum/overmap_freight_contract/proc/container_damaged(atom/source, old_integrity, new_integrity)
+	SIGNAL_HANDLER
+	if(new_integrity <= source.max_integrity * 0.5)
+		fail("Тяжёлый контейнер серьёзно повреждён")
+
+/datum/overmap_freight_contract/proc/passenger_died(mob/living/source)
+	SIGNAL_HANDLER
+	fail("Пассажир погиб")
+
+/datum/overmap_freight_contract/proc/expire()
+	deadline_timer = null
+	fail("Истёк срок доставки")
+
+/datum/overmap_freight_contract/proc/audit()
+	audit_timer = null
+	if(!check_validity())
+		return
+	schedule_audit()
+	if(!deadline_warning_sent && deadline - world.time <= (5 MINUTES))
+		deadline_warning_sent = TRUE
+		var/datum/overmap/ship/ship = ship_ref?.resolve()
+		ship?.notify_freight_crew("До сдачи осталось 5 минут. [payload_name] → [destination_name], награда [reward] кр.")
+
+/datum/overmap_freight_contract/proc/stop_tracking()
+	if(deadline_timer)
+		deltimer(deadline_timer)
+		deadline_timer = null
+	if(audit_timer)
+		deltimer(audit_timer)
+		audit_timer = null
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(payload)
+		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
+	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
+		var/atom/movable/holder = holder_ref?.resolve()
+		if(holder)
+			UnregisterSignal(holder, COMSIG_MOVABLE_MOVED)
+	payload_holder_refs.Cut()
+
+/datum/overmap_freight_contract/proc/finish_tracking()
+	stop_tracking()
+	history_timer = addtimer(CALLBACK(src, PROC_REF(expire_history)), FREIGHT_CONTRACT_HISTORY, TIMER_STOPPABLE)
+
+/datum/overmap_freight_contract/proc/expire_history()
+	history_timer = null
+	qdel(src)
+
+/datum/overmap_freight_contract/proc/check_validity()
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	if(world.time >= deadline)
+		fail("Истёк срок доставки")
+		return FALSE
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(QDELETED(payload))
+		fail("Груз уничтожен или потерян")
+		return FALSE
+	if(isliving(payload))
+		var/mob/living/passenger = payload
+		if(passenger.stat == DEAD)
+			fail("Пассажир погиб")
+			return FALSE
+	else if(istype(payload, /obj/structure/closet/crate/freight_contract))
+		var/obj/structure/closet/crate/freight_contract/crate = payload
+		if(crate.seal_broken || crate.opened || crate.broken)
+			fail("Груз вскрыт или повреждён")
+			return FALSE
+	else if(istype(payload, /obj/structure/shipping_container/freight_contract) && payload.get_integrity() <= payload.max_integrity * 0.5)
+		fail("Тяжёлый контейнер серьёзно повреждён")
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(handing_off)
+		return TRUE
+	if(QDELETED(ship) || QDELETED(ship.port))
+		fail("Корабль потерян")
+		return FALSE
+	// A material shipment cannot be put inside a container even during native movement.
+	if(!isliving(payload) && !isturf(payload.loc))
+		fail("Груз убран внутрь другого объекта")
+		return FALSE
+	// Only the native hull relocation can temporarily make deck ownership inconsistent.
+	// Berth approach/departure delays and inter-sector chart jumps do not move physical turfs.
+	if(ship.navigation?.relocating)
+		return TRUE
+	if(!freight_payload_on_hull(payload, ship.port))
+		fail("Груз покинул корабль")
+		return FALSE
+	return TRUE
+
+/datum/overmap_freight_contract/proc/fail(reason)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	status = FREIGHT_CONTRACT_FAILED
+	failure_reason = reason
+	resolved_at = world.time
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	ship?.adjust_freight_reputation(source_name, -FREIGHT_REPUTATION_FAILURE, reason)
+	finish_tracking()
+	ship?.notify_freight_crew("Контракт [payload_name] провален: [reason].")
+	return TRUE
+
+/datum/overmap_freight_contract/proc/complete(pay_reward = TRUE)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(pay_reward && !ship?.pay_freight_contract(src))
+		return FALSE
+	status = FREIGHT_CONTRACT_COMPLETED
+	resolved_at = world.time
+	ship?.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
+	finish_tracking()
+	ship?.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
+	if(pay_reward)
+		ship?.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")
+	return TRUE

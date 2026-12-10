@@ -1,108 +1,3 @@
-/datum/overmap/ship
-	/// Per-deck camera cache shared by the PDA and deck-aware freight consoles.
-	var/list/freight_camera_deck_refs = list()
-	var/list/freight_camera_deck_scan_retry = list()
-	var/list/freight_camera_deck_cache_until = list()
-
-/// Resolve the unique freight camera for one physical deck.
-/// Multiple cameras with the same link on the same deck are treated as ambiguous.
-/datum/overmap/ship/proc/get_freight_camera_for_deck(cargo_link, deck_z, fresh = FALSE)
-	RETURN_TYPE(/obj/machinery/camera/freight_contract)
-	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link) || !isnum(deck_z) || !port.contains_deck(deck_z))
-		return null
-
-	var/cache_key = "[cargo_link]#[deck_z]"
-	var/datum/weakref/camera_ref = freight_camera_deck_refs[cache_key]
-	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
-	if(!fresh && world.time < freight_camera_deck_cache_until[cache_key] && cached_camera && cached_camera.z == deck_z && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && overmap_freight_camera_belongs_to_hull(cached_camera, port))
-		return cached_camera
-
-	freight_camera_deck_refs -= cache_key
-	if(!fresh && world.time < freight_camera_deck_scan_retry[cache_key])
-		return null
-
-	var/obj/machinery/camera/freight_contract/found
-	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
-		if(camera.z != deck_z || camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
-			continue
-		if(found)
-			freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
-			return null
-		found = camera
-
-	if(found)
-		freight_camera_deck_refs[cache_key] = WEAKREF(found)
-		freight_camera_deck_cache_until[cache_key] = world.time + (2 SECONDS)
-		freight_camera_deck_scan_retry -= cache_key
-	else
-		freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
-	return found
-
-/// Return only decks with exactly one active freight camera for this hull and cargo link.
-/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
-	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
-		return list()
-
-	var/list/candidate_decks = list()
-	var/list/duplicate_decks = list()
-	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
-		if(camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
-			continue
-		if(camera.z in candidate_decks)
-			duplicate_decks |= camera.z
-		else
-			candidate_decks += camera.z
-
-	var/list/available_decks = list()
-	for(var/deck_z in candidate_decks)
-		if(deck_z in duplicate_decks)
-			var/cache_key = "[cargo_link]#[deck_z]"
-			freight_camera_deck_refs -= cache_key
-			freight_camera_deck_cache_until -= cache_key
-			continue
-		if(get_freight_camera_for_deck(cargo_link, deck_z))
-			available_decks += deck_z
-	return available_decks
-
-/// Shared lookup for the single mapped freight camera associated with a hull and cargo link.
-/// The weak cache avoids rescanning the machine registry during ordinary PDA and console refreshes.
-/datum/overmap/ship/proc/get_freight_camera(cargo_link)
-	RETURN_TYPE(/obj/machinery/camera/freight_contract)
-	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
-		return null
-
-	var/datum/weakref/camera_ref = freight_camera_refs[cargo_link]
-	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
-	if(cached_camera && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && overmap_freight_camera_belongs_to_hull(cached_camera, port))
-		return cached_camera
-
-	freight_camera_refs -= cargo_link
-	if(world.time < freight_camera_scan_retry[cargo_link])
-		return null
-
-	var/obj/machinery/camera/freight_contract/found
-	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
-		if(camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
-			continue
-		if(found)
-			freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
-			return null
-		found = camera
-
-	if(found)
-		freight_camera_refs[cargo_link] = WEAKREF(found)
-		freight_camera_scan_retry -= cargo_link
-	else
-		freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
-	return found
-
-/// Camera lookup is shared by the stationary console and the PDA Freight Manager.
-/proc/overmap_freight_camera_belongs_to_hull(obj/machinery/camera/freight_contract/camera, obj/docking_port/mobile/overmap_ship/hull)
-	if(QDELETED(camera) || QDELETED(hull))
-		return FALSE
-	var/turf/camera_turf = get_turf(camera)
-	return camera_turf && hull.contains_deck(camera_turf.z) && hull.shuttle_areas[get_area(camera_turf)]
-
 /// Resolve the registered ship carrying the user without scanning all world objects.
 /// Away-mission crew use their authoritative assignment; Cargo S uses the native containment API.
 /proc/overmap_freight_hull_for_user(mob/living/user)
@@ -304,26 +199,7 @@
 			offer["ready"] = ready
 		node["offerCount"] = length(node_offers)
 
-	var/list/contracts = list()
-	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
-		if(contract.accepting)
-			continue
-		var/atom/movable/payload = contract.payload_ref?.resolve()
-		var/selected = payload && selected_turf && freight_payload_at(payload, selected_turf)
-		contracts += list(list(
-			"id" = REF(contract),
-			"name" = payload ? payload.name : contract.payload_name,
-			"destination" = contract.destination_name,
-			"source" = contract.source_name,
-			"kind" = contract.kind,
-			"reward" = contract.reward,
-			"seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))),
-			"selected" = selected,
-			"status" = contract.status,
-			"failure_reason" = contract.failure_reason,
-			"ready" = can_deliver && contract.status == "active" && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == ship.navigation?.sector,
-		))
-
+	var/list/contracts = ship.freight_manifest(selected_turf, source_name, can_deliver)
 	var/list/finance = can_view_finance ? ship.freight_finance_data(living_user.mind) : null
 	var/list/access = can_manage_access ? ship.freight_access_data(living_user.mind) : null
 	return list(
@@ -392,12 +268,19 @@
 		if("accept")
 			if(!camera_session_valid(living_user) || !selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y], [selected_turf.z]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "ACCEPT") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
 				return FALSE
-			INVOKE_ASYNC(ship, PROC_REF(accept_freight_offer), freight_session, params["id"], selected_turf)
+			INVOKE_ASYNC(ship, PROC_REF(accept_freight_offer), freight_session, params["id"], selected_turf, params["express"] == TRUE)
 			return TRUE
 		if("deliver")
 			if(!camera_session_valid(living_user) || !selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y], [selected_turf.z]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "DELIVER") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
 				return FALSE
 			INVOKE_ASYNC(ship, PROC_REF(deliver_freight_contract), freight_session, params["id"], selected_turf)
+			return TRUE
+		if("pay_bonus")
+			if(!ship.freight_is_captain(living_user.mind))
+				return FALSE
+			if(!ship.pay_freight_bonus(living_user.mind, params["member"], params["amount"], params["balance"]))
+				to_chat(living_user, span_warning("Премия не выплачена. Проверьте баланс и личный счёт получателя."))
+			SStgui.update_uis(computer)
 			return TRUE
 		if("set_access")
 			var/list/requested_permissions = params["permissions"]
@@ -452,13 +335,7 @@
 		cam_screen?.set_display(null)
 		return
 
-	var/turf/camera_turf = get_turf(camera)
-	if(camera.freight_cached_origin != camera_turf || world.time >= camera.freight_cached_until || isnull(camera.freight_cached_view))
-		camera.freight_cached_view = camera.can_see()
-		camera.freight_cached_origin = camera_turf
-		camera.freight_cached_until = world.time + (1 SECONDS)
-
-	var/sight_tiles = camera.freight_cached_view
+	var/sight_tiles = overmap_freight_camera_view(camera)
 	var/list/display_turfs = list()
 	var/area/camera_area = get_area(camera)
 	for(var/turf/visible_turf in sight_tiles)

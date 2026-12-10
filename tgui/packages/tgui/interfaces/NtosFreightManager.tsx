@@ -9,6 +9,7 @@ import {
   Section,
   Stack,
 } from 'tgui-core/components';
+import { FreightBooking } from '../bandastation/FreightBooking';
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
 
@@ -19,6 +20,8 @@ type Offer = {
   destination: string;
   kind: string;
   reward: number;
+  expressReward: number;
+  shipment: string;
   ready: boolean;
 };
 
@@ -44,6 +47,7 @@ type Contract = {
   source: string;
   kind: string;
   reward: number;
+  express: boolean;
   seconds: number;
   selected: boolean;
   ready: boolean;
@@ -290,7 +294,7 @@ export const NtosFreightManager = () => {
             <Stack key={offer.id} align="center" mb={1}>
               <Stack.Item grow>
                 <Box bold>{offer.destination}</Box>
-                <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
+                <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
                 {!offer.ready && (
                   <Box color="bad">
                     {!activeNode.current
@@ -308,13 +312,11 @@ export const NtosFreightManager = () => {
                 )}
               </Stack.Item>
               <Stack.Item>
-                <Button
-                  icon="truck-loading"
+                <FreightBooking
+                  offer={offer}
                   disabled={!data.canAccept || !activeNode.current || !offer.ready || !data.tile || data.cooldown > 0 || data.activeCount + data.reservedCount >= data.limit}
-                  onClick={() => act('accept', { id: offer.id, tile: data.tile })}
-                >
-                  Принять
-                </Button>
+                  accept={(express) => act('accept', { id: offer.id, tile: data.tile, express })}
+                />
               </Stack.Item>
             </Stack>
           ))}
@@ -327,7 +329,7 @@ export const NtosFreightManager = () => {
     <Section title="Манифест корабля">
       {!data.contracts.length && <NoticeBox>Контрактов пока нет.</NoticeBox>}
       {data.contracts.map((contract) => (
-        <Section key={contract.id} title={contract.name || 'Транспортный контракт'} level={2}>
+        <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')} level={2}>
           <Box>{contract.source} → {contract.destination}</Box>
           <Box color="label">
             {kindLabels[contract.kind]} · {contract.reward} кр.
@@ -436,12 +438,44 @@ export const NtosFreightManager = () => {
         <Box bold fontSize="24px">{data.finance?.balance ?? 0} кр.</Box>
         <Box color="label">Награды за выполненные контракты поступают на общий счёт корабля.</Box>
       </Section>
+      {!!data.canManageAccess && (
+        <Section title="Премии экипажу">
+          <Box color="label" mb={1}>
+            Выберите получателя и подтвердите сумму. Деньги поступят на личный счёт.
+          </Box>
+          {accessMembers.map((member) => (
+            <Stack key={member.id} align="center" mb={1}>
+              <Stack.Item grow>
+                <Box bold>{member.name}</Box>
+                <Box color="label">{member.role} · {member.status}</Box>
+              </Stack.Item>
+              {[100, 250, 500].map((amount) => (
+                <Stack.Item key={amount}>
+                  <Button.Confirm
+                    disabled={(data.finance?.balance ?? 0) < amount}
+                    confirmContent={`Выдать ${amount} кр.?`}
+                    onClick={() => act('pay_bonus', {
+                      member: member.id,
+                      amount,
+                      balance: data.finance?.balance,
+                    })}
+                  >
+                    {amount} кр.
+                  </Button.Confirm>
+                </Stack.Item>
+              ))}
+            </Stack>
+          ))}
+        </Section>
+      )}
       <Section title="История операций">
         {!data.finance?.history.length && <NoticeBox>Операций пока нет.</NoticeBox>}
         {data.finance?.history.map((entry, index) => (
           <Section key={entry.time + '-' + index} level={2} title={entry.contract}>
             <Box>{entry.source} → {entry.destination}</Box>
-            <Box color="good">+{entry.amount} кр. · Баланс {entry.balance} кр.</Box>
+            <Box color={entry.amount > 0 ? 'good' : 'average'}>
+              {entry.amount > 0 ? '+' : ''}{entry.amount} кр. · Баланс {entry.balance} кр.
+            </Box>
             <Box color="label">{entry.time}</Box>
           </Section>
         ))}
@@ -551,13 +585,13 @@ export const NtosFreightManager = () => {
   ];
 
   const pageContent = {
-    overview: renderOverview(),
-    offers: renderOffers(),
-    manifest: renderManifest(),
-    camera: renderCamera(),
-    reputation: renderReputation(),
-    finance: renderFinance(),
-    access: renderAccess(),
+    overview: renderOverview,
+    offers: renderOffers,
+    manifest: renderManifest,
+    camera: renderCamera,
+    reputation: renderReputation,
+    finance: renderFinance,
+    access: renderAccess,
   };
 
   const visiblePage = pages.some((item) => item.id === page) ? page : 'overview';
@@ -576,7 +610,7 @@ export const NtosFreightManager = () => {
             ))}
           </Stack>
         </Section>
-        {pageContent[visiblePage]}
+        {pageContent[visiblePage]()}
       </NtosWindow.Content>
     </NtosWindow>
   );

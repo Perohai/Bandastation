@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Box, Button, NoticeBox, Section, Stack } from 'tgui-core/components';
+import { FreightBooking } from '../bandastation/FreightBooking';
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
 
@@ -8,6 +9,8 @@ type Offer = {
   destination: string;
   kind: string;
   reward: number;
+  expressReward: number;
+  shipment: string;
   ready: boolean;
 };
 
@@ -18,6 +21,7 @@ type Contract = {
   source: string;
   kind: string;
   reward: number;
+  express: boolean;
   seconds: number;
   selected: boolean;
   ready: boolean;
@@ -106,17 +110,15 @@ export const FreightContracts = () => {
               <Stack key={offer.id} align="center" mb={1}>
                 <Stack.Item grow>
                   <Box>{offer.destination}</Box>
-                  <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
+                  <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
                   {!offer.ready && <Box color="bad">Недоступно: проверьте выбранную клетку, резерв и поиск пассажира</Box>}
                 </Stack.Item>
                 <Stack.Item>
-                  <Button
-                    icon="truck-loading"
+                  <FreightBooking
+                    offer={offer}
                     disabled={!canAccept || blocked || !offer.ready || !tile || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
-                    onClick={() => act('accept', { id: offer.id, tile })}
-                  >
-                    Принять
-                  </Button>
+                    accept={(express) => act('accept', { id: offer.id, tile, express })}
+                  />
                 </Stack.Item>
               </Stack>
             ))}
@@ -125,7 +127,7 @@ export const FreightContracts = () => {
           <Section title="Контракты корабля">
             {!contracts.length && <NoticeBox>История перевозок пуста.</NoticeBox>}
             {contracts.map((contract) => (
-              <Section key={contract.id} title={contract.name || 'Транспортный контракт'} level={2}>
+              <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')} level={2}>
                 <Box>{contract.source} → {contract.destination}</Box>
                 <Box color="label">
                   Награда: {contract.reward} кр.

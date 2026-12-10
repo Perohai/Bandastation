@@ -187,8 +187,6 @@ Then the player gets the profit from selling his own wasted time.
 
 /// Checks if the item is fit for export datum.
 /datum/export/proc/applies_to(obj/exported_item, apply_elastic = TRUE, export_markets)
-	if(overmap_freight_export_cargo(exported_item) || overmap_freight_protected_passenger_inside(exported_item))
-		return FALSE
 	for(var/found_market in export_markets)
 		if(!is_type_in_typecache(exported_item, export_types))
 			continue
