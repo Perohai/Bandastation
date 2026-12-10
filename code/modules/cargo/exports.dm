@@ -62,7 +62,7 @@ Then the player gets the profit from selling his own wasted time.
 			to_delete += thing
 
 	for(var/atom/movable/thing as anything in to_delete)
-		if(!QDELETED(thing))
+		if(!QDELETED(thing) && !overmap_freight_protected_passenger_inside(thing))
 			qdel(thing)
 
 	return external_report
@@ -73,7 +73,7 @@ Then the player gets the profit from selling his own wasted time.
 		external_report = new
 
 	var/sold = _export_loop(exported_atom, apply_elastic, dry_run, external_report, export_markets)
-	if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE)
+	if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE && !overmap_freight_protected_passenger_inside(exported_atom))
 		if(ismob(exported_atom))
 			exported_atom.investigate_log("deleted through cargo export", INVESTIGATE_CARGO)
 		qdel(exported_atom)
