@@ -458,8 +458,28 @@ export const NtosFreightManager = () => {
       </Section>
       {!!activeMember && !activeMember.isCaptain && (
         <Section title={'Изменить права: ' + activeMember.name}>
-          <Box color="label">Выберите профиль. Новое назначение полностью заменяет прежний набор прав.</Box>
+          <Box color="label">Права можно настроить вручную либо применить готовый профиль.</Box>
           <Stack mt={1}>
+            {(['VIEW', 'ACCEPT', 'DELIVER', 'FINANCE_VIEW'] as const).map((permission) => (
+              <Stack.Item key={permission}>
+                <Button
+                  selected={activeMember.permissions.includes(permission)}
+                  onClick={() => {
+                    const next = activeMember.permissions.includes(permission)
+                      ? activeMember.permissions.filter((current) => current !== permission)
+                      : [...activeMember.permissions, permission];
+                    act('set_access', { member: activeMember.id, permissions: next });
+                  }}
+                >
+                  {permissionLabels[permission]}
+                </Button>
+              </Stack.Item>
+            ))}
+          </Stack>
+          <Section title="Готовые профили" level={2}>
+
+          <Box color="label">Выберите профиль. Новое назначение полностью заменяет прежний набор прав.</Box>
+            <Stack mt={1}>
             {data.access?.profiles.map((profile) => (
               <Stack.Item key={profile.id}>
                 <Button
@@ -470,7 +490,8 @@ export const NtosFreightManager = () => {
                 </Button>
               </Stack.Item>
             ))}
-          </Stack>
+            </Stack>
+          </Section>
           <Button
             mt={1}
             color="bad"
