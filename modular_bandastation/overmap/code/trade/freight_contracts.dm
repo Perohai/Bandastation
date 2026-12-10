@@ -743,16 +743,6 @@
 	to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: 30 минут."))
 	return TRUE
 
-/// Dispose of an unsuccessful spawn only if ownership was never transferred.
-/proc/discard_unowned_freight_payload(atom/movable/payload)
-	if(QDELETED(payload))
-		return
-	if(ismob(payload))
-		var/mob/body = payload
-		if(body.key || body.client)
-			return
-	qdel(payload)
-
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"
 	uniform = /obj/item/clothing/under/color/grey
