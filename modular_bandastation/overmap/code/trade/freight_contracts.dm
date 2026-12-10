@@ -242,14 +242,17 @@
 	var/resolved_at
 	var/status = FREIGHT_CONTRACT_ACTIVE
 	var/failure_reason
+	/// Registered before possession, but not settleable until acceptance commits.
+	var/accepting = FALSE
 	var/settling = FALSE
 	var/handing_off = FALSE
 	var/deadline_timer
 	var/audit_timer
 	var/history_timer
 
-/datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload)
+/datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload, deferred = FALSE)
 	. = ..()
+	accepting = deferred
 	ship_ref = WEAKREF(ship)
 	sector_ref = WEAKREF(sector)
 	payload_ref = WEAKREF(payload)
@@ -276,6 +279,14 @@
 	else if(istype(payload, /obj/structure/shipping_container/freight_contract))
 		var/obj/structure/shipping_container/freight_contract/container = payload
 		container.freight_contract_ref = WEAKREF(src)
+	if(!accepting)
+		start_freight_tracking()
+
+/datum/overmap_freight_contract/proc/start_freight_tracking()
+	if(deadline_timer || status != FREIGHT_CONTRACT_ACTIVE)
+		return
+	accepting = FALSE
+	deadline = world.time + (30 MINUTES)
 	deadline_timer = addtimer(CALLBACK(src, PROC_REF(expire)), 30 MINUTES, TIMER_STOPPABLE)
 	schedule_audit()
 
@@ -312,7 +323,7 @@
 /// update the hull and its turfs in multiple steps; the periodic audit also sees
 /// movement of a container holding a passenger.
 /datum/overmap_freight_contract/proc/schedule_audit(delay = FREIGHT_AUDIT_INTERVAL)
-	if(status != FREIGHT_CONTRACT_ACTIVE || audit_timer)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || audit_timer)
 		return
 	audit_timer = addtimer(CALLBACK(src, PROC_REF(audit)), delay, TIMER_STOPPABLE)
 
@@ -361,7 +372,7 @@
 	qdel(src)
 
 /datum/overmap_freight_contract/proc/check_validity()
-	if(status != FREIGHT_CONTRACT_ACTIVE)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	if(world.time >= deadline)
 		fail("Истёк срок доставки")
@@ -406,7 +417,7 @@
 	return check_validity()
 
 /datum/overmap_freight_contract/proc/fail(reason)
-	if(status != FREIGHT_CONTRACT_ACTIVE)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	status = FREIGHT_CONTRACT_FAILED
 	failure_reason = reason
@@ -418,7 +429,7 @@
 	return TRUE
 
 /datum/overmap_freight_contract/proc/complete()
-	if(status != FREIGHT_CONTRACT_ACTIVE)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	status = FREIGHT_CONTRACT_COMPLETED
 	resolved_at = world.time
@@ -683,32 +694,34 @@
 	return FALSE
 
 /// Strictly empty floor. Effects and the remote eye are not freight.
-/proc/overmap_freight_clear_tile(turf/tile)
+/proc/overmap_freight_clear_tile(turf/tile, atom/movable/except_payload)
 	if(!istype(tile, /turf/open/floor) || tile.density)
 		return FALSE
 	for(var/atom/movable/occupant as anything in tile)
+		if(occupant == except_payload)
+			continue
 		if(istype(occupant, /mob/eye) || iseffect(occupant) || isobserver(occupant) || istype(occupant, /obj/structure/cable) || (istype(occupant, /obj/machinery/atmospherics/pipe) && !occupant.density))
 			continue
 		if(ismob(occupant) || isobj(occupant))
 			return FALSE
 	// Multi-tile objects can overlap this turf without having their loc here.
 	for(var/obj/structure/shipping_container/container in range(2, tile))
-		if(tile in container.locs)
+		if(container != except_payload && (tile in container.locs))
 			return FALSE
 	return TRUE
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/placement_clear(turf/tile, kind, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE, anchor_checked = FALSE, sight_tiles)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/placement_clear(turf/tile, kind, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE, anchor_checked = FALSE, sight_tiles, atom/movable/except_payload)
 	if(!camera)
 		return FALSE
 	if(isnull(sight_tiles))
 		sight_tiles = fresh ? camera.can_see() : get_cached_camera_view(camera)
-	if(!anchor_checked && (!camera_covers(tile, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(tile)))
+	if(!anchor_checked && (!camera_covers(tile, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(tile, except_payload)))
 		return FALSE
 	if(kind != "heavy")
 		return TRUE
 	for(var/offset in 1 to 2)
 		var/turf/part = locate(tile.x + offset, tile.y, tile.z)
-		if(!camera_covers(part, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(part))
+		if(!camera_covers(part, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(part, except_payload))
 			return FALSE
 	return TRUE
 
@@ -880,43 +893,102 @@
 	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || navigation.sector != sector || current_outpost(navigation) != source_name || !(destination_name in freight_routes(ship, navigation, source_name, TRUE)) || ship.freight_reservations[offer_id] != reservation || !placement_clear(tile, kind, hull, camera, TRUE))
 		return FALSE
 	var/atom/movable/payload
-	if(kind == "passenger")
-		if(QDELETED(chosen) || !chosen.client || !chosen.key)
-			return FALSE
-		var/mob/living/carbon/human/passenger = new(tile)
-		passenger.equipOutfit(/datum/outfit/freight_passenger)
-		payload = passenger
-	else if(kind == "heavy")
-		payload = new /obj/structure/shipping_container/freight_contract(tile)
-	else
-		payload = new /obj/structure/closet/crate/freight_contract(tile)
-	if(QDELETED(payload))
+	var/success = FALSE
+	try
+		if(kind == "passenger")
+			if(QDELETED(chosen) || !chosen.client || !chosen.ckey)
+				return FALSE
+			var/mob/living/carbon/human/passenger = new(tile)
+			payload = passenger
+			passenger.equipOutfit(/datum/outfit/freight_passenger)
+		else if(kind == "heavy")
+			payload = new /obj/structure/shipping_container/freight_contract(tile)
+		else
+			payload = new /obj/structure/closet/crate/freight_contract(tile)
+		if(!QDELETED(payload) && !QDELETED(ship) && !QDELETED(navigation) && session_generation == generation && get_hull() == hull && get_cargo_camera(hull) == camera && operator_valid(user, tile, hull, camera, TRUE) && navigation.sector == sector && current_outpost(navigation) == source_name && (destination_name in freight_routes(ship, navigation, source_name, TRUE)) && ship.freight_reservations[offer_id] == reservation && payload.loc == tile && placement_clear(tile, kind, hull, camera, TRUE, except_payload = payload))
+			success = ship.commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
+	catch(var/exception/problem)
+		discard_unowned_freight_payload(payload)
+		throw problem
+	if(!success)
+		discard_unowned_freight_payload(payload)
 		return FALSE
-	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || current_outpost(navigation) != source_name || ship.freight_reservations[offer_id] != reservation)
-		qdel(payload)
-		return FALSE
-	if(!isliving(payload))
-		payload.name = "[payload.name] — [destination_name]"
-	else
-		if(QDELETED(chosen) || !chosen.client || !chosen.key)
-			qdel(payload)
-			return FALSE
-		var/mob/living/passenger = payload
-		passenger.key = chosen.key
-		if(!passenger.client)
-			qdel(passenger)
-			return FALSE
-	if(!ship.consume_freight_offer(source_name, offer_id))
-		// The board cannot rotate while a reservation exists. Do not delete a possessed mob.
-		if(!isliving(payload))
-			qdel(payload)
-		return FALSE
-	new /datum/overmap_freight_contract(ship, sector, source_name, destination_name, kind, reward, payload)
-	if(isliving(payload))
+	if(isliving(payload) && !QDELETED(payload))
 		to_chat(payload, span_boldnotice("Вы гражданский пассажир. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через грузовую консоль по прибытии."))
-	ship.freight_next_offer = world.time + (30 SECONDS)
 	to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: 30 минут."))
 	return TRUE
+
+/// Dispose of an unsuccessful spawn only if ownership was never transferred.
+/proc/discard_unowned_freight_payload(atom/movable/payload)
+	if(QDELETED(payload))
+		return
+	if(ismob(payload))
+		var/mob/body = payload
+		if(body.key || body.client)
+			return
+	qdel(payload)
+
+/// The reservation owns the exact offer and loading tile until this transaction commits.
+/// Once a key has moved, never delete its mob or restore the already committed offer.
+/datum/overmap/ship/proc/commit_freight_payload(datum/overmap/sector/space/sector, source_name, list/offer, turf/tile, token, atom/movable/payload, mob/dead/observer/chosen)
+	var/offer_id = offer["id"]
+	var/kind = offer["kind"]
+	var/list/reservation = freight_reservations[offer_id]
+	var/list/board = freight_offer_boards[source_name]
+	var/list/pool = board?["offers"]
+	if(QDELETED(src) || QDELETED(payload) || !sector || navigation?.sector != sector || !reservation || reservation["token"] != token || reservation["source"] != source_name || reservation["tile"] != tile || reservation["kind"] != kind || !pool || payload.loc != tile || !freight_payload_on_hull(payload, port))
+		return FALSE
+	var/index = pool.Find(offer)
+	if(!index || offer["reward"] != overmap_freight_reward(kind))
+		return FALSE
+	var/mob/living/passenger
+	switch(kind)
+		if("passenger")
+			passenger = payload
+			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || !chosen.ckey)
+				return FALSE
+		if("heavy")
+			if(!istype(payload, /obj/structure/shipping_container/freight_contract))
+				return FALSE
+		if("crate")
+			if(!istype(payload, /obj/structure/closet/crate/freight_contract))
+				return FALSE
+		else
+			return FALSE
+	if(!passenger)
+		payload.name = "[payload.name] — [offer["destination"]]"
+	var/datum/overmap_freight_contract/contract
+	var/consumed = FALSE
+	var/exception/problem
+	try
+		contract = new(src, sector, source_name, offer["destination"], kind, offer["reward"], payload, deferred = TRUE)
+		if(!QDELETED(contract) && freight_reservations[offer_id] == reservation && (!passenger || (!QDELETED(chosen) && chosen.client && chosen.ckey)))
+			consumed = consume_freight_offer(source_name, offer_id)
+			if(consumed && passenger)
+				passenger.PossessByPlayer(chosen.ckey)
+	catch(var/exception/failure)
+		problem = failure
+	// PossessByPlayer can run login/logout code. A transferred key, even if disconnected,
+	// is a committed role and must retain its contract, not be deleted on rollback.
+	var/owned = passenger && !QDELETED(passenger) && (passenger.key || passenger.client)
+	if(consumed && (owned || (!passenger && !problem && !QDELETED(payload) && !QDELETED(contract))))
+		if(!QDELETED(contract))
+			contract.start_freight_tracking()
+			contract.check_validity()
+		if(!QDELETED(src))
+			freight_next_offer = world.time + (30 SECONDS)
+		if(problem)
+			stack_trace("Freight possession raised after ownership transfer: [problem]")
+		return TRUE
+	if(consumed && !QDELETED(src) && freight_offer_boards[source_name] == board)
+		// Restore the same ID in its original order, never generate a replacement offer.
+		pool.Insert(min(index, length(pool) + 1), offer)
+		board["used"]--
+	if(!QDELETED(contract))
+		qdel(contract)
+	if(problem)
+		throw problem
+	return FALSE
 
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"
@@ -1170,6 +1242,8 @@
 						"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small) && !(offer["kind"] == "heavy" ? heavy_reserved : small_reserved) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
+			if(contract.accepting)
+				continue
 			var/atom/movable/payload = contract.payload_ref?.resolve()
 			var/payload_display_name = payload ? payload.name : contract.payload_name
 			var/selected = payload && freight_payload_at(payload, tile)
