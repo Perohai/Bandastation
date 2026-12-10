@@ -144,7 +144,6 @@
 
 /datum/job/away_mission/mule/captain
 	outfit = /datum/outfit/job/mule/captain
-	belt = /obj/item/modular_computer/pda/crew/mule/freight_command
 	title = "Капитан «Мула»"
 	away_display_title = "Капитан пиратов «Мула»"
 	description = "Командует пиратским экипажем и выбирает цели для налётов."
@@ -215,6 +214,7 @@
 /datum/outfit/job/mule/captain
 	id_trim = /datum/id_trim/chameleon/mule/captain
 	name = "Mule captain"
+	belt = /obj/item/modular_computer/pda/crew/mule/freight_command
 	uniform = /obj/item/clothing/under/costume/pirate
 	head = /obj/item/clothing/head/costume/pirate/armored
 	gloves = /obj/item/clothing/gloves/combat
