@@ -546,27 +546,57 @@
 	var/source_name = current_outpost(navigation)
 	var/list/offers = list()
 	var/list/contracts = list()
+	var/list/reputation = list()
+	var/active_count = 0
 	if(ship && operator_valid(user, tile))
 		ship.prune_freight_contracts()
+		active_count = ship.active_freight_contract_count()
+		reputation = ship.freight_reputation_data()
 		if(source_name)
+			if(ship.freight_offer_board_needs_refresh(source_name))
+				ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
 			var/clear_small = placement_clear(tile, "crate")
 			var/clear_heavy = clear_small && placement_clear(tile, "heavy")
-			for(var/destination_name in available_destinations(navigation, source_name))
-				for(var/kind in list("crate", "heavy", "passenger"))
-					offers += list(list("destination" = destination_name, "kind" = kind, "reward" = overmap_freight_reward(kind), "ready" = (kind == "heavy" ? clear_heavy : clear_small)))
+			for(var/list/offer as anything in ship.freight_offer_board)
+				offers += list(list(
+					"id" = offer["id"],
+					"destination" = offer["destination"],
+					"kind" = offer["kind"],
+					"reward" = offer["reward"],
+					"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small),
+				))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
 			var/atom/movable/payload = contract.payload_ref?.resolve()
-			var/selected = freight_payload_at(payload, tile)
-			contracts += list(list("id" = REF(contract), "name" = payload?.name, "destination" = contract.destination_name, "source" = contract.source_name, "kind" = contract.kind, "reward" = contract.reward, "seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))), "selected" = selected, "ready" = selected && !contract.settling && contract.valid() && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation.sector))
+			var/selected = payload && freight_payload_at(payload, tile)
+			contracts += list(list(
+				"id" = REF(contract),
+				"name" = payload?.name || contract.payload_name,
+				"destination" = contract.destination_name,
+				"source" = contract.source_name,
+				"kind" = contract.kind,
+				"reward" = contract.reward,
+				"seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))),
+				"selected" = selected,
+				"status" = contract.status,
+				"failure_reason" = contract.failure_reason,
+				"ready" = contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation.sector,
+			))
 	return list(
 		"outpost" = source_name,
 		"tile" = tile ? "[tile.x], [tile.y]" : null,
 		"pending" = !!ship?.freight_pending,
 		"cooldown" = ship ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
 		"limit" = 4,
+		"active_count" = active_count,
 		"offers" = offers,
 		"contracts" = contracts,
+		"reputation" = reputation,
 	)
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
+	if(!operator_valid(user, get_turf(eyeobj)))
+		return
+	return open_overmap_console(user, null, "FreightReputation", "Репутация корпораций")
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if(..())
@@ -577,14 +607,17 @@
 		return FALSE
 	switch(action)
 		if("accept")
-			if(params["tile"] != "[tile.x], [tile.y]")
+			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
 				return TRUE
-			INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["destination"], params["kind"], tile)
+			INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["id"], tile)
 			return TRUE
 		if("deliver")
 			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
 				return TRUE
 			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user, params["id"], tile)
+			return TRUE
+		if("reputation")
+			open_reputation(user)
 			return TRUE
 	return FALSE
 
