@@ -521,7 +521,7 @@
 		var/obj/structure/closet/crate/crate = offered
 		return crate.loc == input_tile && crate.opened && !length(crate.contents)
 	var/obj/item/item = offered
-	if(item.item_flags & ABSTRACT)
+	if(!istype(item) || (item.item_flags & ABSTRACT))
 		return 0
 	if(item.loc != input_tile)
 		var/obj/structure/closet/crate/holder = item.loc
