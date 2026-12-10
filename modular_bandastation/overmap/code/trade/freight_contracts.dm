@@ -323,14 +323,19 @@
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_hull()
 	RETURN_TYPE(/obj/docking_port/mobile/overmap_ship)
+	/// Cached shipboard consoles are validated by their actual shuttle area.
+	var/obj/docking_port/mobile/overmap_ship/cached_hull = linked_hull_ref?.resolve()
+	if(cached_hull && cached_hull.overmap_ship?.is_registered())
+		if(get_area(src) in cached_hull.shuttle_areas)
+			return cached_hull
+		if(hull_docked_at_this_outpost(cached_hull))
+			return cached_hull
+	linked_hull_ref = null
+	/// Only the first lookup needs the subsystem's linear containment search.
 	var/obj/docking_port/mobile/overmap_ship/local_hull = SSshuttle.get_containing_shuttle(src)
 	if(istype(local_hull) && local_hull.overmap_ship?.is_registered() && (get_area(src) in local_hull.shuttle_areas))
 		linked_hull_ref = WEAKREF(local_hull)
 		return local_hull
-	var/obj/docking_port/mobile/overmap_ship/cached_hull = linked_hull_ref?.resolve()
-	if(cached_hull && hull_docked_at_this_outpost(cached_hull))
-		return cached_hull
-	linked_hull_ref = null
 	if(world.time < freight_hull_scan_retry_at)
 		return null
 	var/datum/overmap/sector/space/home/home_sector = SSovermap.get_sector("epsilon_eridani")
@@ -358,14 +363,14 @@
 		return null
 	var/datum/weakref/camera_ref = ship.freight_camera_refs[cargo_link]
 	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
-	if(cached_camera && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && SSshuttle.get_containing_shuttle(cached_camera) == hull && (get_area(cached_camera) in hull.shuttle_areas))
+	if(cached_camera && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && cached_camera.z == hull.z && (get_area(cached_camera) in hull.shuttle_areas))
 		return cached_camera
 	ship.freight_camera_refs -= cargo_link
 	if(world.time < ship.freight_camera_scan_retry[cargo_link])
 		return null
 	var/obj/machinery/camera/freight_contract/found
 	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
-		if(camera.cargo_link != cargo_link || !(get_area(camera) in hull.shuttle_areas) || SSshuttle.get_containing_shuttle(camera) != hull || !camera.can_use())
+		if(camera.cargo_link != cargo_link || camera.z != hull.z || !(get_area(camera) in hull.shuttle_areas) || !camera.can_use())
 			continue
 		if(found)
 			ship.freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
