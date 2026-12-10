@@ -338,35 +338,46 @@
 		destinations |= destination_name
 	return destinations
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, destination_name, kind, turf/selected_tile)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, offer_id, turf/selected_tile)
 	var/turf/tile = selected_tile
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
-	if(!operator_valid(user, tile) || !ship)
+	if(!operator_valid(user, tile) || !ship || !istext(offer_id))
 		return
 	var/source_name = current_outpost(navigation)
 	if(!source_name)
 		to_chat(user, span_warning("Для получения контракта требуется стыковка с действующим торговым узлом."))
 		return
 	ship.prune_freight_contracts()
-	if(ship.freight_pending || length(ship.freight_contracts) >= 4 || world.time < ship.freight_next_offer)
-		to_chat(user, span_warning("Лимит контрактов, ожидание пассажира или пауза между заказами."))
+	if(ship.freight_pending || ship.active_freight_contract_count() >= 4 || world.time < ship.freight_next_offer)
+		to_chat(user, span_warning("Достигнут лимит активных контрактов или действует задержка между заказами."))
 		return
-	if(!istext(destination_name) || !(destination_name in available_destinations(navigation, source_name)))
+	if(ship.freight_offer_board_needs_refresh(source_name))
+		ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
+	var/list/offer = ship.find_freight_offer(offer_id)
+	if(!offer)
+		to_chat(user, span_warning("Предложение уже недоступно. Обновите список контрактов."))
 		return
-	var/reward = overmap_freight_reward(kind)
-	if(!reward || !placement_clear(tile, kind))
-		to_chat(user, span_warning("Выберите свободное место в зоне грузовой камеры."))
+	var/destination_name = offer["destination"]
+	var/kind = offer["kind"]
+	var/reward = offer["reward"]
+	if(!(destination_name in available_destinations(navigation, source_name)) || !reward || !placement_clear(tile, kind))
+		to_chat(user, span_warning("Маршрут или место погрузки больше недоступны."))
 		return
 	var/datum/overmap/sector/space/sector = navigation.sector
 	var/atom/movable/payload
-	ship.freight_pending = TRUE
 	if(kind == "passenger")
+		ship.freight_pending = TRUE
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Отправиться пассажиром из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
 		if(!QDELETED(ship))
 			ship.freight_pending = FALSE
-		if(QDELETED(ship) || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || navigation.sector != sector || current_outpost(navigation) != source_name || !placement_clear(tile, kind) || !(destination_name in available_destinations(navigation, source_name)))
+		if(QDELETED(ship) || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || navigation.sector != sector || current_outpost(navigation) != source_name || !placement_clear(tile, kind))
+			return
+		if(ship.freight_offer_board_needs_refresh(source_name))
+			ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
+		if(!ship.find_freight_offer(offer_id))
+			to_chat(user, span_warning("Предложение изменилось, пока ожидался пассажир."))
 			return
 		var/list/eligible = list()
 		for(var/mob/dead/observer/ghost in candidates)
@@ -388,16 +399,18 @@
 		payload = new /obj/structure/shipping_container/freight_contract(tile)
 	else
 		payload = new /obj/structure/closet/crate/freight_contract(tile)
-	ship.freight_pending = FALSE
-	if(QDELETED(payload))
-		return
-	if(QDELETED(ship) || QDELETED(navigation) || get_hull() != hull || current_outpost(navigation) != source_name)
-		if(!isliving(payload))
+	if(QDELETED(payload) || QDELETED(ship) || QDELETED(navigation) || get_hull() != hull || current_outpost(navigation) != source_name || !ship.find_freight_offer(offer_id))
+		if(payload && !isliving(payload))
 			qdel(payload)
 		return
 	if(!isliving(payload))
 		payload.name = "[payload.name] — [destination_name]"
-	new /datum/overmap_freight_contract(ship, sector, source_name, destination_name, kind, reward, payload)
+	var/datum/overmap_freight_contract/contract = new(ship, sector, source_name, destination_name, kind, reward, payload)
+	if(QDELETED(contract) || !ship.consume_freight_offer(offer_id))
+		if(!isliving(payload))
+			qdel(payload)
+		qdel(contract)
+		return
 	ship.freight_next_offer = world.time + 30 SECONDS
 	to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: 30 минут."))
 
