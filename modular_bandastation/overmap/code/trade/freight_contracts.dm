@@ -497,6 +497,7 @@
 /// The passenger exit is resolved once per level and revalidated when used.
 /proc/overmap_freight_terminal_at_level(level)
 	var/static/list/terminal_refs = list()
+	var/static/list/terminal_scan_retry = list()
 	var/cache_key = "[level]"
 	var/datum/weakref/cached_ref = terminal_refs[cache_key]
 	var/obj/machinery/computer/trade_hub/cached_terminal = cached_ref?.resolve()
@@ -504,15 +505,21 @@
 	if(cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core)
 		return cached_terminal
 	terminal_refs -= cache_key
+	if(world.time < terminal_scan_retry[cache_key])
+		return null
 	var/obj/machinery/computer/trade_hub/found
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
 		if(terminal.z != level || terminal.get_core() != core)
 			continue
 		if(found)
+			terminal_scan_retry[cache_key] = world.time + (2 SECONDS)
 			return null
 		found = terminal
 	if(found)
 		terminal_refs[cache_key] = WEAKREF(found)
+		terminal_scan_retry -= cache_key
+	else
+		terminal_scan_retry[cache_key] = world.time + (2 SECONDS)
 	return found
 
 /// Use the completed native docking state, never radar selection or mere proximity.
