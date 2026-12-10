@@ -89,9 +89,16 @@
 
 /// Keep an independently timed, stable candidate order for each corporation.
 /// A reputation change adjusts the visible budget, not the random order or consumed IDs.
+/datum/overmap/ship/proc/freight_board_reserved(corporation)
+	for(var/id in freight_reservations)
+		var/list/reservation = freight_reservations[id]
+		if(reservation["source"] == corporation)
+			return TRUE
+	return FALSE
+
 /datum/overmap/ship/proc/freight_board(corporation)
 	var/list/board = freight_offer_boards[corporation]
-	if(board && (world.time < board["refresh_at"] || length(freight_reservations)))
+	if(board && (world.time < board["refresh_at"] || freight_board_reserved(corporation)))
 		return board
 	if(!overmap_freight_is_corporation(corporation))
 		return null
@@ -205,6 +212,23 @@
 /mob/living
 	var/freight_contract_passenger = FALSE
 
+/// Identity is permanent, including after the contract history has expired.
+/proc/overmap_freight_export_cargo(atom/candidate)
+	return istype(candidate, /obj/structure/closet/crate/freight_contract) || istype(candidate, /obj/structure/shipping_container/freight_contract)
+
+/// Do not let a recursive or single-object export delete a passenger via their holder.
+/proc/overmap_freight_protected_passenger_inside(atom/candidate)
+	if(isliving(candidate))
+		var/mob/living/passenger = candidate
+		if(passenger.freight_contract_passenger)
+			return TRUE
+	if(!length(candidate?.contents))
+		return FALSE
+	for(var/mob/living/passenger as anything in candidate.get_all_contents_type(/mob/living))
+		if(passenger.freight_contract_passenger)
+			return TRUE
+	return FALSE
+
 /datum/overmap_freight_contract
 	var/datum/weakref/ship_ref
 	var/datum/weakref/sector_ref
@@ -266,7 +290,6 @@
 		UnregisterSignal(ship, COMSIG_QDELETING)
 		ship.freight_contracts -= src
 	if(payload)
-		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
 		if(istype(payload, /obj/structure/closet/crate/freight_contract))
 			var/obj/structure/closet/crate/freight_contract/crate = payload
 			if(crate.freight_contract_ref?.resolve() == src)
@@ -361,12 +384,20 @@
 		fail("Тяжёлый контейнер серьёзно повреждён")
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(handing_off || ship?.navigation?.relocating || ship?.navigation?.berth_operation || ship?.navigation?.jump)
+	if(handing_off)
 		return TRUE
+	if(QDELETED(ship) || QDELETED(ship.port))
+		fail("Корабль потерян")
+		return FALSE
+	// A material shipment cannot be put inside a container even during native movement.
 	if(!isliving(payload) && !isturf(payload.loc))
 		fail("Груз убран внутрь другого объекта")
 		return FALSE
-	if(!freight_payload_on_hull(payload, ship?.port))
+	// Only the native hull relocation can temporarily make deck ownership inconsistent.
+	// Berth approach/departure delays and inter-sector chart jumps do not move physical turfs.
+	if(ship.navigation?.relocating)
+		return TRUE
+	if(!freight_payload_on_hull(payload, ship.port))
 		fail("Груз покинул корабль")
 		return FALSE
 	return TRUE
@@ -637,7 +668,7 @@
 		return TRUE
 	if(isnull(sight_tiles))
 		sight_tiles = fresh ? camera.can_see() : get_cached_camera_view(camera)
-	return length(sight_tiles & list(tile))
+	return tile in sight_tiles
 
 /mob/eye/camera/remote/freight_contract
 	visible_to_user = TRUE
@@ -666,11 +697,12 @@
 			return FALSE
 	return TRUE
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/placement_clear(turf/tile, kind, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/placement_clear(turf/tile, kind, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE, anchor_checked = FALSE, sight_tiles)
 	if(!camera)
 		return FALSE
-	var/sight_tiles = fresh ? camera.can_see() : get_cached_camera_view(camera)
-	if(!camera_covers(tile, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(tile))
+	if(isnull(sight_tiles))
+		sight_tiles = fresh ? camera.can_see() : get_cached_camera_view(camera)
+	if(!anchor_checked && (!camera_covers(tile, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(tile)))
 		return FALSE
 	if(kind != "heavy")
 		return TRUE
@@ -1121,15 +1153,21 @@
 		if(source_name)
 			var/list/board_offers = ship.visible_freight_offers(source_name, freight_routes(ship, navigation, source_name))
 			if(length(board_offers))
-				var/clear_small = placement_clear(tile, "crate", hull, camera)
-				var/clear_heavy = clear_small && placement_clear(tile, "heavy", hull, camera)
+				// operator_valid already checked the anchor visibility against this camera.
+				var/clear_small = overmap_freight_clear_tile(tile)
+				var/clear_heavy
+				var/small_reserved = ship.freight_tile_reserved(tile, "crate")
+				var/heavy_reserved
 				for(var/list/offer as anything in board_offers)
+					if(offer["kind"] == "heavy" && isnull(clear_heavy))
+						clear_heavy = clear_small && placement_clear(tile, "heavy", hull, camera, anchor_checked = TRUE)
+						heavy_reserved = ship.freight_tile_reserved(tile, "heavy")
 					offers += list(list(
 						"id" = offer["id"],
 						"destination" = offer["destination"],
 						"kind" = offer["kind"],
 						"reward" = offer["reward"],
-						"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small) && !ship.freight_tile_reserved(tile, offer["kind"]) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
+						"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small) && !(offer["kind"] == "heavy" ? heavy_reserved : small_reserved) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
 			var/atom/movable/payload = contract.payload_ref?.resolve()
