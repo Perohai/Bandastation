@@ -674,7 +674,9 @@
 	))
 	if(length(freight_access_history) > 100)
 		freight_access_history.Cut(1, 2)
-	notify_freight_crew("[event]: [actor_record?.name || actor.current?.real_name || "Капитан"] изменил права доступа для [target_record?.name || target.current?.real_name || "члена экипажа"].", "MANAGE_ACCESS")
+	var/actor_name = actor_record?.name || actor.current?.real_name || "Капитан"
+	var/target_name = target_record?.name || target.current?.real_name || "члена экипажа"
+	notify_freight_crew("[event]: [actor_name] изменил права доступа для [target_name].", "MANAGE_ACCESS")
 	if(freight_has_permission(target, "VIEW"))
 		notify_freight_member(target, "Капитан изменил ваши разрешения корабельной логистики.", "VIEW")
 	return TRUE
