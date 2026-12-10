@@ -835,6 +835,8 @@
 		return null
 	var/datum/tgui/ui
 	for(var/datum/tgui/open_ui as anything in open_uis)
+		if(QDELETED(open_ui) || open_ui.user != user || open_ui.interface != interface)
+			continue
 		if(open_ui.user == user && open_ui.interface == interface)
 			ui = open_ui
 			break
