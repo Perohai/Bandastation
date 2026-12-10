@@ -79,6 +79,11 @@ Then the player gets the profit from selling his own wasted time.
 
 /// The main bit responsible for selling the item. Shared by export_single_item() and export_item_and_contents()
 /proc/_export_loop(atom/movable/exported_atom, apply_elastic = TRUE, dry_run = FALSE, datum/export_report/external_report, export_markets)
+	// A generated freight passenger is not ransom cargo, even in a delete-unsold market.
+	if(isliving(exported_atom))
+		var/mob/living/passenger = exported_atom
+		if(passenger.freight_contract_passenger)
+			return EXPORT_SOLD_DONT_DELETE
 	var/sold = EXPORT_NOT_SOLD
 	for(var/datum/export/export as anything in GLOB.exports_list)
 		if(export.applies_to(exported_atom, apply_elastic, export_markets))
@@ -180,6 +185,10 @@ Then the player gets the profit from selling his own wasted time.
 
 /// Checks if the item is fit for export datum.
 /datum/export/proc/applies_to(obj/exported_item, apply_elastic = TRUE, export_markets)
+	if(isliving(exported_item))
+		var/mob/living/passenger = exported_item
+		if(passenger.freight_contract_passenger)
+			return FALSE
 	// Contract cargo is not a free recyclable crate or pirate export. The caller still owns its normal unsold-item deletion policy.
 	if(istype(exported_item, /obj/structure/closet/crate/freight_contract) || istype(exported_item, /obj/structure/shipping_container/freight_contract))
 		return FALSE
