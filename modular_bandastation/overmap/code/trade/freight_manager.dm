@@ -172,14 +172,17 @@
 
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user)
 	var/datum/overmap/ship/ship = hull?.overmap_ship
-	var/list/available_decks = ship?.get_freight_camera_decks("freight")
-	if(!ship || !length(available_decks))
+	if(!ship || !ship.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
-
-	var/selected_deck = selected_z in available_decks ? selected_z : (hull.z in available_decks ? hull.z : available_decks[1])
-	var/obj/machinery/camera/freight_contract/camera = ship.get_freight_camera_for_deck("freight", selected_deck)
-	if(!camera)
+	var/turf/device_tile = get_turf(computer)
+	if(!device_tile || !hull.contains_deck(device_tile.z) || !hull.shuttle_areas[get_area(device_tile)])
 		return FALSE
+	var/list/available_decks = ship.get_freight_camera_decks("freight")
+	var/selected_deck
+	var/obj/machinery/camera/freight_contract/camera
+	if(length(available_decks))
+		selected_deck = selected_z in available_decks ? selected_z : (hull.z in available_decks ? hull.z : available_decks[1])
+		camera = ship.get_freight_camera_for_deck("freight", selected_deck)
 
 	var/register_click_signal = current_viewer != user
 	if(current_viewer == user && (ship_ref?.resolve() != ship || camera_ref?.resolve() != camera))
@@ -188,8 +191,11 @@
 
 	viewer_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
-	camera_ref = WEAKREF(camera)
-	if(!freight_session || freight_session.ship_ref?.resolve() != ship || freight_session.camera_ref?.resolve() != camera || freight_session.user_ref?.resolve() != user)
+	camera_ref = camera ? WEAKREF(camera) : null
+	if(!camera)
+		QDEL_NULL(freight_session)
+		selected_turf_ref = null
+	else if(!freight_session || freight_session.ship_ref?.resolve() != ship || freight_session.camera_ref?.resolve() != camera || freight_session.user_ref?.resolve() != user)
 		QDEL_NULL(freight_session)
 		freight_session = new(user, ship, camera, TRUE, src)
 	selected_z = selected_deck
@@ -198,20 +204,28 @@
 		RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
 	return TRUE
 
-/datum/computer_file/program/freight_manager/proc/camera_session_valid(mob/user)
-	if(!isliving(user) || QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user)
+/// Viewing commercial data requires a live onboard user and device, not a working camera.
+/datum/computer_file/program/freight_manager/proc/application_session_valid(mob/user)
+	if(!isliving(user) || QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user || QDELETED(computer) || !computer.enabled || computer.active_program != src)
 		return FALSE
 	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
-	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && freight_session?.is_valid(user, null, FALSE)
+	var/turf/device_tile = get_turf(computer)
+	return ship && hull && hull == ship.port && ship.freight_has_permission(user.mind, "VIEW") && device_tile && hull.contains_deck(device_tile.z) && hull.shuttle_areas[get_area(device_tile)]
+
+/datum/computer_file/program/freight_manager/proc/camera_session_valid(mob/user)
+	if(!application_session_valid(user))
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
+	return camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && freight_session?.is_valid(user, null, FALSE)
 
 /datum/computer_file/program/freight_manager/on_start(mob/living/user)
 	if(!..())
 		return FALSE
-	if(!bind_camera_session(user) || !freight_session?.is_authorized(user))
-		to_chat(user, span_warning("Логистика недоступна: требуется находиться на корабле, иметь разрешение VIEW и рабочую грузовую камеру."))
+	if(!bind_camera_session(user))
+		to_chat(user, span_warning("Логистика недоступна: требуется находиться на корабле, иметь разрешение VIEW."))
 		release_camera_session()
 		return FALSE
 	return TRUE
@@ -221,7 +235,7 @@
 		ui?.close()
 		return
 	var/mob/living/living_user = user
-	if(!bind_camera_session(living_user) || !camera_session_valid(living_user))
+	if(!bind_camera_session(living_user) || !application_session_valid(living_user))
 		ui?.close()
 		return
 	update_camera_screen()
@@ -231,13 +245,14 @@
 	return list("mapRef" = cam_screen?.assigned_map)
 
 /datum/computer_file/program/freight_manager/ui_data(mob/user)
-	if(!isliving(user) || !camera_session_valid(user))
-		return list("missing" = TRUE, "reason" = "Нет действующей сессии. Проверьте разрешение VIEW, положение на борту и состояние камеры.")
+	if(!application_session_valid(user))
+		return list("missing" = TRUE, "reason" = "Нет действующей сессии. Проверьте разрешение VIEW и положение на борту.")
 	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship.port
-	var/obj/machinery/camera/freight_contract/camera = camera_ref.resolve()
-	var/turf/selected_turf = selected_turf_ref?.resolve()
+	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
+	var/camera_available = camera_session_valid(user)
+	var/turf/selected_turf = camera_available ? selected_turf_ref?.resolve() : null
 	var/list/decks = list()
 	for(var/z_level in visible_decks)
 		decks += list(z_level)
@@ -286,11 +301,12 @@
 		"missing" = FALSE,
 		"mapRef" = cam_screen?.assigned_map,
 		"ship" = hull.name,
-		"camera" = camera.name,
+		"camera" = camera_available ? camera.name : null,
+		"cameraAvailable" = !!camera_available,
 		"decks" = decks,
 		"selectedDeck" = selected_z,
 		"selectedTile" = selected_turf ? "X [selected_turf.x] · Y [selected_turf.y] · Z [selected_turf.z]" : null,
-		"tile" = selected_turf ? "[selected_turf.x], [selected_turf.y]" : null,
+		"tile" = selected_turf ? "[selected_turf.x], [selected_turf.y], [selected_turf.z]" : null,
 		"outpost" = source_name,
 		"connectionStatus" = length(nodes) ? "Связь установлена: [length(nodes)] торговых узлов" : "Нет торговых узлов в радиусе связи",
 		"permissions" = permissions,
@@ -318,7 +334,7 @@
 	if(!isliving(ui.user))
 		return FALSE
 	var/mob/living/living_user = ui.user
-	if(!camera_session_valid(living_user))
+	if(!application_session_valid(living_user))
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/turf/selected_turf = selected_turf_ref?.resolve()
@@ -345,12 +361,12 @@
 			SStgui.update_uis(computer)
 			return TRUE
 		if("accept")
-			if(!selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "ACCEPT") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
+			if(!camera_session_valid(living_user) || !selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y], [selected_turf.z]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "ACCEPT") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
 				return FALSE
 			INVOKE_ASYNC(ship, PROC_REF(accept_freight_offer), freight_session, params["id"], selected_turf)
 			return TRUE
 		if("deliver")
-			if(!selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "DELIVER") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
+			if(!camera_session_valid(living_user) || !selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y], [selected_turf.z]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "DELIVER") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
 				return FALSE
 			INVOKE_ASYNC(ship, PROC_REF(deliver_freight_contract), freight_session, params["id"], selected_turf)
 			return TRUE
@@ -384,15 +400,15 @@
 	var/mob/living/viewer = viewer_ref?.resolve()
 	if(!viewer)
 		return .
-	if(!camera_session_valid(viewer))
+	if(!application_session_valid(viewer))
 		kill_program(viewer)
 		return .
-	if(computer?.active_program != src)
+	// A broken or missing camera must cancel cargo actions, but not disable access and finance.
+	if(!bind_camera_session(viewer))
+		kill_program(viewer)
 		return .
-	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
-	if(!camera || camera.freight_cached_origin != get_turf(camera) || world.time >= camera.freight_cached_until)
-		update_camera_screen()
-		SStgui.update_uis(computer)
+	update_camera_screen()
+	SStgui.update_uis(computer)
 	return .
 
 /datum/computer_file/program/freight_manager/proc/update_camera_screen()
@@ -400,8 +416,10 @@
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	if(!ship || !camera?.can_use() || QDELETED(hull) || camera.z != selected_z || ship.get_freight_camera_for_deck("freight", selected_z) != camera)
+		selected_turf_ref = null
+		QDEL_NULL(freight_session)
 		cam_screen?.show_camera_static()
-		cam_screen?.set_display(camera)
+		cam_screen?.set_display(null)
 		return
 
 	var/turf/camera_turf = get_turf(camera)
@@ -422,6 +440,8 @@
 	if(!length(display_turfs))
 		selected_turf_ref = null
 		cam_screen.show_camera_static()
+		cam_screen.set_display(null)
+		return
 	else
 		var/turf/selected_turf = selected_turf_ref?.resolve()
 		if(selected_turf && !(selected_turf in display_turfs))

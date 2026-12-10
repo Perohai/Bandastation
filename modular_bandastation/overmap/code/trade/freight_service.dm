@@ -245,7 +245,7 @@
 			return FALSE
 	if(program_ref)
 		var/datum/computer_file/program/freight_manager/program = program_ref.resolve()
-		if(QDELETED(program) || program.freight_session != src || program.computer?.active_program != program || !program.computer.enabled)
+		if(QDELETED(program) || program.freight_session != src || !program.application_session_valid(user))
 			return FALSE
 	return TRUE
 

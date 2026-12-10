@@ -100,9 +100,10 @@ type Data = {
   reason?: string;
   mapRef: string;
   ship: string;
-  camera: string;
+  camera: string | null;
+  cameraAvailable: boolean;
   decks: number[];
-  selectedDeck: number;
+  selectedDeck: number | null;
   selectedTile: string | null;
   tile: string | null;
   outpost: string | null;
@@ -179,7 +180,7 @@ export const NtosFreightManager = () => {
         <LabeledList>
           <LabeledList.Item label="Корабль">{data.ship}</LabeledList.Item>
           <LabeledList.Item label="Связь">{data.connectionStatus}</LabeledList.Item>
-          <LabeledList.Item label="Палуба">Z-{data.selectedDeck}</LabeledList.Item>
+          <LabeledList.Item label="Палуба">{data.selectedDeck === null ? "Нет камеры" : "Z-" + data.selectedDeck}</LabeledList.Item>
           <LabeledList.Item label="Выбранный тайл">{data.selectedTile || 'Не выбран'}</LabeledList.Item>
           <LabeledList.Item label="Активные контракты">
             {data.activeCount}/{data.limit} · резерв {data.reservedCount}
@@ -381,12 +382,16 @@ export const NtosFreightManager = () => {
           </Stack.Item>
         </Stack>
       </Section>
-      <Section fill title="Грузовая камера">
-        <ByondUi
-          height="100%"
-          width="100%"
-          params={{ id: data.mapRef, type: 'map' }}
-        />
+      <Section title={data.camera || 'Грузовая камера'}>
+        {data.cameraAvailable ? (
+          <ByondUi
+            height="400px"
+            width="100%"
+            params={{ id: data.mapRef, type: 'map' }}
+          />
+        ) : (
+          <NoticeBox warning>Грузовая камера недоступна. Просмотр контрактов и управление доступом остаются доступными.</NoticeBox>
+        )}
       </Section>
       <NoticeBox info>
         {data.selectedTile
