@@ -24,6 +24,8 @@
 	var/datum/bank_account/remote/freight_account
 	var/list/freight_finance_history = list()
 	var/list/freight_paid_contracts = list()
+	var/list/freight_access = list()
+	var/list/freight_access_history = list()
 	var/list/freight_offer_boards = list()
 	var/list/freight_route_cache = list()
 	var/list/freight_route_cache_until = list()
@@ -922,7 +924,10 @@
 	var/list/contracts = list()
 	var/active_count = 0
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
-	if(ship && operator_valid(user, tile, hull, camera))
+	var/can_view = ship && operator_valid(user, tile, hull, camera) && ship.freight_has_permission(user.mind, "VIEW")
+	var/can_accept = can_view && ship.freight_has_permission(user.mind, "ACCEPT")
+	var/can_deliver = can_view && ship.freight_has_permission(user.mind, "DELIVER")
+	if(can_view)
 		active_count = ship.active_freight_contract_count()
 		if(source_name)
 			var/list/board_offers = ship.visible_freight_offers(source_name, freight_routes(ship, navigation, source_name))
@@ -963,14 +968,18 @@
 				"ready" = contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation.sector,
 			))
 	return list(
-		"outpost" = source_name,
-		"tile" = tile ? "[tile.x], [tile.y]" : null,
-		"pending" = !!ship?.freight_pending,
-		"cooldown" = ship ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
+		"accessDenied" = !!(ship && operator_valid(user, tile, hull, camera) && !can_view),
+		"accessReason" = "Капитан должен выдать разрешение VIEW.",
+		"canAccept" = can_accept,
+		"canDeliver" = can_deliver,
+		"outpost" = can_view ? source_name : null,
+		"tile" = can_view && tile ? "[tile.x], [tile.y]" : null,
+		"pending" = can_view && !!ship?.freight_pending,
+		"cooldown" = can_view ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
 		"limit" = 4,
 		"active_count" = active_count,
-		"reserved_count" = ship ? length(ship.freight_reservations) : 0,
-		"passenger_cooldown" = ship ? max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))) : 0,
+		"reserved_count" = can_view ? length(ship.freight_reservations) : 0,
+		"passenger_cooldown" = can_view ? max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))) : 0,
 		"offers" = offers,
 		"contracts" = contracts,
 	)
@@ -996,7 +1005,8 @@
 
 /datum/freight_reputation_view/ui_status(mob/user, datum/ui_state/state)
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
-	return console?.session_valid(user) ? UI_INTERACTIVE : UI_CLOSE
+	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
+	return console?.session_valid(user, hull, console.get_cargo_camera(hull)) && hull.overmap_ship.freight_has_permission(user.mind, "VIEW") ? UI_INTERACTIVE : UI_CLOSE
 
 /datum/freight_reputation_view/ui_interact(mob/user, datum/tgui/ui)
 	if(ui_status(user) != UI_INTERACTIVE)
@@ -1010,12 +1020,13 @@
 /datum/freight_reputation_view/ui_data(mob/user)
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
-	if(!console || !console.session_valid(user, hull, console.get_cargo_camera(hull)))
+	if(!console || !console.session_valid(user, hull, console.get_cargo_camera(hull)) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
 		return list("reputation" = list())
 	return list("reputation" = hull.overmap_ship.freight_reputation_data())
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
-	if(!session_valid(user))
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	if(!session_valid(user, hull, get_cargo_camera(hull)) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
 		return
 	if(!reputation_view)
 		reputation_view = new(src)
@@ -1027,6 +1038,10 @@
 	var/mob/living/user = ui.user
 	var/turf/tile = get_turf(eyeobj)
 	if(!operator_valid(user, tile))
+		return FALSE
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	var/datum/overmap/ship/ship = hull?.overmap_ship
+	if(!ship?.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	switch(action)
 		if("accept")

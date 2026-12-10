@@ -156,7 +156,9 @@
 	return TRUE
 
 /// Read model for the future PDA finance page; callers receive copies of ledger entries.
-/datum/overmap/ship/proc/freight_finance_data()
+/datum/overmap/ship/proc/freight_finance_data(datum/mind/viewer)
+	if(!freight_has_permission(viewer, "FINANCE_VIEW"))
+		return null
 	var/datum/bank_account/remote/account = get_freight_account()
 	var/list/history = list()
 	for(var/list/entry as anything in freight_finance_history)
@@ -231,6 +233,8 @@
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	if(QDELETED(ship) || !ship.is_registered() || QDELETED(hull) || hull.overmap_ship != ship || !overmap_freight_crew_member(user.mind, hull))
+		return FALSE
+	if(!ship.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	if(require_on_hull)
 		var/turf/user_turf = get_turf(user)
@@ -332,6 +336,9 @@
 	var/mob/living/user = session?.user_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = session?.camera_ref?.resolve()
 	if(session?.ship_ref?.resolve() != src || !istext(offer_id) || !session.is_valid(user, tile, TRUE))
+		return FALSE
+	if(!freight_has_permission(user.mind, "ACCEPT"))
+		to_chat(user, span_warning("Нет разрешения ACCEPT на принятие контрактов."))
 		return FALSE
 	var/source_name = freight_current_outpost()
 	if(!source_name)
@@ -435,6 +442,9 @@
 	var/mob/living/user = session?.user_ref?.resolve()
 	if(session?.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE))
 		return FALSE
+	if(!freight_has_permission(user.mind, "DELIVER"))
+		to_chat(user, span_warning("Нет разрешения DELIVER на сдачу грузов."))
+		return FALSE
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	var/destination_name = freight_current_outpost()
 	if(!destination_name)
@@ -525,5 +535,137 @@
 		qdel(payload)
 	if(user?.client)
 		to_chat(user, span_notice("Доставка завершена. Репутация [contract.source_name] повышена. На счёт корабля поступило [contract.reward] кредитов."))
+	return TRUE
+
+
+
+/// Resolve the crew roster from the ship's away seats and the authoritative station manifest.
+/datum/overmap/ship/proc/freight_crew_minds()
+	var/list/minds = list()
+	if(QDELETED(port))
+		return minds
+	for(var/datum/weakref/mind_ref as anything in port.away_crew)
+		var/datum/mind/mind = mind_ref?.resolve()
+		if(mind && overmap_freight_crew_member(mind, port))
+			minds |= mind
+	for(var/datum/record/crew/record as anything in GLOB.manifest.general)
+		var/datum/mind/mind = GLOB.command_tablets?.record_mind(record)
+		if(mind && overmap_freight_crew_member(mind, port))
+			minds |= mind
+	return minds
+
+/datum/overmap/ship/proc/freight_resolve_crew_mind(member_id)
+	if(!istext(member_id))
+		return null
+	for(var/datum/mind/mind as anything in freight_crew_minds())
+		if(REF(mind) == member_id)
+			return mind
+	return null
+
+/// The mission's declared commander job is authoritative for away crews; ordinary captains use the native job helper.
+/datum/overmap/ship/proc/freight_is_captain(datum/mind/mind)
+	if(!mind || !overmap_freight_crew_member(mind, port))
+		return FALSE
+	var/datum/job/job = mind.assigned_role
+	if(is_captain_job(job))
+		return TRUE
+	if(istype(job, /datum/job/away_mission))
+		var/datum/job/away_mission/away_job = job
+		var/datum/roundstart_away_mission/mission = away_job.get_away_mission()
+		return mission?.commander_job == away_job.type
+	return FALSE
+
+/// Captains always have all rights. Other assignments are stored against the mind, never against a PDA.
+/datum/overmap/ship/proc/freight_permissions_for(datum/mind/mind)
+	if(!mind || !overmap_freight_crew_member(mind, port))
+		return list()
+	if(freight_is_captain(mind))
+		return list("VIEW", "ACCEPT", "DELIVER", "FINANCE_VIEW", "MANAGE_ACCESS")
+	var/list/entry = freight_access[REF(mind)]
+	if(!entry || entry["mind_ref"]?.resolve() != mind)
+		return list()
+	var/list/permissions = entry["permissions"]
+	return islist(permissions) ? permissions.Copy() : list()
+
+/datum/overmap/ship/proc/freight_has_permission(datum/mind/mind, permission)
+	if(!(permission in list("VIEW", "ACCEPT", "DELIVER", "FINANCE_VIEW", "MANAGE_ACCESS")))
+		return FALSE
+	return permission in freight_permissions_for(mind)
+
+/// The access page is visible only to the current ship commander.
+/datum/overmap/ship/proc/freight_access_data(datum/mind/viewer)
+	if(!freight_is_captain(viewer))
+		return null
+	var/list/members = list()
+	for(var/datum/mind/mind as anything in freight_crew_minds())
+		var/datum/record/crew/record = GLOB.command_tablets?.find_member(mind)
+		var/mob/current = mind.current
+		var/turf/current_turf = get_turf(current)
+		var/onboard = current_turf && port.contains_deck(current_turf.z) && port.shuttle_areas[get_area(current_turf)]
+		var/status = !current ? "Нет тела" : current.stat == DEAD ? "Мёртв" : onboard ? "На борту" : "Вне борта"
+		members += list(list(
+			"id" = REF(mind),
+			"name" = record?.name || current?.real_name || "Неизвестный член экипажа",
+			"role" = mind.assigned_role?.title || "Без должности",
+			"status" = status,
+			"isCaptain" = freight_is_captain(mind),
+			"permissions" = freight_permissions_for(mind),
+		))
+	var/list/history = list()
+	for(var/list/entry as anything in freight_access_history)
+		history += list(entry.Copy())
+	return list(
+		"members" = members,
+		"history" = history,
+		"profiles" = list(
+			list("id" = "observer", "name" = "Наблюдатель", "permissions" = list("VIEW")),
+			list("id" = "logistician", "name" = "Логист", "permissions" = list("VIEW", "ACCEPT", "DELIVER")),
+			list("id" = "financial", "name" = "Финансовый наблюдатель", "permissions" = list("VIEW", "FINANCE_VIEW")),
+		),
+	)
+
+/datum/overmap/ship/proc/set_freight_access(datum/mind/actor, member_id, list/requested_permissions)
+	if(!freight_is_captain(actor) || !islist(requested_permissions) || length(requested_permissions) > 4)
+		return FALSE
+	var/datum/mind/target = freight_resolve_crew_mind(member_id)
+	if(!target || target == actor || freight_is_captain(target))
+		return FALSE
+	var/list/allowed = list("VIEW", "ACCEPT", "DELIVER", "FINANCE_VIEW")
+	var/list/permissions = list()
+	for(var/permission in requested_permissions)
+		if(!istext(permission) || !(permission in allowed))
+			return FALSE
+		if(!(permission in permissions))
+			permissions += permission
+	var/list/previous = freight_permissions_for(target)
+	var/unchanged = length(previous) == length(permissions)
+	if(unchanged)
+		for(var/permission in previous)
+			if(!(permission in permissions))
+				unchanged = FALSE
+				break
+	if(unchanged)
+		return TRUE
+	var/list/old_permissions = previous.Copy()
+	if(length(permissions))
+		freight_access[REF(target)] = list(
+			"mind_ref" = WEAKREF(target),
+			"permissions" = permissions.Copy(),
+		)
+	else
+		freight_access -= REF(target)
+	var/event = !length(old_permissions) && length(permissions) ? "Выдан доступ" : length(old_permissions) && !length(permissions) ? "Доступ отозван" : "Права изменены"
+	var/datum/record/crew/actor_record = GLOB.command_tablets?.find_member(actor)
+	var/datum/record/crew/target_record = GLOB.command_tablets?.find_member(target)
+	freight_access_history += list(list(
+		"time" = round_timestamp("hh:mm"),
+		"event" = event,
+		"actor" = actor_record?.name || actor.current?.real_name || "Неизвестный капитан",
+		"target" = target_record?.name || target.current?.real_name || "Неизвестный член экипажа",
+		"before" = old_permissions,
+		"after" = permissions.Copy(),
+	))
+	if(length(freight_access_history) > 100)
+		freight_access_history.Cut(1, 2)
 	return TRUE
 

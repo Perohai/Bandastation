@@ -36,6 +36,10 @@ type Data = {
   passenger_cooldown: number;
   offers: Offer[];
   contracts: Contract[];
+  accessDenied?: boolean;
+  accessReason?: string;
+  canAccept?: boolean;
+  canDeliver?: boolean;
 };
 
 const kindLabels: Record<string, string> = {
@@ -49,13 +53,19 @@ export const FreightContracts = () => {
   const [tab, setTab] = useState<'offers' | 'manifest'>('offers');
   const {
     outpost, tile, pending, cooldown, limit, active_count,
-    reserved_count, passenger_cooldown, offers, contracts,
+    reserved_count, passenger_cooldown, offers, contracts, accessDenied, accessReason, canAccept, canDeliver,
   } = data;
   const blocked = cooldown > 0 || active_count + reserved_count >= limit;
 
   return (
     <Window width={560} height={600} title="Транспортные контракты">
       <Window.Content scrollable>
+        {accessDenied ? (
+          <Section title="Доступ к логистике">
+            <NoticeBox danger>{accessReason || 'Нет разрешения VIEW. Обратитесь к капитану корабля.'}</NoticeBox>
+          </Section>
+        ) : (
+          <>
         <Section title="Грузовая камера">
           <Box>Торговый узел: {outpost || 'Нет стыковки с корпоративным узлом'}</Box>
           <Box>Выбранная клетка: {tile || '—'}</Box>
@@ -102,7 +112,7 @@ export const FreightContracts = () => {
                 <Stack.Item>
                   <Button
                     icon="truck-loading"
-                    disabled={blocked || !offer.ready || !tile || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
+                    disabled={!canAccept || blocked || !offer.ready || !tile || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
                     onClick={() => act('accept', { id: offer.id, tile })}
                   >
                     Принять
@@ -135,7 +145,7 @@ export const FreightContracts = () => {
                     <Button
                       mt={1}
                       icon="check"
-                      disabled={!contract.ready || !tile}
+                      disabled={!canDeliver || !contract.ready || !tile}
                       onClick={() => act('deliver', { id: contract.id, tile })}
                     >
                       {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
@@ -145,6 +155,8 @@ export const FreightContracts = () => {
               </Section>
             ))}
           </Section>
+        )}
+          </>
         )}
       </Window.Content>
     </Window>
