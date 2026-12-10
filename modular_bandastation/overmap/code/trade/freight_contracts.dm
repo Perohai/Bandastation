@@ -434,7 +434,7 @@
 	ship?.notify_freight_crew("Контракт [payload_name] провален: [reason].")
 	return TRUE
 
-/datum/overmap_freight_contract/proc/complete(pay_reward = FALSE)
+/datum/overmap_freight_contract/proc/complete(pay_reward = TRUE)
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()

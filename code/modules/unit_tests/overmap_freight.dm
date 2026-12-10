@@ -374,7 +374,7 @@
 	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(failed, origin), 0, "The restriction does not depend on history.")
 	var/obj/structure/closet/crate/freight_contract/completed = allocate(__IMPLIED_TYPE__, origin)
 	var/datum/overmap_freight_contract/completed_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Donk Co.", "Nanotrasen", "crate", 500, completed)
-	TEST_ASSERT(completed_contract.complete(), "A terminal completed record must be reachable.")
+	TEST_ASSERT(completed_contract.complete(FALSE), "A terminal completed record must be reachable without simulating a delivery payout.")
 	completed.open(force = TRUE, special_effects = FALSE)
 	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(completed, origin), 0, "A surviving completed package is not ordinary tare.")
 	qdel(completed_contract)
