@@ -94,6 +94,7 @@
 #include "code/navigation/exterior_drift.dm"
 #include "code/trade/trade_hub.dm"
 #include "code/trade/freight_contracts.dm"
+#include "code/trade/freight_service.dm"
 #include "code/trade/freight_manager.dm"
 #include "code/trade/trade_hub_catalog.dm"
 #include "code/trade/trade_insignia.dm"

@@ -406,19 +406,27 @@
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, get_step(counter, NORTH))
 	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/turf/payment_tile = get_turf(console)
-	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The real receiving terminal must validate the dock.")
+	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
+	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
 	TEST_ASSERT(console.settle_freight_delivery(operator, contract, navigation, get_turf(crate)), "The same server settlement used by the live console must deliver the registered payload.")
 	TEST_ASSERT(QDELETED(crate), "Material settlement consumes the delivered crate.")
-	var/obj/item/holochip/payment = locate(/obj/item/holochip) in payment_tile
-	TEST_ASSERT_NOTNULL(payment, "Delivery must create a real cash chip at the counter.")
-	allocated += payment
-	TEST_ASSERT_EQUAL(payment.get_item_credit_value(), 500, "The delivered crate pays its configured reward.")
+	var/datum/bank_account/remote/freight_account = entity.get_freight_account()
+	TEST_ASSERT_NOTNULL(freight_account, "The ship owns a dedicated freight account.")
+	TEST_ASSERT(!freight_account.add_to_accounts, "The ship account is not registered as a personal or station account.")
+	TEST_ASSERT_EQUAL(freight_account.account_balance, 500, "The delivered reward is credited to the ship account.")
+	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "The ship ledger records one delivery.")
+	var/list/transaction = entity.freight_finance_history[1]
+	TEST_ASSERT_EQUAL(transaction["amount"], 500, "The ledger records the contract reward.")
+	TEST_ASSERT_EQUAL(transaction["balance"], 500, "The ledger records the resulting balance.")
+	TEST_ASSERT_EQUAL(transaction["source"], "Nanotrasen", "The ledger records the issuing corporation.")
+	TEST_ASSERT_EQUAL(transaction["destination"], "Donk Co.", "The ledger records the receiving corporation.")
+	TEST_ASSERT_EQUAL(transaction["contract"], contract.payload_name, "The ledger records the delivered payload.")
+	TEST_ASSERT(!entity.pay_freight_contract(contract), "A repeated payment request cannot credit the same contract twice.")
+	TEST_ASSERT(!locate(/obj/item/holochip) in payment_tile, "Ship-account settlement does not create physical cash.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Delivery raises the issuing standing exactly once.")
 	TEST_ASSERT(!console.settle_freight_delivery(operator, contract, navigation, payment_tile), "A repeated settlement cannot pay again.")
-	var/chips = 0
-	for(var/obj/item/holochip/chip in payment_tile)
-		chips++
-	TEST_ASSERT_EQUAL(chips, 1, "Exactly one payout is issued.")
+	TEST_ASSERT_EQUAL(freight_account.account_balance, 500, "Repeated settlement cannot change the ship balance.")
+	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "Repeated settlement cannot duplicate the ledger entry.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Repeated settlement cannot change standing.")
 
 /datum/unit_test/overmap_docking/freight_accept_expiry/Run()

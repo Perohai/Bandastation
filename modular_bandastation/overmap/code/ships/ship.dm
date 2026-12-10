@@ -29,6 +29,7 @@
 	QDEL_NULL(signature)
 	QDEL_NULL(navigation)
 	QDEL_NULL(motion)
+	QDEL_NULL(freight_account)
 	port = null
 	return ..()
 

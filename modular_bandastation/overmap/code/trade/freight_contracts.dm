@@ -21,6 +21,8 @@
 	var/list/freight_last_change_by_corporation = list()
 	var/list/freight_camera_refs = list()
 	var/list/freight_camera_scan_retry = list()
+	var/datum/bank_account/remote/freight_account
+	var/list/freight_finance_history = list()	var/list/freight_paid_contracts = list()
 	var/list/freight_offer_boards = list()
 	var/list/freight_route_cache = list()
 	var/list/freight_route_cache_until = list()
@@ -525,19 +527,6 @@
 	actions += new /datum/action/innate/freight_contract_delivery(src)
 	actions += new /datum/action/innate/freight_reputation(src)
 
-/// Native berth and overmap reservation must agree; a chart marker alone is insufficient.
-/proc/overmap_freight_physical_dock(datum/overmap/navigation/space/navigation)
-	if(QDELETED(navigation) || navigation.relocating || navigation.berth_operation || navigation.ship_docking || QDELETED(navigation.docked?.berth))
-		return FALSE
-	var/obj/docking_port/mobile/overmap_ship/hull = navigation.vessel
-	if(QDELETED(hull) || navigation.docked.berth_reservation?.ship != navigation)
-		return FALSE
-	var/obj/docking_port/stationary/physical_berth = hull.get_docked()
-	if(istype(navigation.docked.berth, /obj/docking_port/stationary/overmap_berth/standard))
-		var/obj/docking_port/stationary/overmap_berth/standard/slot = navigation.docked.berth
-		return !QDELETED(slot.active_berth) && physical_berth == slot.active_berth && physical_berth.get_docked() == hull
-	return physical_berth == navigation.docked.berth && physical_berth?.get_docked() == hull
-
 /obj/machinery/computer/camera_advanced/freight_contract/proc/hull_docked_at_this_outpost(obj/docking_port/mobile/overmap_ship/hull)
 	if(!istype(hull) || QDELETED(hull) || !hull.overmap_ship?.is_registered())
 		return FALSE
@@ -727,106 +716,22 @@
 	return session_valid(user, hull, camera) && get_turf(eyeobj) == tile && camera_covers(tile, hull, camera, fresh)
 
 /// A weak cache avoids scanning every trade core on each TGUI refresh.
-/proc/overmap_freight_core_at_level(level)
-	var/static/list/core_refs = list()
-	var/static/list/core_scan_retry = list()
-	var/cache_key = "[level]"
-	var/datum/weakref/cached_ref = core_refs[cache_key]
-	var/obj/machinery/trade_hub_core/cached_core = cached_ref?.resolve()
-	if(cached_core && cached_core.z == level)
-		return cached_core
-	core_refs -= cache_key
-	if(world.time < core_scan_retry[cache_key])
-		return null
-	var/obj/machinery/trade_hub_core/found
-	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
-		if(core.z != level)
-			continue
-		if(found)
-			core_scan_retry[cache_key] = world.time + (2 SECONDS)
-			return null
-		found = core
-	if(found)
-		core_refs[cache_key] = WEAKREF(found)
-		core_scan_retry -= cache_key
-	else
-		core_scan_retry[cache_key] = world.time + (2 SECONDS)
-	return found
-
-/// The passenger exit is resolved once per level and revalidated when used.
-/proc/overmap_freight_terminal_at_level(level)
-	var/static/list/terminal_refs = list()
-	var/static/list/terminal_scan_retry = list()
-	var/cache_key = "[level]"
-	var/datum/weakref/cached_ref = terminal_refs[cache_key]
-	var/obj/machinery/computer/trade_hub/cached_terminal = cached_ref?.resolve()
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-	if(cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core)
-		return cached_terminal
-	terminal_refs -= cache_key
-	if(world.time < terminal_scan_retry[cache_key])
-		return null
-	var/obj/machinery/computer/trade_hub/found
-	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
-		if(terminal.z != level || terminal.get_core() != core)
-			continue
-		if(found)
-			terminal_scan_retry[cache_key] = world.time + (2 SECONDS)
-			return null
-		found = terminal
-	if(found)
-		terminal_refs[cache_key] = WEAKREF(found)
-		terminal_scan_retry -= cache_key
-	else
-		terminal_scan_retry[cache_key] = world.time + (2 SECONDS)
-	return found
-
-/// Use the completed native docking state, never radar selection or mere proximity.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/current_outpost(datum/overmap/navigation/space/navigation)
-	if(!overmap_freight_physical_dock(navigation))
+	var/datum/overmap/ship/ship = navigation?.vessel?.overmap_ship
+	if(!ship || ship.navigation != navigation)
 		return null
-	var/datum/overmap/sector/space/sector = navigation.sector
-	var/level = navigation.docked.berth.z
-	var/outpost = sector?.trade_outpost_names?["[level]"]
-	if(!overmap_freight_is_corporation(outpost))
-		return null
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
-	if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
-		return null
-	return outpost
+	return ship.freight_current_outpost()
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/available_destinations(datum/overmap/navigation/space/navigation, source_name)
-	var/list/destinations = list()
-	var/datum/overmap/sector/space/sector = navigation?.sector
-	for(var/site_id in sector?.sites)
-		var/datum/overmap/site/space/site = sector.sites[site_id]
-		if(QDELETED(site?.berth) || site.failed || !navigation.vessel.permits_docking(site) || (site.berth_reservation && site.berth_reservation.ship != navigation))
-			continue
-		var/destination_name = sector.trade_outpost_names?["[site.berth.z]"]
-		if(!overmap_freight_is_corporation(destination_name) || destination_name == source_name)
-			continue
-		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z)
-		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(site.berth.z)
-		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
-			continue
-		if(istype(site.berth, /obj/docking_port/stationary/overmap_berth/standard))
-			var/obj/docking_port/stationary/overmap_berth/standard/slot = site.berth
-			if(slot.active_berth || !slot.accepts(navigation.vessel))
-				continue
-		else if(site.berth.get_docked())
-			continue
-		destinations |= destination_name
-	return destinations
+	var/datum/overmap/ship/ship = navigation?.vessel?.overmap_ship
+	if(!ship || ship.navigation != navigation)
+		return list()
+	return ship.freight_available_destinations(source_name)
 
-/// Route checks are shared by consoles on the ship for display; acceptance always rechecks.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/freight_routes(datum/overmap/ship/ship, datum/overmap/navigation/space/navigation, corporation, fresh = FALSE)
-	if(!fresh && world.time < ship.freight_route_cache_until[corporation])
-		return ship.freight_route_cache[corporation]
-	var/list/routes = available_destinations(navigation, corporation)
-	ship.freight_route_cache[corporation] = routes
-	ship.freight_route_cache_until[corporation] = world.time + (2 SECONDS)
-	return routes
+	if(!ship || ship.navigation != navigation)
+		return list()
+	return ship.freight_routes(corporation, fresh)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, offer_id, turf/tile, requested_generation)
 	if(!isnull(requested_generation) && requested_generation != session_generation)
@@ -1094,11 +999,13 @@
 		return FALSE
 	if(!contract.complete())
 		return FALSE
-	// Mark the contract completed before creating the actual payout; a second call cannot pay again.
-	trade_hub_give_cash(user, counter, contract.reward)
+	var/datum/overmap/ship/ship = navigation.vessel.overmap_ship
+	if(!ship?.pay_freight_contract(contract))
+		stack_trace("Completed freight contract [REF(contract)] could not be credited to its ship account.")
+		return FALSE
 	if(!isliving(payload))
 		qdel(payload)
-	to_chat(user, span_notice("Доставка завершена. Репутация [contract.source_name] повышена. Выплачено [contract.reward] кредитов."))
+	to_chat(user, span_notice("Доставка завершена. Репутация [contract.source_name] повышена. На счёт корабля поступило [contract.reward] кредитов."))
 	return TRUE
 
 
