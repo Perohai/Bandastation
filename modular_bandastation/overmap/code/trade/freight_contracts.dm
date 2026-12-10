@@ -111,18 +111,23 @@
 	/// Always leave one recoverable, non-passenger job on the board at every reputation tier.
 	if(length(standard_offers))
 		var/list/guaranteed_offer = pick(standard_offers)
-		candidates -= list(guaranteed_offer)
+		for(var/candidate_index in 1 to length(candidates))
+			var/list/candidate = candidates[candidate_index]
+			if(candidate["destination"] == guaranteed_offer["destination"] && candidate["kind"] == guaranteed_offer["kind"])
+				candidates.Cut(candidate_index, candidate_index + 1)
+				break
 		freight_offer_serial++
 		guaranteed_offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
 		freight_offer_board += list(guaranteed_offer)
 		offers_to_publish--
-	for(var/index in 1 to offers_to_publish)
-		var/selected_index = rand(1, length(candidates))
-		var/list/offer = candidates[selected_index]
-		candidates.Cut(selected_index, selected_index + 1)
-		freight_offer_serial++
-		offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
-		freight_offer_board += list(offer)
+	if(offers_to_publish)
+		for(var/index in 1 to offers_to_publish)
+			var/selected_index = rand(1, length(candidates))
+			var/list/offer = candidates[selected_index]
+			candidates.Cut(selected_index, selected_index + 1)
+			freight_offer_serial++
+			offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
+			freight_offer_board += list(offer)
 
 /datum/overmap/ship/proc/find_freight_offer(offer_id)
 	for(var/list/offer as anything in freight_offer_board)
