@@ -246,6 +246,19 @@
 	TEST_ASSERT_EQUAL(lower_console.get_cargo_camera(host_ship), lower_camera, "A local console prefers the camera on its own deck.")
 	TEST_ASSERT_EQUAL(upper_console.get_cargo_camera(host_ship), upper_camera, "An upper-deck console does not bind to the lower-deck camera.")
 
+	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, lower)
+	crew.mind_initialize()
+	host_ship.record_away_crew(crew.mind)
+	var/datum/freight_operation_session/lower_session = new(crew, entity, lower_camera, TRUE)
+	TEST_ASSERT(lower_session.is_valid(crew, lower, TRUE), "A live PDA session validates its assigned crew member and camera tile.")
+	TEST_ASSERT(!lower_session.is_valid(crew, upper, TRUE), "A session cannot submit a tile from another deck or camera.")
+	var/mob/living/carbon/human/consistent/stranger = allocate(__IMPLIED_TYPE__, lower)
+	stranger.mind_initialize()
+	var/datum/freight_operation_session/stranger_session = new(stranger, entity, lower_camera, TRUE)
+	TEST_ASSERT(!stranger_session.is_valid(stranger, lower, TRUE), "A person on the hull without a crew assignment cannot use the service.")
+	lower_session.invalidate()
+	TEST_ASSERT(!lower_session.is_valid(crew, lower, TRUE), "Closing the owning interface invalidates its capability.")
+
 	var/duplicate_link = "unit_test_ambiguous_[REF(src)]"
 	var/turf/duplicate_tile = get_step(lower, NORTH)
 	TEST_ASSERT_NOTNULL(duplicate_tile, "The fixture needs another tile on the lower deck.")

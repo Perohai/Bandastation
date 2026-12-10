@@ -270,6 +270,8 @@
 				return FALSE
 			selected_z = requested_z
 			camera_ref = WEAKREF(camera)
+			QDEL_NULL(freight_session)
+			freight_session = new(living_user, ship, camera, TRUE)
 			selected_turf_ref = null
 			update_camera_screen()
 			SStgui.update_uis(src)
