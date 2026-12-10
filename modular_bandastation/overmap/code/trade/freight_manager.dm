@@ -5,7 +5,7 @@
 
 /// Resolve the unique freight camera for one physical deck.
 /// Multiple cameras with the same link on the same deck are treated as ambiguous.
- /datum/overmap/ship/proc/get_freight_camera_for_deck(cargo_link, deck_z)
+/datum/overmap/ship/proc/get_freight_camera_for_deck(cargo_link, deck_z)
 	RETURN_TYPE(/obj/machinery/camera/freight_contract)
 	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link) || !isnum(deck_z) || !port.contains_deck(deck_z))
 		return null
@@ -37,7 +37,7 @@
 	return found
 
 /// Return only decks with exactly one active freight camera for this hull and cargo link.
- /datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
+/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
 	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
 		return list()
 
@@ -170,8 +170,13 @@
 
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user)
 	var/datum/overmap/ship/ship = hull?.overmap_ship
-	var/obj/machinery/camera/freight_contract/camera = ship?.get_freight_camera("freight")
-	if(!ship || !camera)
+	var/list/available_decks = ship?.get_freight_camera_decks("freight")
+	if(!ship || !length(available_decks))
+		return FALSE
+
+	var/selected_deck = selected_z in available_decks ? selected_z : (hull.z in available_decks ? hull.z : available_decks[1])
+	var/obj/machinery/camera/freight_contract/camera = ship.get_freight_camera_for_deck("freight", selected_deck)
+	if(!camera)
 		return FALSE
 
 	var/register_click_signal = current_viewer != user
@@ -182,6 +187,8 @@
 	viewer_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
 	camera_ref = WEAKREF(camera)
+	selected_z = selected_deck
+	visible_decks = available_decks.Copy()
 	if(register_click_signal)
 		RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
 	return TRUE
@@ -193,7 +200,7 @@
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
-	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && overmap_freight_camera_belongs_to_hull(camera, hull)
+	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && overmap_freight_camera_belongs_to_hull(camera, hull)
 
 /datum/computer_file/program/freight_camera_prototype/on_start(mob/living/user)
 	if(!..())
@@ -252,7 +259,12 @@
 				requested_z = text2num(requested_z)
 			if(!(requested_z in visible_decks))
 				return FALSE
+			var/datum/overmap/ship/ship = ship_ref?.resolve()
+			var/obj/machinery/camera/freight_contract/camera = ship?.get_freight_camera_for_deck("freight", requested_z)
+			if(!camera)
+				return FALSE
 			selected_z = requested_z
+			camera_ref = WEAKREF(camera)
 			selected_turf_ref = null
 			update_camera_screen()
 			SStgui.update_uis(src)
@@ -297,8 +309,9 @@
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
-	if(!camera?.can_use() || QDELETED(hull))
+	if(!ship || !camera?.can_use() || QDELETED(hull) || camera.z != selected_z || ship.get_freight_camera_for_deck("freight", selected_z) != camera)
 		cam_screen?.show_camera_static()
+		cam_screen?.set_display(camera)
 		return
 
 	var/turf/camera_turf = get_turf(camera)
@@ -309,40 +322,25 @@
 
 	var/list/sight_tiles = camera.freight_cached_view
 	var/list/display_turfs = list()
-	visible_decks.Cut()
 	for(var/turf/visible_turf in sight_tiles)
-		if(!hull.contains_deck(visible_turf.z) || !hull.shuttle_areas[get_area(visible_turf)])
+		if(visible_turf.z != selected_z || !hull.contains_deck(visible_turf.z) || !hull.shuttle_areas[get_area(visible_turf)])
 			continue
-		if(!(visible_turf.z in visible_decks))
-			visible_decks += visible_turf.z
-		if(visible_turf.z == selected_z)
-			display_turfs += visible_turf
-
-	if(!length(visible_decks))
-		selected_z = null
-		selected_turf_ref = null
-		cam_screen.show_camera_static()
-		cam_screen.set_display(camera)
-		return
-
-	if(!(selected_z in visible_decks))
-		selected_z = (camera.z in visible_decks) ? camera.z : visible_decks[1]
-		selected_turf_ref = null
-		display_turfs.Cut()
-		for(var/turf/visible_turf in sight_tiles)
-			if(visible_turf.z == selected_z && hull.contains_deck(visible_turf.z) && hull.shuttle_areas[get_area(visible_turf)])
-				display_turfs += visible_turf
+		display_turfs += visible_turf
 
 	if(!length(display_turfs))
+		selected_turf_ref = null
 		cam_screen.show_camera_static()
 	else
+		var/turf/selected_turf = selected_turf_ref?.resolve()
+		if(selected_turf && !(selected_turf in display_turfs))
+			selected_turf_ref = null
 		var/list/bbox = get_bbox_of_atoms(display_turfs)
 		var/size_x = bbox[3] - bbox[1] + 1
 		var/size_y = bbox[4] - bbox[2] + 1
 		cam_screen.show_camera(display_turfs, size_x, size_y)
 	cam_screen.set_display(camera)
 
-/datum/computer_file/program/freight_camera_prototype/proc/on_map_click(mob/source, atom/target, list/modifiers)
+//datum/computer_file/program/freight_camera_prototype/proc/on_map_click(mob/source, atom/target, list/modifiers)
 	SIGNAL_HANDLER
 	if(source != viewer_ref?.resolve() || !isliving(source))
 		return
