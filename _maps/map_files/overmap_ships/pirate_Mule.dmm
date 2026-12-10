@@ -2167,6 +2167,22 @@
 /obj/structure/barricade/sandbags,
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/overmap_ship/mule/cargo)
+"aa" = (
+/obj/machinery/computer/camera_advanced/freight_contract,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/mineral/plastitanium/pod/light,
+/area/shuttle/overmap_ship/mule/cargo)
+"ab" = (
+/obj/machinery/camera/freight_contract,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/mineral/plastitanium/pod/light,
+/area/shuttle/overmap_ship/mule/cargo)
 
 (1,1,1) = {"
 jr
@@ -2286,7 +2302,7 @@ EJ
 bZ
 lt
 Vq
-gN
+aa
 gj
 VK
 ae
@@ -2316,7 +2332,7 @@ ZJ
 Ia
 Kx
 uM
-gN
+ab
 Zv
 cU
 Sc
