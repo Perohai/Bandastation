@@ -260,31 +260,82 @@
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_valid(mob/living/user, turf/tile)
 	return !QDELETED(src) && !QDELETED(user) && !QDELETED(eyeobj) && current_user == user && user.client?.eye == eyeobj && user.remote_control == eyeobj && can_use(user) && get_turf(eyeobj) == tile && camera_covers(tile)
 
-/// Trade cores and terminals are already mapped on the independent outposts.
-/// Use the destination of the completed native docking operation, not radar selection or proximity.
+/// A weak cache avoids scanning every trade core on each TGUI refresh.
+/proc/overmap_freight_core_at_level(level)
+	var/static/list/core_refs = list()
+	var/cache_key = "[level]"
+	var/datum/weakref/cached_ref = core_refs[cache_key]
+	var/obj/machinery/trade_hub_core/cached_core = cached_ref?.resolve()
+	if(cached_core && cached_core.z == level)
+		return cached_core
+	core_refs -= cache_key
+	var/obj/machinery/trade_hub_core/found
+	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
+		if(core.z != level)
+			continue
+		if(found)
+			return null
+		found = core
+	if(found)
+		core_refs[cache_key] = WEAKREF(found)
+	return found
+
+/// The passenger exit is resolved once per level and revalidated when used.
+/proc/overmap_freight_terminal_at_level(level)
+	var/static/list/terminal_refs = list()
+	var/cache_key = "[level]"
+	var/datum/weakref/cached_ref = terminal_refs[cache_key]
+	var/obj/machinery/computer/trade_hub/cached_terminal = cached_ref?.resolve()
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
+	if(cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core)
+		return cached_terminal
+	terminal_refs -= cache_key
+	var/obj/machinery/computer/trade_hub/found
+	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
+		if(terminal.z != level || terminal.get_core() != core)
+			continue
+		if(found)
+			return null
+		found = terminal
+	if(found)
+		terminal_refs[cache_key] = WEAKREF(found)
+	return found
+
+/// Use the completed native docking state, never radar selection or mere proximity.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/current_outpost(datum/overmap/navigation/space/navigation)
 	if(!navigation || !navigation.docked || navigation.berth_operation || navigation.ship_docking || QDELETED(navigation.docked.berth))
 		return null
 	var/datum/overmap/sector/space/sector = navigation.sector
 	var/level = navigation.docked.berth.z
 	var/outpost = sector?.trade_outpost_names?["[level]"]
-	if(!outpost)
+	if(!overmap_freight_is_corporation(outpost))
 		return null
-	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
-		if(core.z == level && core.is_operational && !core.panel_open)
-			return outpost
-	return null
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
+	if(!core?.is_operational || core.panel_open)
+		return null
+	outpost_core_ref = WEAKREF(core)
+	return outpost
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/available_destinations(datum/overmap/navigation/space/navigation, source_name)
 	var/list/destinations = list()
 	var/datum/overmap/sector/space/sector = navigation?.sector
 	for(var/site_id in sector?.sites)
 		var/datum/overmap/site/space/site = sector.sites[site_id]
-		if(QDELETED(site?.berth))
+		if(QDELETED(site?.berth) || site.berth.z == z || (site.berth_reservation && site.berth_reservation.ship != navigation))
 			continue
 		var/destination_name = sector.trade_outpost_names?["[site.berth.z]"]
-		if(destination_name && destination_name != source_name)
-			destinations |= destination_name
+		if(!overmap_freight_is_corporation(destination_name) || destination_name == source_name)
+			continue
+		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z)
+		if(!core?.is_operational || core.panel_open)
+			continue
+		if(istype(site.berth, /obj/docking_port/stationary/overmap_berth/standard))
+			var/obj/docking_port/stationary/overmap_berth/standard/slot = site.berth
+			if(slot.active_berth || !slot.accepts(navigation.vessel))
+				continue
+		else if(site.berth.get_docked())
+			continue
+		destinations |= destination_name
 	return destinations
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, destination_name, kind, turf/selected_tile)
