@@ -1,5 +1,5 @@
 /datum/overmap/ship
-	/// Per-deck camera cache used by the PDA; the legacy console resolver remains unique-camera-only.
+	/// Per-deck camera cache shared by the PDA and deck-aware freight consoles.
 	var/list/freight_camera_deck_refs = list()
 	var/list/freight_camera_deck_scan_retry = list()
 
@@ -322,8 +322,10 @@
 
 	var/list/sight_tiles = camera.freight_cached_view
 	var/list/display_turfs = list()
+	var/area/camera_area = get_area(camera)
 	for(var/turf/visible_turf in sight_tiles)
-		if(visible_turf.z != selected_z || !hull.contains_deck(visible_turf.z) || !hull.shuttle_areas[get_area(visible_turf)])
+		var/area/visible_area = get_area(visible_turf)
+		if(visible_turf.z != selected_z || visible_area != camera_area || !hull.contains_deck(visible_turf.z) || !hull.shuttle_areas[visible_area])
 			continue
 		display_turfs += visible_turf
 
@@ -358,7 +360,7 @@
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
-	if(!overmap_freight_camera_belongs_to_hull(camera, hull))
+	if(!overmap_freight_camera_belongs_to_hull(camera, hull) || get_area(clicked_turf) != get_area(camera))
 		return COMSIG_MOB_CANCEL_CLICKON
 	if(clicked_turf.z != selected_z)
 		return COMSIG_MOB_CANCEL_CLICKON
