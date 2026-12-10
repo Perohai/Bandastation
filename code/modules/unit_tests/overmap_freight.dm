@@ -84,6 +84,18 @@
 	TEST_ASSERT_EQUAL(contract.status, "failed", "Death must fail immediately inside medical machinery.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 35, "Death changes standing once.")
 
+/// Moving a container holding a passenger must immediately validate the passenger's hull ownership.
+/datum/unit_test/overmap_docking/freight_passenger_container/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/holder = allocate(__IMPLIED_TYPE__, origin)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	passenger.forceMove(holder)
+	TEST_ASSERT(contract.check_validity(), "A passenger may remain inside an onboard container.")
+	holder.forceMove(get_turf(bay))
+	TEST_ASSERT_EQUAL(contract.status, "failed", "Moving the passenger's holder off the ship must fail the contract immediately.")
+
 /// Existing native relocation must preserve an intact crate.
 /datum/unit_test/overmap_docking/freight_native_relocation/Run()
 	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))

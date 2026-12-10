@@ -256,6 +256,8 @@
 	var/deadline_timer
 	var/audit_timer
 	var/history_timer
+	/// Movement subscriptions for every movable container holding a passenger.
+	var/list/payload_holder_refs = list()
 
 /datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload, deferred = FALSE)
 	. = ..()
@@ -280,6 +282,7 @@
 			var/mob/living/passenger = payload
 			passenger.freight_contract_passenger = TRUE
 			RegisterSignal(payload, COMSIG_LIVING_DEATH, PROC_REF(passenger_died))
+			refresh_payload_holder_signals()
 		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
 			RegisterSignal(payload, COMSIG_ATOM_INTEGRITY_CHANGED, PROC_REF(container_damaged))
 	if(istype(payload, /obj/structure/closet/crate/freight_contract))
@@ -329,6 +332,29 @@
 	SIGNAL_HANDLER
 	fail("Груз уничтожен или потерян")
 
+/// Track every movable ancestor so briefly moving a container cannot hide its passenger off-hull.
+/datum/overmap_freight_contract/proc/refresh_payload_holder_signals()
+	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
+		var/atom/movable/old_holder = holder_ref?.resolve()
+		if(old_holder)
+			UnregisterSignal(old_holder, COMSIG_MOVABLE_MOVED)
+	payload_holder_refs.Cut()
+	var/atom/movable/payload = payload_ref?.resolve()
+	var/atom/current_location = payload?.loc
+	while(ismovable(current_location))
+		var/atom/movable/holder = current_location
+		RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(payload_holder_moved))
+		payload_holder_refs += WEAKREF(holder)
+		current_location = holder.loc
+
+/datum/overmap_freight_contract/proc/payload_holder_moved(atom/movable/source)
+	SIGNAL_HANDLER
+	if(status != FREIGHT_CONTRACT_ACTIVE || handing_off)
+		return
+	if(check_validity())
+		refresh_payload_holder_signals()
+		schedule_audit()
+
 /// Only active contracts own timers. Movement is deferred because native shuttle moves
 /// update the hull and its turfs in multiple steps; the periodic audit also sees
 /// movement of a container holding a passenger.
@@ -342,6 +368,7 @@
 	if(status != FREIGHT_CONTRACT_ACTIVE || handing_off)
 		return
 	if(check_validity())
+		refresh_payload_holder_signals()
 		schedule_audit()
 
 /datum/overmap_freight_contract/proc/container_damaged(atom/source, old_integrity, new_integrity)
@@ -372,6 +399,11 @@
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(payload)
 		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
+	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
+		var/atom/movable/holder = holder_ref?.resolve()
+		if(holder)
+			UnregisterSignal(holder, COMSIG_MOVABLE_MOVED)
+	payload_holder_refs.Cut()
 
 /datum/overmap_freight_contract/proc/finish_tracking()
 	stop_tracking()
