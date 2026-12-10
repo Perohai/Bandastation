@@ -333,11 +333,14 @@
 	var/datum/overmap/sector/space/home/home_sector = SSovermap.get_sector("epsilon_eridani")
 	var/is_outpost_console = overmap_freight_is_corporation(home_sector?.trade_outpost_names?["[z]"])
 	if(!is_outpost_console)
-		/// A shipboard console only needs one containment lookup for its lifetime.
+		if(world.time < freight_hull_scan_retry_at)
+			return null
+		/// A shipboard console only needs one successful containment lookup for its lifetime.
 		var/obj/docking_port/mobile/overmap_ship/local_hull = SSshuttle.get_containing_shuttle(src)
 		if(istype(local_hull) && local_hull.overmap_ship?.is_registered() && (get_area(src) in local_hull.shuttle_areas))
 			linked_hull_ref = WEAKREF(local_hull)
 			return local_hull
+		freight_hull_scan_retry_at = world.time + (2 SECONDS)
 		return null
 	if(world.time < freight_hull_scan_retry_at)
 		return null
