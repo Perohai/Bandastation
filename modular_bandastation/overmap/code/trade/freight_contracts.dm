@@ -25,6 +25,7 @@
 	var/list/freight_route_cache = list()
 	var/list/freight_route_cache_until = list()
 	var/freight_offer_serial = 0
+	var/freight_reservation_serial = 0
 
 /datum/overmap/ship/proc/freight_reputation_for(corporation)
 	if(!overmap_freight_is_corporation(corporation))
@@ -176,20 +177,21 @@
 		return FALSE
 	if(kind == "passenger" && (freight_pending || world.time < freight_passenger_retry_at))
 		return FALSE
-	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id), 2 MINUTES, TIMER_STOPPABLE))
+	var/token = ++freight_reservation_serial
+	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind, "token" = token, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id, token), 2 MINUTES, TIMER_STOPPABLE))
 	if(kind == "passenger")
 		freight_pending = TRUE
 	return TRUE
 
-/datum/overmap/ship/proc/expire_freight_reservation(offer_id)
+/datum/overmap/ship/proc/expire_freight_reservation(offer_id, token)
 	var/list/reservation = freight_reservations[offer_id]
-	if(reservation)
+	if(reservation && reservation["token"] == token)
 		reservation["timer"] = null
-		release_freight_offer(offer_id, FALSE)
+		release_freight_offer(offer_id, FALSE, token)
 
-/datum/overmap/ship/proc/release_freight_offer(offer_id, success)
+/datum/overmap/ship/proc/release_freight_offer(offer_id, success, token)
 	var/list/reservation = freight_reservations[offer_id]
-	if(!reservation)
+	if(!reservation || (!isnull(token) && reservation["token"] != token))
 		return
 	if(reservation["timer"])
 		deltimer(reservation["timer"])
@@ -786,7 +788,9 @@
 	ship.freight_route_cache_until[corporation] = world.time + (2 SECONDS)
 	return routes
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, offer_id, turf/tile)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user, offer_id, turf/tile, requested_generation)
+	if(!isnull(requested_generation) && requested_generation != session_generation)
+		return
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
@@ -808,22 +812,27 @@
 	if(!offer || !placement_clear(tile, offer["kind"], hull, camera, TRUE) || !ship.reserve_freight_offer(source_name, offer, tile))
 		to_chat(user, span_warning("Предложение, место погрузки или свободный слот недоступны."))
 		return
+	var/list/reservation = ship.freight_reservations[offer_id]
+	var/token = reservation["token"]
 	var/success = FALSE
 	try
-		success = finish_freight_accept(user, hull, ship, navigation, camera, source_name, offer, tile, session_generation)
+		success = finish_freight_accept(user, hull, ship, navigation, camera, source_name, offer, tile, session_generation, token)
 	catch(var/exception/problem)
 		if(!QDELETED(ship))
-			ship.release_freight_offer(offer_id, FALSE)
+			ship.release_freight_offer(offer_id, FALSE, token)
 		throw problem
 	if(!QDELETED(ship))
-		ship.release_freight_offer(offer_id, success)
+		ship.release_freight_offer(offer_id, success, token)
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/finish_freight_accept(mob/living/user, obj/docking_port/mobile/overmap_ship/hull, datum/overmap/ship/ship, datum/overmap/navigation/space/navigation, obj/machinery/camera/freight_contract/camera, source_name, list/offer, turf/tile, generation)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/finish_freight_accept(mob/living/user, obj/docking_port/mobile/overmap_ship/hull, datum/overmap/ship/ship, datum/overmap/navigation/space/navigation, obj/machinery/camera/freight_contract/camera, source_name, list/offer, turf/tile, generation, token)
 	var/offer_id = offer["id"]
 	var/destination_name = offer["destination"]
 	var/kind = offer["kind"]
 	var/reward = offer["reward"]
 	var/datum/overmap/sector/space/sector = navigation.sector
+	var/list/reservation = ship.freight_reservations[offer_id]
+	if(reservation?["token"] != token)
+		return FALSE
 	var/mob/dead/observer/chosen
 	if(kind == "passenger")
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Отправиться пассажиром из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
@@ -836,7 +845,7 @@
 			return FALSE
 		chosen = pick(eligible)
 	// The original session, reservation and physical route must survive every yielding step.
-	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || navigation.sector != sector || current_outpost(navigation) != source_name || !(destination_name in freight_routes(ship, navigation, source_name, TRUE)) || !ship.freight_reservations[offer_id] || !placement_clear(tile, kind, hull, camera, TRUE))
+	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || navigation.sector != sector || current_outpost(navigation) != source_name || !(destination_name in freight_routes(ship, navigation, source_name, TRUE)) || ship.freight_reservations[offer_id] != reservation || !placement_clear(tile, kind, hull, camera, TRUE))
 		return FALSE
 	var/atom/movable/payload
 	if(kind == "passenger")
@@ -851,7 +860,7 @@
 		payload = new /obj/structure/closet/crate/freight_contract(tile)
 	if(QDELETED(payload))
 		return FALSE
-	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || current_outpost(navigation) != source_name || !ship.freight_reservations[offer_id])
+	if(QDELETED(ship) || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || current_outpost(navigation) != source_name || ship.freight_reservations[offer_id] != reservation)
 		qdel(payload)
 		return FALSE
 	if(!isliving(payload))
@@ -896,7 +905,9 @@
 			return tile
 	return null
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user, contract_id, turf/selected_tile)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user, contract_id, turf/selected_tile, requested_generation)
+	if(!isnull(requested_generation) && requested_generation != session_generation)
+		return
 	var/turf/tile = selected_tile ? selected_tile : get_turf(eyeobj)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
@@ -1207,12 +1218,12 @@
 		if("accept")
 			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
 				return TRUE
-			INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["id"], tile)
+			INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["id"], tile, session_generation)
 			return TRUE
 		if("deliver")
 			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
 				return TRUE
-			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user, params["id"], tile)
+			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user, params["id"], tile, session_generation)
 			return TRUE
 		if("reputation")
 			open_reputation(user)
