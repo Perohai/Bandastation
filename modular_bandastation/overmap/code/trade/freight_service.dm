@@ -702,6 +702,7 @@
 	if(!is_registered() || !navigation || navigation.vessel != port || QDELETED(sector))
 		return nodes
 	var/current_outpost = freight_current_outpost()
+	var/current_level = overmap_freight_physical_dock(navigation) ? navigation.docked.berth.z : null
 	var/list/seen_levels = list()
 	for(var/site_id in sector.sites)
 		var/datum/overmap/site/space/site = sector.sites[site_id]
@@ -731,11 +732,12 @@
 			if(contract.status == "active" && (contract.source_name == corporation || contract.destination_name == corporation))
 				active_count++
 		nodes += list(list(
+			"id" = level_key,
 			"name" = corporation,
 			"level" = level,
 			"connected" = TRUE,
 			"infrastructure" = "Исправна",
-			"current" = current_outpost == corporation,
+			"current" = current_outpost == corporation && current_level == level,
 			"offerCount" = length(node_offers),
 			"routeCount" = length(routes),
 			"reputation" = freight_reputation_for(corporation),
