@@ -1,8 +1,119 @@
-/// Independent freight jobs belong to the native hull, not to its console, callsign or current crew.
+#define FREIGHT_CONTRACT_ACTIVE "active"
+#define FREIGHT_CONTRACT_FAILED "failed"
+#define FREIGHT_CONTRACT_COMPLETED "completed"
+#define FREIGHT_CONTRACT_HISTORY (5 MINUTES)
+#define FREIGHT_REPUTATION_NEUTRAL 50
+#define FREIGHT_REPUTATION_SUCCESS 10
+#define FREIGHT_REPUTATION_FAILURE 15
+#define FREIGHT_OFFER_REFRESH (5 MINUTES)
+
+/// Freight state belongs to the registered hull and survives console/user changes.
 /datum/overmap/ship
 	var/list/freight_contracts = list()
 	var/freight_pending = FALSE
 	var/freight_next_offer = 0
+	var/list/freight_reputation = list()
+	var/list/freight_completed_by_corporation = list()
+	var/list/freight_failed_by_corporation = list()
+	var/list/freight_last_change_by_corporation = list()
+	var/list/freight_camera_refs = list()
+	var/list/freight_offer_board
+	var/freight_offer_source
+	var/freight_offer_band
+	var/freight_offer_refresh_at = 0
+	var/freight_offer_serial = 0
+
+/datum/overmap/ship/proc/freight_reputation_for(corporation)
+	if(!overmap_freight_is_corporation(corporation))
+		return FREIGHT_REPUTATION_NEUTRAL
+	if(isnull(freight_reputation[corporation]))
+		freight_reputation[corporation] = FREIGHT_REPUTATION_NEUTRAL
+	return clamp(freight_reputation[corporation], 0, 100)
+
+/datum/overmap/ship/proc/adjust_freight_reputation(corporation, amount, reason)
+	if(!overmap_freight_is_corporation(corporation) || !amount)
+		return freight_reputation_for(corporation)
+	var/old_value = freight_reputation_for(corporation)
+	var/new_value = clamp(old_value + amount, 0, 100)
+	var/applied_delta = new_value - old_value
+	if(!applied_delta)
+		return new_value
+	freight_reputation[corporation] = new_value
+	if(applied_delta > 0)
+		freight_completed_by_corporation[corporation] = (freight_completed_by_corporation[corporation] || 0) + 1
+	else
+		freight_failed_by_corporation[corporation] = (freight_failed_by_corporation[corporation] || 0) + 1
+	freight_last_change_by_corporation[corporation] = list(
+		"delta" = applied_delta,
+		"reason" = reason,
+		"time" = world.time,
+	)
+	var/hull_name = port?.name || "unknown hull"
+	log_game("Freight reputation for [corporation] on [hull_name] changed by [applied_delta] to [new_value]: [reason]")
+	return new_value
+
+/datum/overmap/ship/proc/freight_reputation_data()
+	var/list/result = list()
+	for(var/corporation in overmap_freight_corporations())
+		var/list/last_change = freight_last_change_by_corporation[corporation]
+		var/reputation = freight_reputation_for(corporation)
+		result += list(list(
+			"name" = corporation,
+			"value" = reputation,
+			"tier" = overmap_freight_reputation_tier(reputation),
+			"completed" = freight_completed_by_corporation[corporation] || 0,
+			"failed" = freight_failed_by_corporation[corporation] || 0,
+			"last_delta" = last_change?["delta"],
+			"last_reason" = last_change?["reason"],
+		))
+	return result
+
+/datum/overmap/ship/proc/active_freight_contract_count()
+	var/active_count = 0
+	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
+		if(contract.status == FREIGHT_CONTRACT_ACTIVE)
+			active_count++
+	return active_count
+
+/datum/overmap/ship/proc/freight_offer_board_needs_refresh(corporation)
+	var/current_band = overmap_freight_offer_count(freight_reputation_for(corporation))
+	return isnull(freight_offer_board) || freight_offer_source != corporation || freight_offer_band != current_band || world.time >= freight_offer_refresh_at
+
+/datum/overmap/ship/proc/refresh_freight_offer_board(corporation, list/destinations)
+	freight_offer_source = corporation
+	freight_offer_band = overmap_freight_offer_count(freight_reputation_for(corporation))
+	freight_offer_refresh_at = world.time + FREIGHT_OFFER_REFRESH
+	freight_offer_board = list()
+	var/list/candidates = list()
+	for(var/destination in destinations)
+		for(var/kind in list("crate", "heavy", "passenger"))
+			candidates += list(list(
+				"destination" = destination,
+				"kind" = kind,
+				"reward" = overmap_freight_reward(kind),
+			))
+	var/offers_to_publish = min(freight_offer_band, length(candidates))
+	for(var/index in 1 to offers_to_publish)
+		var/selected_index = rand(1, length(candidates))
+		var/list/offer = candidates[selected_index]
+		candidates.Cut(selected_index, selected_index + 1)
+		freight_offer_serial++
+		offer["id"] = "[REF(src)]-freight-[freight_offer_serial]"
+		freight_offer_board += list(offer)
+
+/datum/overmap/ship/proc/find_freight_offer(offer_id)
+	for(var/list/offer as anything in freight_offer_board)
+		if(offer["id"] == offer_id)
+			return offer
+	return null
+
+/datum/overmap/ship/proc/consume_freight_offer(offer_id)
+	for(var/index in 1 to length(freight_offer_board))
+		var/list/offer = freight_offer_board[index]
+		if(offer["id"] == offer_id)
+			freight_offer_board.Cut(index, index + 1)
+			return TRUE
+	return FALSE
 
 /datum/overmap_freight_contract
 	var/datum/weakref/ship_ref
@@ -10,9 +121,13 @@
 	var/datum/weakref/payload_ref
 	var/destination_name
 	var/source_name
+	var/payload_name
 	var/reward
 	var/kind
 	var/deadline
+	var/resolved_at
+	var/status = FREIGHT_CONTRACT_ACTIVE
+	var/failure_reason
 	var/settling = FALSE
 
 /datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload)
@@ -24,37 +139,98 @@
 	src.destination_name = destination_name
 	src.kind = kind
 	src.reward = reward
+	payload_name = payload?.name
 	deadline = world.time + 30 MINUTES
 	ship.freight_contracts += src
 	RegisterSignal(ship, COMSIG_QDELETING, PROC_REF(ship_deleted))
+	if(payload)
+		RegisterSignal(payload, COMSIG_QDELETING, PROC_REF(payload_deleted))
+	if(istype(payload, /obj/structure/closet/crate/freight_contract))
+		var/obj/structure/closet/crate/freight_contract/crate = payload
+		crate.freight_contract_ref = WEAKREF(src)
+	else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+		var/obj/structure/shipping_container/freight_contract/container = payload
+		container.freight_contract_ref = WEAKREF(src)
 
 /datum/overmap_freight_contract/Destroy()
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/atom/movable/payload = payload_ref?.resolve()
 	if(ship)
 		UnregisterSignal(ship, COMSIG_QDELETING)
 		ship.freight_contracts -= src
+	if(payload)
+		UnregisterSignal(payload, COMSIG_QDELETING)
+		if(istype(payload, /obj/structure/closet/crate/freight_contract))
+			var/obj/structure/closet/crate/freight_contract/crate = payload
+			if(crate.freight_contract_ref?.resolve() == src)
+				crate.freight_contract_ref = null
+		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+			var/obj/structure/shipping_container/freight_contract/container = payload
+			if(container.freight_contract_ref?.resolve() == src)
+				container.freight_contract_ref = null
 	return ..()
 
 /datum/overmap_freight_contract/proc/ship_deleted(datum/source)
 	SIGNAL_HANDLER
 	qdel(src)
 
-/// Only the original physical payload can complete a contract.
-/datum/overmap_freight_contract/proc/valid()
+/datum/overmap_freight_contract/proc/payload_deleted(atom/source)
+	SIGNAL_HANDLER
+	fail("Груз уничтожен или потерян")
+
+/datum/overmap_freight_contract/proc/check_validity()
+	if(status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	if(world.time >= deadline)
+		fail("Истёк срок доставки")
+		return FALSE
 	var/atom/movable/payload = payload_ref?.resolve()
-	if(QDELETED(payload) || world.time >= deadline)
+	if(QDELETED(payload))
+		fail("Груз уничтожен или потерян")
 		return FALSE
 	if(isliving(payload))
 		var/mob/living/passenger = payload
-		return passenger.stat != DEAD
-	if(istype(payload, /obj/structure/shipping_container/freight_contract))
-		return TRUE
-	var/obj/structure/closet/crate/freight_contract/crate = payload
-	return istype(crate) && !crate.seal_broken && !crate.opened && !crate.broken
+		if(passenger.stat == DEAD)
+			fail("Пассажир погиб")
+			return FALSE
+	else if(istype(payload, /obj/structure/closet/crate/freight_contract))
+		var/obj/structure/closet/crate/freight_contract/crate = payload
+		if(crate.seal_broken || crate.opened || crate.broken)
+			fail("Груз вскрыт или повреждён")
+			return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!freight_payload_on_hull(payload, ship?.port))
+		fail("Груз покинул корабль")
+		return FALSE
+	return TRUE
+
+/datum/overmap_freight_contract/proc/valid()
+	return check_validity()
+
+/datum/overmap_freight_contract/proc/fail(reason)
+	if(status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	status = FREIGHT_CONTRACT_FAILED
+	failure_reason = reason
+	resolved_at = world.time
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	ship?.adjust_freight_reputation(source_name, -FREIGHT_REPUTATION_FAILURE, reason)
+	return TRUE
+
+/datum/overmap_freight_contract/proc/complete()
+	if(status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	status = FREIGHT_CONTRACT_COMPLETED
+	resolved_at = world.time
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	ship?.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
+	return TRUE
 
 /datum/overmap/ship/proc/prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
-		if(!contract.settling && !contract.valid())
+		if(contract.status == FREIGHT_CONTRACT_ACTIVE)
+			contract.check_validity()
+		else if(!isnull(contract.resolved_at) && world.time >= contract.resolved_at + FREIGHT_CONTRACT_HISTORY)
 			qdel(contract)
 
 /// A sealed crate is a transport object, not a supply order or a source of free goods.
