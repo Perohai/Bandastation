@@ -44,12 +44,16 @@
  */
 /atom/Click(location, control, params)
 	if(flags_1 & INITIALIZED_1)
+		if(control && usr && (SEND_SIGNAL(usr, COMSIG_MOB_MAP_CONTROL_CLICK, src, control, params) & COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK))
+			return
 		SEND_SIGNAL(src, COMSIG_CLICK, location, control, params, usr)
 
 		usr.ClickOn(src, params)
 
 /atom/DblClick(location,control,params)
 	if(flags_1 & INITIALIZED_1)
+		if(control && usr && (SEND_SIGNAL(usr, COMSIG_MOB_MAP_CONTROL_CLICK, src, control, params) & COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK))
+			return
 		usr.DblClickOn(src,params)
 
 /atom/MouseWheel(delta_x,delta_y,location,control,params)

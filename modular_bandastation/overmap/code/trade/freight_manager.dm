@@ -139,6 +139,9 @@
 
 	var/atom/movable/screen/map_view/camera/cam_screen
 	var/datum/weakref/viewer_ref
+	var/datum/weakref/map_window_ref
+	var/datum/weakref/map_client_ref
+	var/next_camera_refresh = 0
 	var/datum/weakref/ship_ref
 	var/datum/weakref/camera_ref
 	var/datum/weakref/selected_turf_ref
@@ -148,6 +151,7 @@
 
 /datum/computer_file/program/freight_manager/on_install(datum/computer_file/source, obj/item/modular_computer/computer_installing, mob/user)
 	. = ..()
+	QDEL_NULL(cam_screen)
 	cam_screen = new
 	cam_screen.generate_view("freight_camera_[REF(src)]_map")
 
@@ -159,8 +163,15 @@
 /datum/computer_file/program/freight_manager/proc/release_camera_session()
 	var/mob/living/viewer = viewer_ref?.resolve()
 	if(viewer)
-		UnregisterSignal(viewer, COMSIG_MOB_CLICKON)
-		cam_screen?.hide_from(viewer)
+		UnregisterSignal(viewer, COMSIG_MOB_MAP_CONTROL_CLICK)
+	var/datum/tgui_window/map_window = map_window_ref?.resolve()
+	if(map_window && cam_screen)
+		cam_screen.UnregisterSignal(map_window, COMSIG_TGUI_WINDOW_VISIBLE)
+	var/client/map_client = map_client_ref?.resolve()
+	cam_screen?.hide_from_client(map_client)
+	map_window_ref = null
+	map_client_ref = null
+	next_camera_refresh = 0
 	cam_screen?.set_display(null)
 	QDEL_NULL(freight_session)
 	viewer_ref = null
@@ -190,9 +201,9 @@
 		camera = ship.get_freight_camera_for_deck("freight", selected_deck)
 
 	var/register_click_signal = current_viewer != user
-	if(current_viewer == user && (ship_ref?.resolve() != ship || camera_ref?.resolve() != camera))
-		release_camera_session()
-		register_click_signal = TRUE
+	if(current_viewer == user && camera_ref?.resolve() != camera)
+		QDEL_NULL(freight_session)
+		selected_turf_ref = null
 
 	viewer_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
@@ -206,7 +217,7 @@
 	selected_z = selected_deck
 	visible_decks = available_decks.Copy()
 	if(register_click_signal)
-		RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
+		RegisterSignal(user, COMSIG_MOB_MAP_CONTROL_CLICK, PROC_REF(on_map_click))
 	return TRUE
 
 /// Viewing commercial data requires a live onboard user and device, not a working camera.
@@ -244,6 +255,13 @@
 		ui?.close()
 		return
 	update_camera_screen()
+	if(!cam_screen || !ui?.window)
+		return
+	var/datum/tgui_window/previous_window = map_window_ref?.resolve()
+	if(previous_window && previous_window != ui.window)
+		cam_screen.UnregisterSignal(previous_window, COMSIG_TGUI_WINDOW_VISIBLE)
+	map_window_ref = WEAKREF(ui.window)
+	map_client_ref = WEAKREF(user.client)
 	cam_screen.display_to(user, ui.window)
 
 /datum/computer_file/program/freight_manager/ui_static_data(mob/user)
@@ -268,13 +286,14 @@
 	var/can_view_finance = ship.freight_has_permission(living_user.mind, "FINANCE_VIEW")
 	var/can_manage_access = ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")
 	var/source_name = ship.freight_current_outpost()
+	var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
 	var/list/nodes = ship.freight_trade_nodes(computer)
 	for(var/list/node as anything in nodes)
 		var/list/node_offers = node["offers"]
 		for(var/list/offer as anything in node_offers)
 			var/ready = FALSE
 			if(node["current"] && source_name == node["name"] && can_accept && selected_turf && ship.active_freight_contract_count() + length(ship.freight_reservations) < 4 && world.time >= ship.freight_next_offer)
-				ready = overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, TRUE) && !ship.freight_tile_reserved(selected_turf, offer["kind"])
+				ready = overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])
 			if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
 				ready = FALSE
 			offer["ready"] = ready
@@ -395,9 +414,7 @@
 	return ..()
 
 /datum/computer_file/program/freight_manager/kill_program(mob/user)
-	var/mob/living/viewer = viewer_ref?.resolve()
-	if(viewer)
-		release_camera_session()
+	release_camera_session()
 	return ..()
 
 /datum/computer_file/program/freight_manager/process_tick(seconds_per_tick)
@@ -409,6 +426,9 @@
 		kill_program(viewer)
 		return .
 	// A broken or missing camera must cancel cargo actions, but not disable access and finance.
+	if(world.time < next_camera_refresh)
+		return .
+	next_camera_refresh = world.time + (1 SECONDS)
 	if(!bind_camera_session(viewer))
 		kill_program(viewer)
 		return .
@@ -457,29 +477,29 @@
 		cam_screen.show_camera(display_turfs, size_x, size_y)
 	cam_screen.set_display(camera)
 
-/datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, atom/target, list/modifiers)
+/// Do not consume ordinary world clicks. Only this program's native map control is accepted.
+/proc/overmap_freight_map_control_matches(control, map_id)
+	if(!istext(control) || !istext(map_id) || !length(map_id))
+		return FALSE
+	if(control == map_id)
+		return TRUE
+	var/list/control_parts = splittext(control, ".")
+	return length(control_parts) > 1 && control_parts[length(control_parts)] == map_id
+
+/datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, atom/target, control, params)
 	SIGNAL_HANDLER
-	if(source != viewer_ref?.resolve() || !isliving(source))
+	if(source != viewer_ref?.resolve() || !overmap_freight_map_control_matches(control, cam_screen?.assigned_map))
 		return
-	var/mob/living/living_source = source
-	if(!camera_session_valid(living_source))
-		return
+	// Consume recognized map clicks even if selection is no longer authorized; never attack through this map.
+	if(!camera_session_valid(source))
+		return COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK
 	var/turf/clicked_turf = get_turf(target)
-	if(!clicked_turf)
-		return
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
-	if(!camera?.can_use())
-		return
-	var/fresh_sight = camera.can_see()
-	if(!(clicked_turf in fresh_sight))
-		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
-	if(!overmap_freight_camera_covers(clicked_turf, hull, camera, TRUE, fresh_sight) || clicked_turf.z != selected_z)
-		return
-	selected_turf_ref = WEAKREF(clicked_turf)
-	SStgui.update_uis(computer)
-	return COMSIG_MOB_CANCEL_CLICKON
+	if(clicked_turf && clicked_turf.z == selected_z && overmap_freight_camera_covers(clicked_turf, ship?.port, camera, TRUE))
+		selected_turf_ref = WEAKREF(clicked_turf)
+		SStgui.update_uis(computer)
+	return COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK
 
 /// Standard command PDA for away-mission captains; access remains attached to their mind.
 /obj/item/modular_computer/pda/crew/freight_command

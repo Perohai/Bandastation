@@ -776,7 +776,7 @@
 		return FALSE
 	try
 		to_chat(recipient.current, span_notice(message))
-		for(var/obj/item/modular_computer/computer as anything in recipient.current.GetAllContents())
+		for(var/obj/item/modular_computer/computer in recipient.current.GetAllContents())
 			var/datum/computer_file/program/program = computer.find_file_by_name("freight_manager")
 			if(!istype(program, /datum/computer_file/program/freight_manager))
 				continue

@@ -16,6 +16,9 @@
 	#define COMSIG_MOB_STOP_REAGENT_METABOLISM (1<<1)
 ///from base of mob/clickon(): (atom/A, list/modifiers)
 #define COMSIG_MOB_CLICKON "mob_clickon"
+/// From atom Click/DblClick, before world interactions: (atom/target, control, params).
+#define COMSIG_MOB_MAP_CONTROL_CLICK "mob_map_control_click"
+	#define COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK (1<<0)
 ///from base of mob/MiddleClickOn(): (atom/A)
 #define COMSIG_MOB_MIDDLECLICKON "mob_middleclickon"
 ///from base of mob/AltClickOn(): (atom/A)
