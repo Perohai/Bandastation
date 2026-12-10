@@ -510,6 +510,67 @@
 	if(istype(console) && isliving(owner))
 		console.deliver_contract(owner)
 
+/datum/action/innate/freight_reputation
+	name = "Репутация корпораций"
+	button_icon = 'icons/mob/actions/actions_silicon.dmi'
+	button_icon_state = "camera_jump"
+
+/datum/action/innate/freight_reputation/Activate()
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
+	if(istype(console) && isliving(owner))
+		console.open_reputation(owner)
+
+/proc/overmap_freight_corporations()
+	var/static/list/corporations = list(
+		"Концерн Sable",
+		"Зелёная Экспансия",
+		"Ol Corp",
+		"Верфи Зувийена",
+		"WitherVit",
+		"Donk Co.",
+		"Interdyne Pharmaceutics",
+		"Nanotrasen",
+	)
+	return corporations
+
+/proc/overmap_freight_is_corporation(corporation)
+	return istext(corporation) && (corporation in overmap_freight_corporations())
+
+/proc/overmap_freight_offer_count(reputation)
+	if(reputation >= 80)
+		return 5
+	if(reputation >= 60)
+		return 4
+	if(reputation >= 40)
+		return 3
+	if(reputation >= 20)
+		return 2
+	return 1
+
+/proc/overmap_freight_reputation_tier(reputation)
+	if(reputation >= 80)
+		return "Приоритетный партнёр"
+	if(reputation >= 60)
+		return "Надёжный перевозчик"
+	if(reputation >= 40)
+		return "Нейтральные отношения"
+	if(reputation >= 20)
+		return "Низкое доверие"
+	return "Нежелательный перевозчик"
+
+/proc/freight_payload_on_hull(atom/movable/payload, obj/docking_port/mobile/overmap_ship/hull)
+	if(QDELETED(payload) || QDELETED(hull))
+		return FALSE
+	if(istype(payload, /obj/structure/shipping_container/freight_contract))
+		var/obj/structure/shipping_container/freight_contract/container = payload
+		if(!length(container.locs))
+			return FALSE
+		for(var/turf/part in container.locs)
+			if(!(get_area(part) in hull.shuttle_areas))
+				return FALSE
+		return TRUE
+	return get_area(payload) in hull.shuttle_areas
+
 /proc/overmap_freight_reward(kind)
 	switch(kind)
 		if("crate")
@@ -637,3 +698,12 @@
 		if(camera_covers(tile))
 			eyeobj.setLoc(tile, TRUE)
 	return COMSIG_MOB_CANCEL_CLICKON
+
+#undef FREIGHT_CONTRACT_ACTIVE
+#undef FREIGHT_CONTRACT_FAILED
+#undef FREIGHT_CONTRACT_COMPLETED
+#undef FREIGHT_CONTRACT_HISTORY
+#undef FREIGHT_REPUTATION_NEUTRAL
+#undef FREIGHT_REPUTATION_SUCCESS
+#undef FREIGHT_REPUTATION_FAILURE
+#undef FREIGHT_OFFER_REFRESH
