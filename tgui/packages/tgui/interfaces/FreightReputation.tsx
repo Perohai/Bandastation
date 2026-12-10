@@ -1,4 +1,4 @@
-import { Box, Section, Stack } from 'tgui-core/components';
+import { Box, ProgressBar, Section, Stack } from 'tgui-core/components';
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
 
@@ -41,19 +41,9 @@ export const FreightReputation = () => {
                   <Box bold>{standing.value}/100</Box>
                 </Stack.Item>
               </Stack>
-              <Box
-                background="surface-tertiary"
-                height="8px"
-                radius="full"
-                mt={1}
-              >
-                <Box
-                  background={standing.value >= 60 ? 'green' : standing.value < 40 ? 'red' : 'grey'}
-                  width={`${standing.value}%`}
-                  height="8px"
-                  radius="full"
-                />
-              </Box>
+              <ProgressBar value={standing.value} maxValue={100}>
+                {standing.value}/100
+              </ProgressBar>
               <Stack mt={1}>
                 <Stack.Item grow>
                   <Box color="good">Успешно: {standing.completed}</Box>
