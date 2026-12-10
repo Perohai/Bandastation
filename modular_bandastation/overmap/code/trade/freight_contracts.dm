@@ -176,15 +176,23 @@
 		return FALSE
 	if(kind == "passenger" && (freight_pending || world.time < freight_passenger_retry_at))
 		return FALSE
-	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind)
+	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id), 2 MINUTES, TIMER_STOPPABLE))
 	if(kind == "passenger")
 		freight_pending = TRUE
 	return TRUE
+
+/datum/overmap/ship/proc/expire_freight_reservation(offer_id)
+	var/list/reservation = freight_reservations[offer_id]
+	if(reservation)
+		reservation["timer"] = null
+		release_freight_offer(offer_id, FALSE)
 
 /datum/overmap/ship/proc/release_freight_offer(offer_id, success)
 	var/list/reservation = freight_reservations[offer_id]
 	if(!reservation)
 		return
+	if(reservation["timer"])
+		deltimer(reservation["timer"])
 	if(reservation["kind"] == "passenger")
 		freight_pending = FALSE
 		if(!success)
@@ -281,7 +289,8 @@
 	SIGNAL_HANDLER
 	if(status != FREIGHT_CONTRACT_ACTIVE || handing_off)
 		return
-	schedule_audit()
+	if(check_validity())
+		schedule_audit()
 
 /datum/overmap_freight_contract/proc/container_damaged(atom/source, old_integrity, new_integrity)
 	SIGNAL_HANDLER
@@ -330,9 +339,6 @@
 	if(QDELETED(payload))
 		fail("Груз уничтожен или потерян")
 		return FALSE
-	if(!isliving(payload) && !isturf(payload.loc))
-		fail("Груз убран внутрь другого объекта")
-		return FALSE
 	if(isliving(payload))
 		var/mob/living/passenger = payload
 		if(passenger.stat == DEAD)
@@ -347,8 +353,11 @@
 		fail("Тяжёлый контейнер серьёзно повреждён")
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(handing_off || ship?.navigation?.berth_operation || ship?.navigation?.jump)
+	if(handing_off || ship?.navigation?.relocating || ship?.navigation?.berth_operation || ship?.navigation?.jump)
 		return TRUE
+	if(!isliving(payload) && !isturf(payload.loc))
+		fail("Груз убран внутрь другого объекта")
+		return FALSE
 	if(!freight_payload_on_hull(payload, ship?.port))
 		fail("Груз покинул корабль")
 		return FALSE
@@ -385,6 +394,11 @@
 		var/datum/mind/crew_mind = mind_ref.resolve()
 		if(crew_mind?.away_mission_ship?.resolve() == port && crew_mind.current?.client)
 			to_chat(crew_mind.current, span_notice(message))
+	if(port?.shuttle_id == "overmap_cargo_s")
+		for(var/datum/record/locked/record as anything in GLOB.manifest.locked)
+			var/datum/mind/crew_mind = record.mind_ref?.resolve()
+			if(crew_mind?.current?.client && !crew_mind.away_mission_ship && overmap_freight_crew_member(crew_mind, port))
+				to_chat(crew_mind.current, span_notice(message))
 
 /datum/overmap/ship/proc/prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
@@ -423,6 +437,9 @@
 /// Map this camera and the console with the same cargo_link on each ship.
 /// The runtime hull check prevents equal mapper keys from connecting two ships.
 /obj/machinery/camera/freight_contract
+	var/freight_cached_view
+	var/turf/freight_cached_origin
+	var/freight_cached_until = 0
 	name = "камера грузового отсека"
 	start_active = TRUE
 	network = list("freight_contract")
@@ -460,21 +477,24 @@
 	actions += new /datum/action/innate/freight_contract_delivery(src)
 	actions += new /datum/action/innate/freight_reputation(src)
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/hull_docked_at_this_outpost(obj/docking_port/mobile/overmap_ship/hull)
-	if(!istype(hull) || QDELETED(hull) || !hull.overmap_ship?.is_registered())
+/// Native berth and overmap reservation must agree; a chart marker alone is insufficient.
+/proc/overmap_freight_physical_dock(datum/overmap/navigation/space/navigation)
+	if(QDELETED(navigation) || navigation.relocating || navigation.berth_operation || navigation.ship_docking || QDELETED(navigation.docked?.berth))
 		return FALSE
-	var/datum/overmap/navigation/space/navigation = hull.overmap_ship.navigation
-	if(QDELETED(navigation) || navigation.vessel != hull || !navigation.docked || navigation.berth_operation || navigation.ship_docking)
-		return FALSE
-	var/datum/overmap/sector/space/sector = navigation.sector
-	var/outpost_name = sector?.trade_outpost_names?["[z]"]
-	if(!overmap_freight_is_corporation(outpost_name) || navigation.docked.berth?.z != z)
+	var/obj/docking_port/mobile/overmap_ship/hull = navigation.vessel
+	if(QDELETED(hull) || navigation.docked.berth_reservation?.ship != navigation)
 		return FALSE
 	var/obj/docking_port/stationary/physical_berth = hull.get_docked()
 	if(istype(navigation.docked.berth, /obj/docking_port/stationary/overmap_berth/standard))
 		var/obj/docking_port/stationary/overmap_berth/standard/slot = navigation.docked.berth
 		return !QDELETED(slot.active_berth) && physical_berth == slot.active_berth && physical_berth.get_docked() == hull
 	return physical_berth == navigation.docked.berth && physical_berth?.get_docked() == hull
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/hull_docked_at_this_outpost(obj/docking_port/mobile/overmap_ship/hull)
+	if(!istype(hull) || QDELETED(hull) || !hull.overmap_ship?.is_registered())
+		return FALSE
+	var/datum/overmap/navigation/space/navigation = hull.overmap_ship.navigation
+	return navigation?.vessel == hull && overmap_freight_physical_dock(navigation) && navigation.docked.berth.z == z && overmap_freight_is_corporation(navigation.sector?.trade_outpost_names?["[z]"])
 
 /// A registered away-mission seat is authoritative. Cargo S is a station-owned supply shuttle
 /// with no away roster; its mapped supply access corresponds to the supply department's jobs.
@@ -598,11 +618,12 @@
 	ui_interact(user)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_cached_camera_view(obj/machinery/camera/freight_contract/camera)
-	if(freight_camera_view_ref?.resolve() != camera || world.time >= freight_camera_view_expires_at)
-		freight_camera_view = camera.can_see()
-		freight_camera_view_ref = WEAKREF(camera)
-		freight_camera_view_expires_at = world.time + (1 SECONDS)
-	return freight_camera_view
+	var/turf/origin = get_turf(camera)
+	if(camera.freight_cached_origin != origin || world.time >= camera.freight_cached_until)
+		camera.freight_cached_view = camera.can_see()
+		camera.freight_cached_origin = origin
+		camera.freight_cached_until = world.time + (1 SECONDS)
+	return camera.freight_cached_view
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/camera_covers(turf/tile, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE, sight_tiles)
 	if(!tile || !camera || !hull_contains(tile, hull) || tile.z != camera.z || get_area(tile) != get_area(camera))
@@ -717,7 +738,7 @@
 
 /// Use the completed native docking state, never radar selection or mere proximity.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/current_outpost(datum/overmap/navigation/space/navigation)
-	if(!navigation || !navigation.docked || navigation.berth_operation || navigation.ship_docking || QDELETED(navigation.docked.berth))
+	if(!overmap_freight_physical_dock(navigation))
 		return null
 	var/datum/overmap/sector/space/sector = navigation.sector
 	var/level = navigation.docked.berth.z
