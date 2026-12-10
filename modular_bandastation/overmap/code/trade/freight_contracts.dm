@@ -468,6 +468,9 @@
 	desc = "Коммерческий груз. Вскрытие пломбы аннулирует договор перевозки."
 	divable = FALSE
 	allow_objects = FALSE
+	// Contract cargo is not salvage; cutting an opened crate must not create free iron.
+	material_drop = null
+	material_drop_amount = 0
 	var/seal_broken = FALSE
 	var/datum/weakref/freight_contract_ref
 

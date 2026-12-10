@@ -483,11 +483,14 @@ export const NtosFreightManager = () => {
                 <Button
                   selected={activeMember.permissions.includes(permission)}
                   onClick={() => {
-                    const next = permission === 'VIEW' && activeMember.permissions.includes('VIEW')
-                      ? []
-                      : activeMember.permissions.includes(permission)
+                    const hasPermission = activeMember.permissions.includes(permission);
+                    const next = permission === 'VIEW'
+                      ? hasPermission
+                        ? []
+                        : ['VIEW']
+                      : hasPermission
                         ? activeMember.permissions.filter((current) => current !== permission)
-                        : [...activeMember.permissions, permission];
+                        : Array.from(new Set([...activeMember.permissions, 'VIEW', permission]));
                     act('set_access', { member: activeMember.id, permissions: next });
                   }}
                 >

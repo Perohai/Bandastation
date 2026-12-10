@@ -17,6 +17,7 @@
 	TEST_ASSERT(overmap_freight_is_corporation("Nanotrasen"), "Mapped corporations have independent reputation.")
 	TEST_ASSERT(!overmap_freight_is_corporation("All American Diner"), "Non-corporate destinations do not get a corporate standing.")
 	var/obj/structure/closet/crate/freight_contract/crate = allocate(/obj/structure/closet/crate/freight_contract, origin)
+	TEST_ASSERT(isnull(crate.material_drop) && !crate.material_drop_amount, "A contract crate must not yield free materials when deconstructed.")
 	TEST_ASSERT(freight_payload_at(crate, origin), "The exact crate is selectable at its location.")
 	TEST_ASSERT(!freight_payload_at(crate, east), "An adjacent tile cannot deliver this crate.")
 	TEST_ASSERT(!overmap_freight_clear_tile(origin), "An occupied tile must reject new freight.")
