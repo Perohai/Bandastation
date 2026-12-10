@@ -673,8 +673,10 @@
 
 /// Discover only operational trade hubs in the current sector that pass the native SecurEye communications check.
 /// Remote boards are informational; accept_freight_offer still requires a physical source dock.
-/datum/overmap/ship/proc/freight_trade_nodes()
+/datum/overmap/ship/proc/freight_trade_nodes(atom/communications_origin)
 	var/list/nodes = list()
+	if(QDELETED(communications_origin))
+		return nodes
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	var/datum/overmap/sector/space/sector = navigation?.sector
 	if(!is_registered() || !navigation || navigation.vessel != port || QDELETED(sector))
@@ -696,7 +698,7 @@
 		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
 		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 			continue
-		if(!overmap_comms_in_range(port, terminal))
+		if(!overmap_comms_in_range(communications_origin, terminal))
 			continue
 		seen_levels[level_key] = TRUE
 		var/list/routes = freight_routes(corporation)

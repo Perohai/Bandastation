@@ -248,7 +248,7 @@
 	var/can_view_finance = ship.freight_has_permission(living_user.mind, "FINANCE_VIEW")
 	var/can_manage_access = ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")
 	var/source_name = ship.freight_current_outpost()
-	var/list/nodes = ship.freight_trade_nodes()
+	var/list/nodes = ship.freight_trade_nodes(computer)
 	for(var/list/node as anything in nodes)
 		var/list/node_offers = node["offers"]
 		for(var/list/offer as anything in node_offers)
