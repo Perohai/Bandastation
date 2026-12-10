@@ -142,6 +142,9 @@
 		return FALSE
 	freight_paid_contracts[operation_id] = TRUE
 	if(length(freight_finance_history) >= 100)
+		var/list/expired_transaction = freight_finance_history[1]
+		if(expired_transaction?["id"])
+			freight_paid_contracts -= expired_transaction["id"]
 		freight_finance_history.Cut(1, 2)
 	freight_finance_history += list(list(
 		"time" = round_timestamp("hh:mm"),
@@ -156,7 +159,7 @@
 
 	return TRUE
 
-/// Read model for the future PDA finance page; callers receive copies of ledger entries.
+/// Read model for the PDA finance page; callers receive copies of ledger entries.
 /datum/overmap/ship/proc/freight_finance_data(datum/mind/viewer)
 	if(!freight_has_permission(viewer, "FINANCE_VIEW"))
 		return null
