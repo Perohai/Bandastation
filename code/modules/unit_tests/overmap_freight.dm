@@ -92,7 +92,9 @@
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "Native docking must complete.")
 	TEST_ASSERT(overmap_freight_physical_dock(navigation), "Native and chart berth ownership must agree.")
 	TEST_ASSERT(contract.check_validity(), "Native relocation must not fail the cargo.")
-	navigation.sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	TEST_ASSERT(istype(sector), "The fixture must use a space sector.")
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	crew.mind_initialize()
 	ship.record_away_crew(crew.mind)
@@ -351,7 +353,9 @@
 	TEST_ASSERT_EQUAL(entity.active_freight_contract_count(), 1, "Only one active contract may exist.")
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The fixture needs propulsion.")
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The real ship must dock before settlement.")
-	navigation.sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	TEST_ASSERT(istype(sector), "The fixture must use a space sector.")
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
 	var/obj/machinery/trade_hub_core/core = allocate(__IMPLIED_TYPE__, counter)
 	core.hub_id = "freight_payout_[REF(src)]"
