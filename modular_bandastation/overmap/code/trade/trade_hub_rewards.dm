@@ -55,7 +55,7 @@
 /obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate)
 	var/list/sale = list()
 	for(var/obj/offered in input_tile)
-		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1))
+		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || overmap_freight_protected_passenger_inside(offered))
 			continue
 		var/base_price = 0
 		if(id == "bounty_cube" && istype(offered, /obj/item/bounty_cube))
@@ -116,7 +116,7 @@
 	var/accepted = 0
 	var/datum/export_report/cube_report = new
 	for(var/obj/reward as anything in sale)
-		if(QDELETED(reward) || reward.loc != input_tile || (SEND_SIGNAL(reward, COMSIG_ITEM_PRE_EXPORT) & COMPONENT_STOP_EXPORT))
+		if(QDELETED(reward) || reward.loc != input_tile || overmap_freight_export_cargo(reward) || overmap_freight_protected_passenger_inside(reward) || (SEND_SIGNAL(reward, COMSIG_ITEM_PRE_EXPORT) & COMPONENT_STOP_EXPORT))
 			continue
 		var/price = sale[reward]
 		// Use the ordinary payout signal so cube contributors keep their shares of the new price.
