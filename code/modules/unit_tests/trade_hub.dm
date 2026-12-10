@@ -214,6 +214,9 @@
 	card.set_access(list(ACCESS_CARGO), FORCE_ADD_ALL)
 	TEST_ASSERT(operator.put_in_active_hand(card), "Could not hold the cargo ID.")
 	TEST_ASSERT_NULL(terminal.ui_data(operator)["terminal_reason"], "Presenting valid cargo access did not clear the denial.")
+	var/list/stock_offer = find_entry(terminal, pack_type, user = operator)
+	TEST_ASSERT_EQUAL(stock_offer?["stock"], 3, "The catalogue did not expose the exact local stock count.")
+	TEST_ASSERT_EQUAL(terminal.ui_data(operator)["name"], core.name, "The terminal did not preserve the linked trade hub name.")
 	terminal.set_panel_open(TRUE)
 	var/terminal_reason = terminal.ui_data(operator)["terminal_reason"]
 	TEST_ASSERT(terminal_reason && terminal_reason != access_reason, "An open terminal reported the same problem as missing credentials.")
@@ -257,9 +260,6 @@
 	output_pad.power_change()
 	core.forceMove(unpowered_tile)
 	core.power_change()
-	var/list/stock_offer = find_entry(terminal, pack_type, user = operator)
-	TEST_ASSERT_EQUAL(stock_offer?["stock"], 3, "The catalogue did not expose the exact local stock count.")
-	TEST_ASSERT_EQUAL(terminal.ui_data(operator)["name"], core.name, "The terminal did not preserve the linked trade hub name.")
 	var/core_reason = terminal.ui_data(operator)["terminal_reason"]
 	TEST_ASSERT(core_reason && core_reason != terminal_reason && core_reason != access_reason, "An unpowered core did not have its own denial reason.")
 	TEST_ASSERT(!core.buy("[pack_type]"), "An unpowered core issued a purchase.")
