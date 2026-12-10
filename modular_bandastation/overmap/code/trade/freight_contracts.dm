@@ -866,16 +866,17 @@
 		if(source_name)
 			if(ship.freight_offer_board_needs_refresh(source_name))
 				ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
-			var/clear_small = placement_clear(tile, "crate")
-			var/clear_heavy = clear_small && placement_clear(tile, "heavy")
-			for(var/list/offer as anything in ship.freight_offer_board)
-				offers += list(list(
-					"id" = offer["id"],
-					"destination" = offer["destination"],
-					"kind" = offer["kind"],
-					"reward" = offer["reward"],
-					"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small),
-				))
+			if(length(ship.freight_offer_board))
+				var/clear_small = placement_clear(tile, "crate")
+				var/clear_heavy = clear_small && placement_clear(tile, "heavy")
+				for(var/list/offer as anything in ship.freight_offer_board)
+					offers += list(list(
+						"id" = offer["id"],
+						"destination" = offer["destination"],
+						"kind" = offer["kind"],
+						"reward" = offer["reward"],
+						"ready" = (offer["kind"] == "heavy" ? clear_heavy : clear_small),
+					))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
 			var/atom/movable/payload = contract.payload_ref?.resolve()
 			var/payload_display_name = payload ? payload.name : contract.payload_name
