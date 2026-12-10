@@ -201,6 +201,9 @@
 	if(QDELETED(payload))
 		fail("Груз уничтожен или потерян")
 		return FALSE
+	if(!isturf(payload.loc))
+		fail("Груз убран внутрь другого объекта")
+		return FALSE
 	if(isliving(payload))
 		var/mob/living/passenger = payload
 		if(passenger.stat == DEAD)
