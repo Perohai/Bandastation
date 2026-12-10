@@ -594,32 +594,12 @@
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_cargo_camera(obj/docking_port/mobile/overmap_ship/hull = get_hull())
 	RETURN_TYPE(/obj/machinery/camera/freight_contract)
 	var/datum/overmap/ship/ship = hull?.overmap_ship
-	if(!ship || !cargo_link)
+	if(!ship || !cargo_link || !ship.is_registered())
 		return null
 	if(session_camera_ref)
 		var/obj/machinery/camera/freight_contract/pinned = session_camera_ref.resolve()
 		return pinned?.can_use() && pinned.cargo_link == cargo_link && hull_contains(pinned, hull) ? pinned : null
-	var/datum/weakref/camera_ref = ship.freight_camera_refs[cargo_link]
-	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
-	if(cached_camera && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && hull_contains(cached_camera, hull))
-		return cached_camera
-	ship.freight_camera_refs -= cargo_link
-	if(world.time < ship.freight_camera_scan_retry[cargo_link])
-		return null
-	var/obj/machinery/camera/freight_contract/found
-	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
-		if(camera.cargo_link != cargo_link || !hull_contains(camera, hull) || !camera.can_use())
-			continue
-		if(found)
-			ship.freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
-			return null
-		found = camera
-	if(found)
-		ship.freight_camera_refs[cargo_link] = WEAKREF(found)
-		ship.freight_camera_scan_retry -= cargo_link
-	else
-		ship.freight_camera_scan_retry[cargo_link] = world.time + (2 SECONDS)
-	return found
+	return ship.get_freight_camera(cargo_link)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_access(mob/living/user, obj/docking_port/mobile/overmap_ship/hull)
 	return istype(user) && user.client && Adjacent(user) && !panel_open && can_interact(user) && (!issilicon(user) || HAS_SILICON_ACCESS(user)) && overmap_freight_crew_member(user.mind, hull)
