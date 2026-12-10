@@ -125,12 +125,13 @@
 		RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
 	return TRUE
 
-/datum/computer_file/program/freight_camera_prototype/proc/camera_session_valid(mob/living/user)
-	if(QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user)
+/datum/computer_file/program/freight_camera_prototype/proc/camera_session_valid(mob/user)
+	if(!isliving(user) || QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user)
 		return FALSE
+	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
-	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user)
+	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
 	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && overmap_freight_camera_belongs_to_hull(camera, hull)
 
 /datum/computer_file/program/freight_camera_prototype/on_start(mob/living/user)
@@ -278,7 +279,9 @@
 	if(!clicked_turf)
 		return
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
-	var/list/fresh_sight = camera?.can_see()
+	if(!camera?.can_use())
+		return
+	var/list/fresh_sight = camera.can_see()
 	if(!length(fresh_sight & list(clicked_turf)))
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
