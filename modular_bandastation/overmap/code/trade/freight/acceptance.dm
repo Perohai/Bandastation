@@ -52,13 +52,17 @@
 	// is a committed role and must retain its contract, not be deleted on rollback.
 	var/owned = passenger && !QDELETED(passenger) && (passenger.key || passenger.client)
 	if(consumed && (owned || (!passenger && !problem && !QDELETED(payload) && !QDELETED(contract))))
+		if(!QDELETED(src))
+			freight_next_offer = world.time + (30 SECONDS)
 		if(!QDELETED(contract))
 			contract.start_freight_tracking()
 			contract.check_validity()
 			if(contract.status == FREIGHT_CONTRACT_ACTIVE)
+				if(passenger)
+					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey)
+				else
+					contract.plan_incident()
 				notify_freight_crew("Принят новый контракт: [contract.payload_name] → [contract.destination_name].", "VIEW")
-		if(!QDELETED(src))
-			freight_next_offer = world.time + (30 SECONDS)
 		if(problem)
 			stack_trace("Freight possession raised after ownership transfer: [problem]")
 		return TRUE
@@ -128,7 +132,7 @@
 		return FALSE
 	var/mob/dead/observer/chosen
 	if(kind == "passenger")
-		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Летите из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
 		var/list/eligible = list()
 		for(var/mob/dead/observer/ghost in candidates)
 			if(ghost.client && ghost.key)
@@ -138,6 +142,12 @@
 				to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира. Повторите через минуту."))
 			return FALSE
 		chosen = pick(eligible)
+		var/chosen_key = chosen.ckey
+		if(prob(20) && SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
+			if(!QDELETED(chosen) && chosen.client && chosen.ckey == chosen_key)
+				reservation["undercover"] = chosen_key
+		if(QDELETED(chosen) || !chosen.client || chosen.ckey != chosen_key)
+			return FALSE
 	// Another operation may have committed while the passenger poll was yielding.
 	if(QDELETED(src) || !freight_offer_cooldown_ready())
 		return FALSE
@@ -152,7 +162,8 @@
 				return FALSE
 			var/mob/living/carbon/human/passenger = new(tile)
 			payload = passenger
-			passenger.equipOutfit(/datum/outfit/freight_passenger)
+			passenger.fully_replace_character_name(newname = passenger.generate_random_mob_name())
+			passenger.equipOutfit(freight_passenger_outfit(source_name))
 		else if(kind == "heavy")
 			payload = new /obj/structure/shipping_container/freight_contract(tile)
 		else
@@ -165,8 +176,6 @@
 	if(!success)
 		discard_unowned_freight_payload(payload)
 		return FALSE
-	if(isliving(payload) && !QDELETED(payload))
-		to_chat(payload, span_boldnotice("Ваша роль в рейсе — [offer["shipment"]]. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через интерфейс доставки по прибытии."))
 	if(user?.client)
 		var/reward = freight_quote(kind, reservation["express"])
 		var/minutes = reservation["express"] ? 15 : 30

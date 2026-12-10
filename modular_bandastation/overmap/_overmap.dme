@@ -106,6 +106,8 @@
 #include "code/trade/freight/offers.dm"
 #include "code/trade/freight/contract.dm"
 #include "code/trade/freight/payloads.dm"
+#include "code/trade/freight/passengers.dm"
+#include "code/trade/freight/incidents.dm"
 #include "code/trade/freight/cameras.dm"
 #include "code/trade/freight/routes.dm"
 #include "code/trade/freight/finance.dm"

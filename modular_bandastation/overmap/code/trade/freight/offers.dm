@@ -71,12 +71,15 @@
 		if(destination == corporation)
 			continue
 		for(var/kind in list("crate", "heavy", "passenger"))
+			var/list/profile = kind == "passenger" ? freight_passenger_profile(corporation) : null
 			freight_offer_serial++
 			candidates += list(list(
 				"id" = "[REF(src)]-freight-[freight_offer_serial]",
 				"destination" = destination,
 				"kind" = kind,
-				"shipment" = freight_shipment(corporation, kind),
+				"shipment" = profile ? profile["title"] : freight_shipment(corporation, kind),
+				"brief" = profile?["brief"],
+				"specialty" = profile?["specialty"],
 				"reward" = overmap_freight_reward(kind),
 				"expressReward" = freight_quote(kind, TRUE),
 			))
@@ -227,17 +230,17 @@
 	var/base_reward = overmap_freight_reward(kind)
 	return express ? round(base_reward * 1.5) : base_reward
 
-/// Each sender has a small consignment, an industrial load and a civilian role.
+/// Each sender has a small consignment and an industrial load.
 /proc/freight_shipment(corporation, kind)
 	var/static/list/shipments = list(
-		"Концерн Sable" = list("Калибры для станков", "Линия проката стали", "Инспектор производства"),
-		"Зелёная Экспансия" = list("Фильтры питьевой воды", "Жилой модуль колонии", "Переселенец"),
-		"Ol Corp" = list("Семена редких культур", "Гидропонная ферма", "Агроном"),
-		"Верфи Зувийена" = list("Датчики герметичности", "Секция шлюза", "Корабельный инженер"),
-		"WitherVit" = list("Лоты закрытого аукциона", "Экспедиционный вездеход", "Оценщик артефактов"),
-		"Donk Co." = list("Партия донк-покетов", "Морозильная линия", "Дегустатор"),
-		"Interdyne Pharmaceutics" = list("Образцы вакцины", "Мобильный томограф", "Клинический исследователь"),
-		"Nanotrasen" = list("Архив кадровой службы", "Серверная стойка", "Корпоративный аудитор"),
+		"Концерн Sable" = list("Калибры для станков", "Линия проката стали"),
+		"Зелёная Экспансия" = list("Фильтры питьевой воды", "Жилой модуль колонии"),
+		"Ol Corp" = list("Семена редких культур", "Гидропонная ферма"),
+		"Верфи Зувийена" = list("Датчики герметичности", "Секция шлюза"),
+		"WitherVit" = list("Лоты закрытого аукциона", "Экспедиционный вездеход"),
+		"Donk Co." = list("Партия донк-покетов", "Морозильная линия"),
+		"Interdyne Pharmaceutics" = list("Образцы вакцины", "Мобильный томограф"),
+		"Nanotrasen" = list("Архив кадровой службы", "Серверная стойка"),
 	)
 	var/list/choices = shipments[corporation]
 	if(!choices)
@@ -247,5 +250,3 @@
 			return choices[1]
 		if("heavy")
 			return choices[2]
-		if("passenger")
-			return choices[3]

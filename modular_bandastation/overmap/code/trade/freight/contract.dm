@@ -12,6 +12,10 @@
 	var/deadline
 	var/express = FALSE
 	var/deadline_warning_sent = FALSE
+	var/passenger_title
+	var/passenger_specialty
+	var/datum/weakref/passenger_agent
+	var/datum/action/innate/freight_covert/covert_action
 	var/resolved_at
 	var/status = FREIGHT_CONTRACT_ACTIVE
 	var/failure_reason
@@ -156,12 +160,19 @@
 	if(!check_validity())
 		return
 	schedule_audit()
+	if(incident)
+		process_incident()
+		if(status != FREIGHT_CONTRACT_ACTIVE)
+			return
 	if(!deadline_warning_sent && deadline - world.time <= (5 MINUTES))
 		deadline_warning_sent = TRUE
 		var/datum/overmap/ship/ship = ship_ref?.resolve()
 		ship?.notify_freight_crew("До сдачи осталось 5 минут. [payload_name] → [destination_name], награда [reward] кр.")
 
 /datum/overmap_freight_contract/proc/stop_tracking()
+	QDEL_NULL(covert_action)
+	incident_deadline = null
+	incident = null
 	if(deadline_timer)
 		deltimer(deadline_timer)
 		deadline_timer = null
@@ -246,6 +257,9 @@
 	if(pay_reward && !ship?.pay_freight_contract(src))
 		return FALSE
 	status = FREIGHT_CONTRACT_COMPLETED
+	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
+	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD)
+		agent.arrival.completed = TRUE
 	resolved_at = world.time
 	ship?.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
 	finish_tracking()

@@ -31,6 +31,9 @@
 		var/atom/movable/payload = contract.payload_ref?.resolve()
 		if(!payload || !freight_payload_at(payload, tile) || !contract.check_validity())
 			continue
+		if(contract.incident_deadline)
+			to_chat(user, span_warning(contract.incident_description()))
+			return FALSE
 		contract.settling = TRUE
 		if(isliving(payload))
 			var/mob/living/passenger = payload
@@ -79,7 +82,7 @@
 
 /// Low-level delivery commit. Callers must hold a valid freight operation session before invoking it.
 /datum/overmap/ship/proc/commit_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
-	if(QDELETED(src) || QDELETED(contract) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost() != contract.destination_name || !contract.check_validity())
+	if(QDELETED(src) || QDELETED(contract) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost() != contract.destination_name || contract.incident_deadline || !contract.check_validity())
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	if(!freight_payload_at(payload, tile))

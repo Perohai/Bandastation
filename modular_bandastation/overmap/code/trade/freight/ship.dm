@@ -45,7 +45,7 @@
 		var/selected = payload && selected_turf && freight_payload_at(payload, selected_turf)
 		contracts += list(list(
 			"id" = REF(contract),
-			"name" = payload ? payload.name : contract.payload_name,
+			"name" = contract.passenger_title ? "[contract.passenger_title] · [contract.payload_name]" : contract.payload_name,
 			"destination" = contract.destination_name,
 			"source" = contract.source_name,
 			"kind" = contract.kind,
@@ -55,6 +55,8 @@
 			"selected" = selected,
 			"status" = contract.status,
 			"failure_reason" = contract.failure_reason,
-			"ready" = can_deliver && contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation?.sector,
+			"incident" = contract.incident_description(),
+			"incidentSeconds" = contract.incident_deadline ? max(0, ceil((contract.incident_deadline - world.time) / (1 SECONDS))) : 0,
+			"ready" = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation?.sector,
 		))
 	return contracts

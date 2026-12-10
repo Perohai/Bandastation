@@ -27,6 +27,8 @@ type Contract = {
   ready: boolean;
   status: 'active' | 'failed' | 'completed';
   failure_reason?: string;
+  incident?: string;
+  incidentSeconds: number;
 };
 
 type Data = {
@@ -135,6 +137,12 @@ export const FreightContracts = () => {
                     <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
                   )}
                 </Box>
+                {contract.incident && (
+                  <NoticeBox danger={contract.incidentSeconds > 0}>
+                    {contract.incidentSeconds > 0 && `${contract.incidentSeconds} с · `}
+                    {contract.incident}
+                  </NoticeBox>
+                )}
                 {contract.status === 'failed' ? (
                   <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
                 ) : contract.status === 'completed' ? (

@@ -155,7 +155,9 @@
 		var/list/offers = visible_freight_offers(corporation, routes)
 		var/list/node_offers = list()
 		for(var/list/offer as anything in offers)
-			node_offers += list(offer.Copy())
+			var/list/public_offer = offer.Copy()
+			public_offer -= list("brief", "specialty")
+			node_offers += list(public_offer)
 		var/active_count = 0
 		for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
 			if(contract.status == FREIGHT_CONTRACT_ACTIVE && (contract.source_name == corporation || contract.destination_name == corporation))
