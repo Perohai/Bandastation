@@ -323,7 +323,6 @@
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_hull()
 	RETURN_TYPE(/obj/docking_port/mobile/overmap_ship)
-	/// Cached shipboard consoles are validated by their actual shuttle area.
 	var/obj/docking_port/mobile/overmap_ship/cached_hull = linked_hull_ref?.resolve()
 	if(cached_hull && cached_hull.overmap_ship?.is_registered())
 		if(get_area(src) in cached_hull.shuttle_areas)
@@ -331,16 +330,18 @@
 		if(hull_docked_at_this_outpost(cached_hull))
 			return cached_hull
 	linked_hull_ref = null
-	/// Only the first lookup needs the subsystem's linear containment search.
-	var/obj/docking_port/mobile/overmap_ship/local_hull = SSshuttle.get_containing_shuttle(src)
-	if(istype(local_hull) && local_hull.overmap_ship?.is_registered() && (get_area(src) in local_hull.shuttle_areas))
-		linked_hull_ref = WEAKREF(local_hull)
-		return local_hull
+	var/datum/overmap/sector/space/home/home_sector = SSovermap.get_sector("epsilon_eridani")
+	var/is_outpost_console = overmap_freight_is_corporation(home_sector?.trade_outpost_names?["[z]"])
+	if(!is_outpost_console)
+		/// A shipboard console only needs one containment lookup for its lifetime.
+		var/obj/docking_port/mobile/overmap_ship/local_hull = SSshuttle.get_containing_shuttle(src)
+		if(istype(local_hull) && local_hull.overmap_ship?.is_registered() && (get_area(src) in local_hull.shuttle_areas))
+			linked_hull_ref = WEAKREF(local_hull)
+			return local_hull
+		return null
 	if(world.time < freight_hull_scan_retry_at)
 		return null
-	var/datum/overmap/sector/space/home/home_sector = SSovermap.get_sector("epsilon_eridani")
-	if(!overmap_freight_is_corporation(home_sector?.trade_outpost_names?["[z]"]))
-		return null
+	/// An outpost console binds to the unique hull physically docked at this z-level.
 	var/obj/docking_port/mobile/overmap_ship/found
 	for(var/obj/docking_port/mobile/overmap_ship/candidate as anything in SSshuttle.mobile_docking_ports)
 		if(!hull_docked_at_this_outpost(candidate))
@@ -354,7 +355,6 @@
 		return null
 	linked_hull_ref = WEAKREF(found)
 	return found
-
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_cargo_camera()
 	RETURN_TYPE(/obj/machinery/camera/freight_contract)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
