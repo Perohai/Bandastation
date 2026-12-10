@@ -89,7 +89,7 @@ export const FreightContracts = () => {
             {offers.map((offer) => (
               <Stack key={offer.id} align="center" mb={1}>
                 <Stack.Item grow>
-                  <Box bold>{offer.destination}</Box>
+                  <Box>{offer.destination}</Box>
                   <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
                   {!offer.ready && <Box color="bad">Выбранная клетка занята или не видна камере</Box>}
                 </Stack.Item>
