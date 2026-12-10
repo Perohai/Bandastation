@@ -541,7 +541,7 @@ export const NtosFreightManager = () => {
     ...(data.canManageAccess ? [{ id: 'access' as Page, label: 'Доступ' }] : []),
   ];
 
-  const pageContent: Record<Page, React.JSX.Element> = {
+  const pageContent = {
     overview: renderOverview(),
     offers: renderOffers(),
     manifest: renderManifest(),
