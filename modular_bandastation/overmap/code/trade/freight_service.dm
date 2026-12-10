@@ -532,7 +532,7 @@
 		if(user?.client)
 			to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
 		return FALSE
-	if(!contract.complete())
+	if(!contract.complete(TRUE))
 		if(isliving(payload) && exit_tile && !QDELETED(payload) && payload.loc == exit_tile)
 			payload.forceMove(tile)
 			contract.check_validity()
