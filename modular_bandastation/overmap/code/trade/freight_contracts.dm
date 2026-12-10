@@ -228,6 +228,8 @@
 		RegisterSignal(payload, COMSIG_MOVABLE_MOVED, PROC_REF(payload_moved))
 		if(isliving(payload))
 			RegisterSignal(payload, COMSIG_LIVING_DEATH, PROC_REF(passenger_died))
+		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+			RegisterSignal(payload, COMSIG_ATOM_INTEGRITY_CHANGED, PROC_REF(container_damaged))
 	if(istype(payload, /obj/structure/closet/crate/freight_contract))
 		var/obj/structure/closet/crate/freight_contract/crate = payload
 		crate.freight_contract_ref = WEAKREF(src)
@@ -248,7 +250,7 @@
 		UnregisterSignal(ship, COMSIG_QDELETING)
 		ship.freight_contracts -= src
 	if(payload)
-		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH))
+		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
 		if(istype(payload, /obj/structure/closet/crate/freight_contract))
 			var/obj/structure/closet/crate/freight_contract/crate = payload
 			if(crate.freight_contract_ref?.resolve() == src)
@@ -281,6 +283,11 @@
 		return
 	schedule_audit()
 
+/datum/overmap_freight_contract/proc/container_damaged(atom/source, old_integrity, new_integrity)
+	SIGNAL_HANDLER
+	if(new_integrity <= source.max_integrity * 0.5)
+		fail("Тяжёлый контейнер серьёзно повреждён")
+
 /datum/overmap_freight_contract/proc/passenger_died(mob/living/source)
 	SIGNAL_HANDLER
 	fail("Пассажир погиб")
@@ -303,7 +310,7 @@
 		audit_timer = null
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(payload)
-		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH))
+		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
 
 /datum/overmap_freight_contract/proc/finish_tracking()
 	stop_tracking()
@@ -336,6 +343,9 @@
 		if(crate.seal_broken || crate.opened || crate.broken)
 			fail("Груз вскрыт или повреждён")
 			return FALSE
+	else if(istype(payload, /obj/structure/shipping_container/freight_contract) && payload.get_integrity() <= payload.max_integrity * 0.5)
+		fail("Тяжёлый контейнер серьёзно повреждён")
+		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(handing_off || ship?.navigation?.berth_operation || ship?.navigation?.jump)
 		return TRUE
@@ -439,7 +449,7 @@
 	var/datum/weakref/session_hull_ref
 	var/datum/weakref/session_camera_ref
 	var/session_generation = 0
-	var/freight_hull_scan_retry_at = 0
+	var/datum/freight_reputation_view/reputation_view
 	var/freight_camera_view
 	var/datum/weakref/freight_camera_view_ref
 	var/freight_camera_view_expires_at = 0
@@ -548,7 +558,9 @@
 	return operator_access(user, hull) && !!get_cargo_camera(hull)
 
 /obj/machinery/computer/camera_advanced/freight_contract/process()
-	if(!session_valid(current_user))
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
+	if(!session_valid(current_user, hull, camera) || !camera_covers(get_turf(eyeobj), hull, camera))
 		unset_machine()
 		return PROCESS_KILL
 
@@ -723,7 +735,7 @@
 	var/datum/overmap/sector/space/sector = navigation?.sector
 	for(var/site_id in sector?.sites)
 		var/datum/overmap/site/space/site = sector.sites[site_id]
-		if(QDELETED(site?.berth) || site.berth.z == z || (site.berth_reservation && site.berth_reservation.ship != navigation))
+		if(QDELETED(site?.berth) || site.failed || !navigation.vessel.permits_docking(site) || (site.berth_reservation && site.berth_reservation.ship != navigation))
 			continue
 		var/destination_name = sector.trade_outpost_names?["[site.berth.z]"]
 		if(!overmap_freight_is_corporation(destination_name) || destination_name == source_name)
@@ -865,13 +877,14 @@
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
-	if(!operator_valid(user, tile) || !ship)
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
+	var/generation = session_generation
+	if(!ship || !operator_valid(user, tile, hull, camera, TRUE))
 		return
 	var/destination_name = current_outpost(navigation)
 	if(!destination_name)
 		to_chat(user, span_warning("Сначала пристыкуйтесь к торговому узлу назначения."))
 		return
-	ship.prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts.Copy())
 		if((contract_id && REF(contract) != contract_id) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector)
 			continue
@@ -889,13 +902,16 @@
 			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
 			if(QDELETED(contract))
 				return
-			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.check_validity() || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
+			if(QDELETED(passenger))
+				contract.settling = FALSE
+				return
+			if(consent != "Да" || QDELETED(navigation) || session_generation != generation || get_hull() != hull || get_cargo_camera(hull) != camera || !operator_valid(user, tile, hull, camera, TRUE) || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.check_validity() || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
 				contract.settling = FALSE
 				return
 			contract.handing_off = TRUE
 			passenger.forceMove(exit_tile)
 			contract.handing_off = FALSE
-			if(passenger.loc != exit_tile || !contract.complete())
+			if(QDELETED(passenger) || passenger.loc != exit_tile || !contract.complete())
 				contract.settling = FALSE
 				return
 		else
@@ -905,7 +921,7 @@
 				return
 			if(istype(payload, /obj/structure/shipping_container/freight_contract))
 				for(var/turf/part in payload.locs)
-					if(!(get_area(part) in hull.shuttle_areas))
+					if(!hull_contains(part, hull))
 						contract.fail("Контейнер покинул грузовой отсек")
 						return
 			if(!contract.complete())
@@ -1020,7 +1036,7 @@
 	return payload.loc == tile
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_status(mob/user, datum/ui_state/state)
-	if(!isliving(user) || !operator_valid(user, get_turf(eyeobj)))
+	if(!isliving(user) || !session_valid(user))
 		return UI_CLOSE
 	return UI_INTERACTIVE
 
@@ -1030,7 +1046,7 @@
 	. = ..()
 	open_freight_window(user, "FreightContracts", "Транспортные контракты")
 
-/// A single machinery source can host both the manifest and the separate reputation window.
+/// The cargo console owns only its contract window; reputation uses a separate datum.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/open_freight_window(mob/user, interface, title)
 	if(ui_status(user, ui_state(user)) < UI_UPDATE)
 		return null
@@ -1063,17 +1079,15 @@
 	var/source_name = current_outpost(navigation)
 	var/list/offers = list()
 	var/list/contracts = list()
-	var/list/reputation = list()
 	var/active_count = 0
-	if(ship && operator_valid(user, tile))
-		ship.prune_freight_contracts()
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
+	if(ship && operator_valid(user, tile, hull, camera))
 		active_count = ship.active_freight_contract_count()
-		reputation = ship.freight_reputation_data()
 		if(source_name)
 			var/list/board_offers = ship.visible_freight_offers(source_name, freight_routes(ship, navigation, source_name))
 			if(length(board_offers))
-				var/clear_small = placement_clear(tile, "crate")
-				var/clear_heavy = clear_small && placement_clear(tile, "heavy")
+				var/clear_small = placement_clear(tile, "crate", hull, camera)
+				var/clear_heavy = clear_small && placement_clear(tile, "heavy", hull, camera)
 				for(var/list/offer as anything in board_offers)
 					offers += list(list(
 						"id" = offer["id"],
@@ -1110,13 +1124,53 @@
 		"passenger_cooldown" = ship ? max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))) : 0,
 		"offers" = offers,
 		"contracts" = contracts,
-		"reputation" = reputation,
 	)
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
-	if(!operator_valid(user, get_turf(eyeobj)))
+/// Reputation has its own TGUI source: it never builds offers or scans cargo tiles.
+/datum/freight_reputation_view
+	var/datum/weakref/console_ref
+
+/datum/freight_reputation_view/New(obj/machinery/computer/camera_advanced/freight_contract/console)
+	. = ..()
+	console_ref = WEAKREF(console)
+
+/datum/freight_reputation_view/Destroy()
+	SStgui.close_uis(src)
+	console_ref = null
+	return ..()
+
+/datum/freight_reputation_view/ui_host(mob/user)
+	return console_ref?.resolve()
+
+/datum/freight_reputation_view/ui_state(mob/user)
+	return GLOB.always_state
+
+/datum/freight_reputation_view/ui_status(mob/user, datum/ui_state/state)
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
+	return console?.session_valid(user) ? UI_INTERACTIVE : UI_CLOSE
+
+/datum/freight_reputation_view/ui_interact(mob/user, datum/tgui/ui)
+	if(ui_status(user) != UI_INTERACTIVE)
 		return
-	return open_freight_window(user, "FreightReputation", "Репутация корпораций")
+	ui = SStgui.try_update_ui(user, src, ui)
+	if(!ui)
+		ui = new(user, src, "FreightReputation", "Репутация корпораций")
+		if(!ui.open())
+			qdel(ui)
+
+/datum/freight_reputation_view/ui_data(mob/user)
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
+	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
+	if(!console || !console.session_valid(user, hull, console.get_cargo_camera(hull)))
+		return list("reputation" = list())
+	return list("reputation" = hull.overmap_ship.freight_reputation_data())
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
+	if(!session_valid(user))
+		return
+	if(!reputation_view)
+		reputation_view = new(src)
+	reputation_view.ui_interact(user)
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if(..())
@@ -1157,6 +1211,7 @@
 		session_hull_ref = null
 		session_camera_ref = null
 		session_generation++
+		QDEL_NULL(reputation_view)
 	end_processing()
 
 /obj/machinery/computer/camera_advanced/freight_contract/remove_eye_control(mob/living/user)
@@ -1179,6 +1234,7 @@
 	freight_camera_view = null
 	freight_camera_view_ref = null
 	SStgui.close_uis(src)
+	QDEL_NULL(reputation_view)
 	end_processing()
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/select_freight_tile(mob/living/user, atom/target)
