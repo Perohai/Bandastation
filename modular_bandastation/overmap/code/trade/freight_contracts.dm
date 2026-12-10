@@ -550,8 +550,8 @@
 			return
 		if(ship.freight_offer_board_needs_refresh(source_name))
 			ship.refresh_freight_offer_board(source_name, available_destinations(navigation, source_name))
-		if(!ship.find_freight_offer(offer_id))
-			to_chat(user, span_warning("Предложение изменилось, пока ожидался пассажир."))
+		if(!ship.find_freight_offer(offer_id) || !(destination_name in available_destinations(navigation, source_name)))
+			to_chat(user, span_warning("Предложение или причал назначения изменились, пока ожидался пассажир."))
 			return
 		var/list/eligible = list()
 		for(var/mob/dead/observer/ghost in candidates)
