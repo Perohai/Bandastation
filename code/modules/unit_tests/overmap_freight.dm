@@ -413,6 +413,7 @@
 	var/datum/bank_account/remote/freight_account = entity.get_freight_account()
 	TEST_ASSERT_NOTNULL(freight_account, "The ship owns a dedicated freight account.")
 	TEST_ASSERT(!freight_account.add_to_accounts, "The ship account is not registered as a personal or station account.")
+	TEST_ASSERT(isnull(freight_account.account_id) && isnull(freight_account.pay_token), "The ship account has no public account ID or payment token.")
 	TEST_ASSERT_EQUAL(freight_account.account_balance, 500, "The delivered reward is credited to the ship account.")
 	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "The ship ledger records one delivery.")
 	var/list/transaction = entity.freight_finance_history[1]
@@ -422,7 +423,8 @@
 	TEST_ASSERT_EQUAL(transaction["destination"], "Donk Co.", "The ledger records the receiving corporation.")
 	TEST_ASSERT_EQUAL(transaction["contract"], contract.payload_name, "The ledger records the delivered payload.")
 	TEST_ASSERT(!entity.pay_freight_contract(contract), "A repeated payment request cannot credit the same contract twice.")
-	TEST_ASSERT(!locate(/obj/item/holochip) in payment_tile, "Ship-account settlement does not create physical cash.")
+	var/obj/item/holochip/payment = locate(/obj/item/holochip) in payment_tile
+	TEST_ASSERT(!payment, "Ship-account settlement does not create physical cash.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Delivery raises the issuing standing exactly once.")
 	TEST_ASSERT(!console.settle_freight_delivery(operator, contract, navigation, payment_tile), "A repeated settlement cannot pay again.")
 	TEST_ASSERT_EQUAL(freight_account.account_balance, 500, "Repeated settlement cannot change the ship balance.")

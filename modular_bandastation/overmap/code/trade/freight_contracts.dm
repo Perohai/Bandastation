@@ -22,7 +22,8 @@
 	var/list/freight_camera_refs = list()
 	var/list/freight_camera_scan_retry = list()
 	var/datum/bank_account/remote/freight_account
-	var/list/freight_finance_history = list()	var/list/freight_paid_contracts = list()
+	var/list/freight_finance_history = list()
+	var/list/freight_paid_contracts = list()
 	var/list/freight_offer_boards = list()
 	var/list/freight_route_cache = list()
 	var/list/freight_route_cache_until = list()
@@ -975,8 +976,7 @@
 	return success
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/commit_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
-	var/turf/counter = get_turf(src)
-	if(!counter || QDELETED(navigation) || QDELETED(navigation.vessel) || contract.ship_ref?.resolve() != navigation.vessel.overmap_ship || contract.sector_ref?.resolve() != navigation.sector || current_outpost(navigation) != contract.destination_name || !contract.check_validity())
+	if(QDELETED(navigation) || QDELETED(navigation.vessel) || contract.ship_ref?.resolve() != navigation.vessel.overmap_ship || contract.sector_ref?.resolve() != navigation.sector || current_outpost(navigation) != contract.destination_name || !contract.check_validity())
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	if(!freight_payload_at(payload, tile))

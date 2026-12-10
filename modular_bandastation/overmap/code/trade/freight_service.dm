@@ -127,6 +127,7 @@
 	if(!freight_account || QDELETED(freight_account))
 		var/ship_name = port.name || "Неизвестный корабль"
 		freight_account = new /datum/bank_account/remote("Счёт корабля «[ship_name]»", null, 1, FALSE)
+		freight_account.pay_token = null
 	return freight_account
 
 /// Credit one completed contract exactly once and append the ship-specific finance ledger.
