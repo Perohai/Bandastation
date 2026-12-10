@@ -256,7 +256,9 @@
 	seal_broken = TRUE
 	desc = "Транспортный ящик с нарушенной пломбой."
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
-	contract?.fail("Груз вскрыт")
+	if(contract?.fail("Груз вскрыт") && user)
+		balloon_alert(user, "контракт провален")
+		to_chat(user, span_warning("Пломба вскрыта. Контракт аннулирован, репутация отправителя снижена."))
 
 /obj/structure/shipping_container/freight_contract
 	name = "опломбированный транспортный контейнер"
