@@ -118,19 +118,19 @@
 		return null
 	return hull
 
-/// Camera and click-selection proof of concept for the approved Freight Manager design.
-/// This is deliberately read-only: it proves that a PDA ByondUi map can expose the real cargo view
-/// and that a click on a visible turf reaches the server. Contract placement remains in FreightContracts.
-/datum/computer_file/program/freight_camera_prototype
-	filename = "freight_camera_test"
-	filedesc = "Грузовая камера · тест"
-	extended_desc = "Технический прототип встроенной грузовой камеры транспортных контрактов."
+/// PDA application for the ship-owned freight service. The camera remains an interface adapter;
+/// all contract, permission and settlement operations execute on /datum/overmap/ship.
+/datum/computer_file/program/freight_manager
+	filename = "freight_manager"
+	filedesc = "Корабельная логистика"
+	extended_desc = "Управление контрактами, грузовой камерой, репутацией и финансами корабля."
 	downloader_category = PROGRAM_CATEGORY_SUPPLY
 	program_flags = PROGRAM_ON_NTNET_STORE
 	can_run_on_flags = PROGRAM_PDA
 	size = 2
-	tgui_id = "NtosFreightCameraPrototype"
+	tgui_id = "NtosFreightManager"
 	program_icon = "truck"
+	alert_able = TRUE
 
 	var/atom/movable/screen/map_view/camera/cam_screen
 	var/datum/weakref/viewer_ref
@@ -141,17 +141,17 @@
 	var/selected_z
 	var/list/visible_decks = list()
 
-/datum/computer_file/program/freight_camera_prototype/on_install(datum/computer_file/source, obj/item/modular_computer/computer_installing, mob/user)
+/datum/computer_file/program/freight_manager/on_install(datum/computer_file/source, obj/item/modular_computer/computer_installing, mob/user)
 	. = ..()
 	cam_screen = new
 	cam_screen.generate_view("freight_camera_[REF(src)]_map")
 
-/datum/computer_file/program/freight_camera_prototype/Destroy()
+/datum/computer_file/program/freight_manager/Destroy()
 	release_camera_session()
 	QDEL_NULL(cam_screen)
 	return ..()
 
-/datum/computer_file/program/freight_camera_prototype/proc/release_camera_session()
+/datum/computer_file/program/freight_manager/proc/release_camera_session()
 	var/mob/living/viewer = viewer_ref?.resolve()
 	if(viewer)
 		UnregisterSignal(viewer, COMSIG_MOB_CLICKON)
@@ -165,7 +165,7 @@
 	selected_z = null
 	visible_decks.Cut()
 
-/datum/computer_file/program/freight_camera_prototype/proc/bind_camera_session(mob/living/user)
+/datum/computer_file/program/freight_manager/proc/bind_camera_session(mob/living/user)
 	var/mob/living/current_viewer = viewer_ref?.resolve()
 	if(current_viewer && current_viewer != user)
 		return FALSE
@@ -198,7 +198,7 @@
 		RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
 	return TRUE
 
-/datum/computer_file/program/freight_camera_prototype/proc/camera_session_valid(mob/user)
+/datum/computer_file/program/freight_manager/proc/camera_session_valid(mob/user)
 	if(!isliving(user) || QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user)
 		return FALSE
 	var/mob/living/living_user = user
@@ -207,15 +207,16 @@
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
 	return ship && ship.is_registered() && hull == ship.port && camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && freight_session?.is_valid(user, null, FALSE)
 
-/datum/computer_file/program/freight_camera_prototype/on_start(mob/living/user)
+/datum/computer_file/program/freight_manager/on_start(mob/living/user)
 	if(!..())
 		return FALSE
-	if(!bind_camera_session(user))
-		to_chat(user, span_warning("Грузовая камера недоступна: требуется находиться на зарегистрированном корабле в составе экипажа."))
+	if(!bind_camera_session(user) || !camera_session_valid(user))
+		to_chat(user, span_warning("Логистика недоступна: требуется находиться на корабле, иметь разрешение VIEW и рабочую грузовую камеру."))
+		release_camera_session()
 		return FALSE
 	return TRUE
 
-/datum/computer_file/program/freight_camera_prototype/ui_interact(mob/user, datum/tgui/ui)
+/datum/computer_file/program/freight_manager/ui_interact(mob/user, datum/tgui/ui)
 	if(!isliving(user))
 		ui?.close()
 		return
@@ -226,28 +227,97 @@
 	update_camera_screen()
 	cam_screen.display_to(user, ui.window)
 
-/datum/computer_file/program/freight_camera_prototype/ui_static_data(mob/user)
+/datum/computer_file/program/freight_manager/ui_static_data(mob/user)
 	return list("mapRef" = cam_screen?.assigned_map)
 
-/datum/computer_file/program/freight_camera_prototype/ui_data(mob/user)
+/datum/computer_file/program/freight_manager/ui_data(mob/user)
 	if(!isliving(user) || !camera_session_valid(user))
-		return list("missing" = TRUE, "reason" = "Нет действующей привязки к грузовой камере корабля.")
+		return list("missing" = TRUE, "reason" = "Нет действующей сессии. Проверьте разрешение VIEW, положение на борту и состояние камеры.")
+	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref.resolve()
+	var/obj/docking_port/mobile/overmap_ship/hull = ship.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref.resolve()
 	var/turf/selected_turf = selected_turf_ref?.resolve()
 	var/list/decks = list()
 	for(var/z_level in visible_decks)
 		decks += list(z_level)
+
+	var/list/permissions = ship.freight_permissions_for(living_user.mind)
+	var/can_accept = ship.freight_has_permission(living_user.mind, "ACCEPT")
+	var/can_deliver = ship.freight_has_permission(living_user.mind, "DELIVER")
+	var/can_view_finance = ship.freight_has_permission(living_user.mind, "FINANCE_VIEW")
+	var/can_manage_access = ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")
+	var/source_name = ship.freight_current_outpost()
+	var/list/offers = list()
+	if(source_name)
+		var/list/routes = ship.freight_routes(source_name)
+		var/list/board_offers = ship.visible_freight_offers(source_name, routes)
+		for(var/list/offer as anything in board_offers)
+			var/ready = FALSE
+			if(selected_turf)
+				ready = overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, TRUE) && !ship.freight_tile_reserved(selected_turf, offer["kind"])
+			if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
+				ready = FALSE
+			offers += list(list(
+				"id" = offer["id"],
+				"destination" = offer["destination"],
+				"kind" = offer["kind"],
+				"reward" = offer["reward"],
+				"ready" = ready,
+			))
+
+	var/list/contracts = list()
+	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
+		if(contract.accepting)
+			continue
+		var/atom/movable/payload = contract.payload_ref?.resolve()
+		var/selected = payload && selected_turf && freight_payload_at(payload, selected_turf)
+		contracts += list(list(
+			"id" = REF(contract),
+			"name" = payload ? payload.name : contract.payload_name,
+			"destination" = contract.destination_name,
+			"source" = contract.source_name,
+			"kind" = contract.kind,
+			"reward" = contract.reward,
+			"seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))),
+			"selected" = selected,
+			"status" = contract.status,
+			"failure_reason" = contract.failure_reason,
+			"ready" = can_deliver && contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == ship.navigation?.sector,
+		))
+
+	var/list/finance = can_view_finance ? ship.freight_finance_data(living_user.mind) : null
+	var/list/access = can_manage_access ? ship.freight_access_data(living_user.mind) : null
 	return list(
 		"missing" = FALSE,
-		"ship" = ship.port.name,
+		"mapRef" = cam_screen?.assigned_map,
+		"ship" = hull.name,
 		"camera" = camera.name,
 		"decks" = decks,
 		"selectedDeck" = selected_z,
 		"selectedTile" = selected_turf ? "X [selected_turf.x] · Y [selected_turf.y] · Z [selected_turf.z]" : null,
+		"tile" = selected_turf ? "[selected_turf.x], [selected_turf.y]" : null,
+		"outpost" = source_name,
+		"connectionStatus" = source_name ? "Стыковка: [source_name]" : "Нет действующей стыковки с торговым узлом",
+		"permissions" = permissions,
+		"canAccept" = can_accept,
+		"canDeliver" = can_deliver,
+		"canViewFinance" = can_view_finance,
+		"canManageAccess" = can_manage_access,
+		"activeCount" = ship.active_freight_contract_count(),
+		"reservedCount" = length(ship.freight_reservations),
+		"limit" = 4,
+		"pending" = !!ship.freight_pending,
+		"cooldown" = max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))),
+		"passengerCooldown" = max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))),
+		"offers" = offers,
+		"contracts" = contracts,
+		"reputation" = ship.freight_reputation_data(),
+		"finance" = finance,
+		"access" = access,
 	)
 
-/datum/computer_file/program/freight_camera_prototype/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
+/datum/computer_file/program/freight_manager/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
 	if(.)
 		return
@@ -256,7 +326,8 @@
 	var/mob/living/living_user = ui.user
 	if(!camera_session_valid(living_user))
 		return FALSE
-
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/turf/selected_turf = selected_turf_ref?.resolve()
 	switch(action)
 		if("select_deck")
 			var/requested_z = params["z"]
@@ -264,7 +335,6 @@
 				requested_z = text2num(requested_z)
 			if(!(requested_z in visible_decks))
 				return FALSE
-			var/datum/overmap/ship/ship = ship_ref?.resolve()
 			var/obj/machinery/camera/freight_contract/camera = ship?.get_freight_camera_for_deck("freight", requested_z)
 			if(!camera)
 				return FALSE
@@ -280,23 +350,42 @@
 			selected_turf_ref = null
 			SStgui.update_uis(src)
 			return TRUE
+		if("accept")
+			if(!selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "ACCEPT") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
+				return FALSE
+			INVOKE_ASYNC(ship, PROC_REF(accept_freight_offer), freight_session, params["id"], selected_turf)
+			return TRUE
+		if("deliver")
+			if(!selected_turf || params["tile"] != "[selected_turf.x], [selected_turf.y]" || !istext(params["id"]) || !ship.freight_has_permission(living_user.mind, "DELIVER") || !freight_session?.is_valid(living_user, selected_turf, TRUE))
+				return FALSE
+			INVOKE_ASYNC(ship, PROC_REF(deliver_freight_contract), freight_session, params["id"], selected_turf)
+			return TRUE
+		if("set_access")
+			var/list/requested_permissions = params["permissions"]
+			if(!ship || !ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS") || !istext(params["member"]) || !islist(requested_permissions))
+				return FALSE
+			if(!ship.set_freight_access(living_user.mind, params["member"], requested_permissions))
+				return FALSE
+			SStgui.update_uis(src)
+			return TRUE
+	return FALSE
 
-/datum/computer_file/program/freight_camera_prototype/ui_close(mob/user)
+/datum/computer_file/program/freight_manager/ui_close(mob/user)
 	if(viewer_ref?.resolve() == user)
 		release_camera_session()
 	return ..()
 
-/datum/computer_file/program/freight_camera_prototype/background_program(mob/user)
+/datum/computer_file/program/freight_manager/background_program(mob/user)
 	release_camera_session()
 	return ..()
 
-/datum/computer_file/program/freight_camera_prototype/kill_program(mob/user)
+/datum/computer_file/program/freight_manager/kill_program(mob/user)
 	var/mob/living/viewer = viewer_ref?.resolve()
 	if(viewer)
 		release_camera_session()
 	return ..()
 
-/datum/computer_file/program/freight_camera_prototype/process_tick(seconds_per_tick)
+/datum/computer_file/program/freight_manager/process_tick(seconds_per_tick)
 	. = ..()
 	var/mob/living/viewer = viewer_ref?.resolve()
 	if(!viewer)
@@ -312,7 +401,7 @@
 		SStgui.update_uis(src)
 	return .
 
-/datum/computer_file/program/freight_camera_prototype/proc/update_camera_screen()
+/datum/computer_file/program/freight_manager/proc/update_camera_screen()
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
@@ -349,7 +438,7 @@
 		cam_screen.show_camera(display_turfs, size_x, size_y)
 	cam_screen.set_display(camera)
 
-/datum/computer_file/program/freight_camera_prototype/proc/on_map_click(mob/source, atom/target, list/modifiers)
+/datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, atom/target, list/modifiers)
 	SIGNAL_HANDLER
 	if(source != viewer_ref?.resolve() || !isliving(source))
 		return
