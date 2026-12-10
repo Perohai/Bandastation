@@ -576,6 +576,9 @@
 	var/datum/job/job = mind.assigned_role
 	if(is_captain_job(job))
 		return TRUE
+	// The Cargo S has no away-mission commander; its cargo department head is the Quartermaster.
+	if(port?.shuttle_id == "overmap_cargo_s" && job?.type == /datum/job/quartermaster)
+		return TRUE
 	if(istype(job, /datum/job/away_mission))
 		var/datum/job/away_mission/away_job = job
 		var/datum/roundstart_away_mission/mission = away_job.get_away_mission()

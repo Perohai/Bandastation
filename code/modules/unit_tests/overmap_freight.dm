@@ -264,6 +264,13 @@
 	logistician.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_engineer))
 	host_ship.record_away_crew(logistician.mind)
 	TEST_ASSERT(entity.freight_is_captain(crew.mind), "The mission's declared commander receives ship captain authority.")
+	var/original_shuttle_id = host_ship.shuttle_id
+	host_ship.shuttle_id = "overmap_cargo_s"
+	var/mob/living/carbon/human/consistent/quartermaster = allocate(__IMPLIED_TYPE__, lower)
+	quartermaster.mind_initialize()
+	quartermaster.mind.set_assigned_role(SSjob.get_job_type(/datum/job/quartermaster))
+	TEST_ASSERT(entity.freight_is_captain(quartermaster.mind), "The Cargo S Quartermaster is its designated freight captain.")
+	host_ship.shuttle_id = original_shuttle_id
 	TEST_ASSERT(entity.freight_has_permission(crew.mind, "MANAGE_ACCESS"), "The captain always retains access administration.")
 	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "VIEW"), "Ordinary crew receive no automatic freight permissions.")
 	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list("VIEW", "ACCEPT", "DELIVER")), "The captain can grant the logistics profile.")
