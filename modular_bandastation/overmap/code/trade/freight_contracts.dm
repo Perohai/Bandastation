@@ -156,7 +156,7 @@
 /obj/machinery/computer/camera_advanced/freight_contract/proc/camera_covers(turf/tile)
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera()
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
-	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || tile in camera.can_see())
+	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || (tile in camera.can_see()))
 
 /mob/eye/camera/remote/freight_contract
 	visible_to_user = TRUE
@@ -298,7 +298,10 @@
 /obj/machinery/computer/camera_advanced/freight_contract/proc/passenger_exit(datum/overmap/navigation/space/navigation)
 	var/level = navigation.docked?.berth?.z
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
-		if(terminal.z != level || !terminal.is_operational || terminal.panel_open || !terminal.get_core()?.is_operational)
+		if(terminal.z != level || !terminal.is_operational || terminal.panel_open)
+			continue
+		var/obj/machinery/trade_hub_core/core = terminal.get_core()
+		if(!core?.is_operational)
 			continue
 		for(var/turf/tile in range(1, terminal))
 			if(get_area(tile) == get_area(terminal) && overmap_freight_clear_tile(tile))
@@ -325,14 +328,14 @@
 		if(isliving(payload))
 			var/mob/living/passenger = payload
 			var/turf/exit_tile = passenger_exit(navigation)
-			if(!exit_tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled)
+			if(!exit_tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
 				contract.settling = FALSE
 				to_chat(user, span_warning("Пассажир должен быть в сознании, свободен и иметь место для высадки."))
 				return
 			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
 			if(QDELETED(contract))
 				return
-			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
+			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
 				contract.settling = FALSE
 				return
 			passenger.forceMove(exit_tile)
@@ -402,6 +405,7 @@
 /obj/machinery/computer/camera_advanced/freight_contract/ui_interact(mob/user, datum/tgui/ui)
 	if(ui_status(user, ui_state(user)) != UI_INTERACTIVE)
 		return
+	. = ..()
 	open_overmap_console(user, ui, "FreightContracts")
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_data(mob/user)
