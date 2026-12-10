@@ -451,7 +451,7 @@
 		to_chat(user, span_warning("Сначала пристыкуйтесь к торговому узлу назначения."))
 		return FALSE
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
-		if((contract_id && REF(contract) != contract_id) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector)
+		if((contract_id && REF(contract) != contract_id) || contract.status != "active" || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector)
 			continue
 		var/atom/movable/payload = contract.payload_ref?.resolve()
 		if(!payload || !freight_payload_at(payload, tile) || !contract.check_validity())
@@ -706,7 +706,7 @@
 			node_offers += list(offer.Copy())
 		var/active_count = 0
 		for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
-			if(contract.status == FREIGHT_CONTRACT_ACTIVE && (contract.source_name == corporation || contract.destination_name == corporation))
+			if(contract.status == "active" && (contract.source_name == corporation || contract.destination_name == corporation))
 				active_count++
 		nodes += list(list(
 			"name" = corporation,

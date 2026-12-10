@@ -277,7 +277,7 @@
 			"selected" = selected,
 			"status" = contract.status,
 			"failure_reason" = contract.failure_reason,
-			"ready" = can_deliver && contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == ship.navigation?.sector,
+			"ready" = can_deliver && contract.status == "active" && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == ship.navigation?.sector,
 		))
 
 	var/list/finance = can_view_finance ? ship.freight_finance_data(living_user.mind) : null
