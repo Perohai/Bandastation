@@ -220,6 +220,43 @@
 	second.get_cached_camera_view(camera)
 	TEST_ASSERT(camera.freight_cached_until > world.time, "The shared display cache expires and rebuilds.")
 
+/// PDA camera discovery must resolve one camera per physical deck without ambiguity.
+/datum/unit_test/overmap_carrier_multideck/freight_camera_decks/Run()
+	var/datum/overmap/ship/entity = host_ship.overmap_ship
+	var/turf/lower = get_turf(host_ship)
+	var/turf/upper = get_turf(upper_helm)
+	TEST_ASSERT_NOTEQUAL(lower.z, upper.z, "The fixture needs distinct lower and upper decks.")
+
+	var/cargo_link = "unit_test_multideck_[REF(src)]"
+	var/obj/machinery/camera/freight_contract/lower_camera = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/machinery/camera/freight_contract/upper_camera = allocate(__IMPLIED_TYPE__, upper)
+	lower_camera.cargo_link = cargo_link
+	upper_camera.cargo_link = cargo_link
+
+	var/list/available_decks = entity.get_freight_camera_decks(cargo_link)
+	TEST_ASSERT(lower.z in available_decks, "The lower-deck freight camera must be discoverable.")
+	TEST_ASSERT(upper.z in available_decks, "The upper-deck freight camera must be discoverable.")
+	TEST_ASSERT_EQUAL(entity.get_freight_camera_for_deck(cargo_link, lower.z), lower_camera, "The lower deck resolves its own camera.")
+	TEST_ASSERT_EQUAL(entity.get_freight_camera_for_deck(cargo_link, upper.z), upper_camera, "The upper deck resolves its own camera.")
+
+	var/obj/machinery/computer/camera_advanced/freight_contract/lower_console = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/machinery/computer/camera_advanced/freight_contract/upper_console = allocate(__IMPLIED_TYPE__, upper)
+	lower_console.cargo_link = cargo_link
+	upper_console.cargo_link = cargo_link
+	TEST_ASSERT_EQUAL(lower_console.get_cargo_camera(host_ship), lower_camera, "A local console prefers the camera on its own deck.")
+	TEST_ASSERT_EQUAL(upper_console.get_cargo_camera(host_ship), upper_camera, "An upper-deck console does not bind to the lower-deck camera.")
+
+	var/duplicate_link = "unit_test_ambiguous_[REF(src)]"
+	var/turf/duplicate_tile = get_step(lower, NORTH)
+	TEST_ASSERT_NOTNULL(duplicate_tile, "The fixture needs another tile on the lower deck.")
+	var/obj/machinery/camera/freight_contract/duplicate_first = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/machinery/camera/freight_contract/duplicate_second = allocate(__IMPLIED_TYPE__, duplicate_tile)
+	duplicate_first.cargo_link = duplicate_link
+	duplicate_second.cargo_link = duplicate_link
+	TEST_ASSERT(!entity.get_freight_camera_for_deck(duplicate_link, lower.z), "Two cameras on the same deck must be rejected as ambiguous.")
+	var/list/ambiguous_decks = entity.get_freight_camera_decks(duplicate_link)
+	TEST_ASSERT(!(lower.z in ambiguous_decks), "An ambiguous deck must not be offered by the PDA selector.")
+
 /// Only the camera's sight response is controlled. All hull and tile checks are real.
 /obj/machinery/camera/freight_contract/unit_test_visibility
 	var/alist/test_sight = alist()
