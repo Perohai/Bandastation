@@ -113,13 +113,16 @@
 	if(!ship || !camera)
 		return FALSE
 
+	var/register_click_signal = current_viewer != user
 	if(current_viewer == user && (ship_ref?.resolve() != ship || camera_ref?.resolve() != camera))
 		release_camera_session()
+		register_click_signal = TRUE
 
 	viewer_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
 	camera_ref = WEAKREF(camera)
-	RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
+	if(register_click_signal)
+		RegisterSignal(user, COMSIG_MOB_CLICKON, PROC_REF(on_map_click))
 	return TRUE
 
 /datum/computer_file/program/freight_camera_prototype/proc/camera_session_valid(mob/living/user)
