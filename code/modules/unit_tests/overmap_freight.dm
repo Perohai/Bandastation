@@ -178,3 +178,26 @@
 	TEST_ASSERT_EQUAL(heavy_contract.status, "active", "Minor damage does not destroy a heavy contract.")
 	heavy.update_integrity(heavy.max_integrity * 0.5)
 	TEST_ASSERT_EQUAL(heavy_contract.status, "failed", "Critical damage fails through the integrity signal.")
+
+/// The upper deck is discovered through actual native deck ownership, not the mobile marker's z.
+/datum/unit_test/overmap_carrier_multideck/freight_camera/Run()
+	var/turf/upper = get_turf(upper_helm)
+	TEST_ASSERT_NOTEQUAL(upper.z, host_ship.z, "The fixture needs a separate upper deck.")
+	var/obj/machinery/camera/freight_contract/camera = allocate(__IMPLIED_TYPE__, upper)
+	var/obj/machinery/computer/camera_advanced/freight_contract/first = allocate(__IMPLIED_TYPE__, upper)
+	var/obj/machinery/computer/camera_advanced/freight_contract/second = allocate(__IMPLIED_TYPE__, upper)
+	camera.cargo_link = "unit_test_freight"
+	first.cargo_link = camera.cargo_link
+	second.cargo_link = camera.cargo_link
+	TEST_ASSERT(first.hull_contains(camera, host_ship), "The upper-deck freight camera belongs to its actual hull.")
+	TEST_ASSERT(first.camera_covers(upper, host_ship, camera, TRUE), "Fresh visibility accepts the camera's own upper-deck tile.")
+	TEST_ASSERT(!first.camera_covers(get_turf(host_ship), host_ship, camera, TRUE), "The lower deck is not visible through the upper-deck camera.")
+	first.get_cached_camera_view(camera)
+	var/cache_until = camera.freight_cached_until
+	var/cached_view = camera.freight_cached_view
+	second.get_cached_camera_view(camera)
+	TEST_ASSERT_EQUAL(camera.freight_cached_until, cache_until, "Two consoles must reuse one display cache in the same interval.")
+	TEST_ASSERT(camera.freight_cached_view == cached_view, "The second console must reuse the existing view list.")
+	camera.freight_cached_until = 0
+	second.get_cached_camera_view(camera)
+	TEST_ASSERT(camera.freight_cached_until > world.time, "The shared display cache expires and rebuilds.")
