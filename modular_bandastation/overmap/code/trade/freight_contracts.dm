@@ -285,7 +285,6 @@
 	var/cargo_link = "freight"
 	/// Weak links are revalidated on every use; outpost consoles resolve the ship currently docked here.
 	var/datum/weakref/linked_hull_ref
-	var/datum/weakref/outpost_core_ref
 	var/freight_hull_scan_retry_at = 0
 
 /obj/machinery/computer/camera_advanced/freight_contract/Initialize(mapload)
@@ -382,7 +381,7 @@
 	if(!camera)
 		balloon_alert(user, "грузовая камера недоступна")
 		return
-	if(!isliving(user) || !can_use(user) || !QDELETED(current_user))
+	if(!isliving(user) || !can_use(user) || (current_user && !QDELETED(current_user)))
 		return
 	if(!eyeobj && !CreateEye())
 		return
@@ -489,7 +488,6 @@
 	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
 	if(!core?.is_operational || core.panel_open)
 		return null
-	outpost_core_ref = WEAKREF(core)
 	return outpost
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/available_destinations(datum/overmap/navigation/space/navigation, source_name)
