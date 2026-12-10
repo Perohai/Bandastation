@@ -36,9 +36,11 @@
 	var/old_value = freight_reputation_for(corporation)
 	var/new_value = clamp(old_value + amount, 0, 100)
 	if(amount > 0)
-		freight_completed_by_corporation[corporation] = (freight_completed_by_corporation[corporation] || 0) + 1
+		var/completed_count = freight_completed_by_corporation[corporation]
+		freight_completed_by_corporation[corporation] = (isnull(completed_count) ? 0 : completed_count) + 1
 	else
-		freight_failed_by_corporation[corporation] = (freight_failed_by_corporation[corporation] || 0) + 1
+		var/failed_count = freight_failed_by_corporation[corporation]
+		freight_failed_by_corporation[corporation] = (isnull(failed_count) ? 0 : failed_count) + 1
 	var/applied_delta = new_value - old_value
 	if(!applied_delta)
 		return new_value
@@ -48,7 +50,7 @@
 		"reason" = reason,
 		"time" = world.time,
 	)
-	var/hull_name = port?.name || "unknown hull"
+	var/hull_name = port ? port.name : "unknown hull"
 	log_game("Freight reputation for [corporation] on [hull_name] changed by [applied_delta] to [new_value]: [reason]")
 	return new_value
 
@@ -61,8 +63,8 @@
 			"name" = corporation,
 			"value" = reputation,
 			"tier" = overmap_freight_reputation_tier(reputation),
-			"completed" = freight_completed_by_corporation[corporation] || 0,
-			"failed" = freight_failed_by_corporation[corporation] || 0,
+			"completed" = isnull(freight_completed_by_corporation[corporation]) ? 0 : freight_completed_by_corporation[corporation],
+			"failed" = isnull(freight_failed_by_corporation[corporation]) ? 0 : freight_failed_by_corporation[corporation],
 			"last_delta" = last_change?["delta"],
 			"last_reason" = last_change?["reason"],
 		))
@@ -618,7 +620,7 @@
 	return null
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user, contract_id, turf/selected_tile)
-	var/turf/tile = selected_tile || get_turf(eyeobj)
+	var/turf/tile = selected_tile ? selected_tile : get_turf(eyeobj)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
@@ -839,7 +841,7 @@
 			var/selected = payload && freight_payload_at(payload, tile)
 			contracts += list(list(
 				"id" = REF(contract),
-				"name" = payload?.name || contract.payload_name,
+				"name" = payload ? payload.name : contract.payload_name,
 				"destination" = contract.destination_name,
 				"source" = contract.source_name,
 				"kind" = contract.kind,
