@@ -23,7 +23,7 @@
 	var/list/freight_camera_scan_retry = list()
 	var/datum/bank_account/remote/freight_account
 	var/list/freight_finance_history = list()
-	var/list/freight_paid_contracts = list()
+	var/freight_contract_serial = 0
 	var/list/freight_access = list()
 	var/list/freight_access_history = list()
 	var/list/freight_offer_boards = list()
@@ -242,6 +242,8 @@
 	var/source_name
 	var/payload_name
 	var/reward
+	var/operation_id
+	var/reward_paid = FALSE
 	var/kind
 	var/deadline
 	var/resolved_at
@@ -265,6 +267,8 @@
 	src.destination_name = destination_name
 	src.kind = kind
 	src.reward = reward
+	ship.freight_contract_serial++
+	operation_id = "freight-[ship.freight_contract_serial]"
 	payload_name = payload?.name
 	deadline = world.time + 30 MINUTES
 	ship.freight_contracts += src
@@ -591,7 +595,7 @@
 		return null
 	if(session_camera_ref)
 		var/obj/machinery/camera/freight_contract/pinned = session_camera_ref.resolve()
-		return pinned?.can_use() && pinned.cargo_link == cargo_link && hull_contains(pinned, hull) ? pinned : null
+		return pinned?.can_use() && pinned.cargo_link == cargo_link && hull_contains(pinned, hull) && ship.get_freight_camera_for_deck(cargo_link, pinned.z) == pinned ? pinned : null
 
 	// A ship may have one freight camera per deck. A local console prefers its own deck;
 	// an outpost console uses the hull's primary deck and then the first valid camera deck.
@@ -610,7 +614,7 @@
 
 /obj/machinery/computer/camera_advanced/freight_contract/can_use(mob/living/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(user)
-	return operator_access(user, hull) && !!get_cargo_camera(hull)
+	return operator_access(user, hull) && hull.overmap_ship?.freight_has_permission(user.mind, "VIEW") && !!get_cargo_camera(hull)
 
 /obj/machinery/computer/camera_advanced/freight_contract/process()
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
@@ -632,8 +636,8 @@
 	if(current_user || !isliving(user))
 		return
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(user)
-	if(!operator_access(user, hull))
-		balloon_alert(user, "нет доступа экипажа")
+	if(!operator_access(user, hull) || !hull.overmap_ship?.freight_has_permission(user.mind, "VIEW"))
+		balloon_alert(user, "нет доступа к логистике")
 		return
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
 	if(!camera)
@@ -693,7 +697,7 @@
 	return overmap_freight_placement_clear(tile, kind, hull, camera, fresh, anchor_checked, sight_tiles, except_payload)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/session_valid(mob/living/user, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull))
-	return !QDELETED(src) && !QDELETED(user) && !QDELETED(eyeobj) && session_hull_ref && session_camera_ref && current_user == user && user.client?.eye == eyeobj && user.remote_control == eyeobj && operator_access(user, hull) && !!camera
+	return !QDELETED(src) && !QDELETED(user) && !QDELETED(eyeobj) && session_hull_ref && session_camera_ref && current_user == user && user.client?.eye == eyeobj && user.remote_control == eyeobj && operator_access(user, hull) && hull.overmap_ship?.freight_has_permission(user.mind, "VIEW") && !!camera
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_valid(mob/living/user, turf/tile, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE)
 	return session_valid(user, hull, camera) && get_turf(eyeobj) == tile && camera_covers(tile, hull, camera, fresh)

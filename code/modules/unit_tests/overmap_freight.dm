@@ -106,7 +106,7 @@
 	TEST_ASSERT(!outpost_console.get_hull(), "Departure invalidates the pinned outpost session instead of selecting another hull.")
 	TEST_ASSERT(!overmap_freight_physical_dock(navigation), "Departed hulls cannot trade at their former berth.")
 	TEST_ASSERT(contract.check_validity(), "The crate remains aboard after departure.")
-	TEST_ASSERT(contract.complete(), "A valid delivery changes state once.")
+	TEST_ASSERT(contract.complete(FALSE), "The lifecycle transition changes state once without a simulated payout.")
 	TEST_ASSERT(!contract.complete(), "A completed contract cannot complete twice.")
 	TEST_ASSERT_EQUAL(ship.overmap_ship.freight_reputation_for("Nanotrasen"), 60, "Completion rewards ten standing exactly once.")
 
@@ -303,8 +303,10 @@
 	var/obj/machinery/camera/freight_contract/duplicate_first = allocate(__IMPLIED_TYPE__, lower)
 	var/obj/machinery/camera/freight_contract/duplicate_second = allocate(__IMPLIED_TYPE__, duplicate_tile)
 	duplicate_first.cargo_link = duplicate_link
+	duplicate_second.cargo_link = "inactive_[duplicate_link]"
+	TEST_ASSERT_EQUAL(entity.get_freight_camera_for_deck(duplicate_link, lower.z), duplicate_first, "Prime the unique camera cache.")
 	duplicate_second.cargo_link = duplicate_link
-	TEST_ASSERT(!entity.get_freight_camera_for_deck(duplicate_link, lower.z), "Two cameras on the same deck must be rejected as ambiguous.")
+	TEST_ASSERT(!entity.get_freight_camera_for_deck(duplicate_link, lower.z, TRUE), "Two cameras on the same deck must be rejected as ambiguous.")
 	var/list/ambiguous_decks = entity.get_freight_camera_decks(duplicate_link)
 	TEST_ASSERT(!(lower.z in ambiguous_decks), "An ambiguous deck must not be offered by the PDA selector.")
 
@@ -458,7 +460,7 @@
 	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/turf/payment_tile = get_turf(console)
 	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
-contract.settling = TRUE
+	contract.settling = TRUE
 	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
 	var/list/trade_nodes = entity.freight_trade_nodes(console)
 	var/list/donk_node
@@ -483,6 +485,7 @@ contract.settling = TRUE
 	TEST_ASSERT_EQUAL(transaction["source"], "Nanotrasen", "The ledger records the issuing corporation.")
 	TEST_ASSERT_EQUAL(transaction["destination"], "Donk Co.", "The ledger records the receiving corporation.")
 	TEST_ASSERT_EQUAL(transaction["contract"], contract.payload_name, "The ledger records the delivered payload.")
+	TEST_ASSERT(contract.reward_paid, "Payment is marked on the contract independently of the retained ledger.")
 	TEST_ASSERT(!entity.pay_freight_contract(contract), "A repeated payment request cannot credit the same contract twice.")
 	var/obj/item/holochip/payment = locate(/obj/item/holochip) in payment_tile
 	TEST_ASSERT(!payment, "Ship-account settlement does not create physical cash.")

@@ -134,17 +134,14 @@
 /datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract)
 	if(QDELETED(contract) || contract.status != "active" || !contract.settling || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0)
 		return FALSE
-	var/operation_id = REF(contract)
-	if(freight_paid_contracts[operation_id])
+	var/operation_id = contract.operation_id
+	if(contract.reward_paid || !operation_id)
 		return FALSE
 	var/datum/bank_account/remote/account = get_freight_account()
 	if(!account || !account.adjust_money(contract.reward, "Транспортный контракт: [contract.payload_name]", "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
 		return FALSE
-	freight_paid_contracts[operation_id] = TRUE
+	contract.reward_paid = TRUE
 	if(length(freight_finance_history) >= 100)
-		var/list/expired_transaction = freight_finance_history[1]
-		if(expired_transaction?["id"])
-			freight_paid_contracts -= expired_transaction["id"]
 		freight_finance_history.Cut(1, 2)
 	freight_finance_history += list(list(
 		"time" = round_timestamp("hh:mm"),
@@ -180,15 +177,15 @@
 	if(fresh)
 		return camera.can_see()
 	var/turf/origin = get_turf(camera)
-	if(camera.freight_cached_origin != origin || world.time >= camera.freight_cached_until || !islist(camera.freight_cached_view))
+	if(camera.freight_cached_origin != origin || world.time >= camera.freight_cached_until || isnull(camera.freight_cached_view))
 		camera.freight_cached_view = camera.can_see()
 		camera.freight_cached_origin = origin
 		camera.freight_cached_until = world.time + (1 SECONDS)
 	return camera.freight_cached_view
 
 /// The selected tile must belong to the ship, the camera's cargo area, and its current sight cone.
-/proc/overmap_freight_camera_covers(turf/tile, obj/docking_port/mobile/overmap_ship/hull, obj/machinery/camera/freight_contract/camera, fresh = FALSE, list/sight_tiles)
-	if(!tile || QDELETED(hull) || QDELETED(camera) || !hull.contains_deck(tile.z) || !hull.shuttle_areas[get_area(tile)] || tile.z != camera.z || get_area(tile) != get_area(camera))
+/proc/overmap_freight_camera_covers(turf/tile, obj/docking_port/mobile/overmap_ship/hull, obj/machinery/camera/freight_contract/camera, fresh = FALSE, sight_tiles)
+	if(!tile || QDELETED(hull) || QDELETED(camera) || !camera.can_use() || !hull.contains_deck(tile.z) || !hull.shuttle_areas[get_area(tile)] || tile.z != camera.z || get_area(tile) != get_area(camera))
 		return FALSE
 	if(tile == get_turf(camera))
 		return TRUE
@@ -197,7 +194,7 @@
 	return tile in sight_tiles
 
 /// Validate the entire footprint, not only the anchor tile. Heavy containers occupy three horizontal tiles.
-/proc/overmap_freight_placement_clear(turf/tile, kind, obj/docking_port/mobile/overmap_ship/hull, obj/machinery/camera/freight_contract/camera, fresh = FALSE, anchor_checked = FALSE, list/sight_tiles, atom/movable/except_payload)
+/proc/overmap_freight_placement_clear(turf/tile, kind, obj/docking_port/mobile/overmap_ship/hull, obj/machinery/camera/freight_contract/camera, fresh = FALSE, anchor_checked = FALSE, sight_tiles, atom/movable/except_payload)
 	if(!camera)
 		return FALSE
 	if(isnull(sight_tiles))
@@ -265,6 +262,8 @@
 		if(!user_turf || !hull.contains_deck(user_turf.z) || !hull.shuttle_areas[get_area(user_turf)])
 			return FALSE
 	if(QDELETED(camera) || !camera.can_use() || camera.cargo_link != cargo_link || !overmap_freight_camera_belongs_to_hull(camera, hull))
+		return FALSE
+	if(fresh && ship.get_freight_camera_for_deck(cargo_link, camera.z, TRUE) != camera)
 		return FALSE
 	if(tile && !overmap_freight_camera_covers(tile, hull, camera, fresh))
 		return FALSE

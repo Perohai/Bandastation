@@ -2,10 +2,11 @@
 	/// Per-deck camera cache shared by the PDA and deck-aware freight consoles.
 	var/list/freight_camera_deck_refs = list()
 	var/list/freight_camera_deck_scan_retry = list()
+	var/list/freight_camera_deck_cache_until = list()
 
 /// Resolve the unique freight camera for one physical deck.
 /// Multiple cameras with the same link on the same deck are treated as ambiguous.
-/datum/overmap/ship/proc/get_freight_camera_for_deck(cargo_link, deck_z)
+/datum/overmap/ship/proc/get_freight_camera_for_deck(cargo_link, deck_z, fresh = FALSE)
 	RETURN_TYPE(/obj/machinery/camera/freight_contract)
 	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link) || !isnum(deck_z) || !port.contains_deck(deck_z))
 		return null
@@ -13,11 +14,11 @@
 	var/cache_key = "[cargo_link]#[deck_z]"
 	var/datum/weakref/camera_ref = freight_camera_deck_refs[cache_key]
 	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
-	if(cached_camera && cached_camera.z == deck_z && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && overmap_freight_camera_belongs_to_hull(cached_camera, port))
+	if(!fresh && world.time < freight_camera_deck_cache_until[cache_key] && cached_camera && cached_camera.z == deck_z && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && overmap_freight_camera_belongs_to_hull(cached_camera, port))
 		return cached_camera
 
 	freight_camera_deck_refs -= cache_key
-	if(world.time < freight_camera_deck_scan_retry[cache_key])
+	if(!fresh && world.time < freight_camera_deck_scan_retry[cache_key])
 		return null
 
 	var/obj/machinery/camera/freight_contract/found
@@ -31,6 +32,7 @@
 
 	if(found)
 		freight_camera_deck_refs[cache_key] = WEAKREF(found)
+		freight_camera_deck_cache_until[cache_key] = world.time + (2 SECONDS)
 		freight_camera_deck_scan_retry -= cache_key
 	else
 		freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
@@ -54,6 +56,9 @@
 	var/list/available_decks = list()
 	for(var/deck_z in candidate_decks)
 		if(deck_z in duplicate_decks)
+			var/cache_key = "[cargo_link]#[deck_z]"
+			freight_camera_deck_refs -= cache_key
+			freight_camera_deck_cache_until -= cache_key
 			continue
 		if(get_freight_camera_for_deck(cargo_link, deck_z))
 			available_decks += deck_z
@@ -172,7 +177,7 @@
 
 	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user)
 	var/datum/overmap/ship/ship = hull?.overmap_ship
-	if(!ship || !ship.freight_has_permission(user.mind, "VIEW"))
+	if(!ship || (ship_ref && ship_ref.resolve() != ship) || !ship.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	var/turf/device_tile = get_turf(computer)
 	if(!device_tile || !hull.contains_deck(device_tile.z) || !hull.shuttle_areas[get_area(device_tile)])
@@ -423,12 +428,12 @@
 		return
 
 	var/turf/camera_turf = get_turf(camera)
-	if(camera.freight_cached_origin != camera_turf || world.time >= camera.freight_cached_until || !islist(camera.freight_cached_view))
+	if(camera.freight_cached_origin != camera_turf || world.time >= camera.freight_cached_until || isnull(camera.freight_cached_view))
 		camera.freight_cached_view = camera.can_see()
 		camera.freight_cached_origin = camera_turf
 		camera.freight_cached_until = world.time + (1 SECONDS)
 
-	var/list/sight_tiles = camera.freight_cached_view
+	var/sight_tiles = camera.freight_cached_view
 	var/list/display_turfs = list()
 	var/area/camera_area = get_area(camera)
 	for(var/turf/visible_turf in sight_tiles)
@@ -465,15 +470,13 @@
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	if(!camera?.can_use())
 		return
-	var/list/fresh_sight = camera.can_see()
-	if(!length(fresh_sight & list(clicked_turf)))
+	var/fresh_sight = camera.can_see()
+	if(!(clicked_turf in fresh_sight))
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
-	if(!overmap_freight_camera_belongs_to_hull(camera, hull) || get_area(clicked_turf) != get_area(camera))
-		return COMSIG_MOB_CANCEL_CLICKON
-	if(clicked_turf.z != selected_z)
-		return COMSIG_MOB_CANCEL_CLICKON
+	if(!overmap_freight_camera_covers(clicked_turf, hull, camera, TRUE, fresh_sight) || clicked_turf.z != selected_z)
+		return
 	selected_turf_ref = WEAKREF(clicked_turf)
 	SStgui.update_uis(computer)
 	return COMSIG_MOB_CANCEL_CLICKON
