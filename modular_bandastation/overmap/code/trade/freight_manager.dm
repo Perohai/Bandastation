@@ -215,8 +215,17 @@
 /datum/computer_file/program/freight_camera_prototype/process_tick(seconds_per_tick)
 	. = ..()
 	var/mob/living/viewer = viewer_ref?.resolve()
-	if(viewer && !camera_session_valid(viewer))
+	if(!viewer)
+		return .
+	if(!camera_session_valid(viewer))
 		kill_program(viewer)
+		return .
+	if(computer?.active_program != src)
+		return .
+	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
+	if(!camera || camera.freight_cached_origin != get_turf(camera) || world.time >= camera.freight_cached_until)
+		update_camera_screen()
+		SStgui.update_uis(src)
 	return .
 
 /datum/computer_file/program/freight_camera_prototype/proc/update_camera_screen()
