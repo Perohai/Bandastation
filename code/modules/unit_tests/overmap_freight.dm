@@ -155,6 +155,12 @@
 	TEST_ASSERT(entity.consume_freight_offer("Nanotrasen", basic["id"]), "A consumed offer cannot be accepted again.")
 	TEST_ASSERT(!entity.consume_freight_offer("Nanotrasen", basic["id"]), "The same offer cannot be consumed twice.")
 	TEST_ASSERT_EQUAL(length(entity.freight_reservations), 0, "Release must leave no reserved slots.")
+	var/previous_offer_cooldown = entity.freight_next_offer
+	entity.freight_next_offer = world.time
+	TEST_ASSERT(entity.freight_offer_cooldown_ready(), "A new operation may start after the previous cooldown expires.")
+	entity.freight_next_offer = world.time + (30 SECONDS)
+	TEST_ASSERT(!entity.freight_offer_cooldown_ready(), "A contract committed during passenger polling must block the stale acceptance.")
+	entity.freight_next_offer = previous_offer_cooldown
 
 /// Real crew assignments, not mere presence or ID access, authorize ship contract operation.
 /datum/unit_test/overmap_docking/freight_crew/Run()
