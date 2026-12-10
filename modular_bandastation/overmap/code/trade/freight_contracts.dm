@@ -102,6 +102,8 @@
 				"reward" = overmap_freight_reward(kind),
 			))
 	var/offers_to_publish = min(freight_offer_band, length(candidates))
+	if(!offers_to_publish)
+		return
 	for(var/index in 1 to offers_to_publish)
 		var/selected_index = rand(1, length(candidates))
 		var/list/offer = candidates[selected_index]
@@ -117,6 +119,8 @@
 	return null
 
 /datum/overmap/ship/proc/consume_freight_offer(offer_id)
+	if(!length(freight_offer_board))
+		return FALSE
 	for(var/index in 1 to length(freight_offer_board))
 		var/list/offer = freight_offer_board[index]
 		if(offer["id"] == offer_id)
