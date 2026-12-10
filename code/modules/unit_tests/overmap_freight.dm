@@ -133,8 +133,12 @@
 	entity.release_freight_offer(passenger_offer["id"], FALSE)
 	TEST_ASSERT(!entity.freight_pending && entity.freight_passenger_retry_at > world.time, "Failed passenger polls receive a separate cooldown.")
 	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", passenger_offer, origin), "The passenger cooldown prevents spam.")
+	var/list/old_reservation = entity.freight_reservations[basic["id"]]
+	var/old_token = old_reservation["token"]
 	entity.release_freight_offer(basic["id"], TRUE)
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", basic, origin), "Ordinary freight is not affected by passenger cooldown.")
+	entity.release_freight_offer(basic["id"], FALSE, old_token)
+	TEST_ASSERT(entity.freight_reservations[basic["id"]], "A stale asynchronous completion cannot release a newer reservation.")
 	entity.release_freight_offer(basic["id"], TRUE)
 	TEST_ASSERT(entity.consume_freight_offer("Nanotrasen", basic["id"]), "A consumed offer cannot be accepted again.")
 	TEST_ASSERT(!entity.consume_freight_offer("Nanotrasen", basic["id"]), "The same offer cannot be consumed twice.")
@@ -201,3 +205,32 @@
 	camera.freight_cached_until = 0
 	second.get_cached_camera_view(camera)
 	TEST_ASSERT(camera.freight_cached_until > world.time, "The shared display cache expires and rebuilds.")
+
+/// Only the camera's sight response is controlled. All hull and tile checks are real.
+/obj/machinery/camera/freight_contract/unit_test_visibility
+	var/alist/test_sight = alist()
+
+/obj/machinery/camera/freight_contract/unit_test_visibility/can_see()
+	return test_sight.Copy()
+
+/datum/unit_test/overmap_docking/freight_visibility/Run()
+	var/turf/origin = get_turf(ship)
+	var/turf/target = get_step(origin, NORTH)
+	var/obj/machinery/camera/freight_contract/unit_test_visibility/camera = allocate(__IMPLIED_TYPE__, origin)
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, origin)
+	camera.test_sight += target
+	TEST_ASSERT(console.camera_covers(target, ship, camera), "Initially the target appears in the cached view.")
+	camera.test_sight = alist()
+	TEST_ASSERT(console.camera_covers(target, ship, camera), "The display may retain the one-second snapshot.")
+	TEST_ASSERT(!console.camera_covers(target, ship, camera, TRUE), "Critical operations must reject the target using current sight.")
+
+/datum/unit_test/overmap_docking/freight_nested_removal/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/machinery/sleeper/medical = allocate(__IMPLIED_TYPE__, origin)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	passenger.forceMove(medical)
+	TEST_ASSERT(contract.check_validity(), "Onboard treatment must remain valid.")
+	medical.forceMove(get_turf(bay))
+	sleep(4 SECONDS)
+	TEST_ASSERT_EQUAL(contract.status, "failed", "Periodic audit must detect a passenger carried outside by medical equipment without UI or direct passenger movement.")
