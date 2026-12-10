@@ -38,7 +38,7 @@ export const FreightReputation = () => {
                   </Box>
                 </Stack.Item>
                 <Stack.Item>
-                  <Box bold>{standing.value}/100</Box>
+                  <Box>{standing.value}/100</Box>
                 </Stack.Item>
               </Stack>
               <ProgressBar value={standing.value} maxValue={100}>
