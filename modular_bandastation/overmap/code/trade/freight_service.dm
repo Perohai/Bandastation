@@ -153,7 +153,7 @@
 		"balance" = account.account_balance,
 		"id" = operation_id,
 	))
-		notify_freight_crew("На счёт корабля поступило [contract.reward] кредитов за контракт «[contract.payload_name]».", "FINANCE_VIEW")
+
 	return TRUE
 
 /// Read model for the future PDA finance page; callers receive copies of ledger entries.
@@ -748,15 +748,19 @@
 /datum/overmap/ship/proc/notify_freight_member(datum/mind/recipient, message, required_permission = "VIEW")
 	if(!recipient?.current?.client || !freight_has_permission(recipient, required_permission))
 		return FALSE
-	to_chat(recipient.current, span_notice(message))
-	for(var/obj/item/modular_computer/computer as anything in recipient.current.GetAllContents())
-		var/datum/computer_file/program/program = computer.find_file_by_name("freight_manager")
-		if(!istype(program, /datum/computer_file/program/freight_manager))
-			continue
-		program.alert_pending = TRUE
-		if(computer.enabled)
-			computer.alert_call(program, message)
-		break
+	try
+		to_chat(recipient.current, span_notice(message))
+		for(var/obj/item/modular_computer/computer as anything in recipient.current.GetAllContents())
+			var/datum/computer_file/program/program = computer.find_file_by_name("freight_manager")
+			if(!istype(program, /datum/computer_file/program/freight_manager))
+				continue
+			program.alert_pending = TRUE
+			if(computer.enabled)
+				computer.alert_call(program, message)
+			break
+	catch(var/exception/problem)
+		stack_trace("Freight notification failed for [REF(recipient)]: [problem]")
+		return FALSE
 	return TRUE
 
 /// Broadcast only to crew with the relevant ship permission. Alert silencing remains user-controlled.

@@ -445,6 +445,7 @@
 	ship.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
 	finish_tracking()
 	ship.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
+	ship.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")
 	return TRUE
 
 
