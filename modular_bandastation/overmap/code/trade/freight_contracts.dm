@@ -82,6 +82,8 @@
 /// The runtime hull check prevents equal mapper keys from connecting two ships.
 /obj/machinery/camera/freight_contract
 	name = "камера грузового отсека"
+	c_tag = "Freight cargo bay"
+	start_active = TRUE
 	network = list("freight_contract")
 	var/cargo_link = "freight"
 
@@ -106,8 +108,7 @@
 	. = ..()
 	actions += new /datum/action/innate/freight_contract_offer(src)
 	actions += new /datum/action/innate/freight_contract_delivery(src)
-	actions += new /datum/action/innate/freight_contract_manifest(src)
-
+	
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_hull()
 	RETURN_TYPE(/obj/docking_port/mobile/overmap_ship)
 	var/obj/docking_port/mobile/overmap_ship/hull = SSshuttle.get_containing_shuttle(src)
@@ -196,7 +197,7 @@
 	return TRUE
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_valid(mob/living/user, turf/tile)
-	return !QDELETED(src) && current_user == user && user?.client?.eye == eyeobj && user.remote_control == eyeobj && can_use(user) && get_turf(eyeobj) == tile && camera_covers(tile)
+	return !QDELETED(src) && !QDELETED(user) && !QDELETED(eyeobj) && current_user == user && user.client?.eye == eyeobj && user.remote_control == eyeobj && can_use(user) && get_turf(eyeobj) == tile && camera_covers(tile)
 
 /// Trade cores and terminals are already mapped on the independent outposts.
 /// Use the destination of the completed native docking operation, not radar selection or proximity.
@@ -304,8 +305,8 @@
 				return tile
 	return null
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user)
-	var/turf/tile = get_turf(eyeobj)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user, contract_id, turf/selected_tile)
+	var/turf/tile = selected_tile || get_turf(eyeobj)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
@@ -318,7 +319,7 @@
 	ship.prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts.Copy())
 		var/atom/movable/payload = contract.payload_ref?.resolve()
-		if(contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector || !payload || !freight_payload_at(payload, tile) || !contract.valid())
+		if((contract_id && REF(contract) != contract_id) || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector || !payload || !freight_payload_at(payload, tile) || !contract.valid())
 			continue
 		contract.settling = TRUE
 		if(isliving(payload))
@@ -328,7 +329,7 @@
 				contract.settling = FALSE
 				to_chat(user, span_warning("Пассажир должен быть в сознании, свободен и иметь место для высадки."))
 				return
-			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"))
+			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
 			if(QDELETED(contract))
 				return
 			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
@@ -345,7 +346,7 @@
 				return
 			if(istype(payload, /obj/structure/shipping_container/freight_contract))
 				for(var/turf/part in payload.locs)
-					if(!camera_covers(part))
+					if(!(get_area(part) in hull.shuttle_areas))
 						contract.settling = FALSE
 						return
 			qdel(payload)
@@ -355,19 +356,6 @@
 		to_chat(user, span_notice("Доставка завершена. Выплачено [reward] кредитов."))
 		return
 	to_chat(user, span_warning("На выбранном тайле нет действующего груза для данного узла."))
-
-/obj/machinery/computer/camera_advanced/freight_contract/proc/show_manifest(mob/living/user)
-	var/datum/overmap/ship/ship = get_hull()?.overmap_ship
-	if(!ship || !operator_valid(user, get_turf(eyeobj)))
-		return
-	ship.prune_freight_contracts()
-	var/list/lines = list()
-	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
-		var/atom/movable/payload = contract.payload_ref?.resolve()
-		var/minutes = ceil(max(0, contract.deadline - world.time) / (1 MINUTES))
-		lines += "[payload?.name] | [contract.source_name] → [contract.destination_name] | [contract.reward] кр. | [minutes] мин."
-	var/message = length(lines) ? jointext(lines, "\n") : "Нет активных контрактов."
-	tgui_alert(user, message, "Грузовой манифест")
 
 /datum/action/innate/freight_contract_offer
 	name = "Транспортные контракты"
@@ -388,16 +376,6 @@
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
 	if(istype(console) && isliving(owner))
 		console.deliver_contract(owner)
-
-/datum/action/innate/freight_contract_manifest
-	name = "Грузовой манифест"
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "slime_scan"
-
-/datum/action/innate/freight_contract_manifest/Activate()
-	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
-	if(istype(console) && isliving(owner))
-		console.ui_interact(owner)
 
 /proc/overmap_freight_reward(kind)
 	switch(kind)
@@ -437,9 +415,11 @@
 	if(ship && operator_valid(user, tile))
 		ship.prune_freight_contracts()
 		if(source_name)
+			var/clear_small = placement_clear(tile, "crate")
+			var/clear_heavy = clear_small && placement_clear(tile, "heavy")
 			for(var/destination_name in available_destinations(navigation, source_name))
 				for(var/kind in list("crate", "heavy", "passenger"))
-					offers += list(list("destination" = destination_name, "kind" = kind, "reward" = overmap_freight_reward(kind), "ready" = placement_clear(tile, kind)))
+					offers += list(list("destination" = destination_name, "kind" = kind, "reward" = overmap_freight_reward(kind), "ready" = (kind == "heavy" ? clear_heavy : clear_small)))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
 			var/atom/movable/payload = contract.payload_ref?.resolve()
 			var/selected = freight_payload_at(payload, tile)
@@ -468,8 +448,25 @@
 			INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["destination"], params["kind"], tile)
 			return TRUE
 		if("deliver")
-			if(params["tile"] != "[tile.x], [tile.y]")
+			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
 				return TRUE
-			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user)
+			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user, params["id"], tile)
 			return TRUE
 	return FALSE
+
+/obj/machinery/computer/camera_advanced/freight_contract/GrantActions(mob/living/user)
+	. = ..()
+	RegisterSignal(user, COMSIG_MOB_CTRL_CLICKED, PROC_REF(select_freight_tile))
+
+/obj/machinery/computer/camera_advanced/freight_contract/remove_eye_control(mob/living/user)
+	if(user)
+		UnregisterSignal(user, COMSIG_MOB_CTRL_CLICKED)
+	return ..()
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/select_freight_tile(mob/living/user, atom/target)
+	SIGNAL_HANDLER
+	if(operator_valid(user, get_turf(eyeobj)))
+		var/turf/tile = get_turf(target)
+		if(camera_covers(tile))
+			eyeobj.setLoc(tile, TRUE)
+	return COMSIG_MOB_CANCEL_CLICKON
