@@ -1,0 +1,388 @@
+/// Independent freight jobs belong to the native hull, not to its console, callsign or current crew.
+/datum/overmap/ship
+	var/list/freight_contracts = list()
+	var/freight_pending = FALSE
+	var/freight_next_offer = 0
+
+/datum/overmap_freight_contract
+	var/datum/weakref/ship_ref
+	var/datum/weakref/sector_ref
+	var/datum/weakref/payload_ref
+	var/destination_name
+	var/source_name
+	var/reward
+	var/kind
+	var/deadline
+	var/settling = FALSE
+
+/datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload)
+	. = ..()
+	ship_ref = WEAKREF(ship)
+	sector_ref = WEAKREF(sector)
+	payload_ref = WEAKREF(payload)
+	src.source_name = source_name
+	src.destination_name = destination_name
+	src.kind = kind
+	src.reward = reward
+	deadline = world.time + 30 MINUTES
+	ship.freight_contracts += src
+	RegisterSignal(ship, COMSIG_QDELETING, PROC_REF(ship_deleted))
+
+/datum/overmap_freight_contract/Destroy()
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(ship)
+		UnregisterSignal(ship, COMSIG_QDELETING)
+		ship.freight_contracts -= src
+	return ..()
+
+/datum/overmap_freight_contract/proc/ship_deleted(datum/source)
+	SIGNAL_HANDLER
+	qdel(src)
+
+/// Only the original physical payload can complete a contract.
+/datum/overmap_freight_contract/proc/valid()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(QDELETED(payload) || world.time >= deadline)
+		return FALSE
+	if(isliving(payload))
+		var/mob/living/passenger = payload
+		return passenger.stat != DEAD
+	var/obj/structure/closet/crate/freight_contract/crate = payload
+	return istype(crate) && !crate.seal_broken && !crate.opened && !crate.broken
+
+/datum/overmap/ship/proc/prune_freight_contracts()
+	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
+		if(!contract.settling && !contract.valid())
+			qdel(contract)
+
+/// A sealed crate is a transport object, not a supply order or a source of free goods.
+/obj/structure/closet/crate/freight_contract
+	name = "опломбированный транспортный ящик"
+	desc = "Коммерческий груз. Вскрытие пломбы аннулирует договор перевозки."
+	divable = FALSE
+	allow_objects = FALSE
+	var/seal_broken = FALSE
+
+/obj/structure/closet/crate/freight_contract/after_open(mob/living/user, force)
+	. = ..()
+	seal_broken = TRUE
+	desc = "Транспортный ящик с нарушенной пломбой."
+
+/obj/structure/closet/crate/freight_contract/heavy
+	name = "тяжёлый транспортный контейнер"
+	desc = "Крупная опломбированная партия коммерческого груза."
+	icon_state = "largecrate"
+	base_icon_state = "largecrate"
+	max_integrity = 400
+	drag_slowdown = 2
+
+/// Map this camera and the console with the same cargo_link on each ship.
+/// The runtime hull check prevents equal mapper keys from connecting two ships.
+/obj/machinery/camera/freight_contract
+	name = "камера грузового отсека"
+	network = list("freight_contract")
+	var/cargo_link = "freight"
+
+/obj/item/circuitboard/computer/freight_contract
+	name = "Freight contract console"
+	build_path = /obj/machinery/computer/camera_advanced/freight_contract
+
+/obj/machinery/computer/camera_advanced/freight_contract
+	name = "консоль транспортных контрактов"
+	desc = "Приём заказов на перевозку грузов и пассажиров между торговыми узлами."
+	icon_screen = "supply"
+	icon_keyboard = "security_key"
+	circuit = /obj/item/circuitboard/computer/freight_contract
+	networks = list("freight_contract")
+	jump_action = null
+	move_up_action = null
+	move_down_action = null
+	add_usb_port = FALSE
+	var/cargo_link = "freight"
+
+/obj/machinery/computer/camera_advanced/freight_contract/Initialize(mapload)
+	. = ..()
+	actions += new /datum/action/innate/freight_contract_offer(src)
+	actions += new /datum/action/innate/freight_contract_delivery(src)
+	actions += new /datum/action/innate/freight_contract_manifest(src)
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/get_hull()
+	RETURN_TYPE(/obj/docking_port/mobile/overmap_ship)
+	var/obj/docking_port/mobile/overmap_ship/hull = SSshuttle.get_containing_shuttle(src)
+	if(!istype(hull) || !hull.overmap_ship?.is_registered() || !(get_area(src) in hull.shuttle_areas))
+		return null
+	return hull
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/get_cargo_camera()
+	RETURN_TYPE(/obj/machinery/camera/freight_contract)
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	if(!hull || !cargo_link)
+		return null
+	var/obj/machinery/camera/freight_contract/found
+	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
+		if(camera.cargo_link != cargo_link || !(get_area(camera) in hull.shuttle_areas) || SSshuttle.get_containing_shuttle(camera) != hull)
+			continue
+		if(found)
+			return null
+		found = camera
+	return found?.can_use() ? found : null
+
+/obj/machinery/computer/camera_advanced/freight_contract/can_use(mob/living/user)
+	return istype(user) && user.client && Adjacent(user) && !panel_open && ..() && !!get_cargo_camera()
+
+/obj/machinery/computer/camera_advanced/freight_contract/CreateEye()
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera()
+	if(!camera)
+		return FALSE
+	eyeobj = new /mob/eye/camera/remote/freight_contract(get_turf(camera), src)
+	return TRUE
+
+/obj/machinery/computer/camera_advanced/freight_contract/attack_hand(mob/user, list/modifiers)
+	if(!get_cargo_camera())
+		balloon_alert(user, "грузовая камера недоступна")
+		return
+	. = ..()
+	if(current_user == user && eyeobj)
+		eyeobj.setLoc(get_turf(get_cargo_camera()), TRUE)
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/camera_covers(turf/tile)
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera()
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || tile in camera.can_see())
+
+/mob/eye/camera/remote/freight_contract
+	visible_to_user = TRUE
+
+/mob/eye/camera/remote/freight_contract/setLoc(turf/destination, force_update = FALSE)
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = origin_ref?.resolve()
+	if(!console?.camera_covers(destination))
+		return
+	return ..()
+
+/mob/eye/camera/remote/freight_contract/can_z_move(direction, turf/start, turf/destination, z_move_flags = NONE, mob/living/rider)
+	return FALSE
+
+/// Strictly empty floor. Effects and the remote eye are not freight.
+/proc/overmap_freight_clear_tile(turf/tile)
+	if(!istype(tile, /turf/open/floor) || tile.density)
+		return FALSE
+	for(var/atom/movable/occupant as anything in tile)
+		if(istype(occupant, /mob/eye) || iseffect(occupant) || isobserver(occupant))
+			continue
+		if(ismob(occupant) || isobj(occupant))
+			return FALSE
+	return TRUE
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/operator_valid(mob/living/user, turf/tile)
+	return !QDELETED(src) && current_user == user && user?.client?.eye == eyeobj && user.remote_control == eyeobj && can_use(user) && get_turf(eyeobj) == tile && camera_covers(tile)
+
+/// Trade cores and terminals are already mapped on the independent outposts.
+/// Use the destination of the completed native docking operation, not radar selection or proximity.
+/obj/machinery/computer/camera_advanced/freight_contract/proc/current_outpost(datum/overmap/navigation/space/navigation)
+	if(!navigation || !navigation.docked || navigation.berth_operation || navigation.ship_docking || QDELETED(navigation.docked.berth))
+		return null
+	var/datum/overmap/sector/space/sector = navigation.sector
+	var/level = navigation.docked.berth.z
+	var/outpost = sector?.trade_outpost_names?["[level]"]
+	if(!outpost)
+		return null
+	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
+		if(core.z == level && core.is_operational && !core.panel_open)
+			return outpost
+	return null
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/available_destinations(datum/overmap/navigation/space/navigation, source_name)
+	var/list/destinations = list()
+	var/datum/overmap/sector/space/sector = navigation?.sector
+	for(var/site_id in sector?.sites)
+		var/datum/overmap/site/space/site = sector.sites[site_id]
+		if(QDELETED(site?.berth))
+			continue
+		var/destination_name = sector.trade_outpost_names?["[site.berth.z]"]
+		if(destination_name && destination_name != source_name)
+			destinations |= destination_name
+	return destinations
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/choose_contract(mob/living/user)
+	var/turf/tile = get_turf(eyeobj)
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	var/datum/overmap/ship/ship = hull?.overmap_ship
+	var/datum/overmap/navigation/space/navigation = ship?.navigation
+	if(!operator_valid(user, tile) || !ship)
+		return
+	var/source_name = current_outpost(navigation)
+	if(!source_name)
+		to_chat(user, span_warning("Для получения контракта требуется стыковка с действующим торговым узлом."))
+		return
+	ship.prune_freight_contracts()
+	if(ship.freight_pending || length(ship.freight_contracts) >= 4 || world.time < ship.freight_next_offer)
+		to_chat(user, span_warning("Лимит контрактов, ожидание пассажира или пауза между заказами."))
+		return
+	if(!overmap_freight_clear_tile(tile))
+		to_chat(user, span_warning("Выберите свободный тайл грузового отсека."))
+		return
+	var/list/destinations = available_destinations(navigation, source_name)
+	if(!length(destinations))
+		to_chat(user, span_warning("Нет доступных узлов назначения."))
+		return
+	var/list/offers = list()
+	for(var/destination_name in destinations)
+		offers["Ящик → [destination_name] · 500 кр."] = list(destination_name, "crate", 500)
+		offers["Тяжёлый контейнер → [destination_name] · 1200 кр."] = list(destination_name, "heavy", 1200)
+		offers["Пассажир → [destination_name] · 800 кр."] = list(destination_name, "passenger", 800)
+	var/selection = tgui_input_list(user, "Выберите контракт для выбранной клетки.", "Транспортные контракты", offers)
+	if(!selection || QDELETED(ship) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != source_name || ship.freight_pending || world.time < ship.freight_next_offer || !overmap_freight_clear_tile(tile))
+		return
+	ship.prune_freight_contracts()
+	if(length(ship.freight_contracts) >= 4)
+		return
+	var/list/offer = offers[selection]
+	if(!offer || !(offer[1] in available_destinations(navigation, source_name)))
+		return
+	var/destination_name = offer[1]
+	var/kind = offer[2]
+	var/reward = offer[3]
+	var/datum/overmap/sector/space/sector = navigation.sector
+	var/atom/movable/payload
+	ship.freight_pending = TRUE
+	if(kind == "passenger")
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Отправиться пассажиром из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
+		if(!QDELETED(ship))
+			ship.freight_pending = FALSE
+		if(QDELETED(ship) || !operator_valid(user, tile) || get_hull() != hull || navigation.sector != sector || current_outpost(navigation) != source_name || !overmap_freight_clear_tile(tile) || !(destination_name in available_destinations(navigation, source_name)))
+			return
+		var/list/eligible = list()
+		for(var/mob/dead/observer/ghost in candidates)
+			if(ghost.client && ghost.key)
+				eligible += ghost
+		if(!length(eligible))
+			to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира."))
+			return
+		var/mob/dead/observer/chosen = pick(eligible)
+		var/mob/living/carbon/human/passenger = new(tile)
+		passenger.equipOutfit(/datum/outfit/freight_passenger)
+		passenger.key = chosen.key
+		if(!passenger.client)
+			qdel(passenger)
+			return
+		to_chat(passenger, span_boldnotice("Вы гражданский пассажир. Пункт назначения: [destination_name]. Договор не требует участия в боях. Сойдите с корабля через грузовую консоль по прибытии."))
+		payload = passenger
+	else if(kind == "heavy")
+		payload = new /obj/structure/closet/crate/freight_contract/heavy(tile)
+	else
+		payload = new /obj/structure/closet/crate/freight_contract(tile)
+	ship.freight_pending = FALSE
+	if(QDELETED(payload))
+		return
+	if(!isliving(payload))
+		payload.name = "[payload.name] — [destination_name]"
+	new /datum/overmap_freight_contract(ship, sector, source_name, destination_name, kind, reward, payload)
+	ship.freight_next_offer = world.time + 30 SECONDS
+	to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: 30 минут."))
+
+/datum/outfit/freight_passenger
+	name = "Civilian freight passenger"
+	uniform = /obj/item/clothing/under/color/grey
+	shoes = /obj/item/clothing/shoes/sneakers/black
+
+/// Passengers leave alive on a clear public floor by a terminal of the receiving hub.
+/obj/machinery/computer/camera_advanced/freight_contract/proc/passenger_exit(datum/overmap/navigation/space/navigation)
+	var/level = navigation.docked?.berth?.z
+	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
+		if(terminal.z != level || !terminal.is_operational || terminal.panel_open || !terminal.get_core()?.is_operational)
+			continue
+		for(var/turf/tile in range(1, terminal))
+			if(get_area(tile) == get_area(terminal) && overmap_freight_clear_tile(tile))
+				return tile
+	return null
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/deliver_contract(mob/living/user)
+	var/turf/tile = get_turf(eyeobj)
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
+	var/datum/overmap/ship/ship = hull?.overmap_ship
+	var/datum/overmap/navigation/space/navigation = ship?.navigation
+	if(!operator_valid(user, tile) || !ship)
+		return
+	var/destination_name = current_outpost(navigation)
+	if(!destination_name)
+		to_chat(user, span_warning("Сначала пристыкуйтесь к торговому узлу назначения."))
+		return
+	ship.prune_freight_contracts()
+	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts.Copy())
+		var/atom/movable/payload = contract.payload_ref?.resolve()
+		if(contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector || payload?.loc != tile || !contract.valid())
+			continue
+		contract.settling = TRUE
+		if(isliving(payload))
+			var/mob/living/passenger = payload
+			var/turf/exit_tile = passenger_exit(navigation)
+			if(!exit_tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled)
+				contract.settling = FALSE
+				to_chat(user, span_warning("Пассажир должен быть в сознании, свободен и иметь место для высадки."))
+				return
+			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"))
+			if(QDELETED(contract))
+				return
+			if(consent != "Да" || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
+				contract.settling = FALSE
+				return
+			passenger.forceMove(exit_tile)
+			if(passenger.loc != exit_tile)
+				contract.settling = FALSE
+				return
+		else
+			var/obj/structure/closet/crate/freight_contract/crate = payload
+			if(length(crate.contents))
+				contract.settling = FALSE
+				to_chat(user, span_warning("В ящике находятся посторонние предметы или существа. Сдача запрещена."))
+				return
+			qdel(crate)
+		var/reward = contract.reward
+		qdel(contract)
+		trade_hub_give_cash(user, get_turf(src), reward)
+		to_chat(user, span_notice("Доставка завершена. Выплачено [reward] кредитов."))
+		return
+	to_chat(user, span_warning("На выбранном тайле нет действующего груза для данного узла."))
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/show_manifest(mob/living/user)
+	var/datum/overmap/ship/ship = get_hull()?.overmap_ship
+	if(!ship || !operator_valid(user, get_turf(eyeobj)))
+		return
+	ship.prune_freight_contracts()
+	var/list/lines = list()
+	for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
+		var/atom/movable/payload = contract.payload_ref?.resolve()
+		var/minutes = ceil(max(0, contract.deadline - world.time) / (1 MINUTES))
+		lines += "[payload?.name] | [contract.source_name] → [contract.destination_name] | [contract.reward] кр. | [minutes] мин."
+	var/message = length(lines) ? jointext(lines, "\n") : "Нет активных контрактов."
+	tgui_alert(user, message, "Грузовой манифест")
+
+/datum/action/innate/freight_contract_offer
+	name = "Получить контракт"
+	button_icon = 'icons/mob/actions/actions_silicon.dmi'
+	button_icon_state = "slime_down"
+
+/datum/action/innate/freight_contract_offer/Activate()
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
+	if(istype(console) && isliving(owner))
+		console.choose_contract(owner)
+
+/datum/action/innate/freight_contract_delivery
+	name = "Сдать груз / высадить пассажира"
+	button_icon = 'icons/mob/actions/actions_silicon.dmi'
+	button_icon_state = "slime_up"
+
+/datum/action/innate/freight_contract_delivery/Activate()
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
+	if(istype(console) && isliving(owner))
+		console.deliver_contract(owner)
+
+/datum/action/innate/freight_contract_manifest
+	name = "Грузовой манифест"
+	button_icon = 'icons/mob/actions/actions_silicon.dmi'
+	button_icon_state = "camera_jump"
+
+/datum/action/innate/freight_contract_manifest/Activate()
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
+	if(istype(console) && isliving(owner))
+		console.show_manifest(owner)
