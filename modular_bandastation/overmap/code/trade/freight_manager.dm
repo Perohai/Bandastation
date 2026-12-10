@@ -31,7 +31,7 @@
 	return found
 
 /// Camera lookup is shared by the stationary console and the PDA prototype.
- /proc/overmap_freight_camera_belongs_to_hull(obj/machinery/camera/freight_contract/camera, obj/docking_port/mobile/overmap_ship/hull)
+/proc/overmap_freight_camera_belongs_to_hull(obj/machinery/camera/freight_contract/camera, obj/docking_port/mobile/overmap_ship/hull)
 	if(QDELETED(camera) || QDELETED(hull))
 		return FALSE
 	var/turf/camera_turf = get_turf(camera)
@@ -139,7 +139,11 @@
 	return TRUE
 
 /datum/computer_file/program/freight_camera_prototype/ui_interact(mob/user, datum/tgui/ui)
-	if(!bind_camera_session(user) || !camera_session_valid(user))
+	if(!isliving(user))
+		ui?.close()
+		return
+	var/mob/living/living_user = user
+	if(!bind_camera_session(living_user) || !camera_session_valid(living_user))
 		ui?.close()
 		return
 	update_camera_screen()
@@ -149,7 +153,7 @@
 	return list("mapRef" = cam_screen?.assigned_map)
 
 /datum/computer_file/program/freight_camera_prototype/ui_data(mob/user)
-	if(!camera_session_valid(user))
+	if(!isliving(user) || !camera_session_valid(user))
 		return list("missing" = TRUE, "reason" = "Нет действующей привязки к грузовой камере корабля.")
 	var/datum/overmap/ship/ship = ship_ref.resolve()
 	var/obj/machinery/camera/freight_contract/camera = camera_ref.resolve()
@@ -170,7 +174,10 @@
 	. = ..()
 	if(.)
 		return
-	if(!camera_session_valid(ui.user))
+	if(!isliving(ui.user))
+		return FALSE
+	var/mob/living/living_user = ui.user
+	if(!camera_session_valid(living_user))
 		return FALSE
 
 	switch(action)
@@ -241,7 +248,7 @@
 		return
 
 	if(!(selected_z in visible_decks))
-		selected_z = camera.z in visible_decks ? camera.z : visible_decks[1]
+		selected_z = (camera.z in visible_decks) ? camera.z : visible_decks[1]
 		selected_turf_ref = null
 		display_turfs.Cut()
 		for(var/turf/visible_turf in sight_tiles)
@@ -259,7 +266,10 @@
 
 /datum/computer_file/program/freight_camera_prototype/proc/on_map_click(mob/source, atom/target, list/modifiers)
 	SIGNAL_HANDLER
-	if(source != viewer_ref?.resolve() || !camera_session_valid(source))
+	if(source != viewer_ref?.resolve() || !isliving(source))
+		return
+	var/mob/living/living_source = source
+	if(!camera_session_valid(living_source))
 		return
 	var/turf/clicked_turf = get_turf(target)
 	if(!clicked_turf)
