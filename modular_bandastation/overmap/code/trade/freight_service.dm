@@ -358,7 +358,7 @@
 
 
 
-/// Accept one offer using an interface-issued session. This is the only live entry point for acceptance.
+/// Whether the ship-wide contract acceptance cooldown has elapsed.
 /datum/overmap/ship/proc/freight_offer_cooldown_ready()
 	return world.time >= freight_next_offer
 
@@ -425,7 +425,7 @@
 			return FALSE
 		chosen = pick(eligible)
 	// Another operation may have committed while the passenger poll was yielding.
-	if(!freight_offer_cooldown_ready())
+	if(QDELETED(src) || !freight_offer_cooldown_ready())
 		return FALSE
 	// The session, reservation and physical route must survive every yielding step.
 	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, tile, TRUE, "ACCEPT") || freight_current_outpost() != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || !overmap_freight_placement_clear(tile, kind, port, camera, TRUE))
