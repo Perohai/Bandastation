@@ -253,7 +253,7 @@
 		var/list/node_offers = node["offers"]
 		for(var/list/offer as anything in node_offers)
 			var/ready = FALSE
-			if(node["current"] && source_name == node["name"] && can_accept && selected_turf)
+			if(node["current"] && source_name == node["name"] && can_accept && selected_turf && ship.active_freight_contract_count() + length(ship.freight_reservations) < 4 && world.time >= ship.freight_next_offer)
 				ready = overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, TRUE) && !ship.freight_tile_reserved(selected_turf, offer["kind"])
 			if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
 				ready = FALSE

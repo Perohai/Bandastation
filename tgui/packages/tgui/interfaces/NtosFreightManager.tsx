@@ -190,6 +190,9 @@ export const NtosFreightManager = () => {
         {!!data.cooldown && (
           <Box color="average">Следующее принятие заказа через {data.cooldown} с</Box>
         )}
+        {!!data.passengerCooldown && (
+          <Box color="average">Повторный поиск пассажира через {data.passengerCooldown} с</Box>
+        )}
       </Section>
       <Section title="Быстрый переход">
         <Stack>
@@ -288,16 +291,24 @@ export const NtosFreightManager = () => {
                 <Box color="label">{kindLabels[offer.kind]} · {offer.reward} кр.</Box>
                 {!offer.ready && (
                   <Box color="bad">
-                    {activeNode.current
-                      ? 'Недоступно: выберите свободный тайл в поле зрения камеры.'
-                      : 'Только просмотр: требуется стыковка с узлом-источником.'}
+                    {!activeNode.current
+                      ? 'Только просмотр: требуется стыковка с узлом-источником.'
+                      : data.activeCount + data.reservedCount >= data.limit
+                        ? 'Достигнут лимит активных и зарезервированных контрактов.'
+                        : data.cooldown > 0
+                          ? 'Действует задержка между принятием заказов.'
+                          : offer.kind === 'passenger' && data.pending
+                            ? 'Ожидается ответ на пассажирскую перевозку.'
+                            : offer.kind === 'passenger' && data.passengerCooldown > 0
+                              ? 'Действует задержка повторного поиска пассажира.'
+                              : 'Выберите свободный тайл в поле зрения камеры.'}
                   </Box>
                 )}
               </Stack.Item>
               <Stack.Item>
                 <Button
                   icon="truck-loading"
-                  disabled={!data.canAccept || !activeNode.current || !offer.ready || !data.tile || data.cooldown > 0}
+                  disabled={!data.canAccept || !activeNode.current || !offer.ready || !data.tile || data.cooldown > 0 || data.activeCount + data.reservedCount >= data.limit}
                   onClick={() => act('accept', { id: offer.id, tile: data.tile })}
                 >
                   Принять
