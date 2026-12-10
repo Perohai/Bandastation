@@ -64,11 +64,14 @@
 	divable = FALSE
 	allow_objects = FALSE
 	var/seal_broken = FALSE
+	var/datum/weakref/freight_contract_ref
 
 /obj/structure/closet/crate/freight_contract/after_open(mob/living/user, force)
 	. = ..()
 	seal_broken = TRUE
 	desc = "Транспортный ящик с нарушенной пломбой."
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	contract?.fail("Груз вскрыт")
 
 /obj/structure/shipping_container/freight_contract
 	name = "опломбированный транспортный контейнер"
@@ -77,6 +80,7 @@
 	bound_width = 96
 	bound_height = 32
 	anchored = TRUE
+	var/datum/weakref/freight_contract_ref
 
 /// Map this camera and the console with the same cargo_link on each ship.
 /// The runtime hull check prevents equal mapper keys from connecting two ships.
@@ -103,35 +107,92 @@
 	move_down_action = null
 	add_usb_port = FALSE
 	var/cargo_link = "freight"
+	/// Weak links are revalidated on every use; outpost consoles resolve the ship currently docked here.
+	var/datum/weakref/linked_hull_ref
+	var/datum/weakref/outpost_core_ref
+	var/freight_hull_scan_retry_at = 0
 
 /obj/machinery/computer/camera_advanced/freight_contract/Initialize(mapload)
 	. = ..()
 	actions += new /datum/action/innate/freight_contract_offer(src)
 	actions += new /datum/action/innate/freight_contract_delivery(src)
-	
+	actions += new /datum/action/innate/freight_reputation(src)
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/hull_docked_at_this_outpost(obj/docking_port/mobile/overmap_ship/hull)
+	if(QDELETED(hull) || !hull.overmap_ship?.is_registered())
+		return FALSE
+	var/datum/overmap/navigation/space/navigation = hull.overmap_ship.navigation
+	if(QDELETED(navigation) || navigation.vessel != hull || !navigation.docked || navigation.berth_operation || navigation.ship_docking)
+		return FALSE
+	var/datum/overmap/sector/space/sector = navigation.sector
+	var/outpost_name = sector?.trade_outpost_names?["[z]"]
+	if(!overmap_freight_is_corporation(outpost_name) || navigation.docked.berth?.z != z)
+		return FALSE
+	var/obj/docking_port/stationary/physical_berth = hull.get_docked()
+	if(istype(navigation.docked.berth, /obj/docking_port/stationary/overmap_berth/standard))
+		var/obj/docking_port/stationary/overmap_berth/standard/slot = navigation.docked.berth
+		return !QDELETED(slot.active_berth) && physical_berth == slot.active_berth && physical_berth.get_docked() == hull
+	return physical_berth == navigation.docked.berth && physical_berth?.get_docked() == hull
+
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_hull()
 	RETURN_TYPE(/obj/docking_port/mobile/overmap_ship)
-	var/obj/docking_port/mobile/overmap_ship/hull = SSshuttle.get_containing_shuttle(src)
-	if(!istype(hull) || !hull.overmap_ship?.is_registered() || !(get_area(src) in hull.shuttle_areas))
+	var/obj/docking_port/mobile/overmap_ship/local_hull = SSshuttle.get_containing_shuttle(src)
+	if(istype(local_hull) && local_hull.overmap_ship?.is_registered() && (get_area(src) in local_hull.shuttle_areas))
+		linked_hull_ref = WEAKREF(local_hull)
+		return local_hull
+	var/obj/docking_port/mobile/overmap_ship/cached_hull = linked_hull_ref?.resolve()
+	if(cached_hull && hull_docked_at_this_outpost(cached_hull))
+		return cached_hull
+	linked_hull_ref = null
+	if(world.time < freight_hull_scan_retry_at)
 		return null
-	return hull
+	var/datum/overmap/sector/space/home/home_sector = SSovermap.get_sector("epsilon_eridani")
+	if(!overmap_freight_is_corporation(home_sector?.trade_outpost_names?["[z]"]))
+		return null
+	var/obj/docking_port/mobile/overmap_ship/found
+	for(var/obj/docking_port/mobile/overmap_ship/candidate as anything in SSshuttle.mobile_docking_ports)
+		if(!hull_docked_at_this_outpost(candidate))
+			continue
+		if(found)
+			freight_hull_scan_retry_at = world.time + (2 SECONDS)
+			return null
+		found = candidate
+	if(!found)
+		freight_hull_scan_retry_at = world.time + (2 SECONDS)
+		return null
+	linked_hull_ref = WEAKREF(found)
+	return found
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_cargo_camera()
 	RETURN_TYPE(/obj/machinery/camera/freight_contract)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
-	if(!hull || !cargo_link)
+	var/datum/overmap/ship/ship = hull?.overmap_ship
+	if(!ship || !cargo_link)
 		return null
+	var/datum/weakref/camera_ref = ship.freight_camera_refs[cargo_link]
+	var/obj/machinery/camera/freight_contract/cached_camera = camera_ref?.resolve()
+	if(cached_camera && cached_camera.can_use() && cached_camera.cargo_link == cargo_link && SSshuttle.get_containing_shuttle(cached_camera) == hull && (get_area(cached_camera) in hull.shuttle_areas))
+		return cached_camera
+	ship.freight_camera_refs -= cargo_link
 	var/obj/machinery/camera/freight_contract/found
 	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
-		if(camera.cargo_link != cargo_link || !(get_area(camera) in hull.shuttle_areas) || SSshuttle.get_containing_shuttle(camera) != hull)
+		if(camera.cargo_link != cargo_link || !(get_area(camera) in hull.shuttle_areas) || SSshuttle.get_containing_shuttle(camera) != hull || !camera.can_use())
 			continue
 		if(found)
 			return null
 		found = camera
-	return found?.can_use() ? found : null
+	if(found)
+		ship.freight_camera_refs[cargo_link] = WEAKREF(found)
+	return found
 
 /obj/machinery/computer/camera_advanced/freight_contract/can_use(mob/living/user)
 	return istype(user) && user.client && Adjacent(user) && !panel_open && ..() && !!get_cargo_camera()
+
+/// Outpost consoles intentionally control a docked ship across the berth, not only nearby cameras.
+/obj/machinery/computer/camera_advanced/freight_contract/process()
+	if(!current_user || QDELETED(current_user) || !can_use(current_user) || QDELETED(eyeobj) || !get_cargo_camera())
+		unset_machine()
+		return PROCESS_KILL
 
 /obj/machinery/computer/camera_advanced/freight_contract/CreateEye()
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera()
@@ -156,7 +217,7 @@
 /obj/machinery/computer/camera_advanced/freight_contract/proc/camera_covers(turf/tile)
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera()
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
-	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || (tile in camera.can_see()))
+	return tile && camera && hull && tile.z == camera.z && get_area(tile) == get_area(camera) && (get_area(tile) in hull.shuttle_areas) && (tile == get_turf(camera) || length(camera.can_see() & list(tile)))
 
 /mob/eye/camera/remote/freight_contract
 	visible_to_user = TRUE
