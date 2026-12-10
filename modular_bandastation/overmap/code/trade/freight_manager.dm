@@ -136,6 +136,7 @@
 	tgui_id = "NtosFreightManager"
 	program_icon = "truck"
 	alert_able = TRUE
+	always_update_ui = TRUE
 
 	var/atom/movable/screen/map_view/camera/cam_screen
 	var/datum/weakref/viewer_ref
@@ -258,11 +259,15 @@
 	if(!cam_screen || !ui?.window)
 		return
 	var/datum/tgui_window/previous_window = map_window_ref?.resolve()
-	if(previous_window && previous_window != ui.window)
-		cam_screen.UnregisterSignal(previous_window, COMSIG_TGUI_WINDOW_VISIBLE)
-	map_window_ref = WEAKREF(ui.window)
-	map_client_ref = WEAKREF(user.client)
-	cam_screen.display_to(user, ui.window)
+	var/client/previous_client = map_client_ref?.resolve()
+	if(previous_window != ui.window || previous_client != user.client)
+		if(previous_window)
+			cam_screen.UnregisterSignal(previous_window, COMSIG_TGUI_WINDOW_VISIBLE)
+		if(previous_client && previous_client != user.client)
+			cam_screen.hide_from_client(previous_client)
+		map_window_ref = WEAKREF(ui.window)
+		map_client_ref = WEAKREF(user.client)
+		cam_screen.display_to(user, ui.window)
 
 /datum/computer_file/program/freight_manager/ui_static_data(mob/user)
 	return list("mapRef" = cam_screen?.assigned_map)
