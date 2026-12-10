@@ -60,12 +60,18 @@
 	for(var/corporation in overmap_freight_corporations())
 		var/list/last_change = freight_last_change_by_corporation[corporation]
 		var/reputation = freight_reputation_for(corporation)
+		var/completed_count = freight_completed_by_corporation[corporation]
+		var/failed_count = freight_failed_by_corporation[corporation]
+		if(isnull(completed_count))
+			completed_count = 0
+		if(isnull(failed_count))
+			failed_count = 0
 		result += list(list(
 			"name" = corporation,
 			"value" = reputation,
 			"tier" = overmap_freight_reputation_tier(reputation),
-			"completed" = isnull(freight_completed_by_corporation[corporation]) ? 0 : freight_completed_by_corporation[corporation],
-			"failed" = isnull(freight_failed_by_corporation[corporation]) ? 0 : freight_failed_by_corporation[corporation],
+			"completed" = completed_count,
+			"failed" = failed_count,
 			"last_delta" = last_change?["delta"],
 			"last_reason" = last_change?["reason"],
 		))
@@ -854,10 +860,11 @@
 				))
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
 			var/atom/movable/payload = contract.payload_ref?.resolve()
+			var/payload_display_name = payload ? payload.name : contract.payload_name
 			var/selected = payload && freight_payload_at(payload, tile)
 			contracts += list(list(
 				"id" = REF(contract),
-				"name" = payload ? payload.name : contract.payload_name,
+				"name" = payload_display_name,
 				"destination" = contract.destination_name,
 				"source" = contract.source_name,
 				"kind" = contract.kind,
