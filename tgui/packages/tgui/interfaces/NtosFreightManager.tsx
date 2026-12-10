@@ -232,6 +232,7 @@ export const NtosFreightManager = () => {
               <Stack.Item>
                 {node.current ? 'Текущий узел' : 'Удалённый'}
                 {' · '}{node.offerCount} заказов · {node.routeCount} маршрутов
+                {' · '}{node.activeCount} активных перевозок
               </Stack.Item>
             </Stack>
           </Button>

@@ -153,6 +153,7 @@
 		"balance" = account.account_balance,
 		"id" = operation_id,
 	))
+		notify_freight_crew("На счёт корабля поступило [contract.reward] кредитов за контракт «[contract.payload_name]».", "FINANCE_VIEW")
 	return TRUE
 
 /// Read model for the future PDA finance page; callers receive copies of ledger entries.
@@ -314,6 +315,8 @@
 		if(!QDELETED(contract))
 			contract.start_freight_tracking()
 			contract.check_validity()
+			if(contract.status == "active")
+				notify_freight_crew("Принят новый контракт: [contract.payload_name] → [contract.destination_name].", "VIEW")
 		if(!QDELETED(src))
 			freight_next_offer = world.time + (30 SECONDS)
 		if(problem)
@@ -552,6 +555,10 @@
 		var/datum/mind/mind = GLOB.command_tablets?.record_mind(record)
 		if(mind && overmap_freight_crew_member(mind, port))
 			minds |= mind
+	for(var/datum/record/locked/record as anything in GLOB.manifest.locked)
+		var/datum/mind/mind = record.mind_ref?.resolve()
+		if(mind && overmap_freight_crew_member(mind, port))
+			minds |= mind
 	return minds
 
 /datum/overmap/ship/proc/freight_resolve_crew_mind(member_id)
@@ -667,6 +674,9 @@
 	))
 	if(length(freight_access_history) > 100)
 		freight_access_history.Cut(1, 2)
+	notify_freight_crew("[event]: [actor_record?.name || actor.current?.real_name || "Капитан"] изменил права доступа для [target_record?.name || target.current?.real_name || "члена экипажа"].", "MANAGE_ACCESS")
+	if(freight_has_permission(target, "VIEW"))
+		notify_freight_member(target, "Капитан изменил ваши разрешения корабельной логистики.", "VIEW")
 	return TRUE
 
 
@@ -724,4 +734,29 @@
 			"offers" = node_offers,
 		))
 	return nodes
+
+
+
+/// Notify one authorized crew member and set the Freight Manager's native PDA alert flag.
+/datum/overmap/ship/proc/notify_freight_member(datum/mind/recipient, message, required_permission = "VIEW")
+	if(!recipient?.current?.client || !freight_has_permission(recipient, required_permission))
+		return FALSE
+	to_chat(recipient.current, span_notice(message))
+	for(var/obj/item/modular_computer/computer as anything in recipient.current.GetAllContents())
+		var/datum/computer_file/program/program = computer.find_file_by_name("freight_manager")
+		if(!istype(program, /datum/computer_file/program/freight_manager))
+			continue
+		program.alert_pending = TRUE
+		if(computer.enabled)
+			computer.alert_call(program, message)
+		break
+	return TRUE
+
+/// Broadcast only to crew with the relevant ship permission. Alert silencing remains user-controlled.
+/datum/overmap/ship/proc/notify_freight_crew(message, required_permission = "VIEW")
+	var/notified = 0
+	for(var/datum/mind/crew_mind as anything in freight_crew_minds())
+		if(notify_freight_member(crew_mind, message, required_permission))
+			notified++
+	return notified
 

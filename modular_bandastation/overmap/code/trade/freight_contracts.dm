@@ -445,16 +445,7 @@
 	ship?.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
 	return TRUE
 
-/datum/overmap/ship/proc/notify_freight_crew(message)
-	for(var/datum/weakref/mind_ref as anything in port?.away_crew)
-		var/datum/mind/crew_mind = mind_ref.resolve()
-		if(crew_mind?.away_mission_ship?.resolve() == port && crew_mind.current?.client)
-			to_chat(crew_mind.current, span_notice(message))
-	if(port?.shuttle_id == "overmap_cargo_s")
-		for(var/datum/record/locked/record as anything in GLOB.manifest.locked)
-			var/datum/mind/crew_mind = record.mind_ref?.resolve()
-			if(crew_mind?.current?.client && !crew_mind.away_mission_ship && overmap_freight_crew_member(crew_mind, port))
-				to_chat(crew_mind.current, span_notice(message))
+
 
 /datum/overmap/ship/proc/prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
