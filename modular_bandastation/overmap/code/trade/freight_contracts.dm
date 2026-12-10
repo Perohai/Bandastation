@@ -599,7 +599,18 @@
 	if(session_camera_ref)
 		var/obj/machinery/camera/freight_contract/pinned = session_camera_ref.resolve()
 		return pinned?.can_use() && pinned.cargo_link == cargo_link && hull_contains(pinned, hull) ? pinned : null
-	return ship.get_freight_camera(cargo_link)
+
+	// A ship may have one freight camera per deck. A local console prefers its own deck;
+	// an outpost console uses the hull's primary deck and then the first valid camera deck.
+	var/turf/console_turf = get_turf(src)
+	var/deck_z = hull_contains(src, hull) ? console_turf.z : hull.z
+	var/obj/machinery/camera/freight_contract/camera = ship.get_freight_camera_for_deck(cargo_link, deck_z)
+	if(camera)
+		return camera
+	var/list/available_decks = ship.get_freight_camera_decks(cargo_link)
+	if(!length(available_decks))
+		return null
+	return ship.get_freight_camera_for_deck(cargo_link, available_decks[1])
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_access(mob/living/user, obj/docking_port/mobile/overmap_ship/hull)
 	return istype(user) && user.client && Adjacent(user) && !panel_open && can_interact(user) && (!issilicon(user) || HAS_SILICON_ACCESS(user)) && overmap_freight_crew_member(user.mind, hull)
