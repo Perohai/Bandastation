@@ -23,6 +23,7 @@ type Offer = {
 };
 
 type TradeNode = {
+  id: string;
   name: string;
   level: number;
   connected: boolean;
@@ -168,7 +169,7 @@ export const NtosFreightManager = () => {
     accessMembers.find((member) => member.id === selectedMember) ||
     accessMembers.find((member) => !member.isCaptain);
   const activeNode =
-    data.nodes.find((node) => node.name === selectedNode) ||
+    data.nodes.find((node) => node.id === selectedNode) ||
     data.nodes.find((node) => node.current) ||
     data.nodes[0];
 
@@ -217,11 +218,11 @@ export const NtosFreightManager = () => {
         {!data.nodes.length && <NoticeBox>Нет доступных торговых узлов в радиусе связи.</NoticeBox>}
         {data.nodes.map((node) => (
           <Button
-            key={node.name}
+            key={node.id}
             fluid
             mb={1}
             onClick={() => {
-              setSelectedNode(node.name);
+              setSelectedNode(node.id);
               setPage('offers');
             }}
           >
@@ -265,10 +266,10 @@ export const NtosFreightManager = () => {
         )}
         <Stack>
           {data.nodes.map((node) => (
-            <Stack.Item key={node.name}>
+            <Stack.Item key={node.id}>
               <Button
-                selected={activeNode?.name === node.name}
-                onClick={() => setSelectedNode(node.name)}
+                selected={activeNode?.id === node.id}
+                onClick={() => setSelectedNode(node.id)}
               >
                 {node.name}{node.current ? ' · Текущий' : ''}
               </Button>
