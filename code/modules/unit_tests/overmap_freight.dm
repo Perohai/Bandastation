@@ -164,6 +164,8 @@
 	ship.record_away_crew(crew.mind)
 	TEST_ASSERT(overmap_freight_crew_member(crew.mind, ship), "The ship's assigned crew can operate freight.")
 	TEST_ASSERT(!overmap_freight_crew_member(stranger.mind, ship), "A stranger on the deck is not crew.")
+	TEST_ASSERT_EQUAL(overmap_freight_hull_for_user(crew), ship, "The PDA resolver binds assigned crew to their current hull.")
+	TEST_ASSERT(!overmap_freight_hull_for_user(stranger), "The PDA resolver rejects non-crew even when they stand on the hull.")
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	TEST_ASSERT(console.hull_contains(get_turf(ship), ship), "The ship's own deck belongs to its hull.")
 	TEST_ASSERT(!console.hull_contains(get_turf(bay), ship), "An unrelated area at the same z-level is not part of the hull.")
@@ -204,6 +206,7 @@
 	camera.cargo_link = "unit_test_freight"
 	first.cargo_link = camera.cargo_link
 	second.cargo_link = camera.cargo_link
+	TEST_ASSERT_EQUAL(host_ship.overmap_ship.get_freight_camera(camera.cargo_link), camera, "The shared resolver finds the unique freight camera on a registered multideck hull.")
 	TEST_ASSERT(first.hull_contains(camera, host_ship), "The upper-deck freight camera belongs to its actual hull.")
 	TEST_ASSERT(first.camera_covers(upper, host_ship, camera, TRUE), "Fresh visibility accepts the camera's own upper-deck tile.")
 	TEST_ASSERT(!first.camera_covers(get_turf(host_ship), host_ship, camera, TRUE), "The lower deck is not visible through the upper-deck camera.")
