@@ -231,7 +231,7 @@
 		offers["Тяжёлый контейнер → [destination_name] · 1200 кр."] = list(destination_name, "heavy", 1200)
 		offers["Пассажир → [destination_name] · 800 кр."] = list(destination_name, "passenger", 800)
 	var/selection = tgui_input_list(user, "Выберите контракт для выбранной клетки.", "Транспортные контракты", offers)
-	if(!selection || QDELETED(ship) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != source_name || ship.freight_pending || world.time < ship.freight_next_offer || !overmap_freight_clear_tile(tile))
+	if(!selection || QDELETED(ship) || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != source_name || ship.freight_pending || world.time < ship.freight_next_offer || !overmap_freight_clear_tile(tile))
 		return
 	ship.prune_freight_contracts()
 	if(length(ship.freight_contracts) >= 4)
@@ -249,7 +249,7 @@
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Отправиться пассажиром из [source_name] в [destination_name]?", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир торгового судна")
 		if(!QDELETED(ship))
 			ship.freight_pending = FALSE
-		if(QDELETED(ship) || !operator_valid(user, tile) || get_hull() != hull || navigation.sector != sector || current_outpost(navigation) != source_name || !overmap_freight_clear_tile(tile) || !(destination_name in available_destinations(navigation, source_name)))
+		if(QDELETED(ship) || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || navigation.sector != sector || current_outpost(navigation) != source_name || !overmap_freight_clear_tile(tile) || !(destination_name in available_destinations(navigation, source_name)))
 			return
 		var/list/eligible = list()
 		for(var/mob/dead/observer/ghost in candidates)
@@ -323,7 +323,7 @@
 			var/consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"))
 			if(QDELETED(contract))
 				return
-			if(consent != "Да" || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
+			if(consent != "Да" || QDELETED(navigation) || !operator_valid(user, tile) || get_hull() != hull || current_outpost(navigation) != destination_name || contract.sector_ref?.resolve() != navigation.sector || !contract.valid() || passenger.loc != tile || !passenger.client || passenger.stat != CONSCIOUS || passenger.buckled || !overmap_freight_clear_tile(exit_tile) || passenger_exit(navigation) != exit_tile)
 				contract.settling = FALSE
 				return
 			passenger.forceMove(exit_tile)
@@ -380,7 +380,7 @@
 /datum/action/innate/freight_contract_manifest
 	name = "Грузовой манифест"
 	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "camera_jump"
+	button_icon_state = "slime_scan"
 
 /datum/action/innate/freight_contract_manifest/Activate()
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
