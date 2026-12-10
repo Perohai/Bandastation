@@ -57,6 +57,9 @@
 		if(leader.is_operational())
 			leader.update_parallax()
 			leader.sync_carrier()
+	for(var/datum/overmap/navigation/space/member as anything in members)
+		if(!QDELETED(member) && !QDELETED(member.vessel))
+			member.vessel.overmap_ship?.prune_freight_contracts()
 	phase = NONE
 	leader = null
 	origin = target = null
