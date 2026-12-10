@@ -132,7 +132,7 @@
 
 /// Credit one completed contract exactly once and append the ship-specific finance ledger.
 /datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract)
-	if(QDELETED(contract) || contract.status != "completed" || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0)
+	if(QDELETED(contract) || contract.status != "active" || !contract.settling || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0)
 		return FALSE
 	var/operation_id = REF(contract)
 	if(freight_paid_contracts[operation_id])
@@ -530,9 +530,9 @@
 			to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
 		return FALSE
 	if(!contract.complete())
-		return FALSE
-	if(!pay_freight_contract(contract))
-		stack_trace("Completed freight contract [REF(contract)] could not be credited to its ship account.")
+		if(isliving(payload) && exit_tile && !QDELETED(payload) && payload.loc == exit_tile)
+			payload.forceMove(tile)
+			contract.check_validity()
 		return FALSE
 	if(!isliving(payload))
 		qdel(payload)

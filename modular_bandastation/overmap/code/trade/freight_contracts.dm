@@ -437,12 +437,14 @@
 /datum/overmap_freight_contract/proc/complete()
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!ship?.pay_freight_contract(src))
+		return FALSE
 	status = FREIGHT_CONTRACT_COMPLETED
 	resolved_at = world.time
-	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	ship?.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
+	ship.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена")
 	finish_tracking()
-	ship?.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
+	ship.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
 	return TRUE
 
 

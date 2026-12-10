@@ -453,6 +453,7 @@
 	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/turf/payment_tile = get_turf(console)
 	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
+contract.settling = TRUE
 	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
 	var/list/trade_nodes = entity.freight_trade_nodes(console)
 	var/list/donk_node
