@@ -143,6 +143,10 @@
 		return null
 	if(!overmap_freight_physical_dock(nav) && !nav.berth_operation)
 		return null
+	// The node is the terminal's immediate handoff area, not every floor tile on the berth Z-level.
+	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(tile.z)
+	if(QDELETED(terminal) || get_area(tile) != get_area(terminal) || get_dist(tile, terminal) != 1)
+		return null
 	var/obj/docking_port/mobile/other = SSshuttle.get_containing_shuttle(payload)
 	if(other && other != port)
 		return null
