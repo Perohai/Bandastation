@@ -128,11 +128,14 @@
 		selected_deck = (selected_z in available_decks) ? selected_z : (hull.z in available_decks ? hull.z : available_decks[1])
 		camera = ship.get_freight_camera_for_deck("freight", selected_deck)
 
-	if(!map_click_intercept || QDELETED(map_click_intercept))
-		map_click_intercept = new(src)
-	if(user.click_intercept != map_click_intercept)
-		map_click_intercept.set_previous(user.click_intercept)
-		user.click_intercept = map_click_intercept
+	if(camera)
+		if(!map_click_intercept || QDELETED(map_click_intercept))
+			map_click_intercept = new(src)
+		if(user.click_intercept != map_click_intercept)
+			map_click_intercept.set_previous(user.click_intercept)
+			user.click_intercept = map_click_intercept
+	else
+		map_click_intercept?.restore_on(user)
 	if(current_viewer == user && camera_ref?.resolve() != camera)
 		QDEL_NULL(freight_session)
 		selected_turf_ref = null
@@ -411,9 +414,20 @@
 		cam_screen.show_camera(display_turfs, size_x, size_y)
 	cam_screen.set_display(camera)
 
-/// Select cargo tiles only when the click falls inside the active freight camera's view.
+/// Accept only this map control, including BYOND's window-qualified form.
+/proc/overmap_freight_map_control_matches(control_id, map_id)
+	if(!istext(control_id) || !istext(map_id) || !length(control_id) || !length(map_id))
+		return FALSE
+	if(control_id == map_id)
+		return TRUE
+	return length(control_id) > length(map_id) && copytext(control_id, length(control_id) - length(map_id)) == ".[map_id]"
+
+/// Select cargo tiles only when the click originates from the active freight camera's map.
 /datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, params, atom/target)
 	if(source != viewer_ref?.resolve() || !camera_session_valid(source))
+		return FALSE
+	var/list/click_params = params2list(params)
+	if(!overmap_freight_map_control_matches(click_params["click-control"], cam_screen?.assigned_map))
 		return FALSE
 	var/turf/clicked_turf = get_turf(target)
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
