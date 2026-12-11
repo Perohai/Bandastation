@@ -23,6 +23,7 @@ type Contract = {
   kind: string;
   reward: number;
   rewardPaid?: boolean;
+  detentionBonus?: number;
   express: boolean;
   seconds: number;
   selected: boolean;
@@ -202,7 +203,7 @@ export const FreightContracts = () => {
                     {contract.status === 'neutralized' ? (
                       <Box color="good">
                         {contract.rewardPaid
-                          ? `Преступник задержан. Премия за задержание: ${contract.reward} кр. (50% тарифа).`
+                          ? `Пассажир сдан. Обычная выплата: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus || 0} кр. (50% тарифа).`
                           : `Нейтрализован: ${contract.failure_reason || 'Опасный пассажир'}. Выплата не предусмотрена.`}
                       </Box>
                     ) : contract.status === 'failed' ? (

@@ -14,6 +14,8 @@
 	var/reward
 	var/operation_id
 	var/reward_paid = FALSE
+	var/detention_bonus_paid = FALSE
+	var/detention_bonus_amount = 0
 	var/kind
 	/// Ordinary cargo and passengers travel through the physical berth, not the camera.
 	var/manual_transport = FALSE
@@ -345,7 +347,7 @@
 		ship?.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")
 	return TRUE
 
-/// Arresting and handing over a hostile passenger earns half of the ordinary fare and standing.
+/// Arresting and handing over a hostile passenger pays the ordinary fare plus a half-fare bonus.
 /// Death and other neutralization paths keep their no-payout behavior.
 /datum/overmap_freight_contract/proc/neutralize_hostile(reason, reward_fraction = 0)
 	if(!hostile_passenger || accepting || status != FREIGHT_CONTRACT_ACTIVE)
@@ -354,21 +356,23 @@
 	if(QDELETED(ship))
 		return FALSE
 	var/paid_reward = 0
+	var/paid_bonus = 0
 	if(reward_fraction)
 		if(!isnum(reward_fraction) || reward_fraction <= 0 || reward_fraction > 1)
 			return FALSE
 		var/full_fare = reward
 		fare_before_rating = full_fare
-		reward = round(full_fare * reward_fraction)
+		var/bonus_amount = round(full_fare * reward_fraction)
 		var/was_settling = settling
 		settling = TRUE
-		if(!ship.pay_freight_contract(src))
+		if(!ship.pay_freight_contract(src, bonus_amount))
 			reward = full_fare
 			fare_before_rating = null
 			settling = was_settling
 			return FALSE
 		settling = was_settling
 		paid_reward = reward
+		paid_bonus = detention_bonus_amount
 	else
 		reward = 0
 	status = FREIGHT_CONTRACT_NEUTRALIZED
@@ -381,7 +385,7 @@
 	finish_tracking()
 	var/standing_label = standing_delta > 0 ? "+[standing_delta]" : "[standing_delta]"
 	if(paid_reward)
-		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован. Премия за задержание: [paid_reward] кр. (50% тарифа), пассажирская репутация [standing_label].")
+		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован. Обычная выплата: [paid_reward] кр. + премия за задержание: [paid_bonus] кр. (50% тарифа), пассажирская репутация [standing_label].")
 	else
 		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован без выплаты.")
 	return TRUE

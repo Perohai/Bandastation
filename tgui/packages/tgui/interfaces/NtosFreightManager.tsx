@@ -48,6 +48,8 @@ type Contract = {
   source: string;
   kind: string;
   reward: number;
+  rewardPaid?: boolean;
+  detentionBonus?: number;
   express: boolean;
   seconds: number;
   selected: boolean;
@@ -413,7 +415,11 @@ export const NtosFreightManager = () => {
             </NoticeBox>
           )}
           {contract.status === 'neutralized' ? (
-            <Box color="good">Нейтрализован: {contract.failure_reason || 'Опасный пассажир задержан'}. Без штрафа и выплаты.</Box>
+            <Box color="good">
+              {contract.rewardPaid
+                ? `Пассажир сдан. Обычная выплата: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus || 0} кр.`
+                : `Нейтрализован: ${contract.failure_reason || 'Опасный пассажир задержан'}. Без выплаты.`}
+            </Box>
           ) : contract.status === 'failed' ? (
             <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
           ) : contract.status === 'completed' ? (

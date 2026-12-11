@@ -9,20 +9,25 @@
 	return freight_account
 
 /// Credit one completed contract exactly once and append the ship-specific finance ledger.
-/datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract)
-	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || !contract.settling || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0)
+/datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract, detention_bonus_amount = 0)
+	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || !contract.settling || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0 || !IS_FINITE(detention_bonus_amount) || detention_bonus_amount < 0)
 		return FALSE
 	var/operation_id = contract.operation_id
-	if(contract.reward_paid || !operation_id)
+	if(contract.reward_paid || contract.detention_bonus_paid || !operation_id || (detention_bonus_amount && (contract.kind != "passenger" || !contract.hostile_passenger)))
 		return FALSE
 	var/amount = contract.rated_fare()
+	var/total_amount = amount + detention_bonus_amount
 	var/datum/bank_account/remote/account = get_freight_account()
-	if(!account || !account.adjust_money(amount, "Транспортный контракт: [contract.payload_name]", "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
+	var/payment_reason = detention_bonus_amount ? "Транспортный контракт и премия за задержание: [contract.payload_name]" : "Транспортный контракт: [contract.payload_name]"
+	if(!account || !account.adjust_money(total_amount, payment_reason, "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
 		return FALSE
 	if(isnull(contract.fare_before_rating))
 		contract.fare_before_rating = contract.reward
 	contract.reward = amount
 	contract.reward_paid = TRUE
+	contract.detention_bonus_amount = detention_bonus_amount
+	contract.detention_bonus_paid = !!detention_bonus_amount
+	var/base_balance = account.account_balance - detention_bonus_amount
 	record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
 		"type" = "income",
@@ -32,9 +37,20 @@
 		"amount" = contract.reward,
 		"rating" = contract.kind == "passenger" ? contract.trip_rating : null,
 		"fare" = contract.fare_before_rating,
-		"balance" = account.account_balance,
+		"balance" = base_balance,
 		"id" = operation_id,
 	))
+	if(detention_bonus_amount)
+		record_freight_transaction(list(
+			"time" = round_timestamp("hh:mm"),
+			"type" = "detention_bonus",
+			"contract" = "Премия за задержание: [contract.payload_name]",
+			"source" = contract.source_name,
+			"destination" = contract.destination_name,
+			"amount" = detention_bonus_amount,
+			"balance" = account.account_balance,
+			"id" = "[operation_id]-detention",
+		))
 	return TRUE
 
 /// Apply passenger feedback only after the passenger has been handed off and the contract is complete.
