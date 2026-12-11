@@ -94,6 +94,10 @@ type FinanceEntry = {
   destination: string;
   amount: number;
   balance: number;
+  posted_amount?: number;
+  debt_collected?: number;
+  debt_change?: number;
+  debt?: number;
   rating?: number | null;
   fare?: number;
 };
@@ -166,6 +170,7 @@ type Data = {
   reputation: Standing[];
   finance?: {
     balance: number;
+    debt: number;
     history: FinanceEntry[];
   } | null;
   access?: {
@@ -294,6 +299,7 @@ export const NtosFreightManager = () => {
       {!!data.canViewFinance && (
         <Section title="Счёт корабля">
           <Box bold>{data.finance?.balance ?? 0} кредитов</Box>
+          <Box color={(data.finance?.debt ?? 0) > 0 ? 'bad' : 'label'}>Задолженность: {data.finance?.debt ?? 0} кр.</Box>
           <Button mt={1} onClick={() => setPage('finance')}>
             Открыть финансовую историю
           </Button>
@@ -548,7 +554,8 @@ export const NtosFreightManager = () => {
     <Stack vertical fill>
       <Section title="Счёт корабля">
         <Box bold fontSize="24px">{data.finance?.balance ?? 0} кр.</Box>
-        <Box color="label">Награды за выполненные контракты поступают на общий счёт корабля.</Box>
+        <Box color={(data.finance?.debt ?? 0) > 0 ? 'bad' : 'label'}>Задолженность: {data.finance?.debt ?? 0} кр.</Box>
+        <Box color="label">Поступления сначала погашают задолженность, остаток доступен экипажу. Если средств не хватает на отрицательную корректировку тарифа, непогашенная часть становится долгом.</Box>
       </Section>
       {!!data.canManageAccess && (
         <Section title="Премии экипажу">
@@ -584,8 +591,17 @@ export const NtosFreightManager = () => {
         {data.finance?.history.map((entry, index) => (
           <Section key={`${entry.time}-${index}`} title={entry.contract}>
             <Box>{entry.source} → {entry.destination}</Box>
-            <Box color={entry.amount > 0 ? 'good' : 'average'}>
-              {entry.amount > 0 ? '+' : ''}{entry.amount} кр. · Баланс {entry.balance} кр.
+            <Box color="label">
+              {({ income: 'Оплата контракта', detention_bonus: 'Премия за задержание', freight_rating: 'Корректировка тарифа', bonus: 'Премия экипажу' } as Record<string, string>)[entry.type] || entry.type}
+            </Box>
+            <Box>Номинальная сумма: {entry.amount > 0 ? '+' : ''}{entry.amount} кр.</Box>
+            <Box color={(entry.posted_amount ?? entry.amount) > 0 ? 'good' : 'label'}>
+              Изменение баланса: {(entry.posted_amount ?? entry.amount) > 0 ? '+' : ''}{entry.posted_amount ?? entry.amount} кр. · Баланс {entry.balance} кр.
+            </Box>
+            <Box color="label">Погашено долга: {entry.debt_collected ?? Math.max(0, -(entry.debt_change ?? 0))} кр.</Box>
+            <Box color="label">
+              Изменение долга: {(entry.debt_change ?? -(entry.debt_collected ?? 0)) > 0 ? '+' : ''}{entry.debt_change ?? -(entry.debt_collected ?? 0)} кр.
+              {entry.debt != null && <> · Долг после операции: {entry.debt} кр.</>}
             </Box>
             {entry.rating != null && entry.fare != null && (
               <Box color="label">

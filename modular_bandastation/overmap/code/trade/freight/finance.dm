@@ -50,6 +50,8 @@
 		"balance" = base_balance,
 		"posted_amount" = amount - base_debt_collected,
 		"debt_collected" = base_debt_collected,
+		"debt_change" = -base_debt_collected,
+		"debt" = previous_debt - base_debt_collected,
 		"id" = operation_id,
 	))
 	if(detention_bonus_amount)
@@ -63,6 +65,8 @@
 			"balance" = account.account_balance,
 			"posted_amount" = detention_bonus_amount - (debt_collected - base_debt_collected),
 			"debt_collected" = debt_collected - base_debt_collected,
+			"debt_change" = base_debt_collected - debt_collected,
+			"debt" = account.account_debt,
 			"id" = "[operation_id]-detention",
 		))
 	return TRUE
@@ -115,6 +119,7 @@
 		"amount" = payment_delta,
 		"posted_amount" = account.account_balance - previous_balance,
 		"debt_change" = account.account_debt - previous_debt,
+		"debt_collected" = max(0, previous_debt - account.account_debt),
 		"debt" = account.account_debt,
 		"rating" = rating,
 		"fare" = base_fare,
@@ -239,6 +244,8 @@
 	if(QDELETED(personal) || QDELETED(account) || personal == account || !account.has_money(amount))
 		return FALSE
 	var/reason = "Премия экипажу [port.name] от [actor.current?.real_name]"
+	var/previous_balance = account.account_balance
+	var/previous_debt = account.account_debt
 	if(!personal.transfer_money(account, amount, reason, "freight_bonus", actor.current?.real_name))
 		return FALSE
 	record_freight_transaction(list(
@@ -249,6 +256,10 @@
 		"destination" = personal.account_holder,
 		"amount" = -amount,
 		"balance" = account.account_balance,
+		"posted_amount" = account.account_balance - previous_balance,
+		"debt_change" = account.account_debt - previous_debt,
+		"debt_collected" = max(0, previous_debt - account.account_debt),
+		"debt" = account.account_debt,
 	))
 	to_chat(recipient, span_notice("[reason]: [amount] кр."))
 	return TRUE

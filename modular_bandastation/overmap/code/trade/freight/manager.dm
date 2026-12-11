@@ -279,7 +279,7 @@
 			finance = ship.freight_finance_data(living_user.mind)
 		else if(active_page == "overview")
 			var/datum/bank_account/remote/account = ship.get_freight_account()
-			finance = list("balance" = account ? account.account_balance : 0, "history" = list())
+			finance = list("balance" = account ? account.account_balance : 0, "debt" = account ? account.account_debt : 0, "history" = list())
 	var/list/access = can_manage_access && (active_page == "access" || active_page == "finance") ? ship.freight_access_data(living_user.mind) : null
 	return list(
 		"missing" = FALSE,
