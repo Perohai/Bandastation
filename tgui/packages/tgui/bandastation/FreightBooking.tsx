@@ -7,6 +7,8 @@ type Props = {
 };
 
 export function FreightBooking({ offer, disabled, accept }: Props) {
+  const deadline = `${offer.express ? 'Срочно · ' : ''}${offer.durationMinutes} мин`;
+
   return (
     <Button
       fluid
@@ -15,7 +17,7 @@ export function FreightBooking({ offer, disabled, accept }: Props) {
       disabled={disabled}
       onClick={accept}
     >
-      {offer.express ? `Срочно · ${offer.durationMinutes} мин` : `${offer.durationMinutes} мин`} · {offer.reward} кр.
+      {deadline} · {offer.reward} кр.
     </Button>
   );
 }
