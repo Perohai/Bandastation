@@ -125,6 +125,8 @@
 	var/datum/weakref/freight_invoice_agent_ref
 	var/freight_invoice_sabotaged = FALSE
 	var/freight_invoice_detected = FALSE
+	/// A reported readable discrepancy outside the scripted sabotage path.
+	var/datum/weakref/freight_reported_discrepancy_ref
 	var/freight_invoice_corrected = FALSE
 	/// Immutable official values captured at issuance, independent of paper and later fare changes.
 	var/list/freight_expected_fields
@@ -161,11 +163,15 @@
 
 /datum/overmap_freight_contract/proc/freight_manifest_status()
 	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/manifest = attached_freight_manifest()
-	if(!manifest)
+	if(QDELETED(manifest))
 		return "missing"
+	if(!istype(manifest) || !manifest.freight_header_valid())
+		return "damaged"
 	if(freight_manifest_matches(manifest))
+		if(manifest.freight_reissued)
+			return "duplicate"
 		return freight_invoice_corrected ? "corrected" : "original"
-	return freight_invoice_detected ? "detected" : "substituted"
+	return freight_invoice_detected || freight_reported_discrepancy_ref?.resolve() == manifest ? "detected" : "substituted"
 
 /obj/structure/closet/crate/freight_contract/examine(mob/user)
 	. = ..()
@@ -366,13 +372,22 @@
 		agent.mission.completed = FALSE
 	return TRUE
 
-/datum/overmap_freight_contract/proc/freight_invoice_penalty_due()
-	return freight_invoice_sabotaged && !freight_invoice_detected && !freight_invoice_corrected && !freight_invoice_penalty_applied
+/datum/overmap_freight_contract/proc/freight_invoice_penalty_due(manifest_status)
+	if(freight_invoice_penalty_applied)
+		return FALSE
+	// Destroying or reissuing the evidence cannot clear an already recorded sabotage.
+	if(freight_invoice_sabotaged)
+		return !freight_invoice_detected && !freight_invoice_corrected
+	// A readable but unreported mismatch is a real documentary discrepancy,
+	// not proof that a scripted agent succeeded. Missing/damaged papers are not forgery.
+	if(isnull(manifest_status))
+		manifest_status = freight_manifest_status()
+	return manifest_status == "substituted"
 
 /datum/overmap_freight_contract/proc/confirm_freight_forgery()
 	freight_invoice_penalty_applied = TRUE
 	var/datum/antagonist/freight_agent/agent = freight_invoice_agent_ref?.resolve()
-	if(agent?.mission)
+	if(freight_invoice_sabotaged && agent?.mission)
 		agent.mission.completed = TRUE
 
 /// Reattach a removed paper without opening the sealed cargo.
@@ -430,6 +445,8 @@
 	if(!freight_field_answer_matches(answer, document.freight_fields[field]) || document.freight_fields[field] == freight_expected_fields[field])
 		to_chat(user, span_warning("Несоответствие не подтверждено: проверьте выбранный реквизит и значение на бумаге."))
 		return FALSE
+	if(!freight_invoice_sabotaged)
+		freight_reported_discrepancy_ref = WEAKREF(document)
 	mark_freight_forgery_detected()
 	to_chat(user, span_notice("Несоответствие подтверждено. Найдите корректную накладную или сохраните документ до приёмки."))
 	return TRUE
@@ -441,24 +458,39 @@
 /// that the original was genuine. A pending sabotage penalty survives loss of the paper.
 /datum/overmap_freight_contract/proc/reissue_freight_manifest(mob/user, atom/movable/payload)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(!freight_manifest_operator_valid(user, payload) || attached_freight_manifest() || !length(freight_expected_fields) || ship?.freight_current_outpost(TRUE) != destination_name)
-		to_chat(user, span_warning("Дубликат доступен для груза без накладной на узле назначения."))
+	if(!freight_manifest_operator_valid(user, payload) || !(freight_manifest_status() in list("missing", "damaged")) || !length(freight_expected_fields) || ship?.freight_current_outpost(TRUE) != destination_name)
+		to_chat(user, span_warning("Дубликат доступен для отсутствующей или повреждённой накладной на узле назначения."))
 		return FALSE
+	if(!restore_freight_manifest())
+		return FALSE
+	to_chat(user, span_notice("Дубликат закреплён. Утрата оригинала не отменяет ранее возникшие расхождения."))
+	return TRUE
+
+/// Called only by the authorised reissue action or the final settlement.
+/// Retain the invalid paper as evidence and never clear sabotage flags on replacement.
+/datum/overmap_freight_contract/proc/restore_freight_manifest()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(QDELETED(payload) || !length(freight_expected_fields))
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/old_document = attached_freight_manifest()
 	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = build_freight_manifest(freight_waybill_number, freight_seal_code, destination_name)
 	document.freight_reissued = TRUE
 	document.name += " (дубликат)"
-	document.add_raw_text("<hr/><i>Дубликат выдан получателем; не удостоверяет состояние утраченного оригинала.</i>", advanced_html = TRUE)
+	document.add_raw_text("<hr/><i>Дубликат выдан получателем; не удостоверяет состояние исходной накладной.</i>", advanced_html = TRUE)
+	if(!QDELETED(old_document))
+		old_document.forceMove(get_turf(payload))
 	if(!attach_freight_manifest(document))
 		qdel(document)
+		if(!QDELETED(old_document))
+			attach_freight_manifest(old_document)
 		return FALSE
-	to_chat(user, span_notice("Дубликат закреплён. Утрата оригинала не отменяет ранее возникшие расхождения."))
 	return TRUE
 
 /datum/overmap_freight_contract/proc/inspect_freight_manifest(mob/user, atom/movable/payload)
 	if(!freight_manifest_operator_valid(user, payload))
 		return FALSE
 	var/list/options = list("Прочитать накладную", "Официальные сведения", "Сообщить о несоответствии")
-	if(!attached_freight_manifest())
+	if(freight_manifest_status() in list("missing", "damaged"))
 		options += "Получить дубликат на узле назначения"
 	var/task_option = "Дополнительное оформление: [freight_paperwork_label()]"
 	if(freight_paperwork_task && !freight_paperwork_done)
@@ -548,7 +580,10 @@
 		return FALSE
 	freight_paperwork_done = TRUE
 	freight_paperwork_result = success ? 1 : -1
-	if(detect_forgery && mark_freight_forgery_detected())
+	if(detect_forgery)
+		if(!freight_invoice_sabotaged)
+			freight_reported_discrepancy_ref = WEAKREF(document)
+		mark_freight_forgery_detected()
 		to_chat(user, span_notice("Несоответствие подтверждено. Штраф за подмену отменён."))
 	if(success)
 		to_chat(user, span_notice("Документы оформлены правильно. Премия 5% будет начислена при доставке."))
@@ -557,12 +592,32 @@
 	return TRUE
 
 /// Keep a physical receipt at the place of handoff after the cargo itself is removed.
-/datum/overmap_freight_contract/proc/stamp_freight_delivery_manifest()
-	var/obj/item/paper/fluff/jobs/cargo/manifest/document = attached_freight_manifest()
+/datum/overmap_freight_contract/proc/stamp_freight_delivery_manifest(manifest_status)
 	var/atom/movable/payload = payload_ref?.resolve()
-	if(!document || QDELETED(payload))
+	if(QDELETED(payload))
 		return
-	document.add_raw_text("<hr/><b>Отметка получателя:</b> доставка принята. [server_timestamp(ic_time = TRUE)] ([round_timestamp()]). Итоговый тариф: [reward] кр.", advanced_html = TRUE)
+	// Never authenticate invalid printed fields. Produce a marked official receipt
+	// instead, preserving the original paper and the pre-replacement audit result.
+	if(!(manifest_status in list("original", "corrected", "duplicate")) && !restore_freight_manifest())
+		return
+	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = attached_freight_manifest()
+	if(!freight_manifest_matches(document))
+		return
+	var/document_result
+	switch(manifest_status)
+		if("original")
+			document_result = "оригинал сверён"
+		if("corrected")
+			document_result = "исправленная накладная сверена"
+		if("duplicate")
+			document_result = "официальный дубликат сверён"
+		if("missing")
+			document_result = "накладная отсутствовала; оформлен дубликат"
+		if("damaged")
+			document_result = "официальный блок повреждён; оформлен дубликат"
+		else
+			document_result = "реквизиты не совпали; оформлен дубликат"
+	document.add_raw_text("<hr/><b>Отметка получателя:</b> доставка принята. [server_timestamp(ic_time = TRUE)] ([round_timestamp()]). Документы: [document_result]. Итоговый тариф: [reward] кр.", advanced_html = TRUE)
 	document.update_appearance()
 	document.forceMove(get_turf(payload))
 

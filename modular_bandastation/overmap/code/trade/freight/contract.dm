@@ -333,7 +333,15 @@
 	var/old_reward = reward
 	if(pay_reward && kind != "passenger" && freight_paperwork_done)
 		reward = max(1, round(reward * (100 + 5 * freight_paperwork_result) / 100))
-	var/invoice_penalty = pay_reward && kind != "passenger" && freight_invoice_penalty_due()
+	var/manifest_status
+	if(pay_reward && kind != "passenger")
+		manifest_status = freight_manifest_status()
+		// Only a matching, non-duplicate document can establish correction.
+		if(freight_invoice_sabotaged && manifest_status == "original")
+			freight_invoice_corrected = TRUE
+			mark_freight_forgery_detected()
+			manifest_status = "corrected"
+	var/invoice_penalty = pay_reward && kind != "passenger" && freight_invoice_penalty_due(manifest_status)
 	if(invoice_penalty)
 		reward = max(1, round(reward * 0.75))
 	if(pay_reward && !ship?.pay_freight_contract(src))
@@ -346,7 +354,9 @@
 		mark_freight_forgery_detected()
 	status = FREIGHT_CONTRACT_COMPLETED
 	if(kind != "passenger" && pay_reward)
-		stamp_freight_delivery_manifest()
+		stamp_freight_delivery_manifest(manifest_status)
+		if(manifest_status in list("missing", "damaged", "substituted", "detected"))
+			ship?.notify_freight_crew("Приёмка [payload_name]: оригинальные реквизиты не подтверждены; оформляется официальный дубликат. Ранее зафиксированный саботаж учитывается отдельно.")
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
 	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD)
 		agent.arrival.completed = TRUE
