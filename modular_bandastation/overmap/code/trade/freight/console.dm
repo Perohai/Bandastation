@@ -368,7 +368,8 @@
 			var/near_console = contract?.kind != "heavy" && payload && payload_turf && payload_turf.z == z && get_dist(src, payload) <= 1
 			if(near_console && contract.manual_transport)
 				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-				near_console = ship.manual_freight_delivery_valid(user, contract, terminal, src)
+				// TGUI refresh only checks proximity; full validity and fresh scans belong to ui_act/delivery.
+				near_console = terminal && payload_turf.z == terminal.z && get_area(payload_turf) == get_area(terminal) && get_dist(payload, terminal) == 1
 			else if(near_console)
 				near_console = freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
@@ -495,15 +496,15 @@
 				return FALSE
 			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
-			if(QDELETED(payload) || selected_contract.kind == "heavy" || !payload_turf || payload_turf.z != z || get_dist(src, payload) > 1)
+			if(QDELETED(payload) || selected_contract.kind == "heavy" || !payload_turf)
 				return FALSE
 			if(selected_contract.manual_transport)
 				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-				if(!ship.manual_freight_delivery_valid(user, selected_contract, terminal, src))
+				if(QDELETED(terminal) || payload_turf.z != terminal.z || get_area(payload_turf) != get_area(terminal) || get_dist(payload, terminal) != 1 || !ship.manual_freight_delivery_valid(user, selected_contract, terminal, src))
 					return FALSE
 				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal, src)
 			else
-				if(!freight_payload_on_hull(payload, hull))
+				if(payload_turf.z != z || get_dist(src, payload) > 1 || !freight_payload_on_hull(payload, hull))
 					return FALSE
 				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_freight_contract), freight_session, params["id"], payload_turf, TRUE)
 			return TRUE

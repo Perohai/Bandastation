@@ -172,16 +172,15 @@
 	return null
 
 /// A payload must have physically left its own ship and arrived at the local desk.
-/datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE, obj/machinery/computer/camera_advanced/freight_contract/console = null)
+/datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE)
 	if(QDELETED(contract) || QDELETED(terminal) || !contract.manual_transport || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal(fresh) != terminal)
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	var/turf/tile = get_turf(payload)
-	var/atom/receiver = console || terminal
-	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && get_area(tile) == get_area(receiver) && get_dist(tile, receiver) == 1
+	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
 
 /datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
-	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name || !manual_freight_at_terminal(contract, terminal, TRUE, console))
+	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name || !manual_freight_at_terminal(contract, terminal, TRUE))
 		return FALSE
 	var/mob/living/carbon/passenger = contract.payload_ref?.resolve()
 	return istype(passenger) && passenger.handcuffed && passenger.stat != DEAD && contract.hostile_is_detained(passenger) && contract.check_validity()
@@ -200,9 +199,9 @@
 	if(contract.hostile_passenger)
 		var/mob/living/passenger = contract.payload_ref?.resolve()
 		if(contract.hostile_mission_completed() && !contract.hostile_is_detained(passenger))
-			return manual_freight_at_terminal(contract, terminal, TRUE, console) && contract.check_validity()
+			return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
 		return manual_freight_hostile_surrender_valid(contract, terminal, console)
-	return manual_freight_at_terminal(contract, terminal, TRUE, console) && contract.check_validity()
+	return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
 /// that is already physically present at the correct terminal. Recheck after every prompt.
