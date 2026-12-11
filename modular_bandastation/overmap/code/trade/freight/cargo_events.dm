@@ -104,7 +104,7 @@
 			if(!drunk.key)
 				qdel(drunk)
 				continue
-			// This civilian role is not owned by the freight contract; protect it from export only while aboard this hull.
+			// This is not the contract payload; retain export protection while its incident contract is active or it remains aboard.
 			drunk.freight_contract_passenger = TRUE
 			drunk.freight_passenger_ship_ref = WEAKREF(ship.port)
 			drunk.freight_passenger_contract_ref = WEAKREF(src)

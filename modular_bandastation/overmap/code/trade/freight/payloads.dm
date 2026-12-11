@@ -1,11 +1,11 @@
 /// Generated passenger ghost roles must never become free ransom or export income.
 /mob/living
-	/// True only while a freight-event stowaway remains aboard its originating ship.
+	/// True while a freight-event stowaway remains aboard its originating ship or its incident contract is active.
 	var/freight_contract_passenger = FALSE
 	var/datum/weakref/freight_passenger_ship_ref
 	var/datum/weakref/freight_passenger_contract_ref
 
-/// Keep a free stowaway protected from cargo export while they remain on their originating hull.
+/// Keep a stowaway protected until its incident contract has ended and it has left the originating hull.
 /mob/living/proc/track_freight_passenger_status()
 	if(!freight_contract_passenger)
 		freight_passenger_ship_ref = null

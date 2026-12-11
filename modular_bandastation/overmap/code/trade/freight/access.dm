@@ -1,5 +1,5 @@
-/// Freight contracts belong to registered away-mission crews. Station Cargo and its Quartermaster
-/// use the station supply system and must never receive ship-to-ship freight contracts.
+/// Away-mission freight membership comes from the registered crew roster. Cargo S is the
+/// station-owned cargo vessel and separately serves its Cargo department, with the QM as captain.
 /proc/overmap_freight_crew_member(datum/mind/crew_mind, obj/docking_port/mobile/overmap_ship/hull)
 	if(!crew_mind || QDELETED(hull))
 		return FALSE
