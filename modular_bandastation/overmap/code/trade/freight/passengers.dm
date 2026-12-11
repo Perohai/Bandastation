@@ -1,5 +1,5 @@
 /// Pick once per board entry so that the advert, ghost poll and assignment agree.
-/proc/freight_passenger_profile(corporation)
+/proc/freight_passenger_profile(corporation, title = null)
 	var/static/list/profiles = list(
 		"Концерн Sable" = list(
 			"Инспектор производства" = list("seal", "Попросите показать крепления груза и составьте список нарушений."),
@@ -45,8 +45,11 @@
 	var/list/pool = profiles[corporation]
 	if(!length(pool))
 		return null
-	var/title = pick(pool)
+	if(isnull(title))
+		title = pick(pool)
 	var/list/profile = pool[title]
+	if(!length(profile))
+		return null
 	return list("title" = title, "specialty" = profile[1], "brief" = profile[2])
 
 /datum/outfit/freight_passenger/business

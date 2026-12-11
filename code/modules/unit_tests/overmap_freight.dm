@@ -48,8 +48,11 @@
 	TEST_ASSERT(overmap_freight_is_corporation("Nanotrasen"), "Mapped corporations have independent reputation.")
 	TEST_ASSERT(!overmap_freight_is_corporation("All American Diner"), "Non-corporate destinations do not get a corporate standing.")
 	TEST_ASSERT(overmap_freight_has_cold_chain("Зелёная Экспансия"), "Green Expansion must support cold-chain incidents.")
-	var/list/green_passenger_profiles = freight_passenger_profile("Зелёная Экспансия")
-	TEST_ASSERT_EQUAL(green_passenger_profiles["Врач колонии"][1], "cold", "The colony doctor profile must match the cold-chain incident pool.")
+	var/list/green_passenger_profile = freight_passenger_profile("Зелёная Экспансия", "Врач колонии")
+	TEST_ASSERT_NOTNULL(green_passenger_profile, "The colony doctor profile exists.")
+	TEST_ASSERT_EQUAL(green_passenger_profile["specialty"], "cold", "The colony doctor profile must match the cold-chain incident pool.")
+	var/list/random_profile = freight_passenger_profile("Зелёная Экспансия")
+	TEST_ASSERT(random_profile["title"] && random_profile["specialty"] && random_profile["brief"], "Random profiles expose the public title, specialty and brief fields.")
 	var/obj/structure/closet/crate/freight_contract/crate = allocate(/obj/structure/closet/crate/freight_contract, origin)
 	TEST_ASSERT(isnull(crate.material_drop) && !crate.material_drop_amount, "A contract crate must not yield free materials when deconstructed.")
 	TEST_ASSERT(freight_payload_at(crate, origin), "The exact crate is selectable at its location.")
@@ -128,7 +131,7 @@
 	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 25, "Repeated failure does not change standing.")
 	var/mob/living/carbon/human/consistent/reviewer = allocate(__IMPLIED_TYPE__, origin)
 	var/datum/overmap_freight_contract/reviewed = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 1200, reviewer, FALSE, TRUE)
-	TEST_ASSERT_EQUAL(reviewed.deadline - world.time, 10 MINUTES, "Express contracts have ten minutes.")
+	TEST_ASSERT_EQUAL(reviewed.deadline - world.time, 20 MINUTES, "Express passenger contracts have twenty minutes.")
 	reviewed.trip_rating = 5
 	reviewed.trip_review = "Good trip"
 	reviewed.settling = TRUE
@@ -277,7 +280,10 @@
 	var/datum/export_report/actual = export_item_and_contents(crate, dry_run = FALSE, delete_unsold = TRUE)
 	allocated += actual
 	TEST_ASSERT_EQUAL(length(actual.total_value), 0, "Ordinary export cannot pay for contract cargo.")
-	TEST_ASSERT_EQUAL(contract.status, "failed", "The native unsold deletion policy triggers a contract failure.")
+	TEST_ASSERT(!QDELETED(crate), "Protected freight survives the native unsold deletion policy.")
+	TEST_ASSERT_EQUAL(contract.status, "active", "Export does not fail a protected contract.")
+	qdel(crate)
+	TEST_ASSERT_EQUAL(contract.status, "failed", "Actual cargo deletion triggers a contract failure.")
 	var/obj/structure/shipping_container/freight_contract/heavy = allocate(__IMPLIED_TYPE__, origin)
 	var/datum/overmap_freight_contract/heavy_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Donk Co.", "Nanotrasen", "heavy", 1200, heavy)
 	heavy.update_integrity(heavy.max_integrity * 0.75)
