@@ -514,8 +514,9 @@
 			report_freight_discrepancy(user, payload)
 		if("Получить дубликат на узле назначения")
 			reissue_freight_manifest(user, payload)
-		if(task_option)
-			run_freight_paperwork(user, payload)
+		else
+			if(choice == task_option)
+				run_freight_paperwork(user, payload)
 	return TRUE
 
 /// One optional task per selected shipment; the other shipments never receive a paperwork tax.
