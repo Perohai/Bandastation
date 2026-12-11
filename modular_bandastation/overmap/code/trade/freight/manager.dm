@@ -314,7 +314,7 @@
 		if("pay_bonus")
 			if(!ship.freight_is_captain(living_user.mind))
 				return FALSE
-			if(!ship.pay_freight_bonus(living_user.mind, params["member"], params["amount"], params["balance"]))
+			if(!ship.pay_freight_bonus(living_user.mind, params["member"], params["amount"]))
 				to_chat(living_user, span_warning("Премия не выплачена. Проверьте баланс и личный счёт получателя."))
 			SStgui.update_uis(computer)
 			return TRUE
