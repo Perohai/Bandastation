@@ -53,8 +53,6 @@ type Data = {
   passenger_cooldown: number;
   offers: Offer[];
   contracts: Contract[];
-  accessDenied?: boolean;
-  accessReason?: string;
   canAccept?: boolean;
   canDeliver?: boolean;
 };
@@ -70,19 +68,14 @@ export const FreightContracts = () => {
   const [tab, setTab] = useState<'offers' | 'manifest'>('offers');
   const {
     outpost, tile, cameraMode, cameraAvailable, pending, cooldown, limit, active_count,
-    reserved_count, passenger_cooldown, offers, contracts, accessDenied, accessReason, canAccept, canDeliver,
+    reserved_count, passenger_cooldown, offers, contracts, canAccept, canDeliver,
   } = data;
   const blocked = cooldown > 0 || active_count + reserved_count >= limit;
 
   return (
     <Window width={560} height={640} title="Транспортные контракты">
       <Window.Content scrollable>
-        {accessDenied ? (
-          <Section title="Доступ к логистике">
-            <NoticeBox danger>{accessReason || 'Нет разрешения VIEW. Обратитесь к капитану корабля.'}</NoticeBox>
-          </Section>
-        ) : (
-          <>
+        <>
             <Section title="Пункт приёма">
               <Box>Торговый узел: {outpost || 'Нет стыковки с корпоративным узлом'}</Box>
               <Stack align="center" mt={1}>
@@ -252,8 +245,7 @@ export const FreightContracts = () => {
                 ))}
               </Section>
             )}
-          </>
-        )}
+        </>
       </Window.Content>
     </Window>
   );

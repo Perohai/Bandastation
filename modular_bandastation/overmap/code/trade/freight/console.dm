@@ -376,8 +376,6 @@
 			if(near_console)
 				contract_data["ready"] = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
 	return list(
-		"accessDenied" = !!(ship && operator_access(user, hull) && !can_view),
-		"accessReason" = "Капитан должен выдать разрешение VIEW.",
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
 		"outpost" = can_view ? source_name : null,
