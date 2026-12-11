@@ -529,7 +529,6 @@ export const NtosFreightManager = () => {
                     onClick={() => act('pay_bonus', {
                       member: member.id,
                       amount,
-                      balance: data.finance?.balance,
                     })}
                   >
                     {amount} кр.
