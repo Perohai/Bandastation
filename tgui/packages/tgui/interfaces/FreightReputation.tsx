@@ -57,7 +57,7 @@ export const FreightReputation = () => {
               </Stack>
               {standing.passenger && (
                 <Box color="label">
-                  Задержано или нейтрализовано: {standing.neutralized || 0} · Агенты: {standing.agentChance}% · Опасные пассажиры: {standing.hostileChance}%
+                  Задержано или нейтрализовано: {standing.neutralized || 0} · Агенты: {standing.agentChance}% · Опасные пассажиры: {standing.hostileChance}% (если наблюдателю разрешена роль предателя)
                 </Box>
               )}
               {!!standing.last_reason && (

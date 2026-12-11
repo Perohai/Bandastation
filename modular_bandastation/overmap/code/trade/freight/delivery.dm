@@ -82,10 +82,8 @@
 		return null
 	if(!overmap_freight_physical_dock(nav) && !nav.berth_operation)
 		return null
-	// The node is the terminal's immediate handoff area, not every floor tile on the berth Z-level.
-	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(tile.z)
-	if(QDELETED(terminal) || get_area(tile) != get_area(terminal) || get_dist(tile, terminal) != 1)
-		return null
+	// Transit across the physically docked node is valid even if its terminal is offline.
+	// Delivery itself still requires the exact terminal area and one-tile proximity.
 	var/obj/docking_port/mobile/other = SSshuttle.get_containing_shuttle(payload)
 	if(other && other != port)
 		return null
@@ -149,7 +147,7 @@
 	if(kind != "passenger")
 		return TRUE
 	var/mob/living/passenger = payload_ref?.resolve()
-	return !QDELETED(passenger) && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled
+	return !QDELETED(passenger) && passenger.stat != DEAD && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
 /// that is already physically present at the correct terminal. Recheck after every prompt.

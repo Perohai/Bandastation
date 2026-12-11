@@ -78,6 +78,14 @@
 		return null
 	return outpost
 
+/// A physical arrival is distinct from the availability of the receiving infrastructure.
+/datum/overmap/ship/proc/freight_destination_outage(datum/overmap_freight_contract/contract)
+	if(QDELETED(contract) || !is_registered() || !navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || !overmap_freight_physical_dock(navigation))
+		return FALSE
+	var/level = navigation.docked.berth.z
+	var/datum/overmap/sector/space/sector = navigation.sector
+	return sector?.trade_outpost_names?["[level]"] == contract.destination_name && !freight_current_outpost(TRUE)
+
 /// Return valid corporate destinations for this hull, independent of the active UI.
 /datum/overmap/ship/proc/freight_available_destinations(source_name, fresh = FALSE)
 	var/list/destinations = list()

@@ -132,6 +132,8 @@
 	var/mob/living/carbon/human/consistent/reviewer = allocate(__IMPLIED_TYPE__, origin)
 	var/datum/overmap_freight_contract/reviewed = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 1200, reviewer, FALSE, TRUE)
 	TEST_ASSERT_EQUAL(reviewed.deadline - world.time, 20 MINUTES, "Express passenger contracts have twenty minutes.")
+	TEST_ASSERT(!reviewer.client, "The fixture represents a disconnected passenger.")
+	TEST_ASSERT(reviewed.manual_passenger_handoff_ready(), "A conscious disconnected passenger remains eligible for physical handoff.")
 	var/review_balance_before = entity.get_freight_account().account_balance
 	reviewed.settling = TRUE
 	TEST_ASSERT(reviewed.complete(TRUE), "Passenger contract completes before the review prompt.")
@@ -706,6 +708,15 @@
 	var/obj/item/holochip/payment = locate(/obj/item/holochip) in payment_tile
 	TEST_ASSERT(!payment, "Ship-account settlement does not create physical cash.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Delivery raises the issuing standing exactly once.")
+	var/obj/structure/closet/crate/freight_contract/outage_crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/outage_contract = allocate(__IMPLIED_TYPE__, entity, sector, "Nanotrasen", "Donk Co.", "crate", 500, outage_crate)
+	terminal.panel_open = TRUE
+	TEST_ASSERT(entity.freight_destination_outage(outage_contract), "The docked destination remains identifiable when its terminal is unavailable.")
+	TEST_ASSERT(outage_contract.resolve_freight_deadline(), "An intact delivery at an offline destination may close.")
+	TEST_ASSERT_EQUAL(outage_contract.status, "failed", "An unavailable destination cannot be paid as a completed delivery.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "An outage at the actual destination does not penalize the carrier.")
+	TEST_ASSERT(!outage_contract.reward_paid, "An unavailable destination never grants a fare.")
+	terminal.panel_open = FALSE
 	TEST_ASSERT(!entity.commit_freight_delivery(operator, contract, navigation, payment_tile), "A repeated settlement cannot pay again.")
 	TEST_ASSERT_EQUAL(freight_account.account_balance, expected_reward, "Repeated settlement cannot change the ship balance.")
 	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "Repeated settlement cannot duplicate the ledger entry.")

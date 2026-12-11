@@ -178,7 +178,7 @@
 	if(hostile_passenger && istype(passenger) && hostile_is_detained(passenger))
 		check_validity()
 		return
-	fail("Истёк срок доставки")
+	resolve_freight_deadline()
 
 /datum/overmap_freight_contract/proc/audit()
 	audit_timer = null
@@ -252,7 +252,7 @@
 		fail("Тяжёлый контейнер серьёзно повреждён")
 		return FALSE
 	if(world.time >= deadline)
-		fail("Истёк срок доставки")
+		resolve_freight_deadline()
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(handing_off)
@@ -273,7 +273,29 @@
 		return FALSE
 	return TRUE
 
-/datum/overmap_freight_contract/proc/fail(reason)
+/// No reputation penalty for an intact shipment that arrived but cannot be accepted by an offline destination.
+/datum/overmap_freight_contract/proc/resolve_freight_deadline()
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(!QDELETED(ship) && !QDELETED(payload) && !incident_deadline && ship.freight_destination_outage(src) && (freight_payload_on_hull(payload, ship.port) || (manual_transport && ship.manual_freight_node(payload) == destination_name)))
+		if(isliving(payload))
+			var/mob/living/passenger = payload
+			if(passenger.stat == DEAD)
+				return fail("Пассажир погиб")
+		else if(!isturf(payload.loc) || overmap_freight_payload_has_unexpected_contents(payload))
+			return fail("Груз повреждён или загрязнён")
+		if(istype(payload, /obj/structure/closet/crate/freight_contract))
+			var/obj/structure/closet/crate/freight_contract/crate = payload
+			if(crate.seal_broken || crate.opened || crate.broken)
+				return fail("Груз вскрыт или повреждён")
+		else if(istype(payload, /obj/structure/shipping_container/freight_contract) && payload.get_integrity() <= payload.max_integrity * 0.5)
+			return fail("Тяжёлый контейнер серьёзно повреждён")
+		return fail("Узел назначения недоступен к моменту сдачи. Контракт закрыт без штрафа и оплаты", FALSE)
+	return fail("Истёк срок доставки")
+
+/datum/overmap_freight_contract/proc/fail(reason, apply_penalty = TRUE)
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	status = FREIGHT_CONTRACT_FAILED
@@ -281,7 +303,7 @@
 	resolved_at = world.time
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/penalty = kind == "passenger" ? FREIGHT_PASSENGER_REPUTATION_FAILURE : FREIGHT_REPUTATION_FAILURE
-	if(ship)
+	if(ship && apply_penalty)
 		if(kind == "passenger")
 			reputation_delta = ship.adjust_passenger_standing(-penalty, reason, FALSE)
 		else
