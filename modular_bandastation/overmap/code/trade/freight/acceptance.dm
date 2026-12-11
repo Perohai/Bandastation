@@ -68,7 +68,12 @@
 					if(!passenger.mind)
 						passenger.mind_initialize()
 				if(passenger.mind && passenger.mind.current == passenger && ckey(passenger.mind.key) == passenger_key)
-					passenger.mind.set_assigned_role(SSjob.get_job_type(/datum/job/unassigned))
+					// A passenger is not a station employee. Clear the previous character's job silently:
+					// set_assigned_role() also sends a role update to the player-info panel.
+					var/datum/job/unassigned_role = SSjob.get_job_type(/datum/job/unassigned)
+					if(unassigned_role)
+						passenger.mind.assigned_role = unassigned_role
+						passenger.mind.assigned_job_title = null
 					passenger.mind.name = passenger.real_name
 	catch(var/exception/failure)
 		problem = failure
