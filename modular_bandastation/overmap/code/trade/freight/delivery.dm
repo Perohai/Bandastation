@@ -162,12 +162,12 @@
 		return FALSE
 	return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
 
-/// The physical handoff never depends on a connected client or a rating.
+/// Voluntary passenger handoff requires a connected, conscious passenger; ratings remain optional.
 /datum/overmap_freight_contract/proc/manual_passenger_handoff_ready()
 	if(kind != "passenger")
 		return TRUE
 	var/mob/living/passenger = payload_ref?.resolve()
-	return !QDELETED(passenger) && passenger.stat != DEAD && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled
+	return !QDELETED(passenger) && passenger.client && passenger.stat != DEAD && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
 /// that is already physically present at the correct terminal.
@@ -209,6 +209,18 @@
 		if(contract.hostile_mission_completed())
 			contract.settling = FALSE
 			return contract.escape_hostile_passenger(passenger)
+		var/consent = tgui_alert(passenger, "Вы прибыли на торговый узел [contract.destination_name]. Подтвердите завершение поездки.", "Завершение перевозки", list("Завершить поездку", "Отказаться"), timeout = 20 SECONDS)
+		if(QDELETED(contract) || QDELETED(src))
+			return FALSE
+		if(consent != "Завершить поездку")
+			if(user?.client)
+				to_chat(user, span_warning("Пассажир отказался завершать поездку или не ответил вовремя."))
+			return FALSE
+		// Consent yields: do not accept a stale answer after movement, disconnect or expiry.
+		if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key || contract.payload_ref?.resolve() != passenger || !manual_freight_delivery_valid(user, contract, terminal, console))
+			if(user?.client)
+				to_chat(user, span_warning("Условия сдачи изменились. Подведите пассажира к терминалу и повторите запрос."))
+			return FALSE
 		if(!contract.complete(TRUE))
 			return FALSE
 		if(user?.client)
