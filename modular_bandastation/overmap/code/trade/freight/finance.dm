@@ -93,23 +93,51 @@
 		to_chat(passenger, span_notice("Поездка завершена. [rating_label]. Перевозчику выплачено [reward] кр."))
 	return TRUE
 
-/// Request feedback only after the passenger has left the ship and the contract is settled.
-/datum/overmap_freight_contract/proc/collect_trip_review_after_delivery(mob/living/passenger, datum/mind/passenger_mind, passenger_key)
-	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key || status != FREIGHT_CONTRACT_COMPLETED || hostile_passenger || trip_rating_locked)
+/// Wait briefly for the exact observer to reconnect, never follow the key into a new character.
+/datum/overmap_freight_contract/proc/wait_for_trip_reviewer(mob/dead/observer/reviewer, passenger_key, reconnect_deadline)
+	while(!QDELETED(src) && !QDELETED(reviewer) && status == FREIGHT_CONTRACT_COMPLETED && !trip_rating_locked)
+		if(reviewer.client)
+			return reviewer.ckey == passenger_key
+		if(world.time >= reconnect_deadline)
+			return FALSE
+		sleep(2 SECONDS)
+	return FALSE
+
+/// The passenger's body has been removed and the contract settled before this prompt.
+/datum/overmap_freight_contract/proc/collect_trip_review_after_delivery(mob/dead/observer/reviewer, passenger_key)
+	if(!passenger_key || status != FREIGHT_CONTRACT_COMPLETED || hostile_passenger || trip_rating_locked)
 		return FALSE
-	var/rating = request_trip_rating(passenger)
-	if(QDELETED(src))
-		return FALSE
-	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key)
+	var/reconnect_deadline = world.time + (2 MINUTES)
+	var/rating
+	var/review
+	while(wait_for_trip_reviewer(reviewer, passenger_key, reconnect_deadline))
+		rating = request_trip_rating(reviewer)
+		if(QDELETED(src) || trip_rating_locked)
+			return FALSE
+		if(QDELETED(reviewer))
+			break
+		if(reviewer.client)
+			if(reviewer.ckey != passenger_key)
+				break
+			while(wait_for_trip_reviewer(reviewer, passenger_key, reconnect_deadline))
+				review = request_trip_review(reviewer)
+				if(QDELETED(src) || trip_rating_locked)
+					return FALSE
+				if(QDELETED(reviewer))
+					break
+				if(reviewer.client)
+					if(reviewer.ckey != passenger_key)
+						break
+					return apply_trip_review(rating, review)
+				if(world.time >= reconnect_deadline)
+					break
+			// A confirmed rating remains valid even if the optional review is interrupted.
+			return apply_trip_review(rating, null)
+		if(world.time >= reconnect_deadline)
+			break
+	if(!QDELETED(src))
 		trip_rating_locked = TRUE
-		return FALSE
-	var/review = request_trip_review(passenger)
-	if(QDELETED(src))
-		return FALSE
-	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key)
-		trip_rating_locked = TRUE
-		return FALSE
-	return apply_trip_review(rating, review)
+	return FALSE
 
 /// Read model for the PDA finance page; callers receive copies of ledger entries.
 /datum/overmap/ship/proc/freight_finance_data(datum/mind/viewer)

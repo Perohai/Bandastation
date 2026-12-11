@@ -200,6 +200,9 @@
 			if(!complete_manual_hostile_surrender(contract, terminal, console))
 				to_chat(user, span_warning("Для сдачи опасного пассажира доставьте его к терминалу живым и в наручниках."))
 				return FALSE
+			if(!QDELETED(passenger))
+				passenger.ghostize(FALSE, TRUE)
+				qdel(passenger)
 			to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
 			return TRUE
 		if(!contract.manual_passenger_handoff_ready())
@@ -225,8 +228,14 @@
 			return FALSE
 		if(user?.client)
 			to_chat(user, span_notice("Пассажир доставлен. Базовый тариф начислен; оценка поездки необязательна."))
-		if(!contract.hostile_passenger && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
-			INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, collect_trip_review_after_delivery), passenger, passenger_mind, passenger_key)
+		// The role ends at the terminal. Transfer the player before deleting the passenger,
+		// and only then request feedback from the resulting observer.
+		var/mob/dead/observer/reviewer
+		if(!QDELETED(passenger))
+			reviewer = passenger.ghostize(FALSE, TRUE)
+			qdel(passenger)
+		if(!contract.hostile_passenger && !QDELETED(reviewer))
+			INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, collect_trip_review_after_delivery), reviewer, passenger_key)
 		else
 			contract.trip_rating_locked = TRUE
 		return TRUE

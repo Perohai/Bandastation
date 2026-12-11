@@ -224,7 +224,7 @@
 	return null
 
 /// Cancel and timeout skip the review. Only a validated delivery may store the result.
-/datum/overmap_freight_contract/proc/request_trip_rating(mob/living/passenger)
+/datum/overmap_freight_contract/proc/request_trip_rating(mob/passenger)
 	var/list/options = list()
 	for(var/stars in 1 to 5)
 		var/amount = round(reward * (0.4 + 0.2 * stars))
@@ -236,7 +236,7 @@
 	return choice in options ? options[choice] : 0
 
 /// Optional plain-text feedback is rendered as text in TGUI, never as HTML or chat markup.
-/datum/overmap_freight_contract/proc/request_trip_review(mob/living/passenger)
+/datum/overmap_freight_contract/proc/request_trip_review(mob/passenger)
 	var/review = tgui_input_text(passenger, "Оставьте отзыв о поездке. Экипаж сможет прочитать его в КПК. Отмена не влияет на оплату.", "Отзыв о поездке", max_length = 300, multiline = TRUE, encode = FALSE, timeout = 20 SECONDS)
 	if(!istext(review))
 		return null
