@@ -100,3 +100,5 @@
 - P2-025: [131bef00](https://github.com/Perohai/Bandastation/commit/131bef003c6a6cd4b72fb791eec669ca091e715e) — Implemented — pushed — awaiting user testing. Оба интерфейса различают нейтральную выплату, задержание и нейтрализацию без оплаты.
 
 - P2-026: [1b753cf4](https://github.com/Perohai/Bandastation/commit/1b753cf47560bcbdf8ccd95f4ccac1e5612bdc8c) — Implemented — pushed — awaiting user testing. Долг, номинал, фактическое движение средств, погашение и тип операции отображаются в финансовом интерфейсе.
+
+- P2-028: [6d7ca34f](https://github.com/Perohai/Bandastation/commit/6d7ca34f540b4fca74bb873046ecf45333df8681) — Implemented — pushed — awaiting user testing. Приёмка проверяет реквизиты и официальный печатный блок; повреждённые/утраченные бумаги восстанавливаются, дубликат не отменяет сохранённый саботаж.
