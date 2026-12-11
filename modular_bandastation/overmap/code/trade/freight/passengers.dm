@@ -345,35 +345,17 @@
 /datum/overmap_freight_contract/proc/escape_hostile_passenger(mob/living/user)
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(agent?.operation == "hijack" || !hostile_mission_completed() || !ship || settling || user.mind != agent.owner || payload_ref?.resolve() != user || !user.client || user.incapacitated || user.buckled || !isturf(user.loc) || hostile_is_detained(user) || !check_validity())
+	if(agent?.operation == "hijack" || !manual_transport || !hostile_mission_completed() || !ship || settling || user.mind != agent.owner || payload_ref?.resolve() != user || !user.client || user.incapacitated || user.buckled || !isturf(user.loc) || hostile_is_detained(user) || !check_validity())
 		return FALSE
 	var/mob/living/carbon/human/traveller = user
 	if(!istype(traveller) || traveller.handcuffed)
 		return FALSE
-	if(manual_transport)
-		var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-		if(!ship.manual_freight_at_terminal(src, terminal))
-			to_chat(user, span_warning("Для побега самостоятельно покиньте корабль и подойдите к грузовому терминалу узла."))
-			return FALSE
-		agent.arrival.completed = TRUE
-		fail("Опасный пассажир сбежал на узле [ship.freight_current_outpost()]")
-		return TRUE
-	var/obj/machinery/camera/freight_contract/camera = ship.get_freight_camera_for_deck("freight", user.z, TRUE)
-	if(!overmap_freight_camera_covers(get_turf(user), ship.port, camera, TRUE))
-		to_chat(user, span_warning("Для высадки необходимо находиться в зоне грузовой камеры."))
-		return FALSE
-	var/node = ship.freight_current_outpost()
-	var/turf/exit_tile = node ? ship.freight_passenger_exit() : null
-	if(!exit_tile)
-		to_chat(user, span_warning("Для побега требуется стыковка с действующим торговым узлом и свободное место высадки."))
-		return FALSE
-	handing_off = TRUE
-	user.forceMove(exit_tile)
-	handing_off = FALSE
-	if(QDELETED(src) || QDELETED(user) || user.loc != exit_tile)
+	var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
+	if(!ship.manual_freight_at_terminal(src, terminal))
+		to_chat(user, span_warning("Для побега самостоятельно покиньте корабль и подойдите к грузовому терминалу узла."))
 		return FALSE
 	agent.arrival.completed = TRUE
-	fail("Опасный пассажир сбежал на узле [node]")
+	fail("Опасный пассажир сбежал на узле [ship.freight_current_outpost()]")
 	return TRUE
 
 /// Native shuttle retirement only handles an uncarried, single-deck vessel.
