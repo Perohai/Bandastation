@@ -171,7 +171,7 @@
 		return FALSE
 	var/mob/dead/observer/chosen
 	if(kind == "passenger")
-		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Пассажирский контракт: летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Пассажирский контракт: летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
 		var/list/eligible = list()
 		for(var/mob/dead/observer/ghost in candidates)
 			if(ghost.client && ghost.key)

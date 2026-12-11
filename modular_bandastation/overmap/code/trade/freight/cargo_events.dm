@@ -65,6 +65,7 @@
 	playsound(payload, 'sound/effects/glass/glassknock.ogg', 65, TRUE)
 	var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(
 		question = "После попойки вы очнулись в ящике на пути в [destination_name]. Сыграть пьяного безбилетника? Мирная роль.",
+		role = ROLE_GHOST_ROLE,
 		check_jobban = ROLE_GHOST_ROLE,
 		poll_time = 20 SECONDS,
 		role_name_text = "Пьяный безбилетник",
