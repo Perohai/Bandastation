@@ -213,9 +213,16 @@
 	catch(var/exception/problem)
 		if(!QDELETED(contract))
 			contract.settling = FALSE
+			contract.consent_started_at = null
+			contract.consent_grace_until = null
+			contract.check_validity()
 		throw problem
 	if(!QDELETED(contract))
 		contract.settling = FALSE
+		contract.consent_started_at = null
+		contract.consent_grace_until = null
+		if(!success)
+			contract.check_validity()
 	if(!success && user?.client)
 		to_chat(user, span_warning("Сдача не завершена. Проверьте состояние контракта и повторите попытку."))
 	return success
@@ -244,6 +251,11 @@
 			return contract.escape_hostile_passenger(passenger)
 		if(!passenger.client)
 			return settle_unconsented_passenger(user, contract, terminal, console, passenger, "Пассажир отключён после прибытия")
+		// The physical handoff was validated above. Keep the original deadline intact;
+		// allow only the existing 20-second prompt plus a small callback scheduling margin.
+		if(!contract.hostile_passenger && world.time < contract.deadline)
+			contract.consent_started_at = world.time
+			contract.consent_grace_until = world.time + 25 SECONDS
 		var/consent = tgui_alert(passenger, "Вы прибыли на торговый узел [contract.destination_name]. Подтвердите завершение поездки. При отказе или отсутствии ответа перевозка будет оплачена без оценки, а персонаж останется в игре.", "Завершение перевозки", list("Завершить поездку", "Отказаться"), timeout = 20 SECONDS)
 		if(QDELETED(contract) || QDELETED(src) || QDELETED(passenger))
 			return FALSE

@@ -40,6 +40,9 @@
 	/// Registered before possession, but not settleable until acceptance commits.
 	var/accepting = FALSE
 	var/settling = FALSE
+	/// Bounded grace for a civilian handoff physically initiated before the original deadline.
+	var/consent_started_at
+	var/consent_grace_until
 	var/handing_off = FALSE
 	var/deadline_timer
 	var/audit_timer
@@ -174,8 +177,14 @@
 	else
 		fail("Пассажир погиб")
 
+/datum/overmap_freight_contract/proc/consent_grace_active()
+	return settling && kind == "passenger" && !hostile_passenger && !isnull(consent_started_at) && consent_started_at < deadline && world.time < consent_grace_until
+
 /datum/overmap_freight_contract/proc/expire()
 	deadline_timer = null
+	if(consent_grace_active())
+		deadline_timer = addtimer(CALLBACK(src, PROC_REF(expire)), consent_grace_until - world.time, TIMER_STOPPABLE)
+		return
 	var/mob/living/passenger = payload_ref?.resolve()
 	if(hostile_passenger && istype(passenger) && hostile_is_detained(passenger))
 		check_validity()
@@ -253,7 +262,7 @@
 	else if(istype(payload, /obj/structure/shipping_container/freight_contract) && payload.get_integrity() <= payload.max_integrity * 0.5)
 		fail("Тяжёлый контейнер серьёзно повреждён")
 		return FALSE
-	if(world.time >= deadline)
+	if(world.time >= deadline && !consent_grace_active())
 		resolve_freight_deadline()
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -277,7 +286,7 @@
 
 /// No reputation penalty for an intact shipment that arrived but cannot be accepted by an offline destination.
 /datum/overmap_freight_contract/proc/resolve_freight_deadline()
-	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
+	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || consent_grace_active())
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/atom/movable/payload = payload_ref?.resolve()
