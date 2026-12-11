@@ -11,63 +11,59 @@
 		return !QDELETED(slot.active_berth) && physical_berth == slot.active_berth && physical_berth.get_docked() == hull
 	return physical_berth == navigation.docked.berth && physical_berth?.get_docked() == hull
 
-/// Resolve the unique trade-hub core on a level without scanning machines on every UI refresh.
-/proc/overmap_freight_core_at_level(level)
+/// Resolve a unique core. Cached display lookups expire; critical actions bypass the cache.
+/proc/overmap_freight_core_at_level(level, fresh = FALSE)
+	if(!level)
+		return null
 	var/static/list/core_refs = list()
-	var/static/list/core_scan_retry = list()
+	var/static/list/core_scan_until = list()
 	var/cache_key = "[level]"
 	var/datum/weakref/cached_ref = core_refs[cache_key]
 	var/obj/machinery/trade_hub_core/cached_core = cached_ref?.resolve()
-	if(cached_core && cached_core.z == level)
-		return cached_core
+	if(!fresh && world.time < core_scan_until[cache_key])
+		if(!cached_ref || (cached_core && cached_core.z == level))
+			return cached_core
 	core_refs -= cache_key
-	if(world.time < core_scan_retry[cache_key])
-		return null
+	core_scan_until[cache_key] = world.time + (2 SECONDS)
 	var/obj/machinery/trade_hub_core/found
 	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
-		if(core.z != level)
+		if(QDELETED(core) || core.z != level)
 			continue
 		if(found)
-			core_scan_retry[cache_key] = world.time + (2 SECONDS)
 			return null
 		found = core
 	if(found)
 		core_refs[cache_key] = WEAKREF(found)
-		core_scan_retry -= cache_key
-	else
-		core_scan_retry[cache_key] = world.time + (2 SECONDS)
 	return found
 
-/// Resolve the unique operational trade terminal connected to the core on a level.
-/proc/overmap_freight_terminal_at_level(level)
+/// Resolve the unique terminal connected to the unique core. No core means no valid terminal.
+/proc/overmap_freight_terminal_at_level(level, fresh = FALSE)
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, fresh)
+	if(!core)
+		return null
 	var/static/list/terminal_refs = list()
-	var/static/list/terminal_scan_retry = list()
+	var/static/list/terminal_scan_until = list()
 	var/cache_key = "[level]"
 	var/datum/weakref/cached_ref = terminal_refs[cache_key]
 	var/obj/machinery/computer/trade_hub/cached_terminal = cached_ref?.resolve()
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-	if(cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core)
-		return cached_terminal
+	if(!fresh && world.time < terminal_scan_until[cache_key])
+		if(!cached_ref || (cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core))
+			return cached_terminal
 	terminal_refs -= cache_key
-	if(world.time < terminal_scan_retry[cache_key])
-		return null
+	terminal_scan_until[cache_key] = world.time + (2 SECONDS)
 	var/obj/machinery/computer/trade_hub/found
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
-		if(terminal.z != level || terminal.get_core() != core)
+		if(QDELETED(terminal) || terminal.z != level || terminal.get_core() != core)
 			continue
 		if(found)
-			terminal_scan_retry[cache_key] = world.time + (2 SECONDS)
 			return null
 		found = terminal
 	if(found)
 		terminal_refs[cache_key] = WEAKREF(found)
-		terminal_scan_retry -= cache_key
-	else
-		terminal_scan_retry[cache_key] = world.time + (2 SECONDS)
 	return found
 
 /// The registered ship is the source of truth for current docking and commercial routes.
-/datum/overmap/ship/proc/freight_current_outpost()
+/datum/overmap/ship/proc/freight_current_outpost(fresh = FALSE)
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	if(!is_registered() || !navigation || navigation.vessel != port || !overmap_freight_physical_dock(navigation))
 		return null
@@ -76,14 +72,14 @@
 	var/outpost = sector?.trade_outpost_names?["[level]"]
 	if(!overmap_freight_is_corporation(outpost))
 		return null
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, fresh)
+	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level, fresh)
 	if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 		return null
 	return outpost
 
 /// Return valid corporate destinations for this hull, independent of the active UI.
-/datum/overmap/ship/proc/freight_available_destinations(source_name)
+/datum/overmap/ship/proc/freight_available_destinations(source_name, fresh = FALSE)
 	var/list/destinations = list()
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	var/datum/overmap/sector/space/sector = navigation?.sector
@@ -96,8 +92,8 @@
 		var/destination_name = sector.trade_outpost_names?["[site.berth.z]"]
 		if(!overmap_freight_is_corporation(destination_name) || destination_name == source_name)
 			continue
-		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z)
-		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(site.berth.z)
+		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z, fresh)
+		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(site.berth.z, fresh)
 		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 			continue
 		if(istype(site.berth, /obj/docking_port/stationary/overmap_berth/standard))
@@ -115,7 +111,7 @@
 		return list()
 	if(!fresh && world.time < freight_route_cache_until[corporation])
 		return freight_route_cache[corporation]
-	var/list/routes = freight_available_destinations(corporation)
+	var/list/routes = freight_available_destinations(corporation, fresh)
 	freight_route_cache[corporation] = routes
 	freight_route_cache_until[corporation] = world.time + (2 SECONDS)
 	return routes

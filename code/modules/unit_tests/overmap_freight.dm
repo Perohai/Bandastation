@@ -633,6 +633,20 @@
 	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	var/turf/payment_tile = get_turf(console)
 	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
+	TEST_ASSERT_EQUAL(overmap_freight_core_at_level(counter.z), core, "The unique core warms the cache.")
+	TEST_ASSERT_EQUAL(overmap_freight_terminal_at_level(counter.z), terminal, "The unique terminal warms the cache.")
+	var/obj/machinery/trade_hub_core/duplicate_core = allocate(__IMPLIED_TYPE__, counter)
+	duplicate_core.hub_id = "[core.hub_id]_duplicate"
+	TEST_ASSERT(!overmap_freight_core_at_level(counter.z, TRUE), "A fresh core lookup rejects a duplicate even after warming its cache.")
+	TEST_ASSERT(!entity.freight_current_outpost(TRUE), "A duplicate core makes the node unavailable to critical operations.")
+	qdel(duplicate_core)
+	TEST_ASSERT_EQUAL(overmap_freight_core_at_level(counter.z, TRUE), core, "Removing the duplicate restores the unique core.")
+	var/obj/machinery/computer/trade_hub/duplicate_terminal = allocate(__IMPLIED_TYPE__, get_step(counter, EAST))
+	duplicate_terminal.hub_id = core.hub_id
+	TEST_ASSERT(!overmap_freight_terminal_at_level(counter.z, TRUE), "A fresh terminal lookup rejects a duplicate even after warming its cache.")
+	TEST_ASSERT(!entity.freight_current_outpost(TRUE), "A duplicate terminal makes the node unavailable to critical operations.")
+	qdel(duplicate_terminal)
+	TEST_ASSERT_EQUAL(entity.freight_current_outpost(TRUE), "Donk Co.", "Removing the duplicate restores the trade node.")
 	contract.settling = TRUE
 	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
 	var/list/trade_nodes = entity.freight_trade_nodes(console)

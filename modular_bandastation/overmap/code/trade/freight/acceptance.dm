@@ -109,7 +109,7 @@
 	if(!freight_has_permission(user.mind, "ACCEPT"))
 		to_chat(user, span_warning("Нет разрешения ACCEPT на принятие контрактов."))
 		return FALSE
-	var/source_name = freight_current_outpost()
+	var/source_name = freight_current_outpost(TRUE)
 	if(!source_name)
 		to_chat(user, span_warning("Для получения контракта требуется стыковка с действующим торговым узлом."))
 		return FALSE
@@ -180,7 +180,7 @@
 	if(QDELETED(src) || !freight_offer_cooldown_ready())
 		return FALSE
 	// The session, reservation and physical route must survive every yielding step.
-	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || freight_current_outpost() != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || (manual ? !manual_freight_spawn_valid(tile, kind, offer_id) : !overmap_freight_placement_clear(tile, kind, port, camera, TRUE)))
+	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || freight_current_outpost(TRUE) != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || (manual ? !manual_freight_spawn_valid(tile, kind, offer_id) : !overmap_freight_placement_clear(tile, kind, port, camera, TRUE)))
 		return FALSE
 	var/atom/movable/payload
 	var/success = FALSE
@@ -196,7 +196,7 @@
 			payload = new /obj/structure/shipping_container/freight_contract(tile)
 		else
 			payload = new /obj/structure/closet/crate/freight_contract(tile)
-		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost() == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
+		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost(TRUE) == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
 			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
 	catch(var/exception/problem)
 		discard_unowned_freight_payload(payload)

@@ -1,10 +1,10 @@
 /datum/overmap/ship/proc/freight_passenger_exit()
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	var/level = navigation?.docked?.berth?.z
-	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
+	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level, TRUE)
 	if(!terminal || !terminal.is_operational || terminal.panel_open)
 		return null
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, TRUE)
 	if(!core?.is_operational || core.panel_open || terminal.get_core() != core)
 		return null
 	for(var/turf/tile in range(1, terminal))
@@ -21,7 +21,7 @@
 		to_chat(user, span_warning("Нет разрешения DELIVER на сдачу грузов."))
 		return FALSE
 	var/datum/overmap/navigation/space/navigation = src.navigation
-	var/destination_name = freight_current_outpost()
+	var/destination_name = freight_current_outpost(TRUE)
 	if(!destination_name)
 		to_chat(user, span_warning("Сначала пристыкуйтесь к торговому узлу назначения."))
 		return FALSE
@@ -49,9 +49,9 @@
 			var/review
 			try
 				consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
-				if(consent == "Да" && !QDELETED(contract) && !contract.trip_rating_locked && !contract.hostile_passenger && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost() == destination_name)
+				if(consent == "Да" && !QDELETED(contract) && !contract.trip_rating_locked && !contract.hostile_passenger && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost(TRUE) == destination_name)
 					rating = contract.request_trip_rating(passenger)
-					if(!QDELETED(contract) && contract.check_validity() && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost() == destination_name && freight_payload_at(passenger, tile) && passenger.client && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled)
+					if(!QDELETED(contract) && contract.check_validity() && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost(TRUE) == destination_name && freight_payload_at(passenger, tile) && passenger.client && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled)
 						review = contract.request_trip_review(passenger)
 			catch(var/exception/problem)
 				if(!QDELETED(contract))
@@ -59,7 +59,7 @@
 				throw problem
 			if(QDELETED(contract))
 				return FALSE
-			if(consent != "Да" || QDELETED(passenger) || passenger.mind != passenger_mind || passenger.ckey != passenger_key || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER") || freight_current_outpost() != destination_name)
+			if(consent != "Да" || QDELETED(passenger) || passenger.mind != passenger_mind || passenger.ckey != passenger_key || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER") || freight_current_outpost(TRUE) != destination_name)
 				contract.settling = FALSE
 				return FALSE
 			if(!contract.check_validity() || !freight_payload_at(passenger, tile) || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
@@ -100,7 +100,7 @@
 
 /// Low-level delivery commit. Callers must hold a valid freight operation session before invoking it.
 /datum/overmap/ship/proc/commit_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
-	if(QDELETED(src) || QDELETED(contract) || contract.manual_transport || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost() != contract.destination_name || contract.incident_deadline || !contract.check_validity())
+	if(QDELETED(src) || QDELETED(contract) || contract.manual_transport || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost(TRUE) != contract.destination_name || contract.incident_deadline || !contract.check_validity())
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	if(!freight_payload_at(payload, tile))
@@ -135,10 +135,10 @@
 	return TRUE
 
 /// The current physical trade terminal, independent of the onboard cargo camera.
-/datum/overmap/ship/proc/manual_freight_terminal()
-	if(!freight_current_outpost())
+/datum/overmap/ship/proc/manual_freight_terminal(fresh = FALSE)
+	if(!freight_current_outpost(fresh))
 		return null
-	return overmap_freight_terminal_at_level(navigation.docked.berth.z)
+	return overmap_freight_terminal_at_level(navigation.docked.berth.z, fresh)
 
 /// During berth manoeuvres the recorded dock remains authoritative until native relocation finishes.
 /// Power loss must not make a physically present shipment disappear.
@@ -176,14 +176,14 @@
 
 /// A payload must have physically left its own ship and arrived at the local desk.
 /datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(QDELETED(contract) || QDELETED(terminal) || !contract.manual_transport || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal() != terminal)
+	if(QDELETED(contract) || QDELETED(terminal) || !contract.manual_transport || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal(TRUE) != terminal)
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	var/turf/tile = get_turf(payload)
-	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost() && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
+	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
 
 /datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost() != contract.destination_name || !manual_freight_at_terminal(contract, terminal))
+	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name || !manual_freight_at_terminal(contract, terminal))
 		return FALSE
 	var/mob/living/carbon/passenger = contract.payload_ref?.resolve()
 	return istype(passenger) && passenger.handcuffed && passenger.stat != DEAD && contract.hostile_is_detained(passenger) && contract.check_validity()
@@ -196,7 +196,7 @@
 /datum/overmap/ship/proc/manual_freight_delivery_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
 	if(QDELETED(user) || !user.client || QDELETED(terminal) || !terminal.is_operational || !terminal.Adjacent(user) || !user.can_perform_action(terminal) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
 		return FALSE
-	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost() != contract.destination_name)
+	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name)
 		return FALSE
 	if(contract.hostile_passenger)
 		var/mob/living/passenger = contract.payload_ref?.resolve()
