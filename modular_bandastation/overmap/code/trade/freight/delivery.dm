@@ -237,15 +237,18 @@
 		var/datum/mind/passenger_mind = passenger.mind
 		var/passenger_key = passenger.ckey
 		var/consent = tgui_alert(passenger, "Завершить поездку на узле [contract.destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
-		if(consent != "Да" || !manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key, console))
+		// An explicit "Нет" is a veto. Silence is not: complete the handoff at base fare without a review.
+		if(consent == "Нет" || (!isnull(consent) && consent != "Да") || !manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key, console))
 			return FALSE
 		if(contract.hostile_mission_completed())
 			contract.settling = FALSE
 			return contract.escape_hostile_passenger(passenger)
 		if(!contract.complete(TRUE))
 			return FALSE
-		if(!contract.hostile_passenger && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
+		if(consent == "Да" && !contract.hostile_passenger && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
 			contract.collect_trip_review_after_delivery(passenger, passenger_mind, passenger_key)
+		else if(isnull(consent) && user?.client)
+			to_chat(user, span_notice("Пассажир не ответил за отведённое время: доставка завершена без оценки по базовому тарифу."))
 		return TRUE
 	if(overmap_freight_payload_has_unexpected_contents(payload))
 		contract.fail("В транспортный груз добавлены посторонние предметы")
