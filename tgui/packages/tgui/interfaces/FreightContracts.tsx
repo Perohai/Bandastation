@@ -205,7 +205,9 @@ export const FreightContracts = () => {
                     ) : contract.nearConsole ? (
                       <>
                         <Box color="good">
-                          {contract.kind === 'passenger' ? 'Пассажир рядом с консолью' : 'Груз рядом с консолью'}
+                          {contract.manual
+                            ? (contract.kind === 'passenger' ? 'Пассажир у терминала сдачи' : 'Груз у терминала сдачи')
+                            : (contract.kind === 'passenger' ? 'Пассажир рядом с консолью' : 'Груз рядом с консолью')}
                         </Box>
                         {!canDeliver && <Box color="bad">Нет разрешения на сдачу контрактов. Обратитесь к капитану.</Box>}
                         <Button

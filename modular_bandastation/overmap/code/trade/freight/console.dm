@@ -365,13 +365,15 @@
 					break
 			var/atom/movable/payload = contract?.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
-			var/near_console = contract?.kind != "heavy" && payload && payload_turf && payload_turf.z == z && get_dist(src, payload) <= 1
-			if(near_console && contract.manual_transport)
-				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-				// TGUI refresh only checks proximity; full validity and fresh scans belong to ui_act/delivery.
-				near_console = terminal && payload_turf.z == terminal.z && get_area(payload_turf) == get_area(terminal) && get_dist(payload, terminal) == 1
-			else if(near_console)
-				near_console = freight_payload_on_hull(payload, hull)
+			var/near_console = FALSE
+			if(contract && contract.kind != "heavy" && payload && payload_turf)
+				if(contract.manual_transport)
+					var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
+					// Manual handoff is near the destination terminal, not the ship console.
+					// TGUI refresh only checks proximity; full validity and fresh scans belong to ui_act/delivery.
+					near_console = terminal && payload_turf.z == terminal.z && get_area(payload_turf) == get_area(terminal) && get_dist(payload, terminal) == 1
+				else
+					near_console = payload_turf.z == z && get_dist(src, payload) <= 1 && freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
 			if(near_console)
 				contract_data["ready"] = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
