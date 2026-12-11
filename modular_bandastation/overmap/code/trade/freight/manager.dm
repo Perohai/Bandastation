@@ -27,6 +27,23 @@
 	var/datum/computer_file/program/freight_manager/program = program_ref?.resolve()
 	return program?.on_map_click(user, params, target)
 
+/// Only these pages need current camera/selection state.
+/proc/overmap_freight_manager_camera_page(page)
+	return page in list("overview", "offers", "manifest", "camera")
+
+/// Server-side allowlist for page subscriptions; permissions still gate every operation.
+/proc/overmap_freight_manager_page_allowed(page, can_view_finance, can_manage_access)
+	if(!istext(page))
+		return FALSE
+	switch(page)
+		if("overview", "offers", "manifest", "camera", "reputation", "reviews")
+			return TRUE
+		if("finance")
+			return can_view_finance
+		if("access")
+			return can_manage_access
+	return FALSE
+
 /// Resolve the registered ship carrying the user without scanning all world objects.
 /// Away-mission crew use their authoritative assignment; Cargo S uses the native containment API.
 /proc/overmap_freight_hull_for_user(mob/living/user)
@@ -68,6 +85,7 @@
 	var/datum/weakref/map_client_ref
 	var/datum/click_intercept/freight_manager/map_click_intercept
 	var/next_camera_refresh = 0
+	var/active_page = "overview"
 	var/datum/weakref/ship_ref
 	var/datum/weakref/camera_ref
 	var/datum/weakref/selected_turf_ref
@@ -99,6 +117,7 @@
 	map_window_ref = null
 	map_client_ref = null
 	next_camera_refresh = 0
+	active_page = "overview"
 	cam_screen?.set_display(null)
 	QDEL_NULL(freight_session)
 	QDEL_NULL(manual_freight_session)
@@ -128,7 +147,7 @@
 		selected_deck = (selected_z in available_decks) ? selected_z : (hull.z in available_decks ? hull.z : available_decks[1])
 		camera = ship.get_freight_camera_for_deck("freight", selected_deck)
 
-	if(camera)
+	if(camera && active_page == "camera")
 		if(!map_click_intercept || QDELETED(map_click_intercept))
 			map_click_intercept = new(src)
 		if(user.click_intercept != map_click_intercept)
@@ -192,7 +211,8 @@
 		if(ui?.window)
 			ui.close()
 		return
-	update_camera_screen()
+	if(active_page == "camera")
+		update_camera_screen()
 	if(!cam_screen || !ui?.window)
 		return
 	var/datum/tgui_window/previous_window = map_window_ref?.resolve()
@@ -216,37 +236,52 @@
 	var/datum/overmap/ship/ship = ship_ref.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship.port
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
-	var/camera_available = camera_session_valid(user)
-	var/turf/selected_turf = camera_available ? selected_turf_ref?.resolve() : null
-	var/list/decks = list()
-	for(var/z_level in visible_decks)
-		decks += list(z_level)
-
 	var/list/permissions = ship.freight_permissions_for(living_user.mind)
 	var/can_accept = ship.freight_has_permission(living_user.mind, "ACCEPT")
 	var/can_deliver = ship.freight_has_permission(living_user.mind, "DELIVER")
 	var/can_view_finance = ship.freight_has_permission(living_user.mind, "FINANCE_VIEW")
 	var/can_manage_access = ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")
-	var/source_name = ship.freight_current_outpost()
-	var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
-	var/turf/manual_spawn = source_name ? ship.manual_freight_spawn_tile("crate") : null
-	var/list/nodes = ship.freight_trade_nodes(computer)
-	for(var/list/node as anything in nodes)
-		var/list/node_offers = node["offers"]
-		for(var/list/offer as anything in node_offers)
-			var/ready = FALSE
-			if(node["current"] && source_name == node["name"] && can_accept && ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS && world.time >= ship.freight_next_offer)
-				ready = offer["kind"] == "heavy" ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : !!manual_spawn
-			if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
-				ready = FALSE
-			offer["ready"] = ready
-		node["offerCount"] = length(node_offers)
+	if(!overmap_freight_manager_page_allowed(active_page, can_view_finance, can_manage_access))
+		active_page = "overview"
 
-	var/list/contracts = ship.freight_manifest(selected_turf, source_name, can_deliver)
-	var/list/finance = can_view_finance ? ship.freight_finance_data(living_user.mind) : null
-	var/list/access = can_manage_access ? ship.freight_access_data(living_user.mind) : null
+	var/camera_available = overmap_freight_manager_camera_page(active_page) && camera_session_valid(user)
+	var/turf/selected_turf = camera_available ? selected_turf_ref?.resolve() : null
+	var/list/decks = active_page == "camera" ? visible_decks.Copy() : list()
+	var/show_nodes = active_page == "overview" || active_page == "offers"
+	var/source_name = (show_nodes || active_page == "manifest") ? ship.freight_current_outpost() : null
+	var/list/nodes = show_nodes ? ship.freight_trade_nodes(computer) : list()
+	if(active_page == "offers")
+		var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
+		var/turf/manual_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("crate") : null
+		var/has_capacity = ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
+		for(var/list/node as anything in nodes)
+			var/list/node_offers = node["offers"]
+			for(var/list/offer as anything in node_offers)
+				var/ready = FALSE
+				if(node["current"] && source_name == node["name"] && can_accept && has_capacity && world.time >= ship.freight_next_offer)
+					ready = offer["kind"] == "heavy" ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : !!manual_spawn
+				if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
+					ready = FALSE
+				offer["ready"] = ready
+			node["offerCount"] = length(node_offers)
+
+	var/list/contracts = active_page == "manifest" ? ship.freight_manifest(selected_turf, source_name, can_deliver) : list()
+	var/manifest_count = 0
+	if(active_page == "overview")
+		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
+			if(!contract.accepting)
+				manifest_count++
+	var/list/finance
+	if(can_view_finance)
+		if(active_page == "finance")
+			finance = ship.freight_finance_data(living_user.mind)
+		else if(active_page == "overview")
+			var/datum/bank_account/remote/account = ship.get_freight_account()
+			finance = list("balance" = account ? account.account_balance : 0, "history" = list())
+	var/list/access = can_manage_access && (active_page == "access" || active_page == "finance") ? ship.freight_access_data(living_user.mind) : null
 	return list(
 		"missing" = FALSE,
+		"page" = active_page,
 		"mapRef" = cam_screen?.assigned_map,
 		"ship" = hull.name,
 		"camera" = camera_available ? camera.name : null,
@@ -270,8 +305,9 @@
 		"passengerCooldown" = max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))),
 		"nodes" = nodes,
 		"contracts" = contracts,
-		"reviews" = ship.freight_review_data(living_user.mind),
-		"reputation" = ship.freight_reputation_data(),
+		"manifestCount" = manifest_count,
+		"reviews" = active_page == "reviews" ? ship.freight_review_data(living_user.mind) : list(),
+		"reputation" = active_page == "reputation" ? ship.freight_reputation_data() : list(),
 		"finance" = finance,
 		"access" = access,
 	)
@@ -288,7 +324,24 @@
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/turf/selected_turf = selected_turf_ref?.resolve()
 	switch(action)
+		if("select_page")
+			var/requested_page = params["page"]
+			if(!overmap_freight_manager_page_allowed(requested_page, ship.freight_has_permission(living_user.mind, "FINANCE_VIEW"), ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")))
+				return FALSE
+			active_page = requested_page
+			if(overmap_freight_manager_camera_page(active_page) && !bind_camera_session(living_user))
+				kill_program(living_user)
+				return FALSE
+			if(active_page == "camera")
+				update_camera_screen()
+			else
+				map_click_intercept?.restore_on(living_user)
+				cam_screen?.set_display(null)
+			SStgui.update_uis(computer)
+			return TRUE
 		if("select_deck")
+			if(active_page != "camera")
+				return FALSE
 			var/requested_z = params["z"]
 			if(!isnum(requested_z))
 				requested_z = text2num(requested_z)
@@ -372,10 +425,12 @@
 	if(world.time < next_camera_refresh)
 		return .
 	next_camera_refresh = world.time + (1 SECONDS)
-	if(!bind_camera_session(viewer))
-		kill_program(viewer)
-		return .
-	update_camera_screen()
+	if(overmap_freight_manager_camera_page(active_page))
+		if(!bind_camera_session(viewer))
+			kill_program(viewer)
+			return .
+		if(active_page == "camera")
+			update_camera_screen()
 	SStgui.update_uis(computer)
 	return .
 
@@ -424,7 +479,7 @@
 
 /// Select cargo tiles only when the click originates from the active freight camera's map.
 /datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, params, atom/target)
-	if(source != viewer_ref?.resolve() || !camera_session_valid(source))
+	if(active_page != "camera" || source != viewer_ref?.resolve() || !camera_session_valid(source))
 		return FALSE
 	var/list/click_params = params2list(params)
 	if(!overmap_freight_map_control_matches(click_params["click-control"], cam_screen?.assigned_map))

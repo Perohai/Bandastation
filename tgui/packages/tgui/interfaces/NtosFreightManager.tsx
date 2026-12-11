@@ -127,6 +127,8 @@ type PassengerReview = {
 
 type Data = {
   missing: boolean;
+  page: Page;
+  manifestCount: number;
   reason?: string;
   mapRef: string;
   ship: string;
@@ -180,7 +182,8 @@ const permissionLabels: Record<string, string> = {
 
 export const NtosFreightManager = () => {
   const { act, data } = useBackend<Data>();
-  const [page, setPage] = useState<Page>('overview');
+  const page = data.page || 'overview';
+  const setPage = (next: Page) => act('select_page', { page: next });
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
@@ -236,7 +239,7 @@ export const NtosFreightManager = () => {
           </Stack.Item>
           <Stack.Item grow>
             <Button fluid icon="clipboard-list" onClick={() => setPage('manifest')}>
-              Манифест ({data.contracts.length})
+              Манифест ({data.manifestCount})
             </Button>
           </Stack.Item>
           <Stack.Item grow>
