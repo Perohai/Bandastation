@@ -50,23 +50,10 @@
 			consumed = consume_freight_offer(source_name, offer_id)
 			if(consumed && passenger)
 				passenger_key = chosen.ckey
-				// Some observer paths retain a weak mind reference; resolve it and never transfer a different player's mind.
-				var/mind_reference = chosen.mind
-				var/datum/weakref/previous_mind_ref
-				while(istype(mind_reference, /datum/weakref))
-					var/datum/weakref/current_mind_ref = mind_reference
-					if(current_mind_ref == previous_mind_ref)
-						mind_reference = null
-						break
-					previous_mind_ref = current_mind_ref
-					mind_reference = current_mind_ref.resolve()
-				var/datum/mind/possessor_mind = istype(mind_reference, /datum/mind) ? mind_reference : null
-				if(possessor_mind && ckey(possessor_mind.key) == passenger_key)
-					possessor_mind.transfer_to(passenger, force_key_move = TRUE)
-				else
-					passenger.PossessByPlayer(passenger_key)
-					if(!passenger.mind)
-						passenger.mind_initialize()
+				// A passenger is a new character, not a body transfer of the observer's former role.
+				passenger.PossessByPlayer(passenger_key)
+				if(!passenger.mind)
+					passenger.mind_initialize()
 				if(passenger.mind && passenger.mind.current == passenger && ckey(passenger.mind.key) == passenger_key)
 					// A passenger is not a station employee. Use the mind setter so role-change
 					// subscribers update the passenger's role-dependent state.
