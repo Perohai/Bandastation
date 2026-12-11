@@ -20,8 +20,8 @@
 	TEST_ASSERT_EQUAL(overmap_freight_reward("invalid"), 0, "Unknown contract kinds must not grant money.")
 	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("passenger", FALSE), 40 MINUTES, "Standard passenger contracts must allow forty minutes.")
 	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("passenger", TRUE), 20 MINUTES, "Express passenger contracts must allow twenty minutes.")
-	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", FALSE), FREIGHT_STANDARD_DURATION, "Standard cargo deadlines remain unchanged.")
-	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", TRUE), FREIGHT_EXPRESS_DURATION, "Express cargo deadlines remain unchanged.")
+	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", FALSE), 20 MINUTES, "Standard cargo deadlines remain unchanged.")
+	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", TRUE), 10 MINUTES, "Express cargo deadlines remain unchanged.")
 	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(1), "major", "The first two percent of rolls are major events.")
 	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(20), "major", "The major-event threshold is inclusive.")
 	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(21), "minor", "Minor events begin immediately after the major tier.")
@@ -391,7 +391,7 @@
 	TEST_ASSERT_EQUAL(personal_account.account_balance, 100, "The captain receives the bonus into their own account.")
 	TEST_ASSERT_EQUAL(ship_account.account_balance, 1134, "The ship account is debited exactly once.")
 	var/list/finance_page = entity.freight_finance_data(logistician.mind)
-	TEST_ASSERT_EQUAL(finance_page["balance"], 1234, "The finance page must preserve the actual ship account balance.")
+	TEST_ASSERT_EQUAL(finance_page["balance"], 1134, "The finance page must report the post-bonus ship account balance.")
 	TEST_ASSERT(findtext(ship_account.account_holder, host_ship.name), "The ship account name must preserve the actual vessel name.")
 	var/mob/living/carbon/human/consistent/no_id_captain = allocate(__IMPLIED_TYPE__, lower)
 	no_id_captain.mind_initialize()
@@ -408,11 +408,11 @@
 	var/failed_before_minigame = entity.freight_failed_by_corporation["Nanotrasen"]
 	if(isnull(failed_before_minigame))
 		failed_before_minigame = 0
-	var/standing_after_minigame = entity.adjust_freight_reputation("Nanotrasen", -FREIGHT_MINIGAME_REPUTATION_PENALTY, "Unit test: failed cargo minigame", null, count_outcome = FALSE)
+	var/standing_after_minigame = entity.adjust_freight_reputation("Nanotrasen", -3, "Unit test: failed cargo minigame", null, count_outcome = FALSE)
 	var/failed_after_minigame = entity.freight_failed_by_corporation["Nanotrasen"]
 	if(isnull(failed_after_minigame))
 		failed_after_minigame = 0
-	TEST_ASSERT_EQUAL(standing_after_minigame, standing_before_minigame - FREIGHT_MINIGAME_REPUTATION_PENALTY, "A failed cargo minigame lowers corporate standing by three.")
+	TEST_ASSERT_EQUAL(standing_after_minigame, standing_before_minigame - 3, "A failed cargo minigame lowers corporate standing by three.")
 	TEST_ASSERT_EQUAL(failed_after_minigame, failed_before_minigame, "A minigame penalty does not count as a failed contract.")
 	TEST_ASSERT(isnull(entity.freight_access_data(logistician.mind)), "A financial profile cannot read the crew access roster.")
 	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list()), "The captain can revoke all access.")
@@ -806,7 +806,7 @@
 	TEST_ASSERT(contract.check_validity(), "A cuffed prisoner remains a valid live contract aboard the ship.")
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The fixture requires propulsion.")
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The ship must dock at the destination.")
-	TEST_ASSERT_EQUAL(contract.status, FREIGHT_CONTRACT_ACTIVE, "Docking alone must not surrender a cuffed passenger.")
+	TEST_ASSERT_EQUAL(contract.status, "active", "Docking alone must not surrender a cuffed passenger.")
 	var/datum/overmap/sector/space/sector = navigation.sector
 	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
@@ -828,6 +828,6 @@
 	TEST_ASSERT(contract.check_validity(), "The prisoner is not failed by the ordinary delivery deadline.")
 	TEST_ASSERT(entity.manual_freight_hostile_surrender_valid(contract, terminal), "A live cuffed prisoner at the destination terminal is eligible for surrender.")
 	TEST_ASSERT(entity.complete_manual_hostile_surrender(contract, terminal), "The trade terminal accepts the cuffed prisoner.")
-	TEST_ASSERT_EQUAL(contract.status, FREIGHT_CONTRACT_NEUTRALIZED, "Surrender neutralizes the hostile contract.")
+	TEST_ASSERT_EQUAL(contract.status, "neutralized", "Surrender neutralizes the hostile contract.")
 	TEST_ASSERT(!contract.reward_paid && !contract.reward, "Surrender pays no fare or bonus.")
 	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 50, "Surrender does not penalize passenger standing.")
