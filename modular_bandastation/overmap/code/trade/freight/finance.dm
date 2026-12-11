@@ -62,13 +62,13 @@
 	var/datum/bank_account/personal
 	if(recipient.account_id)
 		personal = SSeconomy.bank_accounts_by_id["[recipient.account_id]"]
-		if(personal && !QDELETED(personal) && personal.add_to_accounts)
+		if(personal && !QDELETED(personal) && personal.add_to_accounts && !personal.replaceable && !IS_DEPARTMENTAL_ACCOUNT(personal))
 			return personal
 	var/obj/item/card/id/id_card = recipient.wear_id
 	if(!istype(id_card) || QDELETED(id_card))
 		id_card = null
 	personal = id_card?.registered_account
-	if(personal && !QDELETED(personal) && personal.add_to_accounts && !personal.replaceable)
+	if(personal && !QDELETED(personal) && personal.add_to_accounts && !personal.replaceable && !IS_DEPARTMENTAL_ACCOUNT(personal))
 		recipient.account_id = personal.account_id
 		if(personal.account_id)
 			recipient.add_mob_memory(/datum/memory/key/account, remembered_id = personal.account_id)
@@ -89,15 +89,17 @@
 
 /// The captain chooses a crew member, never an arbitrary bank account or a card.
 /datum/overmap/ship/proc/pay_freight_bonus(datum/mind/actor, member_id, amount, expected_balance)
-	if(!freight_is_captain(actor) || !isnum(amount) || !(amount in list(100, 250, 500)) || !isnum(expected_balance))
+	if(!freight_is_captain(actor) || !isnum(amount) || !(amount in list(100, 250, 500)))
 		return FALSE
-	var/datum/mind/member = freight_resolve_crew_mind(member_id)
+	// The UI balance is only a snapshot. Validate against the live ship account below instead:
+	// a previous bonus can make the snapshot stale without making this payment invalid.
+	var/datum/mind/member = member_id == REF(actor) ? actor : freight_resolve_crew_mind(member_id)
 	var/mob/living/carbon/human/recipient = member?.current
 	if(!istype(recipient) || recipient.mind != member)
 		return FALSE
 	var/datum/bank_account/personal = freight_personal_account_for(recipient)
 	var/datum/bank_account/remote/account = get_freight_account()
-	if(QDELETED(personal) || QDELETED(account) || personal == account || account.account_balance != expected_balance)
+	if(QDELETED(personal) || QDELETED(account) || personal == account || !account.has_money(amount))
 		return FALSE
 	var/reason = "Премия экипажу [port.name] от [actor.current?.real_name]"
 	if(!personal.transfer_money(account, amount, reason, "freight_bonus", actor.current?.real_name))
