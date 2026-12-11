@@ -27,6 +27,5 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 
 | ID | Приоритет | Замечание |
 |---|---|---|
-| [P2-026](findings/P2-026-finance-ui-hides-debt-and-posted-amount.md) | P2 | Финансовый интерфейс скрывает задолженность и фактическое списание |
 | [P2-028](findings/P2-028-invoice-content-check-not-used-at-settlement.md) | P2 | Проверка целостности официальных реквизитов не участвует в окончательной приёмке |
 | [P2-029](findings/P2-029-hostile-surrender-unit-test-outdated.md) | P2 | Штатный unit-тест задержания ожидает прежнюю схему выплат |

@@ -98,3 +98,5 @@
 - P1-027: [eb69e654](https://github.com/Perohai/Bandastation/commit/eb69e65481eb052799929c996b22eec3c597d9ae) — Implemented — pushed — awaiting user testing. Ограниченное окно ожидания согласия после своевременной сдачи; исходный дедлайн сохраняется.
 
 - P2-025: [131bef00](https://github.com/Perohai/Bandastation/commit/131bef003c6a6cd4b72fb791eec669ca091e715e) — Implemented — pushed — awaiting user testing. Оба интерфейса различают нейтральную выплату, задержание и нейтрализацию без оплаты.
+
+- P2-026: [1b753cf4](https://github.com/Perohai/Bandastation/commit/1b753cf47560bcbdf8ccd95f4ccac1e5612bdc8c) — Implemented — pushed — awaiting user testing. Долг, номинал, фактическое движение средств, погашение и тип операции отображаются в финансовом интерфейсе.
