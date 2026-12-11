@@ -146,7 +146,7 @@ export const FreightContracts = () => {
                       ) : !offer.ready && offer.kind === 'heavy' && !cameraMode ? (
                         <Box color="bad">Для получения контейнера откройте камеру и выберите свободную клетку.</Box>
                       ) : !offer.ready ? (
-                        <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира.</Box>
+                        <Box color="bad">Недоступно: проверьте место погрузки и атмосферу для пассажира, резерв и поиск пассажира.</Box>
                       ) : null}
                     </Stack.Item>
                     <Stack.Item>

@@ -90,10 +90,30 @@
 	var/node = sector.trade_outpost_names?["[tile.z]"]
 	return overmap_freight_is_corporation(node) ? node : null
 
+/// Conservative spawn envelope for an unprotected human. Values are in kPa and kelvin.
+/proc/overmap_freight_passenger_air_safe(datum/gas_mixture/air)
+	if(!air || air.volume <= 0)
+		return FALSE
+	var/pressure = air.return_pressure()
+	if(pressure < 80 || pressure > 120 || air.temperature < 270 || air.temperature > 320)
+		return FALSE
+	var/partial_factor = R_IDEAL_GAS_EQUATION * air.temperature / air.volume
+	var/oxygen_pressure = air.moles[/datum/gas/oxygen] * partial_factor
+	if(oxygen_pressure < 16 || oxygen_pressure > 30 || air.moles[/datum/gas/carbon_dioxide] * partial_factor > 1)
+		return FALSE
+	for(var/gas_type in air.moles)
+		if(gas_type in list(/datum/gas/oxygen, /datum/gas/nitrogen, /datum/gas/carbon_dioxide))
+			continue
+		if(air.moles[gas_type] * partial_factor > 0.05)
+			return FALSE
+	return TRUE
+
 /// Small shipments use only free floor next to the actual terminal, never a shuttle tile.
 /datum/overmap/ship/proc/manual_freight_spawn_valid(turf/tile, kind, except_id, atom/movable/except_payload)
 	var/obj/machinery/computer/trade_hub/terminal = manual_freight_terminal()
 	if(!tile || QDELETED(terminal) || get_area(tile) != get_area(terminal) || get_dist(tile, terminal) != 1 || !overmap_freight_clear_tile(tile, except_payload) || freight_tile_reserved(tile, kind, except_id))
+		return FALSE
+	if(kind == "passenger" && !overmap_freight_passenger_air_safe(tile.return_air()))
 		return FALSE
 	if(port.contains_deck(tile.z) && port.shuttle_areas[get_area(tile)])
 		return FALSE
@@ -150,7 +170,7 @@
 	return !QDELETED(passenger) && passenger.stat != DEAD && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
-/// that is already physically present at the correct terminal. Recheck after every prompt.
+/// that is already physically present at the correct terminal.
 /datum/overmap/ship/proc/deliver_manual_freight(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
 	if(QDELETED(contract) || contract.settling || !manual_freight_delivery_valid(user, contract, terminal, console))
 		if(user?.client)

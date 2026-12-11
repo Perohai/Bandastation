@@ -253,13 +253,14 @@
 	if(active_page == "offers")
 		var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
 		var/turf/manual_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("crate") : null
+		var/turf/passenger_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("passenger") : null
 		var/has_capacity = ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
 		for(var/list/node as anything in nodes)
 			var/list/node_offers = node["offers"]
 			for(var/list/offer as anything in node_offers)
 				var/ready = FALSE
 				if(node["current"] && source_name == node["name"] && can_accept && has_capacity && world.time >= ship.freight_next_offer)
-					ready = offer["kind"] == "heavy" ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : !!manual_spawn
+					ready = offer["kind"] == "heavy" ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : (offer["kind"] == "passenger" ? !!passenger_spawn : !!manual_spawn)
 				if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
 					ready = FALSE
 				offer["ready"] = ready

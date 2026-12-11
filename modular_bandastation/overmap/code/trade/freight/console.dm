@@ -341,6 +341,7 @@
 				var/clear_small = camera_active && tile ? overmap_freight_clear_tile(tile) : FALSE
 				var/clear_heavy
 				var/turf/manual_spawn = ship.manual_freight_spawn_tile("crate")
+				var/turf/passenger_spawn = ship.manual_freight_spawn_tile("passenger")
 				var/heavy_reserved = FALSE
 				for(var/list/offer as anything in board_offers)
 					if(offer["kind"] == "heavy" && camera_active && isnull(clear_heavy))
@@ -354,7 +355,7 @@
 						"reward" = offer["reward"],
 						"express" = offer["express"],
 						"durationMinutes" = offer["durationMinutes"],
-						"ready" = (offer["kind"] == "heavy" ? (camera_active && clear_heavy && !heavy_reserved) : !!manual_spawn) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
+						"ready" = (offer["kind"] == "heavy" ? (camera_active && clear_heavy && !heavy_reserved) : (offer["kind"] == "passenger" ? !!passenger_spawn : !!manual_spawn)) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver)
 		for(var/list/contract_data as anything in contracts)
@@ -376,7 +377,7 @@
 					near_console = payload_turf.z == z && get_dist(src, payload) <= 1 && freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
 			if(near_console)
-				contract_data["ready"] = can_deliver && (contract.kind != "passenger" || (contract.hostile_passenger && contract.hostile_is_detained(payload)) || contract.manual_passenger_handoff_ready()) && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
+				contract_data["ready"] = can_deliver && (contract.kind != "passenger" || (contract.hostile_passenger ? (contract.hostile_is_detained(payload) || (contract.hostile_mission_completed() && contract.manual_passenger_handoff_ready())) : contract.manual_passenger_handoff_ready())) && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
 	return list(
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,

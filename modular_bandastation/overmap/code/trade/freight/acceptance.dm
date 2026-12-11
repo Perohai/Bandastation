@@ -129,6 +129,9 @@
 	var/manual = offer["kind"] != "heavy"
 	if(manual)
 		tile = manual_freight_spawn_tile(offer["kind"])
+		if(!tile && offer["kind"] == "passenger")
+			to_chat(user, span_warning("Нет свободной безопасной клетки для пассажира рядом с терминалом: проверьте атмосферу и освободите пол."))
+			return FALSE
 	if(!tile || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || (manual ? !manual_freight_spawn_valid(tile, offer["kind"]) : !overmap_freight_placement_clear(tile, offer["kind"], port, camera, TRUE)) || !reserve_freight_offer(source_name, offer, tile, manual))
 		to_chat(user, span_warning("Предложение, место погрузки или свободный слот недоступны."))
 		return FALSE

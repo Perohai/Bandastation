@@ -1,3 +1,18 @@
+/// Passenger creation must reject vacuum, oxygen deficiency and hazardous air.
+/datum/unit_test/freight_passenger_spawn_air/Run()
+	var/datum/gas_mixture/air = allocate(/datum/gas_mixture)
+	air.temperature = 293
+	TEST_ASSERT(!overmap_freight_passenger_air_safe(air), "Vacuum is not a safe passenger spawn.")
+	air.moles[/datum/gas/oxygen] = 22
+	air.moles[/datum/gas/nitrogen] = 82
+	TEST_ASSERT(overmap_freight_passenger_air_safe(air), "Normal air is safe for a passenger.")
+	air.moles[/datum/gas/plasma] = 5
+	TEST_ASSERT(!overmap_freight_passenger_air_safe(air), "Toxic gas is not safe.")
+	air.moles[/datum/gas/plasma] = 0
+	air.moles[/datum/gas/oxygen] = 5
+	air.moles[/datum/gas/nitrogen] = 99
+	TEST_ASSERT(!overmap_freight_passenger_air_safe(air), "Normal total pressure cannot hide oxygen deficiency.")
+
 /// Regression coverage for freight payload identity, seals and multi-tile occupancy.
 /datum/unit_test/overmap_freight/Run()
 	var/turf/origin = run_loc_floor_bottom_left
