@@ -70,9 +70,15 @@
 		poll_time = 20 SECONDS,
 		role_name_text = "Пьяный безбилетник",
 	)
-	if(QDELETED(src) || incident != "stowaway" || !check_validity())
+	if(QDELETED(src) || incident != "stowaway" || !incident_deadline || !check_validity())
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!ship || QDELETED(ship.port) || payload_ref?.resolve() != payload)
+		return
+	if(world.time >= incident_deadline)
+		incident_report = "Окно помощи закрылось до выхода безбилетника."
+		resolve_incident(FALSE)
+		return
 	incident = null
 	incident_deadline = null
 	incident_report = "Стук утих. Внутри перекатываются пустые бутылки."
@@ -88,7 +94,6 @@
 			if(QDELETED(ghost) || !ghost.client || !ghost.ckey)
 				continue
 			var/mob/living/carbon/human/drunk = new(exit_tile)
-			drunk.freight_contract_passenger = TRUE
 			drunk.fully_replace_character_name(newname = drunk.generate_random_mob_name())
 			drunk.equipOutfit(/datum/outfit/freight_passenger)
 			drunk.set_drunk_effect(45)
@@ -99,6 +104,10 @@
 			if(!drunk.key)
 				qdel(drunk)
 				continue
+			// This civilian role is not owned by the freight contract; protect it from export only while aboard this hull.
+			drunk.freight_contract_passenger = TRUE
+			drunk.freight_passenger_ship_ref = WEAKREF(ship.port)
+			drunk.track_freight_passenger_status()
 			incident_report = "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела."
 			drunk.visible_message(span_warning(incident_report))
 			var/memory = pick("Вы поспорили, что сможете бесплатно добраться до [destination_name].", "Последнее, что вы помните — прятки с грузчиками.", "Вы искали туалет в баре и перепутали двери.")

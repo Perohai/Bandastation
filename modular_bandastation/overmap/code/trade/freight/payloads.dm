@@ -1,6 +1,20 @@
 /// Generated passenger ghost roles must never become free ransom or export income.
 /mob/living
+	/// True only while a freight-event stowaway remains aboard its originating ship.
 	var/freight_contract_passenger = FALSE
+	var/datum/weakref/freight_passenger_ship_ref
+
+/// Keep a free stowaway protected from cargo export while they remain on their originating hull.
+/mob/living/proc/track_freight_passenger_status()
+	if(!freight_contract_passenger)
+		freight_passenger_ship_ref = null
+		return
+	var/obj/docking_port/mobile/overmap_ship/hull = freight_passenger_ship_ref?.resolve()
+	if(QDELETED(hull) || !freight_payload_on_hull(src, hull))
+		freight_contract_passenger = FALSE
+		freight_passenger_ship_ref = null
+		return
+	addtimer(CALLBACK(src, PROC_REF(track_freight_passenger_status)), 5 SECONDS)
 
 /// Identity is permanent, including after the contract history has expired.
 /proc/overmap_freight_export_cargo(atom/candidate)
