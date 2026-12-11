@@ -197,7 +197,7 @@
 				incident_report = "Окно телеметрии закрыто. Оплата без премии."
 			else
 				expire_cargo_problem(event_kind, payload, ship)
-	if(!success && event_kind in list("leak", "cold", "label", "motor", "smoke", "butterflies", "flour", "roaches", "gyro", "magnet", "vents", "fragile"))
+	if(!success && (event_kind in list("leak", "cold", "label", "motor", "smoke", "butterflies", "flour", "roaches", "gyro", "magnet", "vents", "fragile")))
 		var/previous_standing = ship.freight_reputation_for(source_name)
 		var/new_standing = ship.adjust_freight_reputation(source_name, -FREIGHT_MINIGAME_REPUTATION_PENALTY, "Не устранена проблема с грузом ([event_kind]).", null, count_outcome = FALSE)
 		var/reputation_delta = new_standing - previous_standing
