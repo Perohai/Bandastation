@@ -611,19 +611,23 @@ export const NtosFreightManager = () => {
             ))}
           </Stack>
           <Section title="Готовые профили">
-
-          <Box color="label">Выберите профиль. Новое назначение полностью заменяет прежний набор прав.</Box>
+            <Box color="label">Выберите профиль. Новое назначение полностью заменяет прежний набор прав.</Box>
             <Stack mt={1}>
-            {data.access?.profiles.map((profile) => (
-              <Stack.Item key={profile.id}>
-                <Button
-                  fluid
-                  onClick={() => act('set_access', { member: activeMember.id, permissions: profile.permissions })}
-                >
-                  {profile.name}
-                </Button>
-              </Stack.Item>
-            ))}
+              {data.access?.profiles.map((profile) => (
+                <Stack.Item key={profile.id}>
+                  <Button
+                    fluid
+                    onClick={() =>
+                      act('set_access', {
+                        member: activeMember.id,
+                        permissions: profile.permissions,
+                      })
+                    }
+                  >
+                    {profile.name}
+                  </Button>
+                </Stack.Item>
+              ))}
             </Stack>
           </Section>
           <Button

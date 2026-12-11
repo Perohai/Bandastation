@@ -79,114 +79,114 @@ export const FreightContracts = () => {
           </Section>
         ) : (
           <>
-        <Section title="Грузовая камера">
-          <Box>Торговый узел: {outpost || 'Нет стыковки с корпоративным узлом'}</Box>
-          <Box>Выбранная клетка: {tile || '—'}</Box>
-          <Box color="label">
-            Перемещайте камеру клавишами движения. Для выбора клетки используйте Ctrl + ЛКМ.
-            Контейнер занимает выбранную клетку и две соседние к востоку.
-          </Box>
-          <Box mt={1}>Активные контракты: {active_count}/{limit} · Резерв: {reserved_count}</Box>
-          {!!pending && <NoticeBox>Поиск пассажира. Обычные перевозки остаются доступны.</NoticeBox>}
-          {!!passenger_cooldown && <Box color="average">Повторный поиск пассажира через {passenger_cooldown} с</Box>}
-          {!!cooldown && <Box color="average">Новый заказ через {cooldown} с</Box>}
-          <Stack mt={1}>
-            <Stack.Item grow>
-              <Button fluid selected={tab === 'offers'} onClick={() => setTab('offers')}>
-                Предложения ({offers.length})
-              </Button>
-            </Stack.Item>
-            <Stack.Item grow>
-              <Button fluid selected={tab === 'manifest'} onClick={() => setTab('manifest')}>
-                Манифест ({contracts.length})
-              </Button>
-            </Stack.Item>
-            <Stack.Item>
-              <Button icon="chart-line" onClick={() => act('reputation')}>
-                Репутация
-              </Button>
-            </Stack.Item>
-          </Stack>
-        </Section>
-
-        {tab === 'offers' ? (
-          <Section title="Контракты корпорации">
-            {!outpost && <NoticeBox>Для получения заказов пристыкуйтесь к торговому узлу.</NoticeBox>}
-            {!!outpost && !offers.length && (
-              <NoticeBox>Нет доступных предложений. Доска каждой корпорации обновляется раз в пять минут. Репутация определяет число доступных заказов.</NoticeBox>
-            )}
-            {offers.map((offer) => (
-              <Stack key={offer.id} align="center" mb={1}>
+            <Section title="Грузовая камера">
+              <Box>Торговый узел: {outpost || 'Нет стыковки с корпоративным узлом'}</Box>
+              <Box>Выбранная клетка: {tile || '—'}</Box>
+              <Box color="label">
+                Перемещайте камеру клавишами движения. Для выбора клетки используйте Ctrl + ЛКМ.
+                Контейнер занимает выбранную клетку и две соседние к востоку.
+              </Box>
+              <Box mt={1}>Активные контракты: {active_count}/{limit} · Резерв: {reserved_count}</Box>
+              {!!pending && <NoticeBox>Поиск пассажира. Обычные перевозки остаются доступны.</NoticeBox>}
+              {!!passenger_cooldown && <Box color="average">Повторный поиск пассажира через {passenger_cooldown} с</Box>}
+              {!!cooldown && <Box color="average">Новый заказ через {cooldown} с</Box>}
+              <Stack mt={1}>
                 <Stack.Item grow>
-                  <Box>{offer.destination}</Box>
-                  <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
-                  {!offer.ready && <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира</Box>}
+                  <Button fluid selected={tab === 'offers'} onClick={() => setTab('offers')}>
+                    Предложения ({offers.length})
+                  </Button>
+                </Stack.Item>
+                <Stack.Item grow>
+                  <Button fluid selected={tab === 'manifest'} onClick={() => setTab('manifest')}>
+                    Манифест ({contracts.length})
+                  </Button>
                 </Stack.Item>
                 <Stack.Item>
-                  <FreightBooking
-                    offer={offer}
-                    disabled={!canAccept || blocked || !offer.ready || (offer.kind === 'heavy' && !tile) || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
-                    accept={() => act('accept', { id: offer.id, tile })}
-                  />
+                  <Button icon="chart-line" onClick={() => act('reputation')}>
+                    Репутация
+                  </Button>
                 </Stack.Item>
               </Stack>
-            ))}
-          </Section>
-        ) : (
-          <Section title="Контракты корабля">
-            {!contracts.length && <NoticeBox>История перевозок пуста.</NoticeBox>}
-            {contracts.map((contract) => (
-              <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')}>
-                <Box>{contract.source} → {contract.destination}</Box>
-                <Box color="label">
-                  Награда: {contract.reward} кр.
-                  {contract.status === 'active' && (
-                    <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
-                  )}
-                </Box>
-                {contract.kind === 'passenger' && contract.status !== 'neutralized' && (
-                  <Box color="label">
-                    {contract.status === 'completed'
-                      ? `Оценка: ${contract.rating ? `${contract.rating}/5` : 'без оценки'} · Тариф ${contract.fare} кр.`
-                      : 'Пассажир оценит поездку при высадке. Оценка влияет на выплату и репутацию.'}
-                  </Box>
+            </Section>
+
+            {tab === 'offers' ? (
+              <Section title="Контракты корпорации">
+                {!outpost && <NoticeBox>Для получения заказов пристыкуйтесь к торговому узлу.</NoticeBox>}
+                {!!outpost && !offers.length && (
+                  <NoticeBox>Нет доступных предложений. Доска каждой корпорации обновляется раз в пять минут. Репутация определяет число доступных заказов.</NoticeBox>
                 )}
-                {contract.status !== 'active' && (
-                  <Box color={contract.reputationDelta < 0 ? 'bad' : contract.reputationDelta > 0 ? 'good' : 'label'}>
-                    Репутация: {contract.reputationDelta > 0 ? '+' : ''}{contract.reputationDelta}
-                  </Box>
-                )}
-                {contract.review && (
-                  <Box color="label">Отзыв: {contract.review}</Box>
-                )}
-                {contract.incident && (
-                  <NoticeBox danger={contract.incidentSeconds > 0}>
-                    {contract.incidentSeconds > 0 && `${contract.incidentSeconds} с · `}
-                    {contract.incident}
-                  </NoticeBox>
-                )}
-                {contract.status === 'neutralized' ? (
-                  <Box color="good">Нейтрализован: {contract.failure_reason || 'Опасный пассажир задержан'}. Без штрафа и выплаты.</Box>
-                ) : contract.status === 'failed' ? (
-                  <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
-                ) : contract.status === 'completed' ? (
-                  <Box color="good">Доставлен. Расчёт завершён.</Box>
-                ) : contract.manual ? (
-                  <NoticeBox>{contract.stage || 'Сдача у грузового терминала назначения: Alt+ЛКМ по терминалу.'}</NoticeBox>
-                ) : (
-                  <>
-                    <Box color={contract.selected ? 'good' : 'label'}>
-                      {contract.selected ? 'Груз выбран камерой' : 'Наведите камеру на груз'}
+                {offers.map((offer) => (
+                  <Stack key={offer.id} align="center" mb={1}>
+                    <Stack.Item grow>
+                      <Box>{offer.destination}</Box>
+                      <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
+                      {!offer.ready && <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира</Box>}
+                    </Stack.Item>
+                    <Stack.Item>
+                      <FreightBooking
+                        offer={offer}
+                        disabled={!canAccept || blocked || !offer.ready || (offer.kind === 'heavy' && !tile) || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
+                        accept={() => act('accept', { id: offer.id, tile })}
+                      />
+                    </Stack.Item>
+                  </Stack>
+                ))}
+              </Section>
+            ) : (
+              <Section title="Контракты корабля">
+                {!contracts.length && <NoticeBox>История перевозок пуста.</NoticeBox>}
+                {contracts.map((contract) => (
+                  <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')}>
+                    <Box>{contract.source} → {contract.destination}</Box>
+                    <Box color="label">
+                      Награда: {contract.reward} кр.
+                      {contract.status === 'active' && (
+                        <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
+                      )}
                     </Box>
-                    <Button
-                      mt={1}
-                      icon="check"
-                      disabled={!canDeliver || !contract.ready || !tile}
-                      onClick={() => act('deliver', { id: contract.id, tile })}
-                    >
-                      {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
-                    </Button>
-                  </>
+                    {contract.kind === 'passenger' && contract.status !== 'neutralized' && (
+                      <Box color="label">
+                        {contract.status === 'completed'
+                          ? `Оценка: ${contract.rating ? `${contract.rating}/5` : 'без оценки'} · Тариф ${contract.fare} кр.`
+                          : 'Пассажир оценит поездку при высадке. Оценка влияет на выплату и репутацию.'}
+                      </Box>
+                    )}
+                    {contract.status !== 'active' && (
+                      <Box color={contract.reputationDelta < 0 ? 'bad' : contract.reputationDelta > 0 ? 'good' : 'label'}>
+                        Репутация: {contract.reputationDelta > 0 ? '+' : ''}{contract.reputationDelta}
+                      </Box>
+                    )}
+                    {contract.review && (
+                      <Box color="label">Отзыв: {contract.review}</Box>
+                    )}
+                    {contract.incident && (
+                      <NoticeBox danger={contract.incidentSeconds > 0}>
+                        {contract.incidentSeconds > 0 && `${contract.incidentSeconds} с · `}
+                        {contract.incident}
+                      </NoticeBox>
+                    )}
+                    {contract.status === 'neutralized' ? (
+                      <Box color="good">Нейтрализован: {contract.failure_reason || 'Опасный пассажир задержан'}. Без штрафа и выплаты.</Box>
+                    ) : contract.status === 'failed' ? (
+                      <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
+                    ) : contract.status === 'completed' ? (
+                      <Box color="good">Доставлен. Расчёт завершён.</Box>
+                    ) : contract.manual ? (
+                      <NoticeBox>{contract.stage || 'Сдача у грузового терминала назначения: Alt+ЛКМ по терминалу.'}</NoticeBox>
+                    ) : (
+                      <>
+                        <Box color={contract.selected ? 'good' : 'label'}>
+                          {contract.selected ? 'Груз выбран камерой' : 'Наведите камеру на груз'}
+                        </Box>
+                        <Button
+                          mt={1}
+                          icon="check"
+                          disabled={!canDeliver || !contract.ready || !tile}
+                          onClick={() => act('deliver', { id: contract.id, tile })}
+                        >
+                          {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
+                        </Button>
+                      </>
                 )}
               </Section>
             ))}
