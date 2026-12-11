@@ -8,6 +8,11 @@
 	// Cargo S is the station's dedicated cargo vessel; its mapped freight console serves the Cargo department.
 	return hull.shuttle_id == "overmap_cargo_s" && istype(crew_mind.assigned_role) && (/datum/job_department/cargo in crew_mind.assigned_role.departments_list)
 
+/// The station Quartermaster captains Cargo S but must not receive overmap freight offers.
+/// This restriction does not affect ordinary trade-hub purchases or cargo-department sales.
+/proc/overmap_freight_is_station_quartermaster(datum/mind/crew_mind, obj/docking_port/mobile/overmap_ship/hull)
+	return crew_mind && hull && hull.shuttle_id == "overmap_cargo_s" && crew_mind.assigned_role?.type == /datum/job/quartermaster
+
 /// Resolve the crew roster from the ship's away seats and the authoritative station manifest.
 /datum/overmap/ship/proc/freight_crew_minds()
 	var/list/minds = list()
@@ -56,6 +61,8 @@
 	if(!mind || !overmap_freight_crew_member(mind, port))
 		return list()
 	if(freight_is_captain(mind))
+		if(overmap_freight_is_station_quartermaster(mind, port))
+			return list("VIEW", "DELIVER", "FINANCE_VIEW", "MANAGE_ACCESS")
 		return list("VIEW", "ACCEPT", "DELIVER", "FINANCE_VIEW", "MANAGE_ACCESS")
 	var/list/entry = freight_access[REF(mind)]
 	if(!entry)

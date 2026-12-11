@@ -145,6 +145,7 @@ type Data = {
   canDeliver: boolean;
   canViewFinance: boolean;
   canManageAccess: boolean;
+  quartermasterRestricted: boolean;
   activeCount: number;
   reservedCount: number;
   limit: number;
@@ -296,6 +297,11 @@ export const NtosFreightManager = () => {
   const renderOffers = () => (
     <Stack vertical fill>
       <Section title="Торговые узлы в радиусе связи">
+        {data.quartermasterRestricted && (
+          <NoticeBox>
+            Квартирмейстер станции не получает предложения грузоперевозок. Обычная торговля через терминалы узлов остаётся доступной.
+          </NoticeBox>
+        )}
         {!data.nodes.length && (
           <NoticeBox>Нет доступных торговых узлов. Удалённые предложения появятся после восстановления связи.</NoticeBox>
         )}

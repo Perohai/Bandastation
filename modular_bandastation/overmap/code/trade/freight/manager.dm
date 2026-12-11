@@ -241,6 +241,7 @@
 	var/can_deliver = ship.freight_has_permission(living_user.mind, "DELIVER")
 	var/can_view_finance = ship.freight_has_permission(living_user.mind, "FINANCE_VIEW")
 	var/can_manage_access = ship.freight_has_permission(living_user.mind, "MANAGE_ACCESS")
+	var/quartermaster_restricted = overmap_freight_is_station_quartermaster(living_user.mind, hull)
 	if(!overmap_freight_manager_page_allowed(active_page, can_view_finance, can_manage_access))
 		active_page = "overview"
 
@@ -250,6 +251,10 @@
 	var/show_nodes = active_page == "overview" || active_page == "offers"
 	var/source_name = (show_nodes || active_page == "manifest") ? ship.freight_current_outpost() : null
 	var/list/nodes = show_nodes ? ship.freight_trade_nodes(computer) : list()
+	if(quartermaster_restricted)
+		for(var/list/node as anything in nodes)
+			node["offers"] = list()
+			node["offerCount"] = 0
 	if(active_page == "offers")
 		var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
 		var/turf/manual_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("crate") : null
@@ -296,6 +301,7 @@
 		"permissions" = permissions,
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
+		"quartermasterRestricted" = quartermaster_restricted,
 		"canViewFinance" = can_view_finance,
 		"canManageAccess" = can_manage_access,
 		"activeCount" = ship.active_freight_contract_count(),

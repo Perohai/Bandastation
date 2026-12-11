@@ -333,9 +333,10 @@
 	var/can_view = ship && base_session_valid(user) && ship.freight_has_permission(user.mind, "VIEW")
 	var/can_accept = can_view && ship.freight_has_permission(user.mind, "ACCEPT")
 	var/can_deliver = can_view && ship.freight_has_permission(user.mind, "DELIVER")
+	var/quartermaster_restricted = overmap_freight_is_station_quartermaster(user?.mind, hull)
 	if(can_view)
 		active_count = ship.active_freight_contract_count()
-		if(source_name)
+		if(source_name && !quartermaster_restricted)
 			var/list/board_offers = ship.visible_freight_offers(source_name, ship.freight_routes(source_name))
 			if(length(board_offers))
 				var/clear_small = camera_active && tile ? overmap_freight_clear_tile(tile) : FALSE
@@ -381,6 +382,7 @@
 	return list(
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
+		"quartermasterRestricted" = quartermaster_restricted,
 		"outpost" = can_view ? source_name : null,
 		"cameraMode" = camera_active,
 		"cameraAvailable" = !!camera,

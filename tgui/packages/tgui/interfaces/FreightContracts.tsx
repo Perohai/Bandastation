@@ -55,6 +55,7 @@ type Data = {
   contracts: Contract[];
   canAccept?: boolean;
   canDeliver?: boolean;
+  quartermasterRestricted?: boolean;
 };
 
 const kindLabels: Record<string, string> = {
@@ -69,6 +70,7 @@ export const FreightContracts = () => {
   const {
     outpost, tile, cameraMode, cameraAvailable, pending, cooldown, limit, active_count,
     reserved_count, passenger_cooldown, offers, contracts, canAccept, canDeliver,
+    quartermasterRestricted,
   } = data;
   const blocked = cooldown > 0 || active_count + reserved_count >= limit;
 
@@ -132,6 +134,11 @@ export const FreightContracts = () => {
 
             {tab === 'offers' ? (
               <Section title="Контракты корпорации">
+                {quartermasterRestricted && (
+                  <NoticeBox>
+                    Квартирмейстер станции не получает предложения грузоперевозок. Обычная торговля на терминалах узлов не затронута.
+                  </NoticeBox>
+                )}
                 {!outpost && <NoticeBox>Для получения заказов пристыкуйтесь к торговому узлу.</NoticeBox>}
                 {!!outpost && !offers.length && (
                   <NoticeBox>Нет доступных предложений. Доска каждой корпорации обновляется раз в пять минут. Репутация определяет число доступных заказов.</NoticeBox>
