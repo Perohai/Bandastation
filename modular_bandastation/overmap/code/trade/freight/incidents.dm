@@ -206,8 +206,8 @@
 	ship.notify_freight_crew("[payload_name] · [incident_report] К выплате [reward] кр.")
 
 /// Only ship crew, a VIEW-authorized operator, or the passenger assigned to this exact incident may resolve it.
-/datum/overmap_freight_contract/proc/incident_operator_authorized(mob/living/user)
-	if(!istype(user) || !user.mind)
+/datum/overmap_freight_contract/proc/incident_operator_authorized(mob/user)
+	if(!isliving(user) || !user.mind)
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	return ship && (overmap_freight_crew_member(user.mind, ship.port) || ship.freight_has_permission(user.mind, "VIEW") || is_specialist(user))
