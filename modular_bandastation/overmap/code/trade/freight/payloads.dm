@@ -116,35 +116,116 @@
 		return TRUE
 	return FALSE
 
+/datum/overmap_freight_contract
+	/// Round-unique identity of the issued waybill; never reset when the paper is lost.
+	var/freight_waybill_number
+	var/freight_seal_code
+	var/datum/weakref/freight_original_manifest_ref
+
+/// Resolve the paper currently attached to the cargo, not a loose paper in its contents.
+/datum/overmap_freight_contract/proc/attached_freight_manifest()
+	var/atom/movable/payload = payload_ref?.resolve()
+	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest
+	if(istype(payload, /obj/structure/closet/crate/freight_contract))
+		var/obj/structure/closet/crate/freight_contract/crate = payload
+		manifest = crate.manifest?.resolve()
+	else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+		var/obj/structure/shipping_container/freight_contract/container = payload
+		manifest = container.freight_manifest_ref?.resolve()
+	if(!QDELETED(manifest) && manifest.loc == payload)
+		return manifest
+	return null
+
+/datum/overmap_freight_contract/proc/freight_manifest_status()
+	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = attached_freight_manifest()
+	if(!manifest)
+		return "missing"
+	return manifest == freight_original_manifest_ref?.resolve() ? "original" : "substituted"
+
+/obj/structure/closet/crate/freight_contract/examine(mob/user)
+	. = ..()
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	if(contract?.freight_waybill_number)
+		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code].")
+		if(!contract.attached_freight_manifest())
+			. += span_warning("Транспортная накладная отсутствует.")
+
+/obj/structure/shipping_container/freight_contract/examine(mob/user)
+	. = ..()
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	if(contract?.freight_waybill_number)
+		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code].")
+		if(!contract.attached_freight_manifest())
+			. += span_warning("Транспортная накладная отсутствует.")
+
+/// Corporate handling instructions depend on both the shipper and the cargo class.
+/datum/overmap_freight_contract/proc/freight_manifest_instructions()
+	var/list/instructions
+	switch(source_name)
+		if("Концерн Sable")
+			instructions = list("Промышленная партия", "Не допускать ударных нагрузок и попадания смазочных материалов.")
+		if("Зелёная Экспансия")
+			instructions = list("Инфраструктурное снабжение", "Беречь от загрязнения. Оборудование предназначено для гражданских колоний.")
+		if("Ol Corp")
+			instructions = list("Аграрное снабжение", "Не подвергать перегреву. Хранить отдельно от промышленных реагентов.")
+		if("Верфи Зувийена")
+			instructions = list("Судовые комплектующие", "Защитить от ударов и контакта с агрессивными веществами.")
+		if("WitherVit")
+			instructions = list("Экспедиционная партия", "Не разглашать сведения о грузе третьим лицам. Партия подлежит учёту по пломбе.")
+		if("Donk Co.")
+			instructions = list("Продовольственное снабжение", "Не размещать рядом с источниками тепла. Сохранять заводскую упаковку.")
+		if("Interdyne Pharmaceutics")
+			instructions = list("Медицинское снабжение", "Не вскрывать вне уполномоченной лаборатории. Соблюдать маркировку обращения с образцами.")
+		if("Nanotrasen")
+			instructions = list("Корпоративное оборудование и документы", "Доступ к содержимому разрешён только представителю получателя.")
+		else
+			instructions = list("Коммерческое снабжение", "Сохранять целостность отправления.")
+	return instructions
+
 /// Attach a tamper-evident, readable transport invoice to the shipment.
 /datum/overmap_freight_contract/proc/create_freight_manifest()
-	if(kind == "passenger" || !shipment_name)
+	if(kind == "passenger" || !shipment_name || freight_waybill_number)
 		return FALSE
 	var/atom/movable/payload = payload_ref?.resolve()
-	if(QDELETED(payload))
+	if(QDELETED(payload) || (!istype(payload, /obj/structure/closet/crate/freight_contract) && !istype(payload, /obj/structure/shipping_container/freight_contract)))
 		return FALSE
-	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = new(null, operation_id, reward, FALSE)
-	manifest.name = "транспортная накладная — [operation_id]"
+	var/static/waybill_serial = 0
+	waybill_serial++
+	var/waybill_number = "TN-[waybill_serial]"
+	var/seal_code = "[rand(1000, 9999)]-[waybill_serial]"
+	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = new(null, waybill_number, reward, FALSE)
+	manifest.name = "транспортная накладная — [waybill_number]"
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/ship_name = ship?.port?.name
 	if(!ship_name)
 		ship_name = "неизвестное судно"
 	var/express_label = express ? "Срочная перевозка" : "Стандартная перевозка"
 	var/duration_minutes = overmap_freight_contract_duration(kind, express) / (1 MINUTES)
+	var/list/instructions = freight_manifest_instructions()
 	var/manifest_text = "<h2>Межкорпоративная транспортная накладная</h2>"
 	manifest_text += "<hr/>"
-	manifest_text += "<b>Номер отправления:</b> [operation_id]<br/>"
+	manifest_text += "<b>Номер отправления:</b> [waybill_number]<br/>"
+	manifest_text += "<b>Номер контракта:</b> [operation_id]<br/>"
+	manifest_text += "<b>Контрольный код пломбы:</b> [seal_code]<br/>"
 	manifest_text += "<b>Отправитель:</b> [source_name]<br/>"
 	manifest_text += "<b>Получатель:</b> [destination_name]<br/>"
+	manifest_text += "<b>Пункт отправления:</b> торговый узел [source_name]<br/>"
+	manifest_text += "<b>Пункт назначения:</b> торговый узел [destination_name]<br/>"
 	manifest_text += "<b>Груз:</b> [shipment_name]<br/>"
 	manifest_text += "<b>Тип:</b> [kind == "heavy" ? "Крупногабаритный контейнер" : "Опломбированный ящик"]<br/>"
-	manifest_text += "<b>Перевозчик:</b> [ship_name]<br/>"
+	manifest_text += "<b>Категория:</b> [instructions[1]]<br/>"
+	manifest_text += "<b>Перевозчик:</b> [html_encode(ship_name)]<br/>"
 	manifest_text += "<b>Тариф:</b> [reward] кредитов<br/>"
 	manifest_text += "<b>Режим:</b> [express_label]<br/>"
 	manifest_text += "<b>Срок доставки:</b> [duration_minutes] мин.<br/>"
 	manifest_text += "<b>Оформлено:</b> [server_timestamp(ic_time = TRUE)] ([round_timestamp()])<br/>"
 	manifest_text += "<hr/>"
 	manifest_text += "<i>Настоящий документ подтверждает приём отправления перевозчиком и принятие ответственности за сохранность груза до передачи уполномоченному представителю получателя. Пломба должна оставаться неповреждённой. Вскрытие, подмена содержимого или утрата отправления влечёт аннулирование договора и пересмотр репутации перевозчика.</i>"
+	manifest_text += "<hr/><b>Особые условия:</b> [instructions[2]]<br/>"
+	manifest_text += kind == "heavy" ? "<b>Обращение:</b> крупногабаритный груз, не нарушать крепления.<br/>" : "<b>Обращение:</b> опломбированная тара, не вскрывать.<br/>"
+	manifest_text += express ? "<b>Пометка логиста:</b> приоритетное отправление; не задерживать приёмку.<br/>" : "<b>Пометка логиста:</b> стандартная очередь приёмки.<br/>"
+	manifest_text += "<b>Отметка о принятии:</b> оформлено при выдаче перевозчику.<br/>"
+	manifest_text += "<b>Отметка о доставке:</b> ____________________<br/>"
 	manifest.add_raw_text(manifest_text, advanced_html = TRUE)
 	manifest.update_appearance()
 	manifest.forceMove(payload)
@@ -159,6 +240,9 @@
 	else
 		qdel(manifest)
 		return FALSE
+	freight_waybill_number = waybill_number
+	freight_seal_code = seal_code
+	freight_original_manifest_ref = WEAKREF(manifest)
 	return TRUE
 
 /datum/outfit/freight_passenger
