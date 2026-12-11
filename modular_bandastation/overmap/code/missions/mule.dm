@@ -123,7 +123,7 @@
 
 /// Find an existing pirate team through the vessel's recorded away-crew minds.
 /proc/overmap_mule_existing_pirate_crew(list/crew_refs)
-	for(var/crewmate_ref as anything in crew_refs)
+	for(var/crewmate_ref in crew_refs)
 		var/datum/mind/crewmate = overmap_mule_resolve_mind(crewmate_ref)
 		if(!crewmate || QDELETED(crewmate))
 			continue
