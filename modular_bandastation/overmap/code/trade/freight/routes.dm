@@ -126,7 +126,7 @@
 
 /// Discover only operational trade hubs in the current sector that pass the native SecurEye communications check.
 /// Remote boards are informational; accept_freight_offer still requires a physical source dock.
-/datum/overmap/ship/proc/freight_trade_nodes(atom/communications_origin)
+/datum/overmap/ship/proc/freight_trade_nodes(atom/communications_origin, passenger_only = FALSE)
 	var/list/nodes = list()
 	if(!communications_origin || QDELETED(communications_origin))
 		return nodes
@@ -156,7 +156,7 @@
 			continue
 		seen_levels[level_key] = TRUE
 		var/list/routes = freight_routes(corporation)
-		var/list/offers = visible_freight_offers(corporation, routes)
+		var/list/offers = visible_freight_offers(corporation, routes, passenger_only)
 		var/list/node_offers = list()
 		for(var/list/offer as anything in offers)
 			var/list/public_offer = offer.Copy()

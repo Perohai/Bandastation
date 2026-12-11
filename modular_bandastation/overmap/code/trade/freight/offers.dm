@@ -95,7 +95,7 @@
 
 /// Project a stable board onto the presently usable routes. A crate is always included,
 /// even at zero standing. Reservations consume offer budget.
-/datum/overmap/ship/proc/visible_freight_offers(corporation, list/routes)
+/datum/overmap/ship/proc/visible_freight_offers(corporation, list/routes, passenger_only = FALSE)
 	var/list/result = list()
 	var/list/board = freight_board(corporation)
 	if(!board)
@@ -104,14 +104,15 @@
 	var/budget = max(0, overmap_freight_offer_count(freight_reputation_for(corporation)) - board["used"])
 	if(!budget)
 		return result
-	for(var/list/offer as anything in pool)
-		if(offer["kind"] == "crate" && (offer["destination"] in routes) && !freight_reservations[offer["id"]])
-			result += list(offer)
-			break
+	if(!passenger_only)
+		for(var/list/offer as anything in pool)
+			if(offer["kind"] == "crate" && (offer["destination"] in routes) && !freight_reservations[offer["id"]])
+				result += list(offer)
+				break
 	for(var/list/offer as anything in pool)
 		if(length(result) >= budget)
 			break
-		if(!(offer["destination"] in routes) || (offer in result) || freight_reservations[offer["id"]])
+		if((passenger_only && offer["kind"] != "passenger") || !(offer["destination"] in routes) || (offer in result) || freight_reservations[offer["id"]])
 			continue
 		result += list(offer)
 	// Pending offers count against the budget even though they are no longer displayed.

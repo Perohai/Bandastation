@@ -336,8 +336,8 @@
 	var/quartermaster_restricted = overmap_freight_is_station_quartermaster(user?.mind, hull)
 	if(can_view)
 		active_count = ship.active_freight_contract_count()
-		if(source_name && !quartermaster_restricted)
-			var/list/board_offers = ship.visible_freight_offers(source_name, ship.freight_routes(source_name))
+		if(source_name)
+			var/list/board_offers = ship.visible_freight_offers(source_name, ship.freight_routes(source_name), quartermaster_restricted)
 			if(length(board_offers))
 				var/clear_small = camera_active && tile ? overmap_freight_clear_tile(tile) : FALSE
 				var/clear_heavy
@@ -465,7 +465,7 @@
 				return TRUE
 			var/list/selected_offer
 			var/source_name = ship.freight_current_outpost(TRUE)
-			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name)))
+			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name), overmap_freight_is_station_quartermaster(user.mind, hull)))
 				if(offer["id"] == params["id"])
 					selected_offer = offer
 					break

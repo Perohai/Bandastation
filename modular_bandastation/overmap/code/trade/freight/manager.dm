@@ -250,11 +250,7 @@
 	var/list/decks = active_page == "camera" ? visible_decks.Copy() : list()
 	var/show_nodes = active_page == "overview" || active_page == "offers"
 	var/source_name = (show_nodes || active_page == "manifest") ? ship.freight_current_outpost() : null
-	var/list/nodes = show_nodes ? ship.freight_trade_nodes(computer) : list()
-	if(quartermaster_restricted)
-		for(var/list/node as anything in nodes)
-			node["offers"] = list()
-			node["offerCount"] = 0
+	var/list/nodes = show_nodes ? ship.freight_trade_nodes(computer, quartermaster_restricted) : list()
 	if(active_page == "offers")
 		var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
 		var/turf/manual_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("crate") : null
@@ -375,7 +371,7 @@
 			var/source_name = ship.freight_current_outpost()
 			if(!source_name)
 				return FALSE
-			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name)))
+			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name), overmap_freight_is_station_quartermaster(living_user.mind, ship.port)))
 				if(offer["id"] == params["id"] && offer["kind"] != "heavy")
 					if(!manual_freight_session?.is_valid(living_user, null, TRUE, "ACCEPT", TRUE))
 						return FALSE

@@ -120,11 +120,11 @@
 		return FALSE
 	var/list/routes = freight_routes(source_name, TRUE)
 	var/list/offer
-	for(var/list/candidate as anything in visible_freight_offers(source_name, routes))
+	for(var/list/candidate as anything in visible_freight_offers(source_name, routes, overmap_freight_is_station_quartermaster(user.mind, port)))
 		if(candidate["id"] == offer_id)
 			offer = candidate
 			break
-	if(!offer)
+	if(!offer || (overmap_freight_is_station_quartermaster(user.mind, port) && offer["kind"] != "passenger"))
 		return FALSE
 	var/manual = offer["kind"] != "heavy"
 	if(manual)
@@ -159,7 +159,7 @@
 	var/kind = offer["kind"]
 	var/list/reservation = freight_reservations[offer_id]
 	var/manual = !!reservation?["manual"]
-	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual))
+	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || (overmap_freight_is_station_quartermaster(user.mind, port) && kind != "passenger"))
 		return FALSE
 	var/mob/dead/observer/chosen
 	if(kind == "passenger")
@@ -202,7 +202,7 @@
 			payload = new /obj/structure/shipping_container/freight_contract(tile)
 		else
 			payload = new /obj/structure/closet/crate/freight_contract(tile)
-		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost(TRUE) == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
+		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost(TRUE) == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && (!overmap_freight_is_station_quartermaster(user.mind, port) || kind == "passenger") && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
 			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
 	catch(var/exception/problem)
 		discard_unowned_freight_payload(payload)
