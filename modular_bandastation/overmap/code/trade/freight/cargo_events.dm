@@ -107,6 +107,7 @@
 			// This civilian role is not owned by the freight contract; protect it from export only while aboard this hull.
 			drunk.freight_contract_passenger = TRUE
 			drunk.freight_passenger_ship_ref = WEAKREF(ship.port)
+			drunk.freight_passenger_contract_ref = WEAKREF(src)
 			drunk.track_freight_passenger_status()
 			incident_report = "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела."
 			drunk.visible_message(span_warning(incident_report))

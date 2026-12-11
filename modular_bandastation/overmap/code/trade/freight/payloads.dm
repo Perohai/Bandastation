@@ -3,16 +3,22 @@
 	/// True only while a freight-event stowaway remains aboard its originating ship.
 	var/freight_contract_passenger = FALSE
 	var/datum/weakref/freight_passenger_ship_ref
+	var/datum/weakref/freight_passenger_contract_ref
 
 /// Keep a free stowaway protected from cargo export while they remain on their originating hull.
 /mob/living/proc/track_freight_passenger_status()
 	if(!freight_contract_passenger)
 		freight_passenger_ship_ref = null
+		freight_passenger_contract_ref = null
 		return
 	var/obj/docking_port/mobile/overmap_ship/hull = freight_passenger_ship_ref?.resolve()
-	if(QDELETED(hull) || !freight_payload_on_hull(src, hull))
+	var/datum/overmap_freight_contract/owner = freight_passenger_contract_ref?.resolve()
+	var/still_aboard = !QDELETED(hull) && freight_payload_on_hull(src, hull)
+	// Keep export protection while the owning contract is active or the stowaway remains aboard.
+	if(!still_aboard && (!owner || owner.status != FREIGHT_CONTRACT_ACTIVE))
 		freight_contract_passenger = FALSE
 		freight_passenger_ship_ref = null
+		freight_passenger_contract_ref = null
 		return
 	addtimer(CALLBACK(src, PROC_REF(track_freight_passenger_status)), 5 SECONDS)
 
