@@ -117,7 +117,7 @@
 		if(QDELETED(passenger) || passenger.loc != exit_tile)
 			contract.check_validity()
 			return FALSE
-	else if(length(payload.contents))
+	else if(overmap_freight_payload_has_unexpected_contents(payload))
 		contract.fail("В транспортный груз добавлены посторонние предметы")
 		if(user?.client)
 			to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
@@ -262,7 +262,7 @@
 			contract.trip_rating_locked = FALSE
 			return FALSE
 		return TRUE
-	if(length(payload.contents))
+	if(overmap_freight_payload_has_unexpected_contents(payload))
 		contract.fail("В транспортный груз добавлены посторонние предметы")
 		return FALSE
 	if(!contract.complete(TRUE))

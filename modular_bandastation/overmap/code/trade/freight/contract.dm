@@ -10,6 +10,7 @@
 	var/destination_name
 	var/source_name
 	var/payload_name
+	var/shipment_name
 	var/reward
 	var/operation_id
 	var/reward_paid = FALSE

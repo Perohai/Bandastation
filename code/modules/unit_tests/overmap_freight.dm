@@ -624,6 +624,12 @@
 	entity.release_freight_offer(offer["id"], TRUE, token)
 	var/datum/overmap_freight_contract/contract = crate.freight_contract_ref?.resolve()
 	TEST_ASSERT_NOTNULL(contract, "Acceptance must register its exact payload.")
+	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = crate.manifest?.resolve()
+	TEST_ASSERT_NOTNULL(manifest, "Accepted cargo crates receive an attached transport invoice.")
+	TEST_ASSERT_EQUAL(manifest.order_id, contract.operation_id, "The invoice number matches the unique freight contract ID.")
+	TEST_ASSERT_EQUAL(manifest.order_cost, contract.reward, "The invoice records the quoted contract tariff.")
+	TEST_ASSERT_EQUAL(manifest.loc, crate, "The invoice is attached inside the crate and exposed by its manifest overlay.")
+	TEST_ASSERT(!overmap_freight_payload_has_unexpected_contents(crate), "The attached invoice is not treated as unauthorized cargo.")
 	contract.incident = null
 	contract.incident_deadline = null
 	TEST_ASSERT_EQUAL(contract.express, expected_express, "The server-generated urgency survives acceptance.")

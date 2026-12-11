@@ -73,6 +73,9 @@
 			contract.start_freight_tracking()
 			contract.check_validity()
 			if(contract.status == FREIGHT_CONTRACT_ACTIVE)
+				if(!passenger)
+					contract.shipment_name = offer["shipment"]
+					contract.create_freight_manifest()
 				if(passenger)
 					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey, reservation["hostile"])
 				else
