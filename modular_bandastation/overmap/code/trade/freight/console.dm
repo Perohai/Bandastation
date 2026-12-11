@@ -107,6 +107,12 @@
 	return operator_access(user, hull) && hull.overmap_ship?.freight_has_permission(user.mind, "VIEW")
 
 /obj/machinery/computer/camera_advanced/freight_contract/process()
+	if(!camera_mode)
+		var/mob/living/operator = freight_session?.user_ref?.resolve()
+		if(!base_session_valid(operator))
+			unset_machine()
+			return PROCESS_KILL
+		return
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
 	if(!session_valid(current_user, hull, camera) || !camera_covers(get_turf(eyeobj), hull, camera))
@@ -128,13 +134,14 @@
 	var/mob/living/operator = user
 	if(freight_session)
 		var/mob/living/active_operator = freight_session.user_ref?.resolve()
-		if(active_operator?.client && active_operator != operator)
-			balloon_alert(operator, "консоль занята")
-			return
-		if(active_operator == operator)
+		if(!ui_session_valid(active_operator))
+			unset_machine()
+		else
+			if(active_operator != operator)
+				balloon_alert(operator, "консоль занята")
+				return
 			ui_interact(operator)
 			return
-		unset_machine()
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(operator)
 	if(!operator_access(operator, hull) || !hull.overmap_ship?.freight_has_permission(operator.mind, "VIEW"))
 		balloon_alert(operator, "нет доступа к логистике")
@@ -145,12 +152,13 @@
 	camera_mode = FALSE
 	QDEL_NULL(freight_session)
 	freight_session = new(operator, hull.overmap_ship, null, FALSE, src)
+	begin_processing()
 	ui_interact(operator)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/base_session_valid(mob/living/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = session_hull_ref?.resolve()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
-	return !QDELETED(src) && !QDELETED(user) && user.client && freight_session && freight_session.user_ref?.resolve() == user && ship?.is_registered() && freight_session.ship_ref?.resolve() == ship && operator_access(user, hull) && ship.freight_has_permission(user.mind, "VIEW")
+	return !QDELETED(src) && !QDELETED(user) && user.client && freight_session && freight_session.user_ref?.resolve() == user && ship?.is_registered() && (hull_contains(src, hull) || hull_docked_at_this_outpost(hull)) && freight_session.ship_ref?.resolve() == ship && operator_access(user, hull) && ship.freight_has_permission(user.mind, "VIEW")
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/ui_session_valid(mob/living/user)
 	return base_session_valid(user) && (!camera_mode || session_valid(user))
@@ -193,6 +201,7 @@
 	session_generation++
 	camera_mode = FALSE
 	freight_session = new(user, hull.overmap_ship, null, FALSE, src)
+	begin_processing()
 	ui_interact(user)
 	return TRUE
 
@@ -292,7 +301,15 @@
 	if(ui_status(user, ui_state(user)) != UI_INTERACTIVE)
 		return
 	. = ..()
-	open_freight_window(user, "FreightContracts", "Транспортные контракты")
+	if(!open_freight_window(user, "FreightContracts", "Транспортные контракты") && !camera_mode)
+		unset_machine()
+
+/obj/machinery/computer/camera_advanced/freight_contract/ui_close(mob/user)
+	. = ..()
+	// In camera mode the HUD actions still own the session and can reopen the window.
+	// In ordinary mode the contract window is the session's owner.
+	if(!camera_mode && freight_session?.user_ref?.resolve() == user)
+		unset_machine()
 
 /// The cargo console owns only its contract window; reputation uses a separate datum.
 /obj/machinery/computer/camera_advanced/freight_contract/proc/open_freight_window(mob/user, interface, title)
