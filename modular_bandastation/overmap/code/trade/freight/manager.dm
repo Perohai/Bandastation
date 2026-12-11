@@ -20,7 +20,7 @@
 	previous_intercept_ref = null
 	return ..()
 
-/datum/click_intercept/freight_manager/InterceptClickOn(mob/user, params, atom/target)
+/datum/click_intercept/freight_manager/proc/InterceptClickOn(mob/user, params, atom/target)
 	var/datum/click_intercept/previous = previous_intercept_ref?.resolve()
 	if(previous && previous != src && call(previous, "InterceptClickOn")(user, params, target))
 		return TRUE
