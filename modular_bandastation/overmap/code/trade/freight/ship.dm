@@ -113,21 +113,25 @@
 	return result
 
 /// Passenger service is independent of the eight corporate freight standings.
-/datum/overmap/ship/proc/adjust_passenger_standing(amount, reason, completed)
+/datum/overmap/ship/proc/adjust_passenger_standing(amount, reason, completed, count_outcome = TRUE)
 	var/old_value = freight_passenger_standing
 	freight_passenger_standing = clamp(old_value + amount, 0, 100)
-	if(completed)
-		freight_passenger_completed++
-	else
-		freight_passenger_failed++
+	if(count_outcome)
+		if(completed)
+			freight_passenger_completed++
+		else
+			freight_passenger_failed++
 	freight_passenger_last_delta = freight_passenger_standing - old_value
 	freight_passenger_last_reason = reason
 	return freight_passenger_last_delta
 
-/datum/overmap/ship/proc/neutralize_passenger_standing(reason)
+/datum/overmap/ship/proc/neutralize_passenger_standing(reason, amount = 0)
+	var/old_value = freight_passenger_standing
+	freight_passenger_standing = clamp(old_value + amount, 0, 100)
 	freight_passenger_neutralized++
-	freight_passenger_last_delta = 0
+	freight_passenger_last_delta = freight_passenger_standing - old_value
 	freight_passenger_last_reason = reason
+	return freight_passenger_last_delta
 
 /// Show this ninth, independent scale in both existing reputation interfaces.
 /datum/overmap/ship/proc/freight_passenger_standing_data()

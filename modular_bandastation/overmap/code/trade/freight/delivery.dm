@@ -45,14 +45,8 @@
 			var/datum/mind/passenger_mind = passenger.mind
 			var/passenger_key = passenger.ckey
 			var/consent
-			var/rating = 0
-			var/review
 			try
 				consent = tgui_alert(passenger, "Высадиться на узле [destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
-				if(consent == "Да" && !QDELETED(contract) && !contract.trip_rating_locked && !contract.hostile_passenger && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost(TRUE) == destination_name)
-					rating = contract.request_trip_rating(passenger)
-					if(!QDELETED(contract) && contract.check_validity() && !QDELETED(passenger) && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !QDELETED(session) && session.is_valid(user, tile, TRUE, "DELIVER") && freight_current_outpost(TRUE) == destination_name && freight_payload_at(passenger, tile) && passenger.client && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled)
-						review = contract.request_trip_review(passenger)
 			catch(var/exception/problem)
 				if(!QDELETED(contract))
 					contract.settling = FALSE
@@ -68,11 +62,10 @@
 			if(contract.hostile_mission_completed())
 				contract.settling = FALSE
 				return contract.escape_hostile_passenger(passenger)
-			if(!contract.trip_rating_locked)
-				contract.trip_rating = rating
-				contract.trip_review = review
-				contract.trip_rating_locked = TRUE
-			return settle_freight_delivery(session, user, contract, navigation, tile, exit_tile)
+			var/success = settle_freight_delivery(session, user, contract, navigation, tile, exit_tile)
+			if(success && !QDELETED(contract) && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key && passenger.loc == exit_tile && !contract.hostile_passenger)
+				contract.collect_trip_review_after_delivery(passenger, passenger_mind, passenger_key)
+			return success
 		return settle_freight_delivery(session, user, contract, navigation, tile)
 	if(user?.client)
 		to_chat(user, span_warning("На выбранном тайле нет активного контракта для этого узла."))
@@ -244,23 +237,10 @@
 		if(contract.hostile_mission_completed())
 			contract.settling = FALSE
 			return contract.escape_hostile_passenger(passenger)
-		var/rating = 0
-		var/review
-		if(!contract.hostile_passenger)
-			rating = contract.request_trip_rating(passenger)
-			if(!manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key))
-				return FALSE
-			review = contract.request_trip_review(passenger)
-			if(!manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key))
-				return FALSE
-		contract.trip_rating = rating
-		contract.trip_review = review
-		contract.trip_rating_locked = TRUE
 		if(!contract.complete(TRUE))
-			contract.trip_rating = 0
-			contract.trip_review = null
-			contract.trip_rating_locked = FALSE
 			return FALSE
+		if(!contract.hostile_passenger && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
+			contract.collect_trip_review_after_delivery(passenger, passenger_mind, passenger_key)
 		return TRUE
 	if(overmap_freight_payload_has_unexpected_contents(payload))
 		contract.fail("В транспортный груз добавлены посторонние предметы")

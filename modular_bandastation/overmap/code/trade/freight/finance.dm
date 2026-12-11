@@ -19,7 +19,8 @@
 	var/datum/bank_account/remote/account = get_freight_account()
 	if(!account || !account.adjust_money(amount, "Транспортный контракт: [contract.payload_name]", "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
 		return FALSE
-	contract.fare_before_rating = contract.reward
+	if(isnull(contract.fare_before_rating))
+		contract.fare_before_rating = contract.reward
 	contract.reward = amount
 	contract.reward_paid = TRUE
 	record_freight_transaction(list(
@@ -35,6 +36,56 @@
 		"id" = operation_id,
 	))
 	return TRUE
+
+/// Apply passenger feedback only after the passenger has been handed off and the contract is complete.
+/// The base fare and baseline standing are settled first; this applies only the rating difference.
+ /datum/overmap_freight_contract/proc/apply_trip_review(rating, review)
+	if(status != FREIGHT_CONTRACT_COMPLETED || kind != "passenger" || !reward_paid || trip_rating_locked || !isnum(rating) || !(rating in list(0, 1, 2, 3, 4, 5)))
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(QDELETED(ship))
+		return FALSE
+	var/base_fare = fare_before_rating
+	if(!isnum(base_fare) || base_fare <= 0)
+		base_fare = reward
+	var/new_fare = rating ? round(base_fare * (0.4 + 0.2 * rating)) : base_fare
+	var/payment_delta = new_fare - reward
+	var/datum/bank_account/remote/account = ship.get_freight_account()
+	if(payment_delta && (!account || !account.adjust_money(payment_delta, "Корректировка тарифа по оценке пассажира", "freight_rating", null, source_name, destination_name, operation_id)))
+		return FALSE
+	trip_rating = rating
+	trip_review = istext(review) ? trim(review) : null
+	trip_rating_locked = TRUE
+	reward = new_fare
+	var/standing_delta = overmap_freight_passenger_reputation(rating) - overmap_freight_passenger_reputation(0)
+	if(standing_delta)
+		reputation_delta += ship.adjust_passenger_standing(standing_delta, "Оценка поездки [rating ? "[rating]/5" : "без оценки"]", null, FALSE)
+	for(var/list/entry as anything in ship.freight_finance_history)
+		if(entry["id"] != operation_id)
+			continue
+		entry["amount"] = reward
+		entry["rating"] = rating
+		entry["fare"] = base_fare
+		entry["balance"] = account?.account_balance
+		break
+	ship.record_freight_passenger_review(src)
+	var/rating_label = rating ? "[rating]/5" : "без оценки"
+	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
+	ship.notify_freight_crew("Оценка поездки: [rating_label]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр.")
+	var/mob/living/passenger = payload_ref?.resolve()
+	if(passenger?.client)
+		to_chat(passenger, span_notice("Поездка завершена. [rating_label]. Перевозчику выплачено [reward] кр."))
+	return TRUE
+
+/// Request feedback only after the passenger has left the ship and the contract is settled.
+/datum/overmap_freight_contract/proc/collect_trip_review_after_delivery(mob/living/passenger, datum/mind/passenger_mind, passenger_key)
+	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key || status != FREIGHT_CONTRACT_COMPLETED || hostile_passenger || trip_rating_locked)
+		return FALSE
+	var/rating = request_trip_rating(passenger)
+	var/review
+	if(!QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
+		review = request_trip_review(passenger)
+	return apply_trip_review(rating, review)
 
 /// Read model for the PDA finance page; callers receive copies of ledger entries.
 /datum/overmap/ship/proc/freight_finance_data(datum/mind/viewer)

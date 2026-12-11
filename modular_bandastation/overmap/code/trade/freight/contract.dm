@@ -310,13 +310,14 @@
 			var/previous_standing = ship.freight_reputation_for(source_name)
 			reputation_delta = ship.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена", TRUE) - previous_standing
 	finish_tracking()
-	if(kind == "passenger" && pay_reward)
+	if(kind == "passenger" && pay_reward && (trip_rating || length(trip_review)))
 		ship?.record_freight_passenger_review(src)
 		var/review = trip_rating ? "[trip_rating]/5" : "без оценки"
 		var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
 		ship?.notify_freight_crew("Оценка поездки: [review]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр.")
 		var/mob/living/passenger = payload_ref?.resolve()
-		to_chat(passenger, span_notice("Поездка завершена. [review]. Перевозчику выплачено [reward] кр."))
+		if(passenger?.client)
+			to_chat(passenger, span_notice("Поездка завершена. [review]. Перевозчику выплачено [reward] кр."))
 	ship?.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
 	if(pay_reward)
 		ship?.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")

@@ -132,10 +132,12 @@
 	var/mob/living/carbon/human/consistent/reviewer = allocate(__IMPLIED_TYPE__, origin)
 	var/datum/overmap_freight_contract/reviewed = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 1200, reviewer, FALSE, TRUE)
 	TEST_ASSERT_EQUAL(reviewed.deadline - world.time, 20 MINUTES, "Express passenger contracts have twenty minutes.")
-	reviewed.trip_rating = 5
-	reviewed.trip_review = "Good trip"
+	var/review_balance_before = entity.get_freight_account().account_balance
 	reviewed.settling = TRUE
-	TEST_ASSERT(reviewed.complete(TRUE), "Reviewed passenger trip settles successfully.")
+	TEST_ASSERT(reviewed.complete(TRUE), "Passenger contract completes before the review prompt.")
+	TEST_ASSERT_EQUAL(reviewed.reward, 1200, "The base fare is paid before the passenger is asked to rate the trip.")
+	TEST_ASSERT(reviewed.apply_trip_review(5, "Good trip"), "A passenger may rate the trip after successful completion.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, review_balance_before + 1680, "The rating adjustment is applied after the base fare.")
 	TEST_ASSERT_EQUAL(length(entity.freight_passenger_reviews), 1, "Passenger feedback is retained.")
 	var/list/entry = entity.freight_passenger_reviews[1]
 	TEST_ASSERT_EQUAL(entry["review"], "Good trip", "Text feedback is retained verbatim.")
