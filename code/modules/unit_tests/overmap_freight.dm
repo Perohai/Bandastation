@@ -366,7 +366,9 @@
 	var/mob/living/carbon/human/consistent/quartermaster = allocate(__IMPLIED_TYPE__, lower)
 	quartermaster.mind_initialize()
 	quartermaster.mind.set_assigned_role(SSjob.get_job_type(/datum/job/quartermaster))
-	TEST_ASSERT(entity.freight_is_captain(quartermaster.mind), "The Cargo S Quartermaster is its designated freight captain.")
+	TEST_ASSERT(!overmap_freight_crew_member(quartermaster.mind, host_ship), "Station Quartermasters are not registered away-mission crew.")
+	TEST_ASSERT(!entity.freight_is_captain(quartermaster.mind), "The station Quartermaster cannot command ship freight contracts.")
+	TEST_ASSERT(!entity.freight_has_permission(quartermaster.mind, "VIEW"), "The station Quartermaster cannot access the ship freight board.")
 	host_ship.shuttle_id = original_shuttle_id
 	TEST_ASSERT(entity.freight_has_permission(crew.mind, "MANAGE_ACCESS"), "The captain always retains access administration.")
 	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW"), "Ordinary crew receive read-only freight access by default.")
