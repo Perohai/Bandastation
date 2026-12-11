@@ -310,6 +310,7 @@
 						"shipment" = offer["shipment"],
 						"reward" = offer["reward"],
 						"express" = offer["express"],
+						"durationMinutes" = offer["durationMinutes"],
 						"ready" = (offer["kind"] == "heavy" ? (clear_heavy && !heavy_reserved) : !!manual_spawn) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		contracts = ship.freight_manifest(tile, source_name, can_deliver)
