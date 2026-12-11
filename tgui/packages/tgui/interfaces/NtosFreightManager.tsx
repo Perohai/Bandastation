@@ -43,6 +43,12 @@ type TradeNode = {
 
 type Contract = {
   id: string;
+  number?: string;
+  waybill?: string | null;
+  paperwork?: string | null;
+  paperworkDone?: boolean;
+  paperworkResult?: number;
+  settling?: boolean;
   name: string;
   destination: string;
   source: string;
@@ -388,6 +394,19 @@ export const NtosFreightManager = () => {
         <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')}>
           <Box>{contract.source} → {contract.destination}</Box>
           <Box color="label">
+            Контракт №{contract.number || '—'}{contract.waybill && ` · Накладная ${contract.waybill}`}
+          </Box>
+          {contract.paperwork && (
+            <Box color="label">
+              Оформление: {contract.paperwork} · {contract.paperworkDone
+                ? (contract.paperworkResult === 1 ? 'выполнено (+5%)' : 'ошибка (−5%)')
+                : 'необязательно, Alt+ЛКМ по грузу'}
+            </Box>
+          )}
+          {contract.status === 'active' && contract.settling && (
+            <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
+          )}
+          <Box color="label">
             {kindLabels[contract.kind]} · {contract.reward} кр.
             {contract.status === 'active' && (
               <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
@@ -397,7 +416,7 @@ export const NtosFreightManager = () => {
             <Box color="label">
               {contract.status === 'completed'
                 ? `Оценка: ${contract.rating ? `${contract.rating}/5` : 'без оценки'} · Тариф ${contract.fare} кр.`
-                : 'Пассажир оценит поездку при высадке. Оценка влияет на выплату и репутацию.'}
+                : 'Оценка появится после завершения контракта и высадки пассажира. Оценка влияет на выплату и репутацию.'}
             </Box>
           )}
           {contract.status !== 'active' && (

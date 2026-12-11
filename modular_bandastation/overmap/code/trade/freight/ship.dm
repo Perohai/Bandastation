@@ -56,7 +56,7 @@
 			if(freight_payload_on_hull(payload, port))
 				stage = source_name == contract.destination_name ? "На борту: выгрузите на узел назначения" : "На борту"
 			else if(node == contract.destination_name && manual_freight_at_terminal(contract, manual_freight_terminal()))
-				stage = "У терминала назначения: Alt+ЛКМ по терминалу"
+				stage = "У терминала назначения: сдайте через меню заказов или Alt+ЛКМ по терминалу"
 			else if(node == contract.destination_name)
 				stage = "На узле назначения: доставьте к терминалу"
 			else if(node)
@@ -65,6 +65,12 @@
 				stage = "Проверка местоположения"
 		contracts += list(list(
 			"id" = REF(contract),
+			"number" = contract.operation_id,
+			"waybill" = contract.freight_waybill_number,
+			"paperwork" = contract.freight_paperwork_task ? contract.freight_paperwork_label() : null,
+			"paperworkDone" = contract.freight_paperwork_done,
+			"paperworkResult" = contract.freight_paperwork_result,
+			"settling" = contract.settling,
 			"name" = contract.passenger_title ? "[contract.passenger_title] · [contract.payload_name]" : contract.payload_name,
 			"destination" = contract.destination_name,
 			"source" = contract.source_name,

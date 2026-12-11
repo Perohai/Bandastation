@@ -17,6 +17,12 @@ type Offer = {
 
 type Contract = {
   id: string;
+  number?: string;
+  waybill?: string | null;
+  paperwork?: string | null;
+  paperworkDone?: boolean;
+  paperworkResult?: number;
+  settling?: boolean;
   name: string;
   destination: string;
   source: string;
@@ -174,7 +180,20 @@ export const FreightContracts = () => {
                   <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')}>
                     <Box>{contract.source} → {contract.destination}</Box>
                     <Box color="label">
-                      Награда: {contract.reward} кр.
+                      Контракт №{contract.number || '—'}{contract.waybill && ` · Накладная ${contract.waybill}`}
+                    </Box>
+                    {contract.paperwork && (
+                      <Box color="label">
+                        Оформление: {contract.paperwork} · {contract.paperworkDone
+                          ? (contract.paperworkResult === 1 ? 'выполнено (+5%)' : 'ошибка (−5%)')
+                          : 'необязательно, Alt+ЛКМ по грузу'}
+                      </Box>
+                    )}
+                    {contract.status === 'active' && contract.settling && (
+                      <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
+                    )}
+                    <Box color="label">
+                      {kindLabels[contract.kind]} · Награда: {contract.reward} кр.
                       {contract.status === 'active' && (
                         <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
                       )}
@@ -218,10 +237,13 @@ export const FreightContracts = () => {
                             : (contract.kind === 'passenger' ? 'Пассажир рядом с консолью' : 'Груз рядом с консолью')}
                         </Box>
                         {!canDeliver && <Box color="bad">Нет разрешения на сдачу контрактов. Обратитесь к капитану.</Box>}
+                        {canDeliver && !contract.ready && !contract.settling && (
+                          <Box color="average">Сдача пока недоступна: проверьте узел назначения, состояние груза или пассажира и наличие активного инцидента.</Box>
+                        )}
                         <Button
                           mt={1}
                           icon="check"
-                          disabled={!canDeliver || !contract.ready}
+                          disabled={!canDeliver || !contract.ready || contract.settling}
                           onClick={() => act('deliver_nearby', { id: contract.id })}
                         >
                           {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
