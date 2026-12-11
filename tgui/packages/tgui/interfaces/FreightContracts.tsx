@@ -198,7 +198,7 @@ export const FreightContracts = () => {
                         <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
                       )}
                     </Box>
-                    {contract.kind === 'passenger' && contract.status !== 'neutralized' && (
+                    {contract.kind === 'passenger' && (contract.status === 'active' || contract.status === 'completed') && (
                       <Box color="label">
                         {contract.status === 'completed'
                           ? `Оценка: ${contract.rating ? `${contract.rating}/5` : 'без оценки'} · Тариф ${contract.fare} кр.`
@@ -222,8 +222,10 @@ export const FreightContracts = () => {
                     {contract.status === 'neutralized' ? (
                       <Box color="good">
                         {contract.rewardPaid
-                          ? `Пассажир сдан. Обычная выплата: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus || 0} кр. (50% тарифа).`
-                          : `Нейтрализован: ${contract.failure_reason || 'Опасный пассажир'}. Выплата не предусмотрена.`}
+                          ? (contract.detentionBonus || 0) > 0
+                            ? `Опасный пассажир задержан. Тариф: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus} кр. (50% тарифа).`
+                            : `Нейтральное завершение: ${contract.failure_reason || 'Поездка закрыта без согласия'}. Выплачено ${contract.reward} кр. (100% тарифа), репутация не изменена. Персонаж остаётся в игре.`
+                          : `Опасный пассажир нейтрализован: ${contract.failure_reason || 'Контракт закрыт'}. Без выплаты.`}
                       </Box>
                     ) : contract.status === 'failed' ? (
                       <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
