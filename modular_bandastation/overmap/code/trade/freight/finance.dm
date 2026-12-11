@@ -88,7 +88,7 @@
 	return personal
 
 /// The captain chooses a crew member, never an arbitrary bank account or a card.
-/datum/overmap/ship/proc/pay_freight_bonus(datum/mind/actor, member_id, amount, expected_balance)
+/datum/overmap/ship/proc/pay_freight_bonus(datum/mind/actor, member_id, amount)
 	if(!freight_is_captain(actor) || !isnum(amount) || !(amount in list(100, 250, 500)))
 		return FALSE
 	// The UI balance is only a snapshot. Validate against the live ship account below instead:
