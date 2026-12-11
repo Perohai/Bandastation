@@ -20,7 +20,6 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 
 | ID | Приоритет | Замечание |
 |---|---|---|
-| [P1-018](findings/P1-018-ordinary-console-session-lock.md) | P1 | Обычная консоль остаётся занята прежним оператором |
 | [P1-019](findings/P1-019-passenger-consent-deadlock.md) | P1 | Отказ или отключение пассажира снова блокирует завершение контракта |
 | [P1-020](findings/P1-020-manifest-native-export-payout.md) | P1 | Накладные Traders Quests участвуют в штатной экономике Cargo |
 | [P2-021](findings/P2-021-missing-manifest-no-effect.md) | P2 | Снятие накладной обходит последствия подмены |
