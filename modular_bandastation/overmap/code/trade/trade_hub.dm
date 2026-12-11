@@ -83,8 +83,7 @@
 		return groups[pack.type]
 	if(pack.type in corporate_pack_types)
 		return null
-	var/group = groups[pack.type]
-	return group ? group : catalogue_groups[pack.group]
+	return groups[pack.type] || catalogue_groups[pack.group]
 
 /** Packs whose ordinary crate delivery is supported by a local cargo-budget purchase. */
 /obj/machinery/trade_hub_core/proc/supports_pack(datum/supply_pack/pack)
@@ -319,9 +318,7 @@
 		return trade_result(result, FALSE, reason)
 	if(!istext(pack_id))
 		return trade_result(result, FALSE, "Товар не найден.")
-	var/pack_type = text2path(pack_id)
-	if(!pack_type)
-		pack_type = pack_id
+	var/pack_type = text2path(pack_id) || pack_id
 	var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_type]
 	var/reputation = get_reputation(user)
 	if(!has_available_pack(pack_type, pack, reputation, cash ? trade_hub_cash_access(user) : null))
@@ -702,10 +699,9 @@
 /obj/machinery/computer/trade_hub/proc/transaction_result(mob/user, action, id, success, message)
 	if(!QDELETED(user))
 		var/list/previous = LAZYACCESS(receipts, user)
-		var/previous_sequence = previous?["sequence"]
 		var/list/receipt = list(
 			"action" = action, "id" = id, "success" = success, "message" = message,
-			"sequence" = (isnull(previous_sequence) ? 0 : previous_sequence) + 1,
+			"sequence" = (previous?["sequence"] || 0) + 1,
 		)
 		LAZYSET(receipts, user, receipt)
 	return TRUE
@@ -733,7 +729,7 @@
 	var/output_reason = core ? core.get_output_reason() : "Нет связи с площадкой выдачи."
 	var/datum/bank_account/department/account = SSeconomy.get_dep_account(ACCOUNT_CAR)
 	var/list/data = list(
-		"name" = core?.name ? core.name : name,
+		"name" = core?.name || name,
 		"specialization" = core?.specialization,
 		"connected" = !!core,
 		"reputation" = reputation,
@@ -745,7 +741,7 @@
 		"cargo_access" = cargo_access,
 		"cargo_purchase_requires_order" = GLOB.command_tablets.enabled(),
 		"cash_reason" = cash_reason,
-		"cash_balance" = tender ? tender.get_item_credit_value() : 0,
+		"cash_balance" = tender?.get_item_credit_value() || 0,
 		"balance" = cargo_access && account ? (account.account_balance - account.command_tablet_reserved) : 0,
 		"status" = core?.status,
 		"input_ready" = !input_reason,
@@ -763,15 +759,12 @@
 	var/list/department_orders = command_tablet_purchase_data(user, core)
 	for(var/list/department_order as anything in department_orders)
 		var/pack_id = department_order["pack"]
-		var/pack_path = text2path(pack_id)
-		if(pack_path)
-			pack_id = pack_path
+		pack_id = text2path(pack_id) || pack_id
 		var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_id]
 		var/list/offer = department_order.Copy()
 		offer["goods"] = pack?.name
 		offer["price"] = core.can_trade_pack(pack, reputation = reputation) ? core.purchase_price(pack.get_cost(), reputation) : null
-		var/stock_amount = core.stock[pack_id]
-		offer["stock"] = isnull(stock_amount) ? 0 : stock_amount
+		offer["stock"] = core.stock[pack_id] || 0
 		data["department_orders"] += list(offer)
 	for(var/pack_type in core.stock)
 		var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_type]
@@ -787,7 +780,7 @@
 	var/list/candidates = input && !core.get_trade_reason() ? trade_hub_offered_goods(input_tile) : null
 	for(var/request_type in core.requests)
 		var/datum/trade_hub_request/request = core.requests[request_type]
-		var/deadline = request.ready_at ? request.ready_at : request.renew_at
+		var/deadline = request.ready_at || request.renew_at
 		var/waiting_for_core = deadline && deadline <= world.time && !core.is_operational
 		var/unit_payment = core.sale_price(request.unit_reward, reputation)
 		var/list/bonus_units = cargo_access ? list() : null
@@ -828,7 +821,7 @@
 	var/department_purchase = action == "buy" && payment == "department"
 	var/order_id = department_purchase && istext(params["order_id"]) ? params["order_id"] : null
 	var/order_token = department_purchase && istext(params["order_token"]) ? params["order_token"] : null
-	var/receipt_id = order_id ? order_id : id
+	var/receipt_id = order_id || id
 	if(department_purchase && (!length(order_id) || !length(order_token)))
 		return transaction_result(user, action, receipt_id, FALSE, "Выберите согласованную заявку.")
 	if(!isnull(payment) && payment != "cash" && payment != "cargo" && !department_purchase)
@@ -836,7 +829,7 @@
 	var/cash = payment == "cash"
 	var/reason = get_trade_reason(user, core, cash, department_purchase)
 	if(reason || !can_interact(user))
-		return transaction_result(user, action, receipt_id, FALSE, reason ? reason : "Не удаётся воспользоваться терминалом.")
+		return transaction_result(user, action, receipt_id, FALSE, reason || "Не удаётся воспользоваться терминалом.")
 	var/list/result = list()
 	var/success
 	switch(action)
