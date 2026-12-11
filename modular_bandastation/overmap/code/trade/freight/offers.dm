@@ -85,6 +85,7 @@
 				"brief" = profile?["brief"],
 				"specialty" = profile?["specialty"],
 				"express" = express,
+				"durationMinutes" = overmap_freight_contract_duration(kind, express) / (1 MINUTES),
 				"reward" = freight_quote(kind, express),
 			))
 	shuffle_inplace(candidates)

@@ -1,7 +1,7 @@
 import { Button } from 'tgui-core/components';
 
 type Props = {
-  offer: { reward: number; express: boolean };
+  offer: { reward: number; express: boolean; durationMinutes: number };
   disabled: boolean;
   accept: () => void;
 };
@@ -15,7 +15,7 @@ export function FreightBooking({ offer, disabled, accept }: Props) {
       disabled={disabled}
       onClick={accept}
     >
-      {offer.express ? 'Срочно · 10 мин' : '20 мин'} · {offer.reward} кр.
+      {offer.express ? `Срочно · ${offer.durationMinutes} мин` : `${offer.durationMinutes} мин`} · {offer.reward} кр.
     </Button>
   );
 }

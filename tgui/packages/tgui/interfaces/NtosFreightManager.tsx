@@ -21,6 +21,7 @@ type Offer = {
   kind: string;
   reward: number;
   express: boolean;
+  durationMinutes: number;
   shipment: string;
   ready: boolean;
 };
