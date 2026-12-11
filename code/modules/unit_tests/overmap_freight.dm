@@ -391,7 +391,7 @@
 	var/obj/item/card/id/advanced/captain_id = allocate(__IMPLIED_TYPE__, lower)
 	TEST_ASSERT(crew.equip_to_slot_if_possible(captain_id, ITEM_SLOT_ID), "The test captain needs an ID card for personal banking.")
 	TEST_ASSERT(!crew.account_id, "The test captain starts without a paycheck-created personal account.")
-	TEST_ASSERT(entity.pay_freight_bonus(crew.mind, REF(crew.mind), 100, ship_account.account_balance), "The captain can issue a bonus to their own newly linked account.")
+	TEST_ASSERT(entity.pay_freight_bonus(crew.mind, REF(crew.mind), 100), "The captain can issue a bonus to their own newly linked account.")
 	var/datum/bank_account/personal_account = SSeconomy.bank_accounts_by_id["[crew.account_id]"]
 	TEST_ASSERT_NOTNULL(personal_account, "Self-payment creates a registered personal bank account.")
 	allocated += personal_account
@@ -406,7 +406,7 @@
 	no_id_captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_commander))
 	host_ship.record_away_crew(no_id_captain.mind)
 	TEST_ASSERT(!no_id_captain.account_id && !no_id_captain.wear_id, "The second captain starts without a personal account or equipped ID.")
-	TEST_ASSERT(entity.pay_freight_bonus(no_id_captain.mind, REF(no_id_captain.mind), 100, ship_account.account_balance), "A captain without an equipped ID can still pay a bonus to themselves.")
+	TEST_ASSERT(entity.pay_freight_bonus(no_id_captain.mind, REF(no_id_captain.mind), 100), "A captain without an equipped ID can still pay a bonus to themselves.")
 	var/datum/bank_account/no_id_personal = SSeconomy.bank_accounts_by_id["[no_id_captain.account_id]"]
 	TEST_ASSERT_NOTNULL(no_id_personal, "Self-payment without an ID creates a registered personal account.")
 	allocated += no_id_personal
@@ -482,6 +482,20 @@
 	TEST_ASSERT(!overmap_freight_map_control_matches("another_[map_id]", map_id), "A different map ID must not be accepted.")
 	TEST_ASSERT(!overmap_freight_map_control_matches(null, map_id), "Missing control metadata must fail closed.")
 	TEST_ASSERT(!overmap_freight_map_control_matches("mainwindow.map", null), "A missing freight map must fail closed.")
+
+/// Switching PDA tabs may reduce data work but never grants permissions.
+/datum/unit_test/freight_manager_page_subscription/Run()
+	TEST_ASSERT(overmap_freight_manager_page_allowed("overview", FALSE, FALSE), "Every authorized viewer can open the overview.")
+	TEST_ASSERT(overmap_freight_manager_page_allowed("camera", FALSE, FALSE), "Viewers may inspect the camera.")
+	TEST_ASSERT(!overmap_freight_manager_page_allowed("finance", FALSE, FALSE), "Viewing logistics does not grant financial access.")
+	TEST_ASSERT(!overmap_freight_manager_page_allowed("access", TRUE, FALSE), "Financial viewing does not grant access management.")
+	TEST_ASSERT(overmap_freight_manager_page_allowed("finance", TRUE, FALSE), "A finance viewer may subscribe to financial data.")
+	TEST_ASSERT(overmap_freight_manager_page_allowed("access", TRUE, TRUE), "A captain may subscribe to the access roster.")
+	TEST_ASSERT(!overmap_freight_manager_page_allowed("invalid", TRUE, TRUE), "Unknown pages fail closed.")
+	TEST_ASSERT(!overmap_freight_manager_page_allowed(null, TRUE, TRUE), "Missing pages fail closed.")
+	TEST_ASSERT(overmap_freight_manager_camera_page("offers"), "Offers need current placement state.")
+	TEST_ASSERT(overmap_freight_manager_camera_page("manifest"), "The manifest needs current selection state.")
+	TEST_ASSERT(!overmap_freight_manager_camera_page("finance") && !overmap_freight_manager_camera_page("reviews") && !overmap_freight_manager_camera_page("access"), "Non-camera pages skip background camera scans.")
 
 /datum/unit_test/overmap_docking/freight_visibility/Run()
 	var/turf/origin = get_turf(ship)
