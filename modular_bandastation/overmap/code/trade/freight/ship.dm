@@ -71,6 +71,7 @@
 			"kind" = contract.kind,
 			"express" = contract.express,
 			"reward" = contract.reward,
+			"rewardPaid" = contract.reward_paid,
 			"rating" = contract.trip_rating,
 			"reputationDelta" = contract.reputation_delta,
 			"review" = contract.status == FREIGHT_CONTRACT_COMPLETED ? contract.trip_review : null,

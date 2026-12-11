@@ -168,7 +168,7 @@
 	return null
 
 /// A payload must have physically left its own ship and arrived at the local desk.
-/datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE, obj/machinery/computer/camera_advanced/freight_contract/console)
+/datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE, obj/machinery/computer/camera_advanced/freight_contract/console = null)
 	if(QDELETED(contract) || QDELETED(terminal) || !contract.manual_transport || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal(fresh) != terminal)
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
@@ -196,7 +196,7 @@
 	if(contract.hostile_passenger)
 		var/mob/living/passenger = contract.payload_ref?.resolve()
 		if(contract.hostile_mission_completed() && !contract.hostile_is_detained(passenger))
-			return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
+			return manual_freight_at_terminal(contract, terminal, TRUE, console) && contract.check_validity()
 		return manual_freight_hostile_surrender_valid(contract, terminal, console)
 	return manual_freight_at_terminal(contract, terminal, TRUE, console) && contract.check_validity()
 

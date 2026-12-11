@@ -22,10 +22,12 @@ type Contract = {
   source: string;
   kind: string;
   reward: number;
+  rewardPaid?: boolean;
   express: boolean;
   seconds: number;
   selected: boolean;
   ready: boolean;
+  nearConsole?: boolean;
   status: 'active' | 'failed' | 'completed' | 'neutralized';
   manual?: boolean;
   stage?: string;
@@ -41,6 +43,8 @@ type Contract = {
 type Data = {
   outpost: string | null;
   tile: string | null;
+  cameraMode: boolean;
+  cameraAvailable: boolean;
   pending: boolean;
   cooldown: number;
   limit: number;
@@ -65,13 +69,13 @@ export const FreightContracts = () => {
   const { act, data } = useBackend<Data>();
   const [tab, setTab] = useState<'offers' | 'manifest'>('offers');
   const {
-    outpost, tile, pending, cooldown, limit, active_count,
+    outpost, tile, cameraMode, cameraAvailable, pending, cooldown, limit, active_count,
     reserved_count, passenger_cooldown, offers, contracts, accessDenied, accessReason, canAccept, canDeliver,
   } = data;
   const blocked = cooldown > 0 || active_count + reserved_count >= limit;
 
   return (
-    <Window width={560} height={600} title="Транспортные контракты">
+    <Window width={560} height={640} title="Транспортные контракты">
       <Window.Content scrollable>
         {accessDenied ? (
           <Section title="Доступ к логистике">
@@ -79,13 +83,37 @@ export const FreightContracts = () => {
           </Section>
         ) : (
           <>
-            <Section title="Грузовая камера">
+            <Section title="Пункт приёма">
               <Box>Торговый узел: {outpost || 'Нет стыковки с корпоративным узлом'}</Box>
-              <Box>Выбранная клетка: {tile || '—'}</Box>
-              <Box color="label">
-                Перемещайте камеру клавишами движения. Для выбора клетки используйте Ctrl + ЛКМ.
-                Контейнер занимает выбранную клетку и две соседние к востоку.
-              </Box>
+              <Stack align="center" mt={1}>
+                <Stack.Item grow>
+                  <Box>Грузовая камера: {cameraMode ? 'открыта' : 'закрыта'}</Box>
+                  {cameraMode ? (
+                    <Box color="label">
+                      Перемещайте камеру клавишами движения. Для выбора клетки используйте Ctrl + ЛКМ.
+                      Контейнер занимает выбранную клетку и две соседние к востоку.
+                    </Box>
+                  ) : (
+                    <Box color="label">
+                      Ящик или пассажира можно сдать из меню, если груз находится не дальше одного тайла от консоли.
+                      Для крупного контейнера требуется камера.
+                    </Box>
+                  )}
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon={cameraMode ? 'arrow-left' : 'camera'}
+                    disabled={!cameraMode && !cameraAvailable}
+                    onClick={() => act(cameraMode ? 'close_camera' : 'open_camera')}
+                  >
+                    {cameraMode ? 'Вернуться в меню' : 'Открыть камеру'}
+                  </Button>
+                </Stack.Item>
+              </Stack>
+              {cameraMode && <Box mt={1}>Выбранная клетка: {tile || '—'}</Box>}
+              {!cameraMode && !cameraAvailable && (
+                <NoticeBox>Грузовая камера недоступна. Приём ящиков и пассажиров рядом с консолью остаётся доступен.</NoticeBox>
+              )}
               <Box mt={1}>Активные контракты: {active_count}/{limit} · Резерв: {reserved_count}</Box>
               {!!pending && <NoticeBox>Поиск пассажира. Обычные перевозки остаются доступны.</NoticeBox>}
               {!!passenger_cooldown && <Box color="average">Повторный поиск пассажира через {passenger_cooldown} с</Box>}
@@ -121,15 +149,17 @@ export const FreightContracts = () => {
                       <Box>{offer.destination}</Box>
                       <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
                       {!canAccept ? (
-                         <Box color="bad">Нет разрешения на принятие заказов. Обратитесь к капитану.</Box>
-                       ) : !offer.ready && (
-                         <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира</Box>
-                       )}
+                        <Box color="bad">Нет разрешения на принятие заказов. Обратитесь к капитану.</Box>
+                      ) : !offer.ready && offer.kind === 'heavy' && !cameraMode ? (
+                        <Box color="bad">Для получения контейнера откройте камеру и выберите свободную клетку.</Box>
+                      ) : !offer.ready ? (
+                        <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира.</Box>
+                      ) : null}
                     </Stack.Item>
                     <Stack.Item>
                       <FreightBooking
                         offer={offer}
-                        disabled={!canAccept || blocked || !offer.ready || (offer.kind === 'heavy' && !tile) || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
+                        disabled={!canAccept || blocked || !offer.ready || (offer.kind === 'heavy' && (!cameraMode || !tile)) || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
                         accept={() => act('accept', { id: offer.id, tile })}
                       />
                     </Stack.Item>
@@ -152,7 +182,7 @@ export const FreightContracts = () => {
                       <Box color="label">
                         {contract.status === 'completed'
                           ? `Оценка: ${contract.rating ? `${contract.rating}/5` : 'без оценки'} · Тариф ${contract.fare} кр.`
-                          : 'Пассажир оценит поездку при высадке. Оценка влияет на выплату и репутацию.'}
+                          : 'Оценка появится после успешной высадки. Она влияет на итоговую выплату и репутацию.'}
                       </Box>
                     )}
                     {contract.status !== 'active' && (
@@ -170,14 +200,35 @@ export const FreightContracts = () => {
                       </NoticeBox>
                     )}
                     {contract.status === 'neutralized' ? (
-                      <Box color="good">Нейтрализован: {contract.failure_reason || 'Опасный пассажир задержан'}. Без штрафа и выплаты.</Box>
+                      <Box color="good">
+                        {contract.rewardPaid
+                          ? `Преступник задержан. Премия за задержание: ${contract.reward} кр. (50% тарифа).`
+                          : `Нейтрализован: ${contract.failure_reason || 'Опасный пассажир'}. Выплата не предусмотрена.`}
+                      </Box>
                     ) : contract.status === 'failed' ? (
                       <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
                     ) : contract.status === 'completed' ? (
                       <Box color="good">Доставлен. Расчёт завершён.</Box>
+                    ) : contract.nearConsole ? (
+                      <>
+                        <Box color="good">
+                          {contract.kind === 'passenger' ? 'Пассажир рядом с консолью' : 'Груз рядом с консолью'}
+                        </Box>
+                        {!canDeliver && <Box color="bad">Нет разрешения на сдачу контрактов. Обратитесь к капитану.</Box>}
+                        <Button
+                          mt={1}
+                          icon="check"
+                          disabled={!canDeliver || !contract.ready}
+                          onClick={() => act('deliver_nearby', { id: contract.id })}
+                        >
+                          {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
+                        </Button>
+                      </>
                     ) : contract.manual ? (
-                      <NoticeBox>{!canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Сдача у грузового терминала назначения: Alt+ЛКМ по терминалу.'}</NoticeBox>
-                    ) : (
+                      <NoticeBox>
+                        {!canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Переместите груз к консоли приёма на узле назначения.'}
+                      </NoticeBox>
+                    ) : cameraMode ? (
                       <>
                         <Box color={contract.selected ? 'good' : 'label'}>
                           {contract.selected ? 'Груз выбран камерой' : 'Наведите камеру на груз'}
@@ -192,11 +243,15 @@ export const FreightContracts = () => {
                           {contract.kind === 'passenger' ? 'Высадить пассажира' : 'Сдать груз'}
                         </Button>
                       </>
-                )}
+                    ) : (
+                      <NoticeBox>
+                        Груз находится на борту. Откройте камеру, чтобы выбрать его для сдачи.
+                      </NoticeBox>
+                    )}
+                  </Section>
+                ))}
               </Section>
-            ))}
-          </Section>
-        )}
+            )}
           </>
         )}
       </Window.Content>
