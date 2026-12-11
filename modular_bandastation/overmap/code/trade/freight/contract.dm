@@ -322,6 +322,8 @@
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/old_reward = reward
+	if(pay_reward && kind != "passenger" && freight_paperwork_done)
+		reward = max(1, round(reward * (100 + 5 * freight_paperwork_result) / 100))
 	var/invoice_penalty = pay_reward && kind != "passenger" && freight_invoice_penalty_due()
 	if(invoice_penalty)
 		reward = max(1, round(reward * 0.75))
@@ -334,6 +336,8 @@
 	else if(kind != "passenger" && freight_invoice_sabotaged)
 		mark_freight_forgery_detected()
 	status = FREIGHT_CONTRACT_COMPLETED
+	if(kind != "passenger" && pay_reward)
+		stamp_freight_delivery_manifest()
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
 	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD)
 		agent.arrival.completed = TRUE

@@ -128,6 +128,10 @@
 	var/freight_invoice_penalty_applied = FALSE
 	var/freight_forged_destination
 	var/freight_forged_seal
+	var/freight_paperwork_task
+	var/freight_paperwork_busy = FALSE
+	var/freight_paperwork_done = FALSE
+	var/freight_paperwork_result = 0
 
 /// Resolve the paper currently attached to the cargo, not a loose paper in its contents.
 /datum/overmap_freight_contract/proc/attached_freight_manifest()
@@ -261,6 +265,10 @@
 	freight_waybill_number = waybill_number
 	freight_seal_code = seal_code
 	freight_original_manifest_ref = WEAKREF(manifest)
+	if(prob(30))
+		freight_paperwork_task = pick("records", "seal", "receipt")
+		var/datum/overmap/ship/ship = ship_ref?.resolve()
+		ship?.notify_freight_crew("Отправление [freight_waybill_number]: назначено дополнительное оформление — [freight_paperwork_label()]. Alt+ЛКМ по грузу. Успех +5% к тарифу, ошибка −5%; участие необязательно.")
 	return TRUE
 
 /datum/overmap_freight_contract/proc/can_forge_freight_manifest()
@@ -359,7 +367,11 @@
 /datum/overmap_freight_contract/proc/inspect_freight_manifest(mob/user, atom/movable/payload)
 	if(!freight_manifest_operator_valid(user, payload))
 		return FALSE
-	var/choice = tgui_input_list(user, "Отправление [freight_waybill_number]. Официальный получатель: [destination_name]. Код пломбы: [freight_seal_code].", "Транспортная накладная", list("Прочитать накладную", "Сообщить о несоответствии"), timeout = 20 SECONDS)
+	var/list/options = list("Прочитать накладную", "Сообщить о несоответствии")
+	var/task_option = "Дополнительное оформление: [freight_paperwork_label()]"
+	if(freight_paperwork_task && !freight_paperwork_done)
+		options += task_option
+	var/choice = tgui_input_list(user, "Отправление [freight_waybill_number]. Официальный получатель: [destination_name]. Код пломбы: [freight_seal_code].", "Транспортная накладная", options, timeout = 20 SECONDS)
 	if(QDELETED(src) || !freight_manifest_operator_valid(user, payload))
 		return TRUE
 	if(choice == "Прочитать накладную")
@@ -368,6 +380,8 @@
 			manifest.ui_interact(user)
 		else
 			to_chat(user, span_warning("На грузе нет накладной."))
+	else if(choice == task_option && freight_paperwork_task && !freight_paperwork_done)
+		run_freight_paperwork(user, payload)
 	else if(choice == "Сообщить о несоответствии")
 		if(freight_manifest_status() == "original")
 			to_chat(user, span_notice("Документ соответствует данным отправления."))
@@ -375,6 +389,92 @@
 			mark_freight_forgery_detected()
 			to_chat(user, span_warning("Несоответствие зарегистрировано. Обнаруженная подмена не уменьшит тариф."))
 	return TRUE
+
+/// One optional task per selected shipment; the other shipments never receive a paperwork tax.
+/datum/overmap_freight_contract/proc/freight_paperwork_label()
+	switch(freight_paperwork_task)
+		if("records")
+			return "Сверка реквизитов"
+		if("seal")
+			return "Проверка пломбы"
+		if("receipt")
+			return "Оформление приёмки"
+	return "Не требуется"
+
+/datum/overmap_freight_contract/proc/run_freight_paperwork(mob/user, atom/movable/payload)
+	if(!freight_paperwork_task || freight_paperwork_done || freight_paperwork_busy || !freight_manifest_operator_valid(user, payload))
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(freight_paperwork_task == "receipt" && ship.freight_current_outpost(TRUE) != destination_name)
+		to_chat(user, span_notice("Оформление приёмки доступно после стыковки с узлом назначения."))
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/document = attached_freight_manifest()
+	var/document_status = freight_manifest_status()
+	if(!document && freight_paperwork_task != "receipt")
+		to_chat(user, span_warning("Сначала найдите и прикрепите накладную либо сообщите о её отсутствии."))
+		return FALSE
+	freight_paperwork_busy = TRUE
+	var/answer
+	var/expected
+	var/detect_forgery = FALSE
+	var/datum/mind/operator = user.mind
+	switch(freight_paperwork_task)
+		if("records")
+			var/correct = "[freight_waybill_number] · [destination_name] · [shipment_name]"
+			var/list/choices = list(correct)
+			var/list/other_destinations = overmap_freight_corporations()
+			other_destinations = other_destinations.Copy()
+			other_destinations -= destination_name
+			choices += "[freight_waybill_number] · [pick_n_take(other_destinations)] · [shipment_name]"
+			choices += "[freight_waybill_number]-A · [destination_name] · [shipment_name]"
+			choices += "[freight_waybill_number] · [destination_name] · Неидентифицированный груз"
+			shuffle_inplace(choices)
+			expected = correct
+			detect_forgery = document_status == "substituted" && freight_forged_destination != destination_name
+			answer = tgui_input_list(user, "Выберите строку, совпадающую с официальной записью контракта. Сравните её с бумажной накладной.", "Сверка реквизитов", choices, timeout = 25 SECONDS)
+		if("seal")
+			expected = freight_seal_code
+			detect_forgery = document_status == "substituted" && freight_forged_seal != freight_seal_code
+			answer = tgui_input_text(user, "Введите код с физической пломбы груза (виден при осмотре), а не с бумажной накладной.", "Проверка пломбы", max_length = 30, timeout = 25 SECONDS)
+			if(istext(answer))
+				answer = trim(answer)
+		if("receipt")
+			expected = "Принят без замечаний"
+			if(document_status == "missing")
+				expected = "Накладная отсутствует"
+			else if(document_status == "substituted")
+				expected = "Обнаружено несоответствие реквизитов"
+				detect_forgery = TRUE
+			var/list/statuses = list("Принят без замечаний", "Накладная отсутствует", "Обнаружено несоответствие реквизитов", "Груз возвращён отправителю")
+			shuffle_inplace(statuses)
+			answer = tgui_input_list(user, "Сверьте документ, пломбу и условия контракта, затем укажите итоговый статус приёмки.", "Оформление приёмки", statuses, timeout = 25 SECONDS)
+	if(QDELETED(src))
+		return FALSE
+	freight_paperwork_busy = FALSE
+	if(isnull(answer) || freight_paperwork_done || QDELETED(user) || user.mind != operator || !freight_manifest_operator_valid(user, payload) || !check_validity() || attached_freight_manifest() != document || freight_manifest_status() != document_status)
+		return FALSE
+	if(freight_paperwork_task == "receipt" && ship.freight_current_outpost(TRUE) != destination_name)
+		return FALSE
+	freight_paperwork_done = TRUE
+	freight_paperwork_result = answer == expected ? 1 : -1
+	if(freight_paperwork_result > 0)
+		if(detect_forgery)
+			mark_freight_forgery_detected()
+			to_chat(user, span_warning("При сверке обнаружена подделка. Штраф за подложную накладную отменён."))
+		to_chat(user, span_notice("Документы оформлены правильно. Премия 5% будет начислена при доставке."))
+	else
+		to_chat(user, span_warning("Ошибка оформления. При доставке будет удержано 5% тарифа; контракт остаётся действительным."))
+	return TRUE
+
+/// Keep a physical receipt at the place of handoff after the cargo itself is removed.
+/datum/overmap_freight_contract/proc/stamp_freight_delivery_manifest()
+	var/obj/item/paper/fluff/jobs/cargo/manifest/document = attached_freight_manifest()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(!document || QDELETED(payload))
+		return
+	document.add_raw_text("<hr/><b>Отметка получателя:</b> доставка принята. [server_timestamp(ic_time = TRUE)] ([round_timestamp()]). Итоговый тариф: [reward] кр.", advanced_html = TRUE)
+	document.update_appearance()
+	document.forceMove(get_turf(payload))
 
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"
