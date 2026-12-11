@@ -322,11 +322,13 @@ export const NtosFreightManager = () => {
               <Stack.Item grow>
                 <Box bold>{offer.destination}</Box>
                 <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
-                {!offer.ready && (
+                {(!offer.ready || !data.canAccept) && (
                   <Box color="bad">
                     {!activeNode.current
                       ? 'Только просмотр: требуется стыковка с узлом-источником.'
-                      : data.activeCount + data.reservedCount >= data.limit
+                      : !data.canAccept
+                        ? 'Нет разрешения на принятие заказов. Обратитесь к капитану.'
+                        : data.activeCount + data.reservedCount >= data.limit
                         ? 'Достигнут лимит активных и зарезервированных контрактов.'
                         : data.cooldown > 0
                           ? 'Действует задержка между принятием заказов.'
@@ -408,12 +410,13 @@ export const NtosFreightManager = () => {
           ) : contract.status === 'completed' ? (
             <Box color="good">Доставлен. Награда перечислена на счёт корабля.</Box>
           ) : contract.manual ? (
-            <NoticeBox>{contract.stage || 'Доставьте груз или пассажира к терминалу назначения. Alt+ЛКМ по терминалу для сдачи.'}</NoticeBox>
+            <NoticeBox>{!data.canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Доставьте груз или пассажира к терминалу назначения. Alt+ЛКМ по терминалу для сдачи.'}</NoticeBox>
           ) : (
             <>
               <Box color={contract.selected ? 'good' : 'label'}>
                 {contract.selected ? 'Груз выбран камерой' : 'Наведите камеру на груз'}
               </Box>
+              {!data.canDeliver && <Box color="bad">Нет разрешения на сдачу контрактов. Обратитесь к капитану.</Box>}
               <Button
                 mt={1}
                 icon="check"

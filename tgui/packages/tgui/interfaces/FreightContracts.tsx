@@ -120,7 +120,11 @@ export const FreightContracts = () => {
                     <Stack.Item grow>
                       <Box>{offer.destination}</Box>
                       <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
-                      {!offer.ready && <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира</Box>}
+                      {!canAccept ? (
+                         <Box color="bad">Нет разрешения на принятие заказов. Обратитесь к капитану.</Box>
+                       ) : !offer.ready && (
+                         <Box color="bad">Недоступно: проверьте место погрузки, резерв и поиск пассажира</Box>
+                       )}
                     </Stack.Item>
                     <Stack.Item>
                       <FreightBooking
@@ -172,12 +176,13 @@ export const FreightContracts = () => {
                     ) : contract.status === 'completed' ? (
                       <Box color="good">Доставлен. Расчёт завершён.</Box>
                     ) : contract.manual ? (
-                      <NoticeBox>{contract.stage || 'Сдача у грузового терминала назначения: Alt+ЛКМ по терминалу.'}</NoticeBox>
+                      <NoticeBox>{!canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Сдача у грузового терминала назначения: Alt+ЛКМ по терминалу.'}</NoticeBox>
                     ) : (
                       <>
                         <Box color={contract.selected ? 'good' : 'label'}>
                           {contract.selected ? 'Груз выбран камерой' : 'Наведите камеру на груз'}
                         </Box>
+                        {!canDeliver && <Box color="bad">Нет разрешения на сдачу контрактов. Обратитесь к капитану.</Box>}
                         <Button
                           mt={1}
                           icon="check"
