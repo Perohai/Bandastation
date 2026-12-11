@@ -3,9 +3,10 @@
 /proc/overmap_freight_crew_member(datum/mind/crew_mind, obj/docking_port/mobile/overmap_ship/hull)
 	if(!crew_mind || QDELETED(hull))
 		return FALSE
-	if(!crew_mind.away_mission_ship)
-		return FALSE
-	return crew_mind.away_mission_ship.resolve() == hull && (WEAKREF(crew_mind) in hull.away_crew)
+	if(crew_mind.away_mission_ship)
+		return crew_mind.away_mission_ship.resolve() == hull && (WEAKREF(crew_mind) in hull.away_crew)
+	// Cargo S is the station's dedicated cargo vessel; its mapped freight console serves the Cargo department.
+	return hull.shuttle_id == "overmap_cargo_s" && istype(crew_mind.assigned_role) && (/datum/job_department/cargo in crew_mind.assigned_role.departments_list)
 
 /// Resolve the crew roster from the ship's away seats and the authoritative station manifest.
 /datum/overmap/ship/proc/freight_crew_minds()
@@ -40,6 +41,9 @@
 		return FALSE
 	var/datum/job/job = mind.assigned_role
 	if(is_captain_job(job))
+		return TRUE
+	// The Cargo S has no away-mission commander; its department head is the Quartermaster.
+	if(port?.shuttle_id == "overmap_cargo_s" && job?.type == /datum/job/quartermaster)
 		return TRUE
 	if(istype(job, /datum/job/away_mission))
 		var/datum/job/away_mission/away_job = job
