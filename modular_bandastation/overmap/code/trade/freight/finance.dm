@@ -82,9 +82,17 @@
 	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key || status != FREIGHT_CONTRACT_COMPLETED || hostile_passenger || trip_rating_locked)
 		return FALSE
 	var/rating = request_trip_rating(passenger)
-	var/review
-	if(!QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
-		review = request_trip_review(passenger)
+	if(QDELETED(src))
+		return FALSE
+	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key)
+		trip_rating_locked = TRUE
+		return FALSE
+	var/review = request_trip_review(passenger)
+	if(QDELETED(src))
+		return FALSE
+	if(QDELETED(passenger) || !passenger.client || passenger.mind != passenger_mind || passenger.ckey != passenger_key)
+		trip_rating_locked = TRUE
+		return FALSE
 	return apply_trip_review(rating, review)
 
 /// Read model for the PDA finance page; callers receive copies of ledger entries.

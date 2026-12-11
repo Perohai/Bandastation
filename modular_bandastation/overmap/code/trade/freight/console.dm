@@ -376,7 +376,7 @@
 					near_console = payload_turf.z == z && get_dist(src, payload) <= 1 && freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
 			if(near_console)
-				contract_data["ready"] = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
+				contract_data["ready"] = can_deliver && (contract.kind != "passenger" || (contract.hostile_passenger && contract.hostile_is_detained(payload)) || contract.manual_passenger_handoff_ready()) && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
 	return list(
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
@@ -501,6 +501,7 @@
 			if(selected_contract.manual_transport)
 				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
 				if(QDELETED(terminal) || payload_turf.z != terminal.z || get_area(payload_turf) != get_area(terminal) || get_dist(payload, terminal) != 1 || !ship.manual_freight_delivery_valid(user, selected_contract, terminal, src))
+					to_chat(user, span_warning("Сдача недоступна: проверьте положение груза, состояние пассажира и разрешения."))
 					return FALSE
 				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal, src)
 			else

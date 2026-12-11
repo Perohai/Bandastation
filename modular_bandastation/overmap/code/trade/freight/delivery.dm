@@ -130,7 +130,7 @@
 	return contract.neutralize_hostile("Опасный пассажир сдан торговому узлу [contract.destination_name]", 0.5)
 
 /datum/overmap/ship/proc/manual_freight_delivery_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
-	var/atom/interaction_point = console || terminal
+	var/atom/interaction_point = console ? console : terminal
 	if(QDELETED(user) || !user.client || QDELETED(terminal) || !terminal.is_operational || QDELETED(interaction_point) || !interaction_point.Adjacent(user) || !user.can_perform_action(interaction_point) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name)
@@ -138,14 +138,25 @@
 	if(contract.hostile_passenger)
 		var/mob/living/passenger = contract.payload_ref?.resolve()
 		if(contract.hostile_mission_completed() && !contract.hostile_is_detained(passenger))
-			return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
+			return contract.manual_passenger_handoff_ready() && manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
 		return manual_freight_hostile_surrender_valid(contract, terminal, console)
+	if(!contract.manual_passenger_handoff_ready())
+		return FALSE
 	return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
+
+/// The physical handoff never depends on a connected client or a rating.
+/datum/overmap_freight_contract/proc/manual_passenger_handoff_ready()
+	if(kind != "passenger")
+		return TRUE
+	var/mob/living/passenger = payload_ref?.resolve()
+	return !QDELETED(passenger) && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
 /// that is already physically present at the correct terminal. Recheck after every prompt.
 /datum/overmap/ship/proc/deliver_manual_freight(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
 	if(QDELETED(contract) || contract.settling || !manual_freight_delivery_valid(user, contract, terminal, console))
+		if(user?.client)
+			to_chat(user, span_warning("Сдача недоступна: проверьте статус контракта, разрешения, узел и положение груза. Пассажир должен быть в сознании и не пристёгнут; опасный пленник — в наручниках."))
 		return FALSE
 	contract.settling = TRUE
 	var/success = FALSE
@@ -157,6 +168,8 @@
 		throw problem
 	if(!QDELETED(contract))
 		contract.settling = FALSE
+	if(!success && user?.client)
+		to_chat(user, span_warning("Сдача не завершена. Проверьте состояние контракта и повторите попытку."))
 	return success
 
 /datum/overmap/ship/proc/finish_manual_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
@@ -171,23 +184,21 @@
 				return FALSE
 			to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
 			return TRUE
-		if(!passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
+		if(!contract.manual_passenger_handoff_ready())
 			return FALSE
 		var/datum/mind/passenger_mind = passenger.mind
 		var/passenger_key = passenger.ckey
-		var/consent = tgui_alert(passenger, "Завершить поездку на узле [contract.destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
-		// An explicit "Нет" is a veto. Silence is not: complete the handoff at base fare without a review.
-		if(consent == "Нет" || (!isnull(consent) && consent != "Да") || !manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key, console))
-			return FALSE
 		if(contract.hostile_mission_completed())
 			contract.settling = FALSE
 			return contract.escape_hostile_passenger(passenger)
 		if(!contract.complete(TRUE))
 			return FALSE
-		if(consent == "Да" && !contract.hostile_passenger && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
-			contract.collect_trip_review_after_delivery(passenger, passenger_mind, passenger_key)
-		else if(isnull(consent) && user?.client)
-			to_chat(user, span_notice("Пассажир не ответил за отведённое время: доставка завершена без оценки по базовому тарифу."))
+		if(user?.client)
+			to_chat(user, span_notice("Пассажир доставлен. Базовый тариф начислен; оценка поездки необязательна."))
+		if(!contract.hostile_passenger && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key)
+			INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, collect_trip_review_after_delivery), passenger, passenger_mind, passenger_key)
+		else
+			contract.trip_rating_locked = TRUE
 		return TRUE
 	if(overmap_freight_payload_has_unexpected_contents(payload))
 		contract.fail("В транспортный груз добавлены посторонние предметы")
@@ -196,9 +207,6 @@
 		return FALSE
 	qdel(payload)
 	return TRUE
-
-/datum/overmap/ship/proc/manual_freight_passenger_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, mob/living/passenger, datum/mind/passenger_mind, passenger_key, obj/machinery/computer/camera_advanced/freight_contract/console)
-	return !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled && manual_freight_delivery_valid(user, contract, terminal, console)
 
 /// The actual desk provides physical handover even when the ship camera or PDA is broken.
 /obj/machinery/computer/trade_hub/click_alt(mob/user)
@@ -215,7 +223,7 @@
 				continue
 			options["[hull.name]: [contract.payload_name] ([contract.operation_id])"] = contract
 	if(!length(options))
-		to_chat(operator, span_notice("Нет подходящих доставок. Подведите ящик или пленника в наручниках к терминалу назначения; требуется разрешение DELIVER."))
+		to_chat(operator, span_notice("Нет подходящих доставок. Подведите груз или пассажира к терминалу назначения. Пассажир должен быть в сознании и не пристёгнут, опасный пленник — в наручниках. Требуется разрешение DELIVER."))
 		return CLICK_ACTION_SUCCESS
 	var/choice = tgui_input_list(operator, "Выберите физически доставленный груз или пассажира.", "Сдача транспортного контракта", options, timeout = 20 SECONDS)
 	if(!choice)
