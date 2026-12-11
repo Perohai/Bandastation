@@ -184,7 +184,7 @@
 /datum/overmap/ship/proc/complete_manual_hostile_surrender(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
 	if(!manual_freight_hostile_surrender_valid(contract, terminal))
 		return FALSE
-	return contract.neutralize_hostile("Опасный пассажир сдан торговому узлу [contract.destination_name]")
+	return contract.neutralize_hostile("Опасный пассажир сдан торговому узлу [contract.destination_name]", 0.5)
 
 /datum/overmap/ship/proc/manual_freight_delivery_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
 	if(QDELETED(user) || !user.client || QDELETED(terminal) || !terminal.is_operational || !terminal.Adjacent(user) || !user.can_perform_action(terminal) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
@@ -225,7 +225,7 @@
 			if(!complete_manual_hostile_surrender(contract, terminal))
 				to_chat(user, span_warning("Для сдачи опасного пассажира доставьте его к терминалу живым и в наручниках."))
 				return FALSE
-			to_chat(user, span_notice("Пленный передан торговому узлу. Контракт закрыт без штрафа и выплаты."))
+			to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
 			return TRUE
 		if(!passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
 			return FALSE

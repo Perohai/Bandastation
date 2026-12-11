@@ -323,19 +323,43 @@
 		ship?.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")
 	return TRUE
 
-/// This outcome does not pay, solicit reviews or modify either reputation scale.
-/datum/overmap_freight_contract/proc/neutralize_hostile(reason)
+/// Arresting and handing over a hostile passenger earns half of the ordinary fare and standing.
+/// Death and other neutralization paths keep their no-payout behavior.
+/datum/overmap_freight_contract/proc/neutralize_hostile(reason, reward_fraction = 0)
 	if(!hostile_passenger || accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(QDELETED(ship))
+		return FALSE
+	var/paid_reward = 0
+	if(reward_fraction)
+		if(!isnum(reward_fraction) || reward_fraction <= 0 || reward_fraction > 1)
+			return FALSE
+		var/full_fare = reward
+		fare_before_rating = full_fare
+		reward = round(full_fare * reward_fraction)
+		var/was_settling = settling
+		settling = TRUE
+		if(!ship.pay_freight_contract(src))
+			reward = full_fare
+			fare_before_rating = null
+			settling = was_settling
+			return FALSE
+		settling = was_settling
+		paid_reward = reward
+	else
+		reward = 0
 	status = FREIGHT_CONTRACT_NEUTRALIZED
 	failure_reason = reason
 	resolved_at = world.time
 	trip_rating_locked = TRUE
 	trip_rating = 0
 	trip_review = null
-	reward = 0
-	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	ship?.neutralize_passenger_standing(reason)
+	var/standing_delta = reward_fraction ? ship.neutralize_passenger_standing(reason, round(overmap_freight_passenger_reputation(0) * reward_fraction)) : ship.neutralize_passenger_standing(reason)
 	finish_tracking()
-	ship?.notify_freight_crew("[payload_name]: [reason]. Контракт закрыт без штрафа и выплаты.")
+	var/standing_label = standing_delta > 0 ? "+[standing_delta]" : "[standing_delta]"
+	if(paid_reward)
+		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован. Премия за задержание: [paid_reward] кр. (50% тарифа), пассажирская репутация [standing_label].")
+	else
+		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован без выплаты.")
 	return TRUE
