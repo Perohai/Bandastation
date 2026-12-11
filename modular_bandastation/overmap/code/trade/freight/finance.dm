@@ -67,12 +67,8 @@
 	var/obj/item/card/id/id_card = recipient.wear_id
 	if(!istype(id_card) || QDELETED(id_card))
 		id_card = null
-	personal = id_card?.registered_account
-	if(personal && !QDELETED(personal) && personal.add_to_accounts && !personal.replaceable && !IS_DEPARTMENTAL_ACCOUNT(personal))
-		recipient.account_id = personal.account_id
-		if(personal.account_id)
-			recipient.add_mob_memory(/datum/memory/key/account, remembered_id = personal.account_id)
-		return personal
+	// A worn card is not proof of ownership. Never adopt its account ID.
+	var/datum/bank_account/card_account = id_card?.registered_account
 	var/datum/job/account_job = recipient.mind?.assigned_role
 	if(!account_job)
 		account_job = SSjob.get_job_type(/datum/job/unassigned)
@@ -83,8 +79,9 @@
 	recipient.account_id = personal.account_id
 	if(personal.account_id)
 		recipient.add_mob_memory(/datum/memory/key/account, remembered_id = personal.account_id)
-	if(id_card)
-		id_card.set_account(personal, transfer_funds = TRUE)
+	// Only a blank, empty placeholder card can be linked automatically.
+	if(id_card && (!card_account || (card_account.replaceable && !card_account.add_to_accounts && !card_account.account_balance && !IS_DEPARTMENTAL_ACCOUNT(card_account))))
+		id_card.set_account(personal)
 	return personal
 
 /// The captain chooses a crew member, never an arbitrary bank account or a card.

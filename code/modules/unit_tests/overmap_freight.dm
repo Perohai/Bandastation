@@ -412,6 +412,19 @@
 	allocated += no_id_personal
 	TEST_ASSERT_EQUAL(no_id_personal.account_balance, 100, "The no-ID captain receives the bonus into their personal account.")
 	TEST_ASSERT_EQUAL(ship_account.account_balance, 1034, "The no-ID self-payment debits the ship account exactly once.")
+	var/mob/living/carbon/human/consistent/foreign_card_recipient = allocate(__IMPLIED_TYPE__, lower)
+	foreign_card_recipient.mind_initialize()
+	var/obj/item/card/id/advanced/foreign_card = allocate(__IMPLIED_TYPE__, lower)
+	foreign_card.set_account(personal_account)
+	TEST_ASSERT(foreign_card_recipient.equip_to_slot_if_possible(foreign_card, ITEM_SLOT_ID), "The recipient wears another crew member's card.")
+	TEST_ASSERT(!foreign_card_recipient.account_id, "The recipient has no established account.")
+	var/datum/bank_account/own_account = entity.freight_personal_account_for(foreign_card_recipient)
+	TEST_ASSERT_NOTNULL(own_account, "A recipient with a foreign ID receives a separate account.")
+	allocated += own_account
+	TEST_ASSERT(own_account != personal_account, "A foreign card cannot replace the recipient's banking identity.")
+	TEST_ASSERT_EQUAL(foreign_card.registered_account, personal_account, "The foreign card must remain linked to its original account.")
+	TEST_ASSERT_EQUAL(personal_account.account_balance, 100, "No funds may be moved from the foreign account.")
+	TEST_ASSERT_EQUAL(entity.freight_personal_account_for(foreign_card_recipient), own_account, "Later bonuses resolve the same personal account.")
 	var/standing_before_minigame = entity.freight_reputation_for("Nanotrasen")
 	var/failed_before_minigame = entity.freight_failed_by_corporation["Nanotrasen"]
 	if(isnull(failed_before_minigame))
