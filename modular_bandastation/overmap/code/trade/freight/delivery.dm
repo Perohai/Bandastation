@@ -168,26 +168,28 @@
 	return null
 
 /// A payload must have physically left its own ship and arrived at the local desk.
-/datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE)
+/datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE, obj/machinery/computer/camera_advanced/freight_contract/console)
 	if(QDELETED(contract) || QDELETED(terminal) || !contract.manual_transport || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal(fresh) != terminal)
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	var/turf/tile = get_turf(payload)
-	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
+	var/atom/receiver = console || terminal
+	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && get_area(tile) == get_area(receiver) && get_dist(tile, receiver) == 1
 
-/datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name || !manual_freight_at_terminal(contract, terminal, TRUE))
+/datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
+	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name || !manual_freight_at_terminal(contract, terminal, TRUE, console))
 		return FALSE
 	var/mob/living/carbon/passenger = contract.payload_ref?.resolve()
 	return istype(passenger) && passenger.handcuffed && passenger.stat != DEAD && contract.hostile_is_detained(passenger) && contract.check_validity()
 
-/datum/overmap/ship/proc/complete_manual_hostile_surrender(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(!manual_freight_hostile_surrender_valid(contract, terminal))
+/datum/overmap/ship/proc/complete_manual_hostile_surrender(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
+	if(!manual_freight_hostile_surrender_valid(contract, terminal, console))
 		return FALSE
 	return contract.neutralize_hostile("Опасный пассажир сдан торговому узлу [contract.destination_name]", 0.5)
 
-/datum/overmap/ship/proc/manual_freight_delivery_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(QDELETED(user) || !user.client || QDELETED(terminal) || !terminal.is_operational || !terminal.Adjacent(user) || !user.can_perform_action(terminal) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
+/datum/overmap/ship/proc/manual_freight_delivery_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
+	var/atom/interaction_point = console || terminal
+	if(QDELETED(user) || !user.client || QDELETED(terminal) || !terminal.is_operational || QDELETED(interaction_point) || !interaction_point.Adjacent(user) || !user.can_perform_action(interaction_point) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name)
 		return FALSE
@@ -195,18 +197,18 @@
 		var/mob/living/passenger = contract.payload_ref?.resolve()
 		if(contract.hostile_mission_completed() && !contract.hostile_is_detained(passenger))
 			return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
-		return manual_freight_hostile_surrender_valid(contract, terminal)
-	return manual_freight_at_terminal(contract, terminal, TRUE) && contract.check_validity()
+		return manual_freight_hostile_surrender_valid(contract, terminal, console)
+	return manual_freight_at_terminal(contract, terminal, TRUE, console) && contract.check_validity()
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
 /// that is already physically present at the correct terminal. Recheck after every prompt.
-/datum/overmap/ship/proc/deliver_manual_freight(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(QDELETED(contract) || contract.settling || !manual_freight_delivery_valid(user, contract, terminal))
+/datum/overmap/ship/proc/deliver_manual_freight(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
+	if(QDELETED(contract) || contract.settling || !manual_freight_delivery_valid(user, contract, terminal, console))
 		return FALSE
 	contract.settling = TRUE
 	var/success = FALSE
 	try
-		success = finish_manual_freight_delivery(user, contract, terminal)
+		success = finish_manual_freight_delivery(user, contract, terminal, console)
 	catch(var/exception/problem)
 		if(!QDELETED(contract))
 			contract.settling = FALSE
@@ -215,14 +217,14 @@
 		contract.settling = FALSE
 	return success
 
-/datum/overmap/ship/proc/finish_manual_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal)
-	if(!manual_freight_delivery_valid(user, contract, terminal))
+/datum/overmap/ship/proc/finish_manual_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
+	if(!manual_freight_delivery_valid(user, contract, terminal, console))
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	if(isliving(payload))
 		var/mob/living/passenger = payload
 		if(contract.hostile_passenger && contract.hostile_is_detained(passenger))
-			if(!complete_manual_hostile_surrender(contract, terminal))
+			if(!complete_manual_hostile_surrender(contract, terminal, console))
 				to_chat(user, span_warning("Для сдачи опасного пассажира доставьте его к терминалу живым и в наручниках."))
 				return FALSE
 			to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
@@ -232,7 +234,7 @@
 		var/datum/mind/passenger_mind = passenger.mind
 		var/passenger_key = passenger.ckey
 		var/consent = tgui_alert(passenger, "Завершить поездку на узле [contract.destination_name]?", "Прибытие", list("Да", "Нет"), timeout = 20 SECONDS)
-		if(consent != "Да" || !manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key))
+		if(consent != "Да" || !manual_freight_passenger_valid(user, contract, terminal, passenger, passenger_mind, passenger_key, console))
 			return FALSE
 		if(contract.hostile_mission_completed())
 			contract.settling = FALSE
@@ -250,8 +252,8 @@
 	qdel(payload)
 	return TRUE
 
-/datum/overmap/ship/proc/manual_freight_passenger_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, mob/living/passenger, datum/mind/passenger_mind, passenger_key)
-	return !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled && manual_freight_delivery_valid(user, contract, terminal)
+/datum/overmap/ship/proc/manual_freight_passenger_valid(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, mob/living/passenger, datum/mind/passenger_mind, passenger_key, obj/machinery/computer/camera_advanced/freight_contract/console)
+	return !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key && !IS_UNCONSCIOUS_OR_CRIT(passenger) && !passenger.buckled && manual_freight_delivery_valid(user, contract, terminal, console)
 
 /// The actual desk provides physical handover even when the ship camera or PDA is broken.
 /obj/machinery/computer/trade_hub/click_alt(mob/user)

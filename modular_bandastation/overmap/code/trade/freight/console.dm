@@ -365,10 +365,10 @@
 					break
 			var/atom/movable/payload = contract?.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
-			var/near_console = payload && payload_turf && payload_turf.z == z && get_dist(src, payload) <= 1
+			var/near_console = contract?.kind != "heavy" && payload && payload_turf && payload_turf.z == z && get_dist(src, payload) <= 1
 			if(near_console && contract.manual_transport)
 				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-				near_console = ship.manual_freight_delivery_valid(user, contract, terminal)
+				near_console = ship.manual_freight_delivery_valid(user, contract, terminal, src)
 			else if(near_console)
 				near_console = ship.freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
@@ -495,13 +495,13 @@
 				return FALSE
 			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
-			if(QDELETED(payload) || !payload_turf || payload_turf.z != z || get_dist(src, payload) > 1)
+			if(QDELETED(payload) || selected_contract.kind == "heavy" || !payload_turf || payload_turf.z != z || get_dist(src, payload) > 1)
 				return FALSE
 			if(selected_contract.manual_transport)
 				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-				if(!ship.manual_freight_delivery_valid(user, selected_contract, terminal))
+				if(!ship.manual_freight_delivery_valid(user, selected_contract, terminal, src))
 					return FALSE
-				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal)
+				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal, src)
 			else
 				if(!ship.freight_payload_on_hull(payload, hull))
 					return FALSE
