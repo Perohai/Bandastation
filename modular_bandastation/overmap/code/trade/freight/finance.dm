@@ -4,9 +4,15 @@
 		return null
 	if(!freight_account || QDELETED(freight_account))
 		var/ship_name = port.name ? port.name : "Неизвестный корабль"
-		freight_account = new /datum/bank_account/remote("Счёт корабля «[ship_name]»", null, 1, FALSE)
+		freight_account = new /datum/bank_account/remote/freight("Счёт корабля «[ship_name]»", null, 1, FALSE)
 		freight_account.pay_token = null
 	return freight_account
+
+/// Outstanding passenger adjustments are paid before new income can be spent.
+/datum/bank_account/remote/freight/adjust_money(amount, reason, operation_type, actor, source, recipient, id)
+	. = ..()
+	if(. && amount > 0 && account_debt > 0 && account_balance > 0)
+		pay_debt(min(account_debt, account_balance))
 
 /// Credit one completed contract exactly once and append the ship-specific finance ledger.
 /datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract, detention_bonus_amount = 0)
@@ -19,6 +25,8 @@
 	var/total_amount = amount + detention_bonus_amount
 	var/datum/bank_account/remote/account = get_freight_account()
 	var/payment_reason = detention_bonus_amount ? "Транспортный контракт и премия за задержание: [contract.payload_name]" : "Транспортный контракт: [contract.payload_name]"
+	var/previous_balance = account?.account_balance
+	var/previous_debt = account?.account_debt
 	if(!account || !account.adjust_money(total_amount, payment_reason, "freight_delivery", null, contract.source_name, contract.destination_name, operation_id))
 		return FALSE
 	if(isnull(contract.fare_before_rating))
@@ -27,7 +35,9 @@
 	contract.reward_paid = TRUE
 	contract.detention_bonus_amount = detention_bonus_amount
 	contract.detention_bonus_paid = !!detention_bonus_amount
-	var/base_balance = account.account_balance - detention_bonus_amount
+	var/debt_collected = previous_debt - account.account_debt
+	var/base_debt_collected = min(amount, debt_collected)
+	var/base_balance = previous_balance + amount - base_debt_collected
 	record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
 		"type" = "income",
@@ -38,6 +48,8 @@
 		"rating" = contract.kind == "passenger" ? contract.trip_rating : null,
 		"fare" = contract.fare_before_rating,
 		"balance" = base_balance,
+		"posted_amount" = amount - base_debt_collected,
+		"debt_collected" = base_debt_collected,
 		"id" = operation_id,
 	))
 	if(detention_bonus_amount)
@@ -49,6 +61,8 @@
 			"destination" = contract.destination_name,
 			"amount" = detention_bonus_amount,
 			"balance" = account.account_balance,
+			"posted_amount" = detention_bonus_amount - (debt_collected - base_debt_collected),
+			"debt_collected" = debt_collected - base_debt_collected,
 			"id" = "[operation_id]-detention",
 		))
 	return TRUE
@@ -67,27 +81,49 @@
 	var/new_fare = rating ? round(base_fare * (0.4 + 0.2 * rating)) : base_fare
 	var/payment_delta = new_fare - reward
 	var/datum/bank_account/remote/account = ship.get_freight_account()
-	if(payment_delta && (!account || !account.adjust_money(payment_delta, "Корректировка тарифа по оценке пассажира", "freight_rating", null, source_name, destination_name, operation_id)))
+	if(!account || !operation_id)
 		return FALSE
+	// Lock before touching money or emitting reputation signals.
+	trip_rating_locked = TRUE
 	trip_rating = rating
 	trip_review = istext(review) ? trim(review) : null
-	trip_rating_locked = TRUE
+	var/rating_operation_id = "[operation_id]-rating"
+	var/previous_balance = account.account_balance
+	var/previous_debt = account.account_debt
+	var/reason = "Корректировка тарифа по оценке пассажира №[operation_id]"
+	if(payment_delta < 0)
+		var/collect_now = min(-payment_delta, max(0, account.account_balance))
+		if(collect_now && !account.adjust_money(-collect_now, reason, "freight_rating", null, source_name, destination_name, rating_operation_id))
+			collect_now = 0
+		// Keep the unpaid part even when the captain already distributed the fare.
+		account.account_debt += -payment_delta - collect_now
+	else if(payment_delta > 0)
+		account.adjust_money(payment_delta, reason, "freight_rating", null, source_name, destination_name, rating_operation_id)
 	reward = new_fare
 	var/rating_label = rating ? "[rating]/5" : "без оценки"
 	var/standing_delta = overmap_freight_passenger_reputation(rating) - overmap_freight_passenger_reputation(0)
 	if(standing_delta)
 		reputation_delta += ship.adjust_passenger_standing(standing_delta, "Оценка поездки [rating_label]", null, FALSE)
-	for(var/list/entry as anything in ship.freight_finance_history)
-		if(entry["id"] != operation_id)
-			continue
-		entry["amount"] = reward
-		entry["rating"] = rating
-		entry["fare"] = base_fare
-		entry["balance"] = account?.account_balance
-		break
+	// The original delivery entry is immutable; the rating has its own operation.
+	ship.record_freight_transaction(list(
+		"time" = round_timestamp("hh:mm"),
+		"type" = "freight_rating",
+		"contract" = payload_name,
+		"contract_id" = operation_id,
+		"source" = source_name,
+		"destination" = destination_name,
+		"amount" = payment_delta,
+		"posted_amount" = account.account_balance - previous_balance,
+		"debt_change" = account.account_debt - previous_debt,
+		"debt" = account.account_debt,
+		"rating" = rating,
+		"fare" = base_fare,
+		"balance" = account.account_balance,
+		"id" = rating_operation_id,
+	))
 	ship.record_freight_passenger_review(src)
 	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
-	ship.notify_freight_crew("Оценка поездки: [rating_label]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр.")
+	ship.notify_freight_crew("Оценка поездки: [rating_label]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр. Долг по корректировкам: [account.account_debt] кр.")
 	var/mob/living/passenger = payload_ref?.resolve()
 	if(passenger?.client)
 		to_chat(passenger, span_notice("Поездка завершена. [rating_label]. Перевозчику выплачено [reward] кр."))
@@ -149,6 +185,7 @@
 		history += list(entry.Copy())
 	return list(
 		"balance" = account ? account.account_balance : 0,
+		"debt" = account ? account.account_debt : 0,
 		"history" = history,
 	)
 
