@@ -93,51 +93,6 @@
 #include "code/navigation/parallax.dm"
 #include "code/navigation/exterior_drift.dm"
 #include "code/trade/trade_hub.dm"
-#define FREIGHT_CONTRACT_ACTIVE "active"
-#define FREIGHT_CONTRACT_FAILED "failed"
-#define FREIGHT_CONTRACT_COMPLETED "completed"
-#define FREIGHT_CONTRACT_NEUTRALIZED "neutralized"
-#define FREIGHT_CONTRACT_HISTORY (5 MINUTES)
-#define FREIGHT_REPUTATION_NEUTRAL 50
-#define FREIGHT_REPUTATION_SUCCESS 10
-#define FREIGHT_REPUTATION_FAILURE 15
-#define FREIGHT_PASSENGER_REPUTATION_FAILURE 25
-#define FREIGHT_EXPRESS_CHANCE 25
-#define FREIGHT_STANDARD_DURATION (20 MINUTES)
-#define FREIGHT_EXPRESS_DURATION (10 MINUTES)
-#define FREIGHT_OFFER_REFRESH (5 MINUTES)
-#define FREIGHT_AUDIT_INTERVAL (2 SECONDS)
-#include "code/trade/freight/ship.dm"
-#include "code/trade/freight/offers.dm"
-#include "code/trade/freight/contract.dm"
-#include "code/trade/freight/payloads.dm"
-#include "code/trade/freight/passengers.dm"
-#include "code/trade/freight/incidents.dm"
-#include "code/trade/freight/cargo_events.dm"
-#include "code/trade/freight/cargo_problems.dm"
-#include "code/trade/freight/cameras.dm"
-#include "code/trade/freight/routes.dm"
-#include "code/trade/freight/finance.dm"
-#include "code/trade/freight/access.dm"
-#include "code/trade/freight/session.dm"
-#include "code/trade/freight/acceptance.dm"
-#include "code/trade/freight/delivery.dm"
-#include "code/trade/freight/console.dm"
-#include "code/trade/freight/manager.dm"
-#undef FREIGHT_CONTRACT_ACTIVE
-#undef FREIGHT_CONTRACT_FAILED
-#undef FREIGHT_CONTRACT_COMPLETED
-#undef FREIGHT_CONTRACT_NEUTRALIZED
-#undef FREIGHT_CONTRACT_HISTORY
-#undef FREIGHT_REPUTATION_NEUTRAL
-#undef FREIGHT_REPUTATION_SUCCESS
-#undef FREIGHT_REPUTATION_FAILURE
-#undef FREIGHT_PASSENGER_REPUTATION_FAILURE
-#undef FREIGHT_EXPRESS_CHANCE
-#undef FREIGHT_STANDARD_DURATION
-#undef FREIGHT_EXPRESS_DURATION
-#undef FREIGHT_OFFER_REFRESH
-#undef FREIGHT_AUDIT_INTERVAL
 #include "code/trade/trade_hub_catalog.dm"
 #include "code/trade/trade_insignia.dm"
 #include "code/trade/trade_hub_reputation.dm"

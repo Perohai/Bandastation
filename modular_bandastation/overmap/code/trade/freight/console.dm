@@ -322,7 +322,7 @@
 		"tile" = can_view && tile ? "[tile.x], [tile.y]" : null,
 		"pending" = can_view && !!ship?.freight_pending,
 		"cooldown" = can_view ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
-		"limit" = 4,
+		"limit" = FREIGHT_MAX_ACTIVE_CONTRACTS,
 		"active_count" = active_count,
 		"reserved_count" = can_view ? length(ship.freight_reservations) : 0,
 		"passenger_cooldown" = can_view ? max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))) : 0,

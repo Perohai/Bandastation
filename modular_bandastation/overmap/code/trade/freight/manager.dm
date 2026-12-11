@@ -232,7 +232,7 @@
 		var/list/node_offers = node["offers"]
 		for(var/list/offer as anything in node_offers)
 			var/ready = FALSE
-			if(node["current"] && source_name == node["name"] && can_accept && ship.active_freight_contract_count() + length(ship.freight_reservations) < 4 && world.time >= ship.freight_next_offer)
+			if(node["current"] && source_name == node["name"] && can_accept && ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS && world.time >= ship.freight_next_offer)
 				ready = offer["kind"] == "heavy" ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : !!manual_spawn
 			if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
 				ready = FALSE
@@ -261,7 +261,7 @@
 		"canManageAccess" = can_manage_access,
 		"activeCount" = ship.active_freight_contract_count(),
 		"reservedCount" = length(ship.freight_reservations),
-		"limit" = 4,
+		"limit" = FREIGHT_MAX_ACTIVE_CONTRACTS,
 		"pending" = !!ship.freight_pending,
 		"cooldown" = max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))),
 		"passengerCooldown" = max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))),

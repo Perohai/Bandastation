@@ -126,6 +126,23 @@
 /// Active electrical draw of a firing maneuvering thruster, in watts.
 #define OVERMAP_THRUSTER_POWER 400
 
+/// Contract states, reputation changes, offer cadence and shared booking limits.
+#define FREIGHT_CONTRACT_ACTIVE "active"
+#define FREIGHT_CONTRACT_FAILED "failed"
+#define FREIGHT_CONTRACT_COMPLETED "completed"
+#define FREIGHT_CONTRACT_NEUTRALIZED "neutralized"
+#define FREIGHT_CONTRACT_HISTORY (5 MINUTES)
+#define FREIGHT_REPUTATION_NEUTRAL 50
+#define FREIGHT_REPUTATION_SUCCESS 10
+#define FREIGHT_REPUTATION_FAILURE 15
+#define FREIGHT_PASSENGER_REPUTATION_FAILURE 25
+#define FREIGHT_EXPRESS_CHANCE 25
+#define FREIGHT_STANDARD_DURATION (20 MINUTES)
+#define FREIGHT_EXPRESS_DURATION (10 MINUTES)
+#define FREIGHT_OFFER_REFRESH (5 MINUTES)
+#define FREIGHT_AUDIT_INTERVAL (2 SECONDS)
+#define FREIGHT_MAX_ACTIVE_CONTRACTS 4
+
 /// Passenger contracts get more time for manual boarding and terminal handoff.
 #define FREIGHT_PASSENGER_STANDARD_DURATION (40 MINUTES)
 #define FREIGHT_PASSENGER_EXPRESS_DURATION (20 MINUTES)

@@ -154,7 +154,7 @@
 /datum/overmap/ship/proc/reserve_freight_offer(corporation, list/offer, turf/tile, manual = FALSE)
 	var/id = offer["id"]
 	var/kind = offer["kind"]
-	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= 4)
+	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
 		return FALSE
 	if(kind == "passenger" && (freight_pending || world.time < freight_passenger_retry_at))
 		return FALSE
