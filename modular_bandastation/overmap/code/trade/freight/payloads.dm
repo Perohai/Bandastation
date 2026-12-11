@@ -193,9 +193,20 @@
 			instructions = list("Коммерческое снабжение", "Сохранять целостность отправления.")
 	return instructions
 
+/// Freight invoices retain native crate attachment and paper stamping, but are not Cargo orders.
+/obj/item/paper/fluff/jobs/cargo/manifest/freight
+	// Native manifest export predicates must never match these papers, even after stamping.
+	can_become_message_in_bottle = FALSE
+
+/obj/item/paper/fluff/jobs/cargo/manifest/freight/is_approved()
+	return FALSE
+
+/obj/item/paper/fluff/jobs/cargo/manifest/freight/is_denied()
+	return FALSE
+
 /// Render the genuine document or a copy with deliberately altered fields.
 /datum/overmap_freight_contract/proc/build_freight_manifest(waybill_number, seal_code, declared_destination)
-	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = new(null, waybill_number, reward, FALSE)
+	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/manifest = new(null, waybill_number, 0, FALSE)
 	manifest.name = "транспортная накладная — [waybill_number]"
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/ship_name = ship?.port?.name
