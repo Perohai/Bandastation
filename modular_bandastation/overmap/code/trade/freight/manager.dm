@@ -1,18 +1,31 @@
-#define COMSIG_MOB_MAP_CONTROL_CLICK "mob_map_control_click"
-#define COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK (1<<0)
+/// Keep freight camera selection inside the native per-mob click-interception chain.
+/datum/click_intercept/freight_manager
+	var/datum/weakref/program_ref
+	var/datum/weakref/previous_intercept_ref
 
-/// Intercept native map clicks before the regular click chain without patching upstream click code.
-/atom/Click(location, control, params)
-	if(flags_1 & INITIALIZED_1)
-		if(control && usr && (SEND_SIGNAL(usr, COMSIG_MOB_MAP_CONTROL_CLICK, src, control, params) & COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK))
-			return
+/datum/click_intercept/freight_manager/New(datum/computer_file/program/freight_manager/program)
+	program_ref = WEAKREF(program)
 	return ..()
 
-/atom/DblClick(location, control, params)
-	if(flags_1 & INITIALIZED_1)
-		if(control && usr && (SEND_SIGNAL(usr, COMSIG_MOB_MAP_CONTROL_CLICK, src, control, params) & COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK))
-			return
+/datum/click_intercept/freight_manager/proc/set_previous(datum/click_intercept/previous)
+	previous_intercept_ref = previous && previous != src ? WEAKREF(previous) : null
+
+/datum/click_intercept/freight_manager/proc/restore_on(mob/user)
+	if(user?.click_intercept == src)
+		user.click_intercept = previous_intercept_ref?.resolve()
+	previous_intercept_ref = null
+
+/datum/click_intercept/freight_manager/Destroy()
+	program_ref = null
+	previous_intercept_ref = null
 	return ..()
+
+/datum/click_intercept/freight_manager/InterceptClickOn(mob/user, params, atom/target)
+	var/datum/click_intercept/previous = previous_intercept_ref?.resolve()
+	if(previous && previous != src && call(previous, "InterceptClickOn")(user, params, target))
+		return TRUE
+	var/datum/computer_file/program/freight_manager/program = program_ref?.resolve()
+	return program?.on_map_click(user, params, target)
 
 /// Resolve the registered ship carrying the user without scanning all world objects.
 /// Away-mission crew use their authoritative assignment; Cargo S uses the native containment API.
@@ -53,6 +66,7 @@
 	var/datum/weakref/viewer_ref
 	var/datum/weakref/map_window_ref
 	var/datum/weakref/map_client_ref
+	var/datum/click_intercept/freight_manager/map_click_intercept
 	var/next_camera_refresh = 0
 	var/datum/weakref/ship_ref
 	var/datum/weakref/camera_ref
@@ -75,8 +89,8 @@
 
 /datum/computer_file/program/freight_manager/proc/release_camera_session()
 	var/mob/living/viewer = viewer_ref?.resolve()
-	if(viewer)
-		UnregisterSignal(viewer, COMSIG_MOB_MAP_CONTROL_CLICK)
+	map_click_intercept?.restore_on(viewer)
+	QDEL_NULL(map_click_intercept)
 	var/datum/tgui_window/map_window = map_window_ref?.resolve()
 	if(map_window && cam_screen)
 		cam_screen.UnregisterSignal(map_window, COMSIG_TGUI_WINDOW_VISIBLE)
@@ -114,7 +128,11 @@
 		selected_deck = (selected_z in available_decks) ? selected_z : (hull.z in available_decks ? hull.z : available_decks[1])
 		camera = ship.get_freight_camera_for_deck("freight", selected_deck)
 
-	var/register_click_signal = current_viewer != user
+	if(!map_click_intercept || QDELETED(map_click_intercept))
+		map_click_intercept = new(src)
+	if(user.click_intercept != map_click_intercept)
+		map_click_intercept.set_previous(user.click_intercept)
+		user.click_intercept = map_click_intercept
 	if(current_viewer == user && camera_ref?.resolve() != camera)
 		QDEL_NULL(freight_session)
 		selected_turf_ref = null
@@ -133,8 +151,6 @@
 		freight_session = new(user, ship, camera, TRUE, src)
 	selected_z = selected_deck
 	visible_decks = available_decks.Copy()
-	if(register_click_signal)
-		RegisterSignal(user, COMSIG_MOB_MAP_CONTROL_CLICK, PROC_REF(on_map_click))
 	return TRUE
 
 /// Viewing commercial data requires a live onboard user and device, not a working camera.
@@ -395,29 +411,18 @@
 		cam_screen.show_camera(display_turfs, size_x, size_y)
 	cam_screen.set_display(camera)
 
-/// Do not consume ordinary world clicks. Only this program's native map control is accepted.
-/proc/overmap_freight_map_control_matches(control, map_id)
-	if(!istext(control) || !istext(map_id) || !length(map_id))
+/// Select cargo tiles only when the click falls inside the active freight camera's view.
+/datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, params, atom/target)
+	if(source != viewer_ref?.resolve() || !camera_session_valid(source))
 		return FALSE
-	if(control == map_id)
-		return TRUE
-	var/list/control_parts = splittext(control, ".")
-	return length(control_parts) > 1 && control_parts[length(control_parts)] == map_id
-
-/datum/computer_file/program/freight_manager/proc/on_map_click(mob/source, atom/target, control, params)
-	SIGNAL_HANDLER
-	if(source != viewer_ref?.resolve() || !overmap_freight_map_control_matches(control, cam_screen?.assigned_map))
-		return
-	// Consume recognized map clicks even if selection is no longer authorized; never attack through this map.
-	if(!camera_session_valid(source))
-		return COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK
 	var/turf/clicked_turf = get_turf(target)
 	var/obj/machinery/camera/freight_contract/camera = camera_ref?.resolve()
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(clicked_turf && clicked_turf.z == selected_z && overmap_freight_camera_covers(clicked_turf, ship?.port, camera, TRUE))
-		selected_turf_ref = WEAKREF(clicked_turf)
-		SStgui.update_uis(computer)
-	return COMSIG_MOB_CANCEL_MAP_CONTROL_CLICK
+	if(!clicked_turf || clicked_turf.z != selected_z || !overmap_freight_camera_covers(clicked_turf, ship?.port, camera, TRUE))
+		return FALSE
+	selected_turf_ref = WEAKREF(clicked_turf)
+	SStgui.update_uis(computer)
+	return TRUE
 
 /// Standard command PDA for away-mission captains; access remains attached to their mind.
 /obj/item/modular_computer/pda/crew/freight_command
