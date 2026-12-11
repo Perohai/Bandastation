@@ -381,9 +381,11 @@
 	trip_rating_locked = TRUE
 	trip_rating = 0
 	trip_review = null
-	var/standing_delta = reward_fraction ? ship.neutralize_passenger_standing(reason, round(overmap_freight_passenger_reputation(0) * reward_fraction)) : ship.neutralize_passenger_standing(reason)
+	// Detention grants normal unrated standing plus the bonus; other neutralizations grant none.
+	var/base_standing = overmap_freight_passenger_reputation(0)
+	reputation_delta = reward_fraction ? ship.neutralize_passenger_standing(reason, base_standing + round(base_standing * reward_fraction)) : ship.neutralize_passenger_standing(reason)
 	finish_tracking()
-	var/standing_label = standing_delta > 0 ? "+[standing_delta]" : "[standing_delta]"
+	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
 	if(paid_reward)
 		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован. Обычная выплата: [paid_reward] кр. + премия за задержание: [paid_bonus] кр. (50% тарифа), пассажирская репутация [standing_label].")
 	else
