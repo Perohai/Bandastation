@@ -301,6 +301,8 @@
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	status = FREIGHT_CONTRACT_FAILED
+	if(kind != "passenger" && freight_invoice_sabotaged)
+		mark_freight_forgery_detected()
 	failure_reason = reason
 	resolved_at = world.time
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -319,8 +321,18 @@
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || hostile_mission_completed())
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/old_reward = reward
+	var/invoice_penalty = pay_reward && kind != "passenger" && freight_invoice_penalty_due()
+	if(invoice_penalty)
+		reward = max(1, round(reward * 0.75))
 	if(pay_reward && !ship?.pay_freight_contract(src))
+		reward = old_reward
 		return FALSE
+	if(invoice_penalty)
+		confirm_freight_forgery()
+		ship?.notify_freight_crew("Приёмка [payload_name]: расхождения в накладной. Удержано 25% тарифа.")
+	else if(kind != "passenger" && freight_invoice_sabotaged)
+		mark_freight_forgery_detected()
 	status = FREIGHT_CONTRACT_COMPLETED
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
 	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD)

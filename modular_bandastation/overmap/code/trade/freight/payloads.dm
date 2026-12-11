@@ -121,6 +121,13 @@
 	var/freight_waybill_number
 	var/freight_seal_code
 	var/datum/weakref/freight_original_manifest_ref
+	var/datum/weakref/freight_forged_manifest_ref
+	var/datum/weakref/freight_invoice_agent_ref
+	var/freight_invoice_sabotaged = FALSE
+	var/freight_invoice_detected = FALSE
+	var/freight_invoice_penalty_applied = FALSE
+	var/freight_forged_destination
+	var/freight_forged_seal
 
 /// Resolve the paper currently attached to the cargo, not a loose paper in its contents.
 /datum/overmap_freight_contract/proc/attached_freight_manifest()
@@ -146,7 +153,7 @@
 	. = ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	if(contract?.freight_waybill_number)
-		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code].")
+		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Alt+ЛКМ — работа с накладной.")
 		if(!contract.attached_freight_manifest())
 			. += span_warning("Транспортная накладная отсутствует.")
 
@@ -154,7 +161,7 @@
 	. = ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	if(contract?.freight_waybill_number)
-		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code].")
+		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Alt+ЛКМ — работа с накладной.")
 		if(!contract.attached_freight_manifest())
 			. += span_warning("Транспортная накладная отсутствует.")
 
@@ -182,17 +189,8 @@
 			instructions = list("Коммерческое снабжение", "Сохранять целостность отправления.")
 	return instructions
 
-/// Attach a tamper-evident, readable transport invoice to the shipment.
-/datum/overmap_freight_contract/proc/create_freight_manifest()
-	if(kind == "passenger" || !shipment_name || freight_waybill_number)
-		return FALSE
-	var/atom/movable/payload = payload_ref?.resolve()
-	if(QDELETED(payload) || (!istype(payload, /obj/structure/closet/crate/freight_contract) && !istype(payload, /obj/structure/shipping_container/freight_contract)))
-		return FALSE
-	var/static/waybill_serial = 0
-	waybill_serial++
-	var/waybill_number = "TN-[waybill_serial]"
-	var/seal_code = "[rand(1000, 9999)]-[waybill_serial]"
+/// Render the genuine document or a copy with deliberately altered fields.
+/datum/overmap_freight_contract/proc/build_freight_manifest(waybill_number, seal_code, declared_destination)
 	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = new(null, waybill_number, reward, FALSE)
 	manifest.name = "транспортная накладная — [waybill_number]"
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -208,9 +206,9 @@
 	manifest_text += "<b>Номер контракта:</b> [operation_id]<br/>"
 	manifest_text += "<b>Контрольный код пломбы:</b> [seal_code]<br/>"
 	manifest_text += "<b>Отправитель:</b> [source_name]<br/>"
-	manifest_text += "<b>Получатель:</b> [destination_name]<br/>"
+	manifest_text += "<b>Получатель:</b> [declared_destination]<br/>"
 	manifest_text += "<b>Пункт отправления:</b> торговый узел [source_name]<br/>"
-	manifest_text += "<b>Пункт назначения:</b> торговый узел [destination_name]<br/>"
+	manifest_text += "<b>Пункт назначения:</b> торговый узел [declared_destination]<br/>"
 	manifest_text += "<b>Груз:</b> [shipment_name]<br/>"
 	manifest_text += "<b>Тип:</b> [kind == "heavy" ? "Крупногабаритный контейнер" : "Опломбированный ящик"]<br/>"
 	manifest_text += "<b>Категория:</b> [instructions[1]]<br/>"
@@ -228,21 +226,154 @@
 	manifest_text += "<b>Отметка о доставке:</b> ____________________<br/>"
 	manifest.add_raw_text(manifest_text, advanced_html = TRUE)
 	manifest.update_appearance()
-	manifest.forceMove(payload)
+	return manifest
+
+/datum/overmap_freight_contract/proc/attach_freight_manifest(obj/item/paper/fluff/jobs/cargo/manifest/manifest)
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(QDELETED(manifest) || QDELETED(payload) || attached_freight_manifest())
+		return FALSE
 	if(istype(payload, /obj/structure/closet/crate/freight_contract))
 		var/obj/structure/closet/crate/freight_contract/crate = payload
+		manifest.forceMove(crate)
 		crate.manifest = WEAKREF(manifest)
 		crate.update_appearance()
-	else if(istype(payload, /obj/structure/shipping_container/freight_contract))
+		return TRUE
+	if(istype(payload, /obj/structure/shipping_container/freight_contract))
 		var/obj/structure/shipping_container/freight_contract/container = payload
+		manifest.forceMove(container)
 		container.freight_manifest_ref = WEAKREF(manifest)
 		container.update_appearance()
-	else
+		return TRUE
+	return FALSE
+
+/// Issue exactly one genuine document per shipment.
+/datum/overmap_freight_contract/proc/create_freight_manifest()
+	if(kind == "passenger" || !shipment_name || freight_waybill_number)
+		return FALSE
+	var/static/waybill_serial = 0
+	waybill_serial++
+	var/waybill_number = "TN-[waybill_serial]"
+	var/seal_code = "[rand(1000, 9999)]-[waybill_serial]"
+	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = build_freight_manifest(waybill_number, seal_code, destination_name)
+	if(!attach_freight_manifest(manifest))
 		qdel(manifest)
 		return FALSE
 	freight_waybill_number = waybill_number
 	freight_seal_code = seal_code
 	freight_original_manifest_ref = WEAKREF(manifest)
+	return TRUE
+
+/datum/overmap_freight_contract/proc/can_forge_freight_manifest()
+	return kind != "passenger" && !accepting && !settling && status == FREIGHT_CONTRACT_ACTIVE && freight_waybill_number && !freight_invoice_sabotaged && freight_manifest_status() == "original"
+
+/datum/overmap_freight_contract/proc/forge_freight_manifest(mob/living/user, datum/antagonist/freight_agent/agent)
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(QDELETED(user) || QDELETED(agent) || !ship || QDELETED(payload) || agent.owner != user.mind || agent.operation != "invoice" || agent.invoice_target_ref || !can_forge_freight_manifest() || !user.Adjacent(payload) || !user.can_perform_action(payload) || !freight_payload_on_hull(payload, ship.port) || !freight_payload_on_hull(user, ship.port) || !ship.navigation?.manual_helm_available())
+		return FALSE
+	var/datum/overmap_freight_contract/trip
+	for(var/datum/overmap_freight_contract/candidate as anything in ship.freight_contracts)
+		if(candidate.kind == "passenger" && candidate.status == FREIGHT_CONTRACT_ACTIVE && candidate.payload_ref?.resolve() == user && candidate.passenger_agent?.resolve() == agent)
+			trip = candidate
+			break
+	if(!trip || !trip.check_validity())
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/original = attached_freight_manifest()
+	var/declared_destination = destination_name
+	var/declared_seal = freight_seal_code
+	if(prob(50))
+		var/list/other_destinations = overmap_freight_corporations()
+		other_destinations = other_destinations.Copy()
+		other_destinations -= list(destination_name, source_name)
+		declared_destination = pick(other_destinations)
+	else
+		declared_seal = "[freight_seal_code]-1"
+	var/obj/item/paper/fluff/jobs/cargo/manifest/forgery = build_freight_manifest(freight_waybill_number, declared_seal, declared_destination)
+	original.forceMove(get_turf(payload))
+	if(!attach_freight_manifest(forgery))
+		qdel(forgery)
+		attach_freight_manifest(original)
+		return FALSE
+	freight_invoice_sabotaged = TRUE
+	freight_invoice_agent_ref = WEAKREF(agent)
+	freight_forged_manifest_ref = WEAKREF(forgery)
+	freight_forged_destination = declared_destination
+	freight_forged_seal = declared_seal
+	agent.invoice_target_ref = WEAKREF(src)
+	user.put_in_hands(original)
+	return TRUE
+
+/datum/overmap_freight_contract/proc/mark_freight_forgery_detected()
+	if(!freight_invoice_sabotaged || freight_invoice_detected || freight_invoice_penalty_applied)
+		return FALSE
+	freight_invoice_detected = TRUE
+	var/datum/antagonist/freight_agent/agent = freight_invoice_agent_ref?.resolve()
+	if(agent?.mission)
+		agent.mission.completed = FALSE
+	return TRUE
+
+/datum/overmap_freight_contract/proc/freight_invoice_penalty_due()
+	return freight_invoice_sabotaged && !freight_invoice_detected && !freight_invoice_penalty_applied && attached_freight_manifest() && attached_freight_manifest() == freight_forged_manifest_ref?.resolve()
+
+/datum/overmap_freight_contract/proc/confirm_freight_forgery()
+	freight_invoice_penalty_applied = TRUE
+	var/datum/antagonist/freight_agent/agent = freight_invoice_agent_ref?.resolve()
+	if(agent?.mission)
+		agent.mission.completed = TRUE
+
+/// Reattach a removed paper without opening the sealed cargo.
+/datum/overmap_freight_contract/proc/reattach_freight_manifest(mob/living/user, obj/item/paper/fluff/jobs/cargo/manifest/manifest)
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(QDELETED(user) || QDELETED(payload) || QDELETED(manifest) || status != FREIGHT_CONTRACT_ACTIVE || settling || !user.Adjacent(payload) || !user.can_perform_action(payload) || attached_freight_manifest())
+		return FALSE
+	if(manifest != freight_original_manifest_ref?.resolve() && manifest != freight_forged_manifest_ref?.resolve())
+		to_chat(user, span_warning("Эта накладная не относится к данному отправлению."))
+		return FALSE
+	if(!user.transferItemToLoc(manifest, payload))
+		return FALSE
+	// The native tear action clears the attachment reference before reattachment.
+	if(!attach_freight_manifest(manifest))
+		manifest.forceMove(get_turf(payload))
+		return FALSE
+	if(manifest == freight_original_manifest_ref?.resolve())
+		mark_freight_forgery_detected()
+	to_chat(user, span_notice("Накладная закреплена на грузе."))
+	return TRUE
+
+/obj/structure/closet/crate/freight_contract/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest))
+		return ..()
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	return contract?.reattach_freight_manifest(user, tool) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
+
+/obj/structure/shipping_container/freight_contract/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest))
+		return ..()
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	return contract?.reattach_freight_manifest(user, tool) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
+
+/datum/overmap_freight_contract/proc/freight_manifest_operator_valid(mob/user, atom/movable/payload)
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	return !QDELETED(user) && !QDELETED(payload) && user.client && isliving(user) && user.mind && ship && status == FREIGHT_CONTRACT_ACTIVE && !settling && payload_ref?.resolve() == payload && user.Adjacent(payload) && user.can_perform_action(payload) && (overmap_freight_crew_member(user.mind, ship.port) || ship.freight_has_permission(user.mind, "VIEW"))
+
+/datum/overmap_freight_contract/proc/inspect_freight_manifest(mob/user, atom/movable/payload)
+	if(!freight_manifest_operator_valid(user, payload))
+		return FALSE
+	var/choice = tgui_input_list(user, "Отправление [freight_waybill_number]. Официальный получатель: [destination_name]. Код пломбы: [freight_seal_code].", "Транспортная накладная", list("Прочитать накладную", "Сообщить о несоответствии"), timeout = 20 SECONDS)
+	if(QDELETED(src) || !freight_manifest_operator_valid(user, payload))
+		return TRUE
+	if(choice == "Прочитать накладную")
+		var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = attached_freight_manifest()
+		if(manifest)
+			manifest.ui_interact(user)
+		else
+			to_chat(user, span_warning("На грузе нет накладной."))
+	else if(choice == "Сообщить о несоответствии")
+		if(freight_manifest_status() == "original")
+			to_chat(user, span_notice("Документ соответствует данным отправления."))
+		else
+			mark_freight_forgery_detected()
+			to_chat(user, span_warning("Несоответствие зарегистрировано. Обнаруженная подмена не уменьшит тариф."))
 	return TRUE
 
 /datum/outfit/freight_passenger

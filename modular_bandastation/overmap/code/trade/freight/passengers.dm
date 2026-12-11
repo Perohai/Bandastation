@@ -84,14 +84,21 @@
 	if(!undercover)
 		return
 	var/datum/antagonist/freight_agent/agent = new
-	agent.operation = pick("invoice", "records", "identity")
+	var/list/operations = list("records", "identity")
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(ship)
+		for(var/datum/overmap_freight_contract/shipment as anything in ship.freight_contracts)
+			if(shipment.can_forge_freight_manifest())
+				operations += "invoice"
+				break
+	agent.operation = pick(operations)
 	if(hostile)
 		configure_hostile_agent(agent, passenger)
 	agent.mission = new /datum/objective
 	agent.mission.owner = passenger.mind
 	switch(agent.operation)
 		if("invoice")
-			agent.mission.explanation_text = "У грузовой камеры подмените накладную. Перевозчик потеряет четверть платы за ваш билет."
+			agent.mission.explanation_text = "Во время полёта подмените накладную одного из активных грузов корабля. Если экипаж не обнаружит подлог, перевозчик потеряет 25% оплаты груза."
 		if("records")
 			agent.mission.explanation_text = "Скопируйте закрытый журнал рейса около навигационной консоли или грузовой камеры."
 		if("identity")
@@ -125,6 +132,7 @@
 	var/operation
 	var/hostile = FALSE
 	var/datum/weakref/victim_ref
+	var/datum/weakref/invoice_target_ref
 	var/datum/objective/mission
 	var/datum/objective/arrival
 
@@ -182,7 +190,13 @@
 	busy = FALSE
 	if(!success || QDELETED(contract) || QDELETED(agent) || QDELETED(focus) || agent.mission.completed || contract.covert_target(user, agent, focus) != focus)
 		return
-	agent.mission.completed = TRUE
+	if(agent.operation == "invoice")
+		var/datum/overmap_freight_contract/shipment = contract.invoice_cargo_target(focus)
+		if(!shipment?.forge_freight_manifest(user, agent))
+			to_chat(user, span_warning("Накладную не удалось подменить."))
+			return
+	else
+		agent.mission.completed = TRUE
 	action_disabled = TRUE
 	var/datum/overmap/ship/ship = contract.ship_ref.resolve()
 	if(agent.operation == "identity")
@@ -194,13 +208,19 @@
 			if(!shipment.accepting && shipment.status == FREIGHT_CONTRACT_ACTIVE)
 				manifest += "[shipment.source_name] → [shipment.destination_name] ([shipment.reward] кр.)"
 		to_chat(user, span_notice("Копия манифеста: [jointext(manifest, ", ")]."))
-	if(agent.operation == "invoice")
-		contract.reward = round(contract.reward * 0.75)
-		ship.notify_freight_crew("Пересчёт пассажирского тарифа. Новая сумма: [contract.reward] кр.")
-	else
+	if(agent.operation != "invoice")
 		ship.notify_freight_crew("Зафиксирована несанкционированная передача данных с борта.")
 	log_game("[key_name(user)] completed [agent.operation] on [ship.port] ([contract.operation_id]).")
-	to_chat(user, span_boldnotice("Поручение выполнено. Теперь доберитесь до места назначения."))
+	to_chat(user, span_boldnotice(agent.operation == "invoice" ? "Накладная подменена. Успех поручения будет засчитан при оплате груза с необнаруженной подделкой." : "Поручение выполнено. Теперь доберитесь до места назначения."))
+
+/datum/overmap_freight_contract/proc/invoice_cargo_target(atom/payload)
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!ship)
+		return null
+	for(var/datum/overmap_freight_contract/shipment as anything in ship.freight_contracts)
+		if(shipment.payload_ref?.resolve() == payload && shipment.can_forge_freight_manifest())
+			return shipment
+	return null
 
 /datum/overmap_freight_contract/proc/covert_target(mob/living/user, datum/antagonist/freight_agent/agent, atom/required)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -209,7 +229,10 @@
 	for(var/atom/movable/candidate in range(1, user))
 		if((required && candidate != required) || !user.Adjacent(candidate) || !freight_payload_on_hull(candidate, ship.port))
 			continue
-		if(agent.operation == "identity")
+		if(agent.operation == "invoice")
+			if(!agent.invoice_target_ref && invoice_cargo_target(candidate))
+				return candidate
+		else if(agent.operation == "identity")
 			var/mob/living/crew = candidate
 			if(istype(crew) && crew != user && crew.mind && crew.stat == STABLE && overmap_freight_crew_member(crew.mind, ship.port))
 				return crew

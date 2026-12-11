@@ -268,6 +268,8 @@
 /obj/structure/closet/crate/freight_contract/click_alt(mob/user)
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	if(!contract?.incident_deadline)
+		if(contract?.freight_waybill_number && contract.inspect_freight_manifest(user, src))
+			return CLICK_ACTION_SUCCESS
 		return ..()
 	contract.respond_to_incident(user, src)
 	return CLICK_ACTION_SUCCESS
@@ -275,6 +277,8 @@
 /obj/structure/shipping_container/freight_contract/click_alt(mob/user)
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	if(!contract?.incident_deadline)
+		if(contract?.freight_waybill_number && contract.inspect_freight_manifest(user, src))
+			return CLICK_ACTION_SUCCESS
 		return ..()
 	contract.respond_to_incident(user, src)
 	return CLICK_ACTION_SUCCESS
