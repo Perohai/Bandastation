@@ -205,15 +205,22 @@
 			incident_report += " Репутация [source_name] [reputation_delta]."
 	ship.notify_freight_crew("[payload_name] · [incident_report] К выплате [reward] кр.")
 
+/// Only ship crew, a VIEW-authorized operator, or the passenger assigned to this exact incident may resolve it.
+/datum/overmap_freight_contract/proc/incident_operator_authorized(mob/living/user)
+	if(!istype(user) || !user.mind)
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	return ship && (overmap_freight_crew_member(user.mind, ship.port) || ship.freight_has_permission(user.mind, "VIEW") || is_specialist(user))
+
 /datum/overmap_freight_contract/proc/respond_to_incident(mob/user, atom/movable/payload)
-	if(!incident_deadline || !isliving(user) || !user.can_perform_action(payload) || !user.Adjacent(payload))
+	if(!incident_deadline || !isliving(user) || !incident_operator_authorized(user) || !user.can_perform_action(payload) || !user.Adjacent(payload))
 		return
 	if(incident in list("ticking", "stowaway", "vents", "fragile"))
 		to_chat(user, span_warning(incident_description()))
 		return
 	if(incident == "label")
 		var/answer = tgui_input_text(user, "Введите четыре цифры с уцелевшей части этикетки. Код виден в уведомлении о грузе.", "Восстановление маркировки", max_length = 4, timeout = 20 SECONDS)
-		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != "label" || !incident_deadline || payload_ref?.resolve() != payload || !user.Adjacent(payload) || !user.can_perform_action(payload))
+		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != "label" || !incident_deadline || payload_ref?.resolve() != payload || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 			return
 		if(world.time >= incident_deadline)
 			resolve_incident(FALSE)
@@ -228,7 +235,7 @@
 		if(!(choice in list("Обычный", "Аварийный")))
 			return
 		emergency = choice == "Аварийный"
-	if(QDELETED(src) || !incident_deadline || QDELETED(payload) || QDELETED(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
+	if(QDELETED(src) || !incident_deadline || QDELETED(payload) || QDELETED(user) || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 		return
 	var/duration = emergency ? (3 SECONDS) : (12 SECONDS)
 	if(incident != "pressure" && is_specialist(user))
@@ -244,7 +251,7 @@
 		duration = 4 SECONDS
 	if(!do_after(user, duration, target = payload))
 		return
-	if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || payload_ref?.resolve() != payload || !incident_deadline || !user.Adjacent(payload) || !user.can_perform_action(payload))
+	if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || payload_ref?.resolve() != payload || !incident_deadline || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 		return
 	if(world.time >= incident_deadline)
 		resolve_incident(FALSE)
