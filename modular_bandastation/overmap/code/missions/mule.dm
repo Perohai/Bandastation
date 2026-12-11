@@ -110,25 +110,43 @@
 /datum/job/away_mission/mule/is_role_banned(player_key)
 	return is_banned_from(player_key, list(title, ROLE_SPACE_PIRATE, ROLE_TRAITOR, ROLE_SYNDICATE))
 
+/// Resolve a mind stored directly or through one or more weak references.
+/proc/overmap_mule_resolve_mind(mind_reference)
+	var/datum/weakref/previous_ref
+	while(istype(mind_reference, /datum/weakref))
+		var/datum/weakref/current_ref = mind_reference
+		if(current_ref == previous_ref)
+			return null
+		previous_ref = current_ref
+		mind_reference = current_ref.resolve()
+	return istype(mind_reference, /datum/mind) ? mind_reference : null
+
+/// Find an existing pirate team through the vessel's recorded away-crew minds.
+/proc/overmap_mule_existing_pirate_crew(list/crew_refs)
+	for(var/crewmate_ref as anything in crew_refs)
+		var/datum/mind/crewmate = overmap_mule_resolve_mind(crewmate_ref)
+		if(!crewmate || QDELETED(crewmate))
+			continue
+		var/datum/antagonist/pirate/pirate = crewmate.has_antag_datum(/datum/antagonist/pirate)
+		if(pirate?.crew)
+			return pirate.crew
+	return null
+
 /datum/job/away_mission/mule/after_spawn(mob/living/spawned, client/player_client)
 	. = ..()
 	spawned.add_faction(FACTION_PIRATE)
 	to_chat(player_client || spawned, boxed_message(span_boldwarning("Вы — ПИРАТ, антагонист станции. Грабьте станцию и продавайте добычу через корабельную площадку.")))
-	if(!spawned.mind || spawned.mind.has_antag_datum(/datum/antagonist/pirate))
+	var/datum/mind/spawned_mind = overmap_mule_resolve_mind(spawned?.mind)
+	if(!spawned_mind || spawned_mind.has_antag_datum(/datum/antagonist/pirate))
 		return
 	var/obj/docking_port/mobile/overmap_ship/vessel = SSshuttle.get_containing_shuttle(spawned)
 	if(!istype(vessel))
 		return
-	var/datum/team/pirate/crew
-	for(var/datum/mind/crewmate as anything in vessel.away_crew)
-		var/datum/antagonist/pirate/pirate = crewmate.has_antag_datum(/datum/antagonist/pirate)
-		if(pirate?.crew)
-			crew = pirate.crew
-			break
+	var/datum/team/pirate/crew = overmap_mule_existing_pirate_crew(vessel.away_crew)
 	if(!crew)
 		crew = new
 		crew.forge_objectives(vessel)
-	spawned.mind.add_antag_datum(/datum/antagonist/pirate, crew)
+	spawned_mind.add_antag_datum(/datum/antagonist/pirate, crew)
 
 
 /datum/outfit/job/mule
@@ -214,6 +232,7 @@
 /datum/outfit/job/mule/captain
 	id_trim = /datum/id_trim/chameleon/mule/captain
 	name = "Mule captain"
+	belt = /obj/item/modular_computer/pda/crew/mule/freight_command
 	uniform = /obj/item/clothing/under/costume/pirate
 	head = /obj/item/clothing/head/costume/pirate/armored
 	gloves = /obj/item/clothing/gloves/combat
@@ -299,6 +318,9 @@
 /// The captain starts with the Syndicate MOD folded.
 /obj/item/mod/control/pre_equipped/traitor/mule
 	activate_on_outfit_equip = FALSE
+
+/obj/item/modular_computer/pda/crew/mule
+	starting_programs = list(/datum/computer_file/program/freight_manager)
 
 /// Keep a plain equipment label when the crew's identity is imprinted or forged.
 /obj/item/modular_computer/pda/crew/mule/UpdateDisplay()

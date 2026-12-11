@@ -1,0 +1,284 @@
+/// Corporations whose shipments can require active cold-chain handling.
+/proc/overmap_freight_has_cold_chain(source_name)
+	return source_name in list("Ol Corp", "Donk Co.", "Interdyne Pharmaceutics", "Зелёная Экспансия")
+
+/// Convert a 1..1000 roll into mutually exclusive cargo-event tiers.
+/proc/overmap_freight_incident_tier(roll)
+	if(!isnum(roll) || roll < 1 || roll > FREIGHT_INCIDENT_ROLL_RANGE)
+		return null
+	if(roll <= FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS)
+		return "major"
+	if(roll <= FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS)
+		return "minor"
+	if(roll <= FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS + FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS)
+		return "bonus"
+	return null
+
+/// The roll is armed at acceptance, but occurs only after takeoff with the payload aboard.
+/datum/overmap_freight_contract
+	var/incident
+	var/incident_roll_pending = FALSE
+	var/flight_remaining
+	var/incident_deadline
+	var/next_alarm = 0
+	var/incident_report
+
+/datum/overmap_freight_contract/proc/plan_incident()
+	if(kind == "passenger" || incident || incident_roll_pending)
+		return
+	incident_roll_pending = TRUE
+
+/// Resolve the tier and weighted event after the ship has left the berth with the payload aboard.
+/datum/overmap_freight_contract/proc/roll_cargo_incident()
+	var/tier = overmap_freight_incident_tier(rand(1, FREIGHT_INCIDENT_ROLL_RANGE))
+	var/list/weights
+	switch(tier)
+		if("major")
+			weights = list("pressure" = 2, "seal" = 4)
+			if(kind == "crate")
+				weights["ticking"] = 1
+				weights["rats"] = 3
+				weights["stowaway"] = 2
+		if("minor")
+			weights = list(
+				"leak" = 5, "label" = 9, "motor" = 8, "smoke" = 4,
+				"butterflies" = 7, "flour" = 8, "roaches" = 4, "gyro" = 7,
+				"magnet" = 7,
+			)
+			if(overmap_freight_has_cold_chain(source_name))
+				weights["cold"] = 5
+			if(kind == "crate")
+				weights["vents"] = 8
+				weights["fragile"] = 8
+		if("bonus")
+			incident = "sample"
+		else
+			return FALSE
+	if(islist(weights))
+		incident = pick_weight(weights)
+	if(!incident)
+		return FALSE
+	flight_remaining = rand(FREIGHT_INCIDENT_DELAY_MIN, FREIGHT_INCIDENT_DELAY_MAX)
+	return TRUE
+
+/datum/overmap_freight_contract/proc/incident_description()
+	if(!incident_deadline)
+		return incident_report
+	switch(incident)
+		if("ticking")
+			return "Ящик взорвётся! Выбросьте его за борт. Вскрытие и стыковка не остановят отсчёт."
+		if("rats")
+			return "Крысы прогрызли обшивку! Alt+ЛКМ — закрыть дыру, пока не разбежались остальные."
+		if("stowaway")
+			return "Изнутри стучат и просят выпустить. Освободите место рядом с ящиком. Не срывайте пломбу!"
+		if("leak")
+			return "Течёт хладагент! Осторожно, скользко. Alt+ЛКМ — перекрыть клапан, иначе потеряем 25% оплаты."
+		if("pressure")
+			return "Давление растёт! В полёте груз может взорваться. Alt+ЛКМ по грузу — сбросить давление."
+		if("cold")
+			return "Разморозка! Alt+ЛКМ по грузу — включить резервное охлаждение. Иначе оплата снизится вдвое."
+		if("sample")
+			return "Открыто окно телеметрии. Alt+ЛКМ по грузу — записать данные за дополнительные 25%."
+		if("seal")
+			return "Разошлись крепления! Alt+ЛКМ по грузу — закрепить обшивку до потери пломбы."
+
+	return cargo_problem_description()
+
+/datum/overmap_freight_contract/proc/process_incident()
+	if((!incident && !incident_roll_pending) || settling || status != FREIGHT_CONTRACT_ACTIVE)
+		return
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(!ship || !payload || ship.navigation?.relocating)
+		return
+	var/flying = ship.navigation?.manual_helm_available()
+	if(!incident)
+		if(!incident_roll_pending || !flying || !freight_payload_on_hull(payload, ship.port))
+			return
+		incident_roll_pending = FALSE
+		if(!roll_cargo_incident())
+			return
+	if(!incident_deadline)
+		if(!flying || !freight_payload_on_hull(payload, ship.port))
+			return
+		flight_remaining -= FREIGHT_AUDIT_INTERVAL
+		if(flight_remaining > 0)
+			return
+		var/duration = 60 SECONDS
+		if(incident == "rats" || incident == "leak")
+			duration = 30 SECONDS
+		else if(incident == "stowaway")
+			duration = 20 SECONDS
+		else if(incident == "label")
+			label_code = rand(1000, 9999)
+		incident_deadline = world.time + duration
+		log_game("Freight incident [incident] on [ship.port] ([operation_id]) at [AREACOORD(payload)].")
+		ship.notify_freight_crew("[payload_name] · [incident_description()] Осталось [duration / (1 SECONDS)] сек.")
+		payload.visible_message(span_warning("[payload]: [incident_description()]"))
+		switch(incident)
+			if("ticking")
+				var/obj/structure/closet/crate/freight_contract/crate = payload
+				crate.freight_countdown(ship_ref, incident_deadline)
+			if("rats")
+				next_alarm = world.time + (10 SECONDS)
+				release_freight_rats(payload, ship, 1)
+			if("stowaway")
+				INVOKE_ASYNC(src, PROC_REF(invite_stowaway))
+	// The crate owns its countdown. The poll owns the stowaway outcome.
+	if(incident == "ticking" || incident == "stowaway")
+		return
+	if(world.time >= incident_deadline)
+		resolve_incident(FALSE)
+		return
+	if(incident == "vents" || incident == "fragile")
+		check_cargo_placement(payload, ship)
+		return
+	if(world.time >= next_alarm)
+		next_alarm = world.time + (incident_deadline - world.time <= (15 SECONDS) ? (3 SECONDS) : (10 SECONDS))
+		if(freight_payload_on_hull(payload, ship.port))
+			cargo_problem_pulse(payload, ship)
+		if(incident == "rats" || incident == "leak")
+			if(freight_payload_on_hull(payload, ship.port))
+				if(incident == "leak")
+					spill_freight_coolant(payload, ship)
+				else
+					payload.Shake(duration = 0.6 SECONDS)
+					playsound(payload, 'sound/mobs/non-humanoids/mouse/mousesqueek.ogg', 45, TRUE)
+				payload.visible_message(span_warning("[payload]: [incident_description()]"))
+			return
+		playsound(payload, 'sound/items/barcodebeep.ogg', 45, TRUE)
+		payload.visible_message(span_warning("[payload] пищит. Осталось [ceil((incident_deadline - world.time) / (1 SECONDS))] сек. [incident_description()]"))
+
+/// Claim the event before notifications, deletion or effects can invoke other handlers.
+/datum/overmap_freight_contract/proc/resolve_incident(success, emergency = FALSE)
+	if(!incident_deadline || status != FREIGHT_CONTRACT_ACTIVE || settling || !check_validity())
+		return
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(!ship || !payload || ship.navigation?.relocating)
+		return
+	var/event_kind = incident
+	incident = null
+	incident_deadline = null
+	if(emergency)
+		reward = round(reward * 0.75)
+		incident_report = "Аварийный сброс. Потеряно 25% оплаты."
+	else if(success)
+		if(event_kind == "sample")
+			reward += round(reward * 0.25)
+			incident_report = "Данные приняты. Премия 25% включена в оплату."
+		else
+			incident_report = "Груз стабилизирован. Оплата сохранена."
+	else
+		switch(event_kind)
+			if("rats")
+				if(freight_payload_on_hull(payload, ship.port))
+					release_freight_rats(payload, ship, 3)
+				incident_report = "Гнездо опустело. Проверьте трюм и проводку."
+			if("leak")
+				reward = round(reward * 0.75)
+				incident_report = "Хладагент вытек. Потеряно 25% оплаты."
+			if("pressure")
+				var/turf/origin = get_turf(payload)
+				var/burst = ship.navigation?.manual_helm_available() && freight_payload_on_hull(payload, ship.port)
+				fail("Контейнер разрушен избыточным давлением")
+				if(burst && !QDELETED(payload) && get_turf(payload) == origin && ship.navigation?.manual_helm_available())
+					explosion(origin, devastation_range = -1, heavy_impact_range = -1, light_impact_range = 2, flash_range = 2, flame_range = 0)
+				if(!QDELETED(payload))
+					qdel(payload)
+				return
+			if("seal")
+				fail("Пломба сорвана из-за ослабших креплений")
+				return
+			if("cold")
+				reward = round(reward * 0.5)
+				incident_report = "Часть груза разморожена. Оплата снижена вдвое."
+			if("sample")
+				incident_report = "Окно телеметрии закрыто. Оплата без премии."
+			else
+				expire_cargo_problem(event_kind, payload, ship)
+	if(!success && event_kind in list("leak", "cold", "label", "motor", "smoke", "butterflies", "flour", "roaches", "gyro", "magnet", "vents", "fragile"))
+		var/previous_standing = ship.freight_reputation_for(source_name)
+		var/new_standing = ship.adjust_freight_reputation(source_name, -FREIGHT_MINIGAME_REPUTATION_PENALTY, "Не устранена проблема с грузом ([event_kind]).", null, count_outcome = FALSE)
+		var/reputation_delta = new_standing - previous_standing
+		if(reputation_delta)
+			incident_report += " Репутация [source_name] [reputation_delta]."
+	ship.notify_freight_crew("[payload_name] · [incident_report] К выплате [reward] кр.")
+
+/datum/overmap_freight_contract/proc/respond_to_incident(mob/user, atom/movable/payload)
+	if(!incident_deadline || !isliving(user) || !user.can_perform_action(payload) || !user.Adjacent(payload))
+		return
+	if(incident in list("ticking", "stowaway", "vents", "fragile"))
+		to_chat(user, span_warning(incident_description()))
+		return
+	if(incident == "label")
+		var/answer = tgui_input_text(user, "Введите четыре цифры с уцелевшей части этикетки. Код виден в уведомлении о грузе.", "Восстановление маркировки", max_length = 4, timeout = 20 SECONDS)
+		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != "label" || !incident_deadline || payload_ref?.resolve() != payload || !user.Adjacent(payload) || !user.can_perform_action(payload))
+			return
+		if(world.time >= incident_deadline)
+			resolve_incident(FALSE)
+		else if(answer == "[label_code]")
+			resolve_incident(TRUE)
+		else if(answer)
+			to_chat(user, span_warning("Номер не совпал. Сверьтесь с накладной и попробуйте ещё раз."))
+		return
+	var/emergency = FALSE
+	if(incident == "pressure")
+		var/choice = tgui_alert(user, "Обычный сброс займёт 12 секунд. Аварийный займёт 3 секунды, но заказчик удержит четверть оплаты.", "Давление растёт", list("Обычный", "Аварийный", "Отмена"), timeout = 10 SECONDS)
+		if(!(choice in list("Обычный", "Аварийный")))
+			return
+		emergency = choice == "Аварийный"
+	if(QDELETED(src) || !incident_deadline || QDELETED(payload) || QDELETED(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
+		return
+	var/duration = emergency ? (3 SECONDS) : (12 SECONDS)
+	if(incident != "pressure" && is_specialist(user))
+		duration = 6 SECONDS
+		to_chat(user, span_notice("Профессиональный опыт сокращает работу до шести секунд."))
+	var/obj/item/tool = user.get_active_held_item()
+	var/using_tool = tool && ((incident == "motor" && tool.tool_behaviour == TOOL_WRENCH) || (incident == "smoke" && tool.tool_behaviour == TOOL_SCREWDRIVER) || (incident == "magnet" && tool.tool_behaviour == TOOL_MULTITOOL))
+	if(using_tool)
+		duration = 4 SECONDS
+		to_chat(user, span_notice("С инструментом работа займёт четыре секунды."))
+	var/second_latch = incident == "gyro" && first_operator
+	if(second_latch && first_operator.resolve() != user)
+		duration = 4 SECONDS
+	if(!do_after(user, duration, target = payload))
+		return
+	if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || payload_ref?.resolve() != payload || !incident_deadline || !user.Adjacent(payload) || !user.can_perform_action(payload))
+		return
+	if(world.time >= incident_deadline)
+		resolve_incident(FALSE)
+		return
+	if(using_tool && (QDELETED(tool) || user.get_active_held_item() != tool))
+		return
+	if(incident == "gyro" && !second_latch)
+		if(!first_operator)
+			first_operator = WEAKREF(user)
+			payload.visible_message(span_notice("[payload]: [incident_description()]"))
+		return
+	resolve_incident(TRUE, emergency)
+
+/obj/structure/closet/crate/freight_contract/click_alt(mob/user)
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	if(!contract?.incident_deadline)
+		return ..()
+	contract.respond_to_incident(user, src)
+	return CLICK_ACTION_SUCCESS
+
+/obj/structure/shipping_container/freight_contract/click_alt(mob/user)
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	if(!contract?.incident_deadline)
+		return ..()
+	contract.respond_to_incident(user, src)
+	return CLICK_ACTION_SUCCESS
+
+/// Only a passenger travelling on this ship can apply their occupational bonus.
+/datum/overmap_freight_contract/proc/is_specialist(mob/user)
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!ship)
+		return FALSE
+	for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
+		if(trip.kind != "passenger" || trip.status != FREIGHT_CONTRACT_ACTIVE || trip.payload_ref?.resolve() != user)
+			continue
+		return trip.passenger_specialty == incident
+	return FALSE

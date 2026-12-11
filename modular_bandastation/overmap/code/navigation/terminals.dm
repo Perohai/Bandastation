@@ -234,7 +234,7 @@ GLOBAL_LIST_INIT(overmap_galaxy, load_overmap_galaxy())
 			var/id = params["id"]
 			if(!istext(id) || map.jump)
 				return
-			if(!map.request_jump(id))
+			if(!map.request_jump(id, ui.user))
 				to_chat(ui.user, span_warning(map.jump_drive() ? "Переход недоступен. Освободите причал и дождитесь завершения текущего манёвра." : "Переход недоступен: блюспейс-привод не заряжен или обесточен."))
 				return
 			return TRUE

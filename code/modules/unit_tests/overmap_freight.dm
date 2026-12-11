@@ -1,0 +1,833 @@
+/// Regression coverage for freight payload identity, seals and multi-tile occupancy.
+/datum/unit_test/overmap_freight/Run()
+	var/turf/origin = run_loc_floor_bottom_left
+	var/turf/east = get_step(origin, EAST)
+	var/turf/far_east = get_step(east, EAST)
+	TEST_ASSERT_NOTNULL(far_east, "Freight test requires three contiguous cells.")
+	var/obj/item/modular_computer/pda/crew/generic_pda = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(istype(generic_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Standard crew PDAs include the ship logistics app by default.")
+	var/obj/item/modular_computer/pda/crew/cargo/cargo_pda = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(istype(cargo_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Cargo Technician PDAs include the ship logistics app by default.")
+	var/obj/item/modular_computer/pda/crew/engineering/engineering_pda = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(istype(engineering_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Engineering PDAs retain the freight app alongside role-specific programs.")
+	var/obj/item/modular_computer/pda/crew/security/security_pda = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(istype(security_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Security PDAs retain the freight app alongside role-specific programs.")
+	var/obj/item/modular_computer/pda/crew/heads/hos/hos_pda = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(istype(hos_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Head PDAs retain the freight app alongside role-specific programs.")
+	TEST_ASSERT_EQUAL(overmap_freight_reward("crate"), 500, "Standard freight reward.")
+	TEST_ASSERT_EQUAL(overmap_freight_reward("heavy"), 1200, "Heavy freight reward.")
+	TEST_ASSERT_EQUAL(overmap_freight_reward("passenger"), 800, "Passenger reward.")
+	TEST_ASSERT_EQUAL(overmap_freight_reward("invalid"), 0, "Unknown contract kinds must not grant money.")
+	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("passenger", FALSE), 40 MINUTES, "Standard passenger contracts must allow forty minutes.")
+	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("passenger", TRUE), 20 MINUTES, "Express passenger contracts must allow twenty minutes.")
+	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", FALSE), FREIGHT_STANDARD_DURATION, "Standard cargo deadlines remain unchanged.")
+	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", TRUE), FREIGHT_EXPRESS_DURATION, "Express cargo deadlines remain unchanged.")
+	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(1), "major", "The first two percent of rolls are major events.")
+	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(20), "major", "The major-event threshold is inclusive.")
+	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(21), "minor", "Minor events begin immediately after the major tier.")
+	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(220), "minor", "The minor-event tier occupies twenty percent of rolls.")
+	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(221), "bonus", "Positive telemetry is outside the bad-event chance.")
+	TEST_ASSERT_EQUAL(overmap_freight_incident_tier(235), "bonus", "The telemetry bonus remains rare.")
+	TEST_ASSERT(isnull(overmap_freight_incident_tier(236)), "Most departures must have no cargo event.")
+	TEST_ASSERT_EQUAL(overmap_freight_passenger_reputation(0), 5, "Unrated passenger standing.")
+	TEST_ASSERT_EQUAL(overmap_freight_passenger_reputation(1), -15, "One star loses fifteen standing.")
+	TEST_ASSERT_EQUAL(overmap_freight_passenger_reputation(2), -5, "Two stars lose five standing.")
+	TEST_ASSERT_EQUAL(overmap_freight_passenger_reputation(3), 5, "Three stars earn five standing.")
+	TEST_ASSERT_EQUAL(overmap_freight_passenger_reputation(4), 10, "Four stars earn ten standing.")
+	TEST_ASSERT_EQUAL(overmap_freight_passenger_reputation(5), 15, "Five stars earn fifteen standing.")
+	var/list/high_risk = overmap_freight_passenger_risk(0)
+	var/list/low_risk = overmap_freight_passenger_risk(100)
+	TEST_ASSERT(high_risk[1] > low_risk[1] && high_risk[2] > low_risk[2], "Poor passenger standing increases both criminal risks.")
+	TEST_ASSERT_EQUAL(high_risk[2], 5, "Violent criminals remain rare at zero reputation.")
+	TEST_ASSERT_EQUAL(overmap_freight_offer_count(100), 5, "Excellent standing unlocks five offers.")
+	TEST_ASSERT_EQUAL(overmap_freight_offer_count(80), 5, "The highest offer tier begins at 80.")
+	TEST_ASSERT_EQUAL(overmap_freight_offer_count(60), 4, "Good standing unlocks four offers.")
+	TEST_ASSERT_EQUAL(overmap_freight_offer_count(50), 3, "Neutral standing unlocks three offers.")
+	TEST_ASSERT_EQUAL(overmap_freight_offer_count(20), 2, "Poor standing retains two offers.")
+	TEST_ASSERT_EQUAL(overmap_freight_offer_count(0), 1, "Even hostile standing retains one basic offer.")
+	TEST_ASSERT(overmap_freight_is_corporation("Nanotrasen"), "Mapped corporations have independent reputation.")
+	TEST_ASSERT(!overmap_freight_is_corporation("All American Diner"), "Non-corporate destinations do not get a corporate standing.")
+	TEST_ASSERT(overmap_freight_has_cold_chain("Зелёная Экспансия"), "Green Expansion must support cold-chain incidents.")
+	var/list/green_passenger_profiles = freight_passenger_profile("Зелёная Экспансия")
+	TEST_ASSERT_EQUAL(green_passenger_profiles["Врач колонии"][1], "cold", "The colony doctor profile must match the cold-chain incident pool.")
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(/obj/structure/closet/crate/freight_contract, origin)
+	TEST_ASSERT(isnull(crate.material_drop) && !crate.material_drop_amount, "A contract crate must not yield free materials when deconstructed.")
+	TEST_ASSERT(freight_payload_at(crate, origin), "The exact crate is selectable at its location.")
+	TEST_ASSERT(!freight_payload_at(crate, east), "An adjacent tile cannot deliver this crate.")
+	TEST_ASSERT(!overmap_freight_clear_tile(origin), "An occupied tile must reject new freight.")
+	var/datum/export_report/crate_export_report = export_single_item(crate, dry_run = FALSE, delete_unsold = TRUE)
+	allocated += crate_export_report
+	TEST_ASSERT(!QDELETED(crate), "A freight contract crate must survive direct export with delete_unsold enabled.")
+	crate.after_open(null, TRUE)
+	TEST_ASSERT(crate.seal_broken, "Opening a crate permanently breaks its seal.")
+	qdel(crate)
+	var/obj/structure/shipping_container/freight_contract/container = allocate(/obj/structure/shipping_container/freight_contract, origin)
+	TEST_ASSERT_EQUAL(container.bound_width, 96, "Container must occupy three tiles horizontally.")
+	TEST_ASSERT_EQUAL(container.bound_height, 32, "Container must occupy one tile vertically.")
+	TEST_ASSERT(freight_payload_at(container, origin), "The container anchor must be selectable.")
+	TEST_ASSERT(freight_payload_at(container, east), "The middle cell must select the same container.")
+	TEST_ASSERT(freight_payload_at(container, far_east), "The final cell must select the same container.")
+	TEST_ASSERT(!overmap_freight_clear_tile(far_east), "A container must reserve all three cells.")
+	var/datum/export_report/container_export_report = export_single_item(container, dry_run = FALSE, delete_unsold = TRUE)
+	allocated += container_export_report
+	TEST_ASSERT(!QDELETED(container), "A freight shipping container must survive direct export with delete_unsold enabled.")
+	qdel(container)
+
+/// Use the actual navigation and native shuttle fixtures rather than a fake freight model.
+/datum/unit_test/overmap_docking/freight_lifecycle/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	TEST_ASSERT_EQUAL(contract.deadline - world.time, 20 MINUTES, "Ordinary contracts have twenty minutes.")
+	TEST_ASSERT(contract.check_validity(), "The initial contract must be on its own hull.")
+	crate.after_open(null, TRUE)
+	TEST_ASSERT_EQUAL(contract.status, "failed", "Opening must fail without a console.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 35, "One broken seal costs fifteen standing.")
+	TEST_ASSERT(!contract.fail("Duplicate failure"), "A failure cannot be applied twice.")
+	TEST_ASSERT(!contract.complete(), "A failed contract cannot pay out.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 35, "Repeated callbacks cannot reduce standing twice.")
+	TEST_ASSERT(!contract.deadline_timer && !contract.audit_timer && contract.history_timer, "Only history cleanup survives a terminal state.")
+	qdel(crate)
+
+	var/obj/structure/closet/crate/freight_contract/lost = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/lost_contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, lost)
+	lost.forceMove(get_turf(bay))
+	TEST_ASSERT_EQUAL(lost_contract.status, "failed", "Direct removal must fail immediately even without a console.")
+	qdel(lost)
+	var/obj/structure/closet/crate/freight_contract/destroyed = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/destroyed_contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, destroyed)
+	qdel(destroyed)
+	TEST_ASSERT_EQUAL(destroyed_contract.status, "failed", "QDELETING must fail the contract.")
+	var/obj/structure/closet/crate/freight_contract/late = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/late_contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Donk Co.", "Nanotrasen", "crate", 500, late)
+	deltimer(late_contract.deadline_timer)
+	late_contract.deadline_timer = addtimer(CALLBACK(late_contract, TYPE_PROC_REF(/datum/overmap_freight_contract, expire)), 1, TIMER_STOPPABLE)
+	sleep(2 SECONDS)
+	TEST_ASSERT_EQUAL(late_contract.status, "failed", "The actual deadline callback runs without any UI polling.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Donk Co."), 35, "Standing belongs to the issuing corporation.")
+	qdel(late)
+
+/// Passenger treatment and real death/movement events must not depend on a cargo console.
+/datum/unit_test/overmap_docking/freight_passenger/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_turf(ship)
+	var/obj/machinery/sleeper/medical = allocate(__IMPLIED_TYPE__, origin)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	passenger.forceMove(medical)
+	TEST_ASSERT(contract.check_validity(), "A passenger inside onboard medical machinery remains valid.")
+	TEST_ASSERT_EQUAL(contract.status, "active", "Treatment is not a material-cargo seal violation.")
+	var/datum/export_report/report = export_single_item(passenger, dry_run = FALSE, delete_unsold = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
+	allocated += report
+	TEST_ASSERT(!QDELETED(passenger) && !length(report.total_value), "Generated passengers cannot be sold or deleted as unsold export.")
+	passenger.death()
+	TEST_ASSERT_EQUAL(contract.status, "failed", "Death must fail immediately inside medical machinery.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 25, "Passenger death costs twenty-five standing.")
+	TEST_ASSERT(!contract.fail("Repeated failure"), "Passenger failure cannot apply twice.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 25, "Repeated failure does not change standing.")
+	var/mob/living/carbon/human/consistent/reviewer = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/reviewed = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 1200, reviewer, FALSE, TRUE)
+	TEST_ASSERT_EQUAL(reviewed.deadline - world.time, 10 MINUTES, "Express contracts have ten minutes.")
+	reviewed.trip_rating = 5
+	reviewed.trip_review = "Good trip"
+	reviewed.settling = TRUE
+	TEST_ASSERT(reviewed.complete(TRUE), "Reviewed passenger trip settles successfully.")
+	TEST_ASSERT_EQUAL(length(entity.freight_passenger_reviews), 1, "Passenger feedback is retained.")
+	var/list/entry = entity.freight_passenger_reviews[1]
+	TEST_ASSERT_EQUAL(entry["review"], "Good trip", "Text feedback is retained verbatim.")
+	TEST_ASSERT_EQUAL(entry["rating"], 5, "The rating accompanies the review.")
+	TEST_ASSERT_EQUAL(reviewed.reward, 1680, "The rating multiplies the generated fare.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 40, "Five stars grant fifteen standing after the previous passenger failure.")
+	TEST_ASSERT_EQUAL(entry["reputationDelta"], 15, "The review stores the actual reputation gain.")
+	qdel(reviewed)
+	TEST_ASSERT_EQUAL(length(entity.freight_passenger_reviews), 1, "Feedback survives manifest cleanup.")
+	var/mob/living/carbon/human/consistent/unhappy = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/poor_trip = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, unhappy)
+	poor_trip.trip_rating = 1
+	poor_trip.settling = TRUE
+	TEST_ASSERT(poor_trip.complete(TRUE), "A poor rating does not fail an otherwise completed delivery.")
+	TEST_ASSERT_EQUAL(poor_trip.reward, 480, "A poor review still pays its rated fare.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 25, "One star reduces standing by fifteen.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_completed, 2, "Poor reviews still count as completed trips.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_failed, 1, "Only the actual passenger failure counts as failed.")
+	TEST_ASSERT(!poor_trip.complete(TRUE), "A repeated settlement cannot apply the rating twice.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 25, "Standing is unchanged after repeated settlement.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 50, "Passenger service must not modify corporate standing.")
+	var/mob/living/carbon/human/consistent/criminal = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/hostile = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, criminal)
+	hostile.hostile_passenger = TRUE
+	criminal.death()
+	TEST_ASSERT_EQUAL(hostile.status, "neutralized", "An aggressive passenger death neutralizes rather than fails the contract.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 25, "Neutralization does not reduce passenger standing.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_neutralized, 1, "Neutralizations are counted independently.")
+	TEST_ASSERT(hostile.trip_rating_locked && !hostile.reward_paid && !hostile.reward, "Neutralized criminals cannot rate or pay a fare.")
+	TEST_ASSERT(!hostile.complete(TRUE), "Neutralization prevents later payout or reviews.")
+
+/// Existing native relocation must preserve an intact crate.
+/datum/unit_test/overmap_docking/freight_native_relocation/Run()
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	crate.anchored = TRUE
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	TEST_ASSERT(navigation.set_engines_running(TRUE), "Fixture propulsion is required.")
+	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "Native docking must complete.")
+	TEST_ASSERT(overmap_freight_physical_dock(navigation), "Native and chart berth ownership must agree.")
+	TEST_ASSERT(contract.check_validity(), "Native relocation must not fail the cargo.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	TEST_ASSERT(istype(sector), "The fixture must use a space sector.")
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	crew.mind_initialize()
+	ship.record_away_crew(crew.mind)
+	var/obj/machinery/computer/camera_advanced/freight_contract/outpost_console = allocate(__IMPLIED_TYPE__, space.bottom_left_turfs[reservation_decks])
+	TEST_ASSERT_EQUAL(outpost_console.get_hull(crew), ship, "An outpost console selects the physically docked assigned hull.")
+	outpost_console.session_hull_ref = WEAKREF(ship)
+	TEST_ASSERT_EQUAL(outpost_console.get_hull(), ship, "An active outpost session retains its physical hull.")
+	TEST_ASSERT(navigation.depart(instant = TRUE), "Native departure must complete.")
+	TEST_ASSERT(!outpost_console.get_hull(), "Departure invalidates the pinned outpost session instead of selecting another hull.")
+	TEST_ASSERT(!overmap_freight_physical_dock(navigation), "Departed hulls cannot trade at their former berth.")
+	TEST_ASSERT(contract.check_validity(), "The crate remains aboard after departure.")
+	TEST_ASSERT(contract.complete(FALSE), "The lifecycle transition changes state once without a simulated payout.")
+	TEST_ASSERT(!contract.complete(), "A completed contract cannot complete twice.")
+	TEST_ASSERT_EQUAL(ship.overmap_ship.freight_reputation_for("Nanotrasen"), 60, "Completion rewards ten standing exactly once.")
+
+/// Per-corporation stable offers, route filtering, and independent reservation accounting.
+/datum/unit_test/overmap_docking/freight_offers/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/list/first_board = entity.freight_board("Nanotrasen")
+	var/list/other_board = entity.freight_board("Donk Co.")
+	TEST_ASSERT(first_board != other_board, "Each corporation owns a separate board.")
+	TEST_ASSERT(entity.freight_board("Nanotrasen") == first_board, "Returning to a corporation must not reroll its board.")
+	entity.freight_reputation["Nanotrasen"] = 0
+	var/list/visible = entity.visible_freight_offers("Nanotrasen", list("Donk Co."))
+	TEST_ASSERT_EQUAL(length(visible), 1, "Hostile standing still has a viable route.")
+	var/list/basic = visible[1]
+	TEST_ASSERT_EQUAL(basic["kind"], "crate", "The recovery offer is guaranteed ordinary freight.")
+	TEST_ASSERT_EQUAL(basic["destination"], "Donk Co.", "Unavailable destinations must be hidden.")
+	visible = entity.visible_freight_offers("Nanotrasen", list("WitherVit"))
+	TEST_ASSERT_EQUAL(length(visible), 1, "A changed route does not require a new board.")
+	TEST_ASSERT(entity.freight_board("Nanotrasen") == first_board, "Route changes must preserve board identity.")
+	entity.freight_reputation["Nanotrasen"] = 100
+	var/list/pool = first_board["offers"]
+	var/list/passenger_offer
+	for(var/list/offer as anything in pool)
+		if(offer["kind"] == "passenger")
+			passenger_offer = offer
+			break
+	TEST_ASSERT_NOTNULL(passenger_offer, "The candidate pool includes passengers.")
+	var/turf/origin = get_turf(ship)
+	var/turf/other = get_step(origin, NORTH)
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", passenger_offer, origin), "Passenger polling reserves the tile and slot.")
+	TEST_ASSERT(entity.freight_pending, "Only one passenger poll may be pending.")
+	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", basic, origin), "A second operation cannot take a reserved tile.")
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", basic, other), "Ordinary freight at another tile remains independent.")
+	TEST_ASSERT_EQUAL(length(entity.freight_reservations), 2, "Both reservations count toward the ship limit.")
+	entity.release_freight_offer(passenger_offer["id"], FALSE)
+	TEST_ASSERT(!entity.freight_pending && entity.freight_passenger_retry_at > world.time, "Failed passenger polls receive a separate cooldown.")
+	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", passenger_offer, origin), "The passenger cooldown prevents spam.")
+	var/list/old_reservation = entity.freight_reservations[basic["id"]]
+	var/old_token = old_reservation["token"]
+	entity.release_freight_offer(basic["id"], TRUE)
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", basic, origin), "Ordinary freight is not affected by passenger cooldown.")
+	entity.release_freight_offer(basic["id"], FALSE, old_token)
+	TEST_ASSERT(entity.freight_reservations[basic["id"]], "A stale asynchronous completion cannot release a newer reservation.")
+	entity.release_freight_offer(basic["id"], TRUE)
+	TEST_ASSERT(entity.consume_freight_offer("Nanotrasen", basic["id"]), "A consumed offer cannot be accepted again.")
+	TEST_ASSERT(!entity.consume_freight_offer("Nanotrasen", basic["id"]), "The same offer cannot be consumed twice.")
+	TEST_ASSERT_EQUAL(length(entity.freight_reservations), 0, "Release must leave no reserved slots.")
+	var/previous_offer_cooldown = entity.freight_next_offer
+	entity.freight_next_offer = world.time
+	TEST_ASSERT(entity.freight_offer_cooldown_ready(), "A new operation may start after the previous cooldown expires.")
+	entity.freight_next_offer = world.time + (30 SECONDS)
+	TEST_ASSERT(!entity.freight_offer_cooldown_ready(), "A contract committed during passenger polling must block the stale acceptance.")
+	entity.freight_next_offer = previous_offer_cooldown
+
+/// Real crew assignments, not mere presence or ID access, authorize ship contract operation.
+/datum/unit_test/overmap_docking/freight_crew/Run()
+	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/mob/living/carbon/human/consistent/stranger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	crew.mind_initialize()
+	stranger.mind_initialize()
+	ship.record_away_crew(crew.mind)
+	TEST_ASSERT(overmap_freight_crew_member(crew.mind, ship), "The ship's assigned crew can operate freight.")
+	TEST_ASSERT(!overmap_freight_crew_member(stranger.mind, ship), "A stranger on the deck is not crew.")
+	TEST_ASSERT_EQUAL(overmap_freight_hull_for_user(crew), ship, "The PDA resolver binds assigned crew to their current hull.")
+	TEST_ASSERT(!overmap_freight_hull_for_user(stranger), "The PDA resolver rejects non-crew even when they stand on the hull.")
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	TEST_ASSERT(console.hull_contains(get_turf(ship), ship), "The ship's own deck belongs to its hull.")
+	TEST_ASSERT(!console.hull_contains(get_turf(bay), ship), "An unrelated area at the same z-level is not part of the hull.")
+	console.session_hull_ref = WEAKREF(ship)
+	TEST_ASSERT_EQUAL(console.get_hull(), ship, "A valid pinned hull is retained.")
+	console.forceMove(get_turf(bay))
+	TEST_ASSERT(!console.get_hull(), "A pinned console outside its hull cannot silently rebind.")
+	console.current_user = crew
+	console.remove_eye_control(crew)
+	TEST_ASSERT(!console.current_user && !console.session_hull_ref && !console.session_camera_ref, "Cleanup releases the session with no client.")
+
+/// Export and integrity hooks are tested against the actual cargo API.
+/datum/unit_test/overmap_docking/freight_export_damage/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	var/datum/export_report/estimate = export_item_and_contents(crate, dry_run = TRUE, delete_unsold = FALSE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
+	allocated += estimate
+	TEST_ASSERT_EQUAL(length(estimate.total_value), 0, "Contract crates cannot be recycled for credits.")
+	var/datum/export_report/actual = export_item_and_contents(crate, dry_run = FALSE, delete_unsold = TRUE)
+	allocated += actual
+	TEST_ASSERT_EQUAL(length(actual.total_value), 0, "Ordinary export cannot pay for contract cargo.")
+	TEST_ASSERT_EQUAL(contract.status, "failed", "The native unsold deletion policy triggers a contract failure.")
+	var/obj/structure/shipping_container/freight_contract/heavy = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/heavy_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Donk Co.", "Nanotrasen", "heavy", 1200, heavy)
+	heavy.update_integrity(heavy.max_integrity * 0.75)
+	TEST_ASSERT_EQUAL(heavy_contract.status, "active", "Minor damage does not destroy a heavy contract.")
+	heavy.update_integrity(heavy.max_integrity * 0.5)
+	TEST_ASSERT_EQUAL(heavy_contract.status, "failed", "Critical damage fails through the integrity signal.")
+
+/// The upper deck is discovered through actual native deck ownership, not the mobile marker's z.
+/datum/unit_test/overmap_carrier_multideck/freight_camera/Run()
+	var/turf/upper = get_turf(upper_helm)
+	TEST_ASSERT_NOTEQUAL(upper.z, host_ship.z, "The fixture needs a separate upper deck.")
+	var/obj/machinery/camera/freight_contract/camera = allocate(__IMPLIED_TYPE__, upper)
+	var/obj/machinery/computer/camera_advanced/freight_contract/first = allocate(__IMPLIED_TYPE__, upper)
+	var/obj/machinery/computer/camera_advanced/freight_contract/second = allocate(__IMPLIED_TYPE__, upper)
+	camera.cargo_link = "unit_test_freight"
+	first.cargo_link = camera.cargo_link
+	second.cargo_link = camera.cargo_link
+	TEST_ASSERT_EQUAL(host_ship.overmap_ship.get_freight_camera(camera.cargo_link), camera, "The shared resolver finds the unique freight camera on a registered multideck hull.")
+	TEST_ASSERT(first.hull_contains(camera, host_ship), "The upper-deck freight camera belongs to its actual hull.")
+	TEST_ASSERT(first.camera_covers(upper, host_ship, camera, TRUE), "Fresh visibility accepts the camera's own upper-deck tile.")
+	TEST_ASSERT(!first.camera_covers(get_turf(host_ship), host_ship, camera, TRUE), "The lower deck is not visible through the upper-deck camera.")
+	first.get_cached_camera_view(camera)
+	var/cache_until = camera.freight_cached_until
+	var/cached_view = camera.freight_cached_view
+	second.get_cached_camera_view(camera)
+	TEST_ASSERT_EQUAL(camera.freight_cached_until, cache_until, "Two consoles must reuse one display cache in the same interval.")
+	TEST_ASSERT(camera.freight_cached_view == cached_view, "The second console must reuse the existing view list.")
+	camera.freight_cached_until = 0
+	second.get_cached_camera_view(camera)
+	TEST_ASSERT(camera.freight_cached_until > world.time, "The shared display cache expires and rebuilds.")
+
+/// PDA camera discovery must resolve one camera per physical deck without ambiguity.
+/datum/unit_test/overmap_carrier_multideck/freight_camera_decks/Run()
+	var/datum/overmap/ship/entity = host_ship.overmap_ship
+	var/turf/lower = get_turf(host_ship)
+	var/turf/upper = get_turf(upper_helm)
+	TEST_ASSERT_NOTEQUAL(lower.z, upper.z, "The fixture needs distinct lower and upper decks.")
+
+	var/cargo_link = "unit_test_multideck_[REF(src)]"
+	var/obj/machinery/camera/freight_contract/lower_camera = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/machinery/camera/freight_contract/upper_camera = allocate(__IMPLIED_TYPE__, upper)
+	lower_camera.cargo_link = cargo_link
+	upper_camera.cargo_link = cargo_link
+
+	var/list/available_decks = entity.get_freight_camera_decks(cargo_link)
+	TEST_ASSERT(lower.z in available_decks, "The lower-deck freight camera must be discoverable.")
+	TEST_ASSERT(upper.z in available_decks, "The upper-deck freight camera must be discoverable.")
+	TEST_ASSERT_EQUAL(entity.get_freight_camera_for_deck(cargo_link, lower.z), lower_camera, "The lower deck resolves its own camera.")
+	TEST_ASSERT_EQUAL(entity.get_freight_camera_for_deck(cargo_link, upper.z), upper_camera, "The upper deck resolves its own camera.")
+
+	var/obj/machinery/computer/camera_advanced/freight_contract/lower_console = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/machinery/computer/camera_advanced/freight_contract/upper_console = allocate(__IMPLIED_TYPE__, upper)
+	lower_console.cargo_link = cargo_link
+	upper_console.cargo_link = cargo_link
+	TEST_ASSERT_EQUAL(lower_console.get_cargo_camera(host_ship), lower_camera, "A local console prefers the camera on its own deck.")
+	TEST_ASSERT_EQUAL(upper_console.get_cargo_camera(host_ship), upper_camera, "An upper-deck console does not bind to the lower-deck camera.")
+
+	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, lower)
+	crew.mind_initialize()
+	host_ship.record_away_crew(crew.mind)
+	crew.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_commander))
+	var/datum/freight_operation_session/lower_session = allocate(/datum/freight_operation_session, crew, entity, lower_camera, TRUE)
+	TEST_ASSERT(lower_session.is_authorized(crew, lower, TRUE), "A live PDA session validates its assigned crew member and camera tile.")
+	TEST_ASSERT(!entity.accept_freight_offer(lower_session, "unit_test_missing_offer", null), "The acceptance entry point rejects a session without an authenticated client.")
+	TEST_ASSERT(!entity.deliver_freight_contract(lower_session, "unit_test_missing_contract", lower), "The delivery entry point rejects a session without an authenticated client.")
+	TEST_ASSERT(!lower_session.is_authorized(crew, upper, TRUE), "A session cannot submit a tile from another deck or camera.")
+	var/mob/living/carbon/human/consistent/stranger = allocate(__IMPLIED_TYPE__, lower)
+	stranger.mind_initialize()
+	var/datum/freight_operation_session/stranger_session = allocate(/datum/freight_operation_session, stranger, entity, lower_camera, TRUE)
+	TEST_ASSERT(!stranger_session.is_authorized(stranger, lower, TRUE), "A person on the hull without a crew assignment cannot use the service.")
+	lower_session.invalidate()
+	TEST_ASSERT(!lower_session.is_authorized(crew, lower, TRUE), "Closing the owning interface invalidates its capability.")
+	var/mob/living/carbon/human/consistent/logistician = allocate(__IMPLIED_TYPE__, lower)
+	logistician.mind_initialize()
+	logistician.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_engineer))
+	host_ship.record_away_crew(logistician.mind)
+	TEST_ASSERT(entity.freight_is_captain(crew.mind), "The mission's declared commander receives ship captain authority.")
+	var/original_shuttle_id = host_ship.shuttle_id
+	host_ship.shuttle_id = "overmap_cargo_s"
+	var/mob/living/carbon/human/consistent/quartermaster = allocate(__IMPLIED_TYPE__, lower)
+	quartermaster.mind_initialize()
+	quartermaster.mind.set_assigned_role(SSjob.get_job_type(/datum/job/quartermaster))
+	TEST_ASSERT(entity.freight_is_captain(quartermaster.mind), "The Cargo S Quartermaster is its designated freight captain.")
+	host_ship.shuttle_id = original_shuttle_id
+	TEST_ASSERT(entity.freight_has_permission(crew.mind, "MANAGE_ACCESS"), "The captain always retains access administration.")
+	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW"), "Ordinary crew receive read-only freight access by default.")
+	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "ACCEPT") && !entity.freight_has_permission(logistician.mind, "DELIVER"), "Read-only crew cannot accept or deliver contracts.")
+	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list("VIEW", "ACCEPT", "DELIVER")), "The captain can grant the logistics profile.")
+	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW") && entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "DELIVER"), "The logistics profile grants its three explicit permissions.")
+	var/datum/freight_operation_session/logistics_session = allocate(/datum/freight_operation_session, logistician, entity, lower_camera, TRUE)
+	TEST_ASSERT(logistics_session.is_authorized(logistician, lower, TRUE, "ACCEPT"), "An assigned logistician can accept cargo.")
+	TEST_ASSERT(logistics_session.is_authorized(logistician, lower, TRUE, "DELIVER"), "An assigned logistician can deliver cargo.")
+	TEST_ASSERT(!entity.set_freight_access(crew.mind, REF(logistician.mind), list("ACCEPT")), "Operational rights cannot be granted without the required VIEW permission.")
+	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "FINANCE_VIEW") && !entity.freight_has_permission(logistician.mind, "MANAGE_ACCESS"), "A logistics profile cannot inspect finances or administer access.")
+	TEST_ASSERT(isnull(entity.freight_finance_data(logistician.mind)), "A logistics profile cannot read the ship finance ledger.")
+	TEST_ASSERT(isnull(entity.freight_access_data(logistician.mind)), "A logistics profile cannot read the crew access roster.")
+	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list("VIEW", "FINANCE_VIEW")), "The captain can replace the assigned profile.")
+	TEST_ASSERT(!logistics_session.is_authorized(logistician, lower, TRUE, "ACCEPT"), "Revoking ACCEPT invalidates pending acceptance without revoking VIEW.")
+	TEST_ASSERT(!logistics_session.is_authorized(logistician, lower, TRUE, "DELIVER"), "Revoking DELIVER invalidates pending delivery without revoking VIEW.")
+	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "FINANCE_VIEW"), "Replacing a profile removes permissions not in the new set.")
+	TEST_ASSERT_NOTNULL(entity.freight_finance_data(logistician.mind), "A financial profile can read the ship finance ledger.")
+	var/datum/bank_account/remote/ship_account = entity.get_freight_account()
+	TEST_ASSERT_NOTNULL(ship_account, "The ship account was not created for its first financial read.")
+	ship_account.account_balance = 1234
+	var/obj/item/card/id/advanced/captain_id = allocate(__IMPLIED_TYPE__, lower)
+	TEST_ASSERT(crew.equip_to_slot_if_possible(captain_id, ITEM_SLOT_ID), "The test captain needs an ID card for personal banking.")
+	TEST_ASSERT(!crew.account_id, "The test captain starts without a paycheck-created personal account.")
+	TEST_ASSERT(entity.pay_freight_bonus(crew.mind, REF(crew.mind), 100, ship_account.account_balance), "The captain can issue a bonus to their own newly linked account.")
+	var/datum/bank_account/personal_account = SSeconomy.bank_accounts_by_id["[crew.account_id]"]
+	TEST_ASSERT_NOTNULL(personal_account, "Self-payment creates a registered personal bank account.")
+	allocated += personal_account
+	TEST_ASSERT_EQUAL(captain_id.registered_account, personal_account, "The new personal account is linked to the captain's ID card.")
+	TEST_ASSERT_EQUAL(personal_account.account_balance, 100, "The captain receives the bonus into their own account.")
+	TEST_ASSERT_EQUAL(ship_account.account_balance, 1134, "The ship account is debited exactly once.")
+	var/list/finance_page = entity.freight_finance_data(logistician.mind)
+	TEST_ASSERT_EQUAL(finance_page["balance"], 1234, "The finance page must preserve the actual ship account balance.")
+	TEST_ASSERT(findtext(ship_account.account_holder, host_ship.name), "The ship account name must preserve the actual vessel name.")
+	var/mob/living/carbon/human/consistent/no_id_captain = allocate(__IMPLIED_TYPE__, lower)
+	no_id_captain.mind_initialize()
+	no_id_captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_commander))
+	host_ship.record_away_crew(no_id_captain.mind)
+	TEST_ASSERT(!no_id_captain.account_id && !no_id_captain.wear_id, "The second captain starts without a personal account or equipped ID.")
+	TEST_ASSERT(entity.pay_freight_bonus(no_id_captain.mind, REF(no_id_captain.mind), 100, ship_account.account_balance), "A captain without an equipped ID can still pay a bonus to themselves.")
+	var/datum/bank_account/no_id_personal = SSeconomy.bank_accounts_by_id["[no_id_captain.account_id]"]
+	TEST_ASSERT_NOTNULL(no_id_personal, "Self-payment without an ID creates a registered personal account.")
+	allocated += no_id_personal
+	TEST_ASSERT_EQUAL(no_id_personal.account_balance, 100, "The no-ID captain receives the bonus into their personal account.")
+	TEST_ASSERT_EQUAL(ship_account.account_balance, 1034, "The no-ID self-payment debits the ship account exactly once.")
+	var/standing_before_minigame = entity.freight_reputation_for("Nanotrasen")
+	var/failed_before_minigame = entity.freight_failed_by_corporation["Nanotrasen"]
+	if(isnull(failed_before_minigame))
+		failed_before_minigame = 0
+	var/standing_after_minigame = entity.adjust_freight_reputation("Nanotrasen", -FREIGHT_MINIGAME_REPUTATION_PENALTY, "Unit test: failed cargo minigame", null, count_outcome = FALSE)
+	var/failed_after_minigame = entity.freight_failed_by_corporation["Nanotrasen"]
+	if(isnull(failed_after_minigame))
+		failed_after_minigame = 0
+	TEST_ASSERT_EQUAL(standing_after_minigame, standing_before_minigame - FREIGHT_MINIGAME_REPUTATION_PENALTY, "A failed cargo minigame lowers corporate standing by three.")
+	TEST_ASSERT_EQUAL(failed_after_minigame, failed_before_minigame, "A minigame penalty does not count as a failed contract.")
+	TEST_ASSERT(isnull(entity.freight_access_data(logistician.mind)), "A financial profile cannot read the crew access roster.")
+	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list()), "The captain can revoke all access.")
+	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "VIEW"), "Revoked crew lose access immediately.")
+	TEST_ASSERT(isnull(entity.freight_finance_data(logistician.mind)), "Revoking access also blocks the finance read model.")
+	TEST_ASSERT(!entity.set_freight_access(logistician.mind, REF(stranger.mind), list("VIEW")), "A non-captain cannot grant permissions.")
+	var/list/access_page = entity.freight_access_data(crew.mind)
+	TEST_ASSERT_NOTNULL(access_page, "The captain can open the ship access roster.")
+	var/list/logistician_entry
+	for(var/list/member as anything in access_page["members"])
+		if(member["id"] == REF(logistician.mind))
+			logistician_entry = member
+	TEST_ASSERT(istext(logistician_entry?["name"]) && logistician_entry["name"] != "1", "The access roster must display the crew member's name, not a logical boolean.")
+	TEST_ASSERT(istext(logistician_entry?["role"]) && logistician_entry["role"] != "1", "The access roster must display the crew member's role, not a logical boolean.")
+	var/list/first_access_event = access_page["history"][1]
+	TEST_ASSERT(istext(first_access_event["actor"]) && istext(first_access_event["target"]), "The access audit must preserve readable actor and target names.")
+	TEST_ASSERT_EQUAL(length(entity.freight_access_history), 3, "Grant, profile change and revoke are audited.")
+
+
+	var/duplicate_link = "unit_test_ambiguous_[REF(src)]"
+	var/turf/duplicate_tile = get_step(lower, NORTH)
+	TEST_ASSERT_NOTNULL(duplicate_tile, "The fixture needs another tile on the lower deck.")
+	var/obj/machinery/camera/freight_contract/duplicate_first = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/machinery/camera/freight_contract/duplicate_second = allocate(__IMPLIED_TYPE__, duplicate_tile)
+	duplicate_first.cargo_link = duplicate_link
+	duplicate_second.cargo_link = "inactive_[duplicate_link]"
+	TEST_ASSERT_EQUAL(entity.get_freight_camera_for_deck(duplicate_link, lower.z), duplicate_first, "Prime the unique camera cache.")
+	duplicate_second.cargo_link = duplicate_link
+	TEST_ASSERT(!entity.get_freight_camera_for_deck(duplicate_link, lower.z, TRUE), "Two cameras on the same deck must be rejected as ambiguous.")
+	var/list/ambiguous_decks = entity.get_freight_camera_decks(duplicate_link)
+	TEST_ASSERT(!(lower.z in ambiguous_decks), "An ambiguous deck must not be offered by the PDA selector.")
+
+/// Only the camera's sight response is controlled. All hull and tile checks are real.
+/obj/machinery/camera/freight_contract/unit_test_visibility
+	var/alist/test_sight = alist()
+
+/obj/machinery/camera/freight_contract/unit_test_visibility/can_see()
+	return test_sight.Copy()
+
+/// A map click must not be mistaken for a normal gameplay click or another app's map.
+/datum/unit_test/freight_map_control/Run()
+	var/map_id = "freight_camera_test_map"
+	TEST_ASSERT(overmap_freight_map_control_matches(map_id, map_id), "An exact native control ID is accepted.")
+	TEST_ASSERT(overmap_freight_map_control_matches("tgui_window.[map_id]", map_id), "A fully qualified control ID is accepted.")
+	TEST_ASSERT(!overmap_freight_map_control_matches("mainwindow.map", map_id), "Normal gameplay clicks must not be consumed by Freight Manager.")
+	TEST_ASSERT(!overmap_freight_map_control_matches("another_[map_id]", map_id), "A different map ID must not be accepted.")
+	TEST_ASSERT(!overmap_freight_map_control_matches(null, map_id), "Missing control metadata must fail closed.")
+	TEST_ASSERT(!overmap_freight_map_control_matches("mainwindow.map", null), "A missing freight map must fail closed.")
+
+/datum/unit_test/overmap_docking/freight_visibility/Run()
+	var/turf/origin = get_turf(ship)
+	var/turf/target = get_step(origin, NORTH)
+	var/obj/machinery/camera/freight_contract/unit_test_visibility/camera = allocate(__IMPLIED_TYPE__, origin)
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, origin)
+	camera.test_sight += target
+	TEST_ASSERT(console.camera_covers(target, ship, camera), "Initially the target appears in the cached view.")
+	camera.test_sight = alist()
+	TEST_ASSERT(console.camera_covers(target, ship, camera), "The display may retain the one-second snapshot.")
+	TEST_ASSERT(!console.camera_covers(target, ship, camera, TRUE), "Critical operations must reject the target using current sight.")
+
+/datum/unit_test/overmap_docking/freight_nested_removal/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/machinery/sleeper/medical = allocate(__IMPLIED_TYPE__, origin)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	passenger.forceMove(medical)
+	TEST_ASSERT(contract.check_validity(), "Onboard treatment must remain valid.")
+	medical.forceMove(get_turf(bay))
+	sleep(4 SECONDS)
+	TEST_ASSERT_EQUAL(contract.status, "failed", "Periodic audit must detect a passenger carried outside by medical equipment without UI or direct passenger movement.")
+
+/// Use the actual trade core acceptance path and its real bank account, not an imitation quote.
+/datum/unit_test/trade_hub/freight_packaging/Run()
+	TEST_ASSERT_NOTNULL(cargo_account, "Cargo account must be available.")
+	cargo_account.account_balance = 1000
+	var/turf/input_tile = get_turf(input_pad)
+	var/request_type = /datum/trade_hub_request/crates
+	var/datum/trade_hub_request/request = core.requests[request_type]
+	TEST_ASSERT_NOTNULL(request, "The standing crate request must exist.")
+	var/obj/structure/closet/crate/freight_contract/contract_crate = allocate(__IMPLIED_TYPE__, input_tile)
+	contract_crate.open(force = TRUE, special_effects = FALSE)
+	TEST_ASSERT(contract_crate.opened, "The freight crate must be opened to exercise the recycling loophole.")
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(contract_crate, input_tile), 0, "Direct quantity checks must reject contract crates.")
+	TEST_ASSERT(!(contract_crate in trade_hub_offered_goods(input_tile)), "Contract crates must not be quoted.")
+	TEST_ASSERT_EQUAL(request.process_goods(input_tile, list(contract_crate), null, consume = TRUE), 0, "Even a stale candidate list cannot consume contract packaging.")
+	TEST_ASSERT(!core.accept("[request_type]"), "Opening a freight crate must not create cash.")
+	TEST_ASSERT_EQUAL(cargo_account.account_balance, 1000, "The refused sale must not credit Cargo.")
+	TEST_ASSERT(!QDELETED(contract_crate), "Refused freight must not be consumed.")
+	var/obj/structure/shipping_container/freight_contract/heavy = allocate(__IMPLIED_TYPE__, input_tile)
+	heavy.set_anchored(FALSE)
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(heavy, input_tile), 0, "An unanchored contract container is still excluded.")
+	TEST_ASSERT(!core.accept("[request_type]"), "Contract containers cannot be returned as tare.")
+	var/obj/structure/closet/crate/ordinary = allocate(__IMPLIED_TYPE__, input_tile)
+	ordinary.open(force = TRUE, special_effects = FALSE)
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(ordinary, input_tile), 1, "Ordinary open empty crates remain eligible.")
+	TEST_ASSERT(core.accept("[request_type]"), "The actual hub must buy the ordinary crate.")
+	TEST_ASSERT(QDELETED(ordinary) && !QDELETED(contract_crate) && !QDELETED(heavy), "Only ordinary tare is consumed.")
+	TEST_ASSERT_EQUAL(cargo_account.account_balance, 1000 + CARGO_CRATE_VALUE / 5, "Only the ordinary crate is paid.")
+	TEST_ASSERT(!core.accept("[request_type]"), "Reusing the same pad must not pay for remaining contract packaging.")
+
+/datum/unit_test/overmap_docking/freight_packaging_history/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/freight_contract/failed = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/failed_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, failed)
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(failed, origin), 0, "An active contract crate cannot be quoted.")
+	failed.open(force = TRUE, special_effects = FALSE)
+	TEST_ASSERT_EQUAL(failed_contract.status, "failed", "Opening a contract crate fails the original contract.")
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(failed, origin), 0, "Failed packaging stays protected.")
+	qdel(failed_contract)
+	TEST_ASSERT(!failed.freight_contract_ref, "Removing history must clear the old weak reference.")
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(failed, origin), 0, "The restriction does not depend on history.")
+	var/obj/structure/closet/crate/freight_contract/completed = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/completed_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Donk Co.", "Nanotrasen", "crate", 500, completed)
+	TEST_ASSERT(completed_contract.complete(FALSE), "A terminal completed record must be reachable without simulating a delivery payout.")
+	completed.open(force = TRUE, special_effects = FALSE)
+	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(completed, origin), 0, "A surviving completed package is not ordinary tare.")
+	qdel(completed_contract)
+	var/datum/export_report/quote = export_item_and_contents(completed, dry_run = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
+	allocated += quote
+	TEST_ASSERT(!length(quote.total_value), "Removing completed history must not unlock ordinary or pirate export.")
+
+/datum/unit_test/overmap_docking/freight_recursive_export/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/outer = allocate(__IMPLIED_TYPE__, origin)
+	var/obj/structure/closet/inner = allocate(__IMPLIED_TYPE__, origin)
+	inner.forceMove(outer)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	passenger.forceMove(inner)
+	TEST_ASSERT(contract.check_validity(), "A nested passenger is still physically aboard.")
+	var/datum/export_report/estimate = export_item_and_contents(outer, dry_run = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
+	allocated += estimate
+	TEST_ASSERT(!length(estimate.total_value), "Recursive quotes must reject a protected passenger and their containing object.")
+	var/datum/export_report/actual = export_item_and_contents(outer, delete_unsold = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
+	allocated += actual
+	TEST_ASSERT(!length(actual.total_value) && !QDELETED(outer) && !QDELETED(inner) && !QDELETED(passenger), "Recursive sale must neither pay nor delete a passenger through an ancestor.")
+	contract.fail("Test terminal state")
+	qdel(contract)
+	var/datum/export_report/single = export_single_item(outer, delete_unsold = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
+	allocated += single
+	TEST_ASSERT(!length(single.total_value) && passenger.loc == inner && inner.loc == outer && !QDELETED(outer), "Single-object export must also protect nested passengers after history removal.")
+
+/datum/unit_test/overmap_docking/freight_board_independence/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/list/first_board = entity.freight_board("Nanotrasen")
+	var/list/second_board = entity.freight_board("Donk Co.")
+	var/list/visible = entity.visible_freight_offers("Nanotrasen", list("Donk Co."))
+	var/list/offer = visible[1]
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, get_turf(ship)), "The first corporation must retain its reservation.")
+	first_board["refresh_at"] = world.time
+	second_board["refresh_at"] = world.time
+	TEST_ASSERT(entity.freight_board("Nanotrasen") == first_board, "A reservation pins only its own board.")
+	TEST_ASSERT(entity.freight_board("Donk Co.") != second_board, "An unrelated corporation must still refresh on schedule.")
+	entity.release_freight_offer(offer["id"], TRUE)
+	TEST_ASSERT(entity.freight_board("Nanotrasen") != first_board, "The expired issuing board refreshes when its own reservation is released.")
+
+/datum/unit_test/overmap_docking/freight_accept_and_payout/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	var/list/board = entity.freight_board("Nanotrasen")
+	var/list/visible = entity.visible_freight_offers("Nanotrasen", list("Donk Co."))
+	var/list/offer = visible[1]
+	TEST_ASSERT_EQUAL(offer["kind"], "crate", "The guaranteed cargo offer must be available.")
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "The production reservation must succeed.")
+	var/list/reservation = entity.freight_reservations[offer["id"]]
+	var/token = reservation["token"]
+	var/expected_reward = offer["reward"]
+	var/expected_express = !!offer["express"]
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	crate.anchored = TRUE
+	TEST_ASSERT(entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, token, crate), "The real acceptance transaction must register an ordinary cargo contract.")
+	entity.release_freight_offer(offer["id"], TRUE, token)
+	var/datum/overmap_freight_contract/contract = crate.freight_contract_ref?.resolve()
+	TEST_ASSERT_NOTNULL(contract, "Acceptance must register its exact payload.")
+	contract.incident = null
+	contract.incident_deadline = null
+	TEST_ASSERT_EQUAL(contract.express, expected_express, "The server-generated urgency survives acceptance.")
+	TEST_ASSERT_EQUAL(contract.reward, expected_reward, "The quoted reward survives acceptance.")
+	TEST_ASSERT_EQUAL(contract.deadline - world.time, expected_express ? (10 MINUTES) : (20 MINUTES), "The generated modifier determines the deadline.")
+	TEST_ASSERT(!contract.accepting && contract.deadline_timer && contract.audit_timer, "A committed contract owns the real lifecycle timers.")
+	TEST_ASSERT_EQUAL(board["used"], 1, "Acceptance consumes one offer.")
+	TEST_ASSERT(!entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, token, crate), "The consumed offer cannot create another contract.")
+	TEST_ASSERT_EQUAL(entity.active_freight_contract_count(), 1, "Only one active contract may exist.")
+	TEST_ASSERT(navigation.set_engines_running(TRUE), "The fixture needs propulsion.")
+	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The real ship must dock before settlement.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	TEST_ASSERT(istype(sector), "The fixture must use a space sector.")
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/turf/counter = space.bottom_left_turfs[reservation_decks]
+	var/obj/machinery/trade_hub_core/core = allocate(__IMPLIED_TYPE__, counter)
+	core.hub_id = "freight_payout_[REF(src)]"
+	var/obj/machinery/computer/trade_hub/terminal = allocate(__IMPLIED_TYPE__, get_step(counter, EAST))
+	terminal.hub_id = core.hub_id
+	core.power_change()
+	terminal.power_change()
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, get_step(counter, NORTH))
+	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/turf/payment_tile = get_turf(console)
+	TEST_ASSERT_EQUAL(entity.freight_current_outpost(), "Donk Co.", "The shared ship service resolves the physical receiving terminal without a console.")
+	contract.settling = TRUE
+	TEST_ASSERT_EQUAL(console.current_outpost(navigation), "Donk Co.", "The console delegates to the shared service.")
+	var/list/trade_nodes = entity.freight_trade_nodes(console)
+	var/list/donk_node
+	for(var/list/node as anything in trade_nodes)
+		if(node["name"] == "Donk Co." && node["current"])
+			donk_node = node
+	TEST_ASSERT_NOTNULL(donk_node, "The connected trade node is visible through the native communications-range check.")
+	TEST_ASSERT(donk_node["current"] && donk_node["connected"], "The physically docked node is marked as the current connected node.")
+	TEST_ASSERT(islist(donk_node["offers"]) && islist(donk_node["routes"]), "The remote node card carries informational offers and routes.")
+
+	TEST_ASSERT(entity.commit_freight_delivery(operator, contract, navigation, get_turf(crate)), "The ship-owned settlement used by both interfaces must deliver the registered payload.")
+	TEST_ASSERT(QDELETED(crate), "Material settlement consumes the delivered crate.")
+	var/datum/bank_account/remote/freight_account = entity.get_freight_account()
+	TEST_ASSERT_NOTNULL(freight_account, "The ship owns a dedicated freight account.")
+	TEST_ASSERT(!freight_account.add_to_accounts, "The ship account is not registered as a personal or station account.")
+	TEST_ASSERT(isnull(freight_account.account_id) && isnull(freight_account.pay_token), "The ship account has no public account ID or payment token.")
+	TEST_ASSERT_EQUAL(freight_account.account_balance, expected_reward, "The delivered reward is credited to the ship account.")
+	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "The ship ledger records one delivery.")
+	var/list/transaction = entity.freight_finance_history[1]
+	TEST_ASSERT_EQUAL(transaction["amount"], expected_reward, "The ledger records the contract reward.")
+	TEST_ASSERT_EQUAL(transaction["balance"], expected_reward, "The ledger records the resulting balance.")
+	TEST_ASSERT_EQUAL(transaction["source"], "Nanotrasen", "The ledger records the issuing corporation.")
+	TEST_ASSERT_EQUAL(transaction["destination"], "Donk Co.", "The ledger records the receiving corporation.")
+	TEST_ASSERT_EQUAL(transaction["contract"], contract.payload_name, "The ledger records the delivered payload.")
+	TEST_ASSERT(contract.reward_paid, "Payment is marked on the contract independently of the retained ledger.")
+	TEST_ASSERT(!entity.pay_freight_contract(contract), "A repeated payment request cannot credit the same contract twice.")
+	var/obj/item/holochip/payment = locate(/obj/item/holochip) in payment_tile
+	TEST_ASSERT(!payment, "Ship-account settlement does not create physical cash.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Delivery raises the issuing standing exactly once.")
+	TEST_ASSERT(!entity.commit_freight_delivery(operator, contract, navigation, payment_tile), "A repeated settlement cannot pay again.")
+	TEST_ASSERT_EQUAL(freight_account.account_balance, expected_reward, "Repeated settlement cannot change the ship balance.")
+	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "Repeated settlement cannot duplicate the ledger entry.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Repeated settlement cannot change standing.")
+
+/datum/unit_test/overmap_docking/freight_accept_expiry/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	var/list/board = entity.freight_board("Nanotrasen")
+	var/list/pool = board["offers"]
+	var/list/offer
+	for(var/list/candidate as anything in pool)
+		if(candidate["kind"] == "passenger")
+			offer = candidate
+			break
+	TEST_ASSERT_NOTNULL(offer, "The pool must contain a passenger offer.")
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "The passenger offer must reserve its slot.")
+	var/list/reservation = entity.freight_reservations[offer["id"]]
+	var/token = reservation["token"]
+	deltimer(reservation["timer"])
+	reservation["timer"] = addtimer(CALLBACK(entity, TYPE_PROC_REF(/datum/overmap/ship, expire_freight_reservation), offer["id"], token), 1, TIMER_STOPPABLE)
+	sleep(2 SECONDS)
+	TEST_ASSERT(!entity.freight_pending && !entity.freight_reservations[offer["id"]], "Actual timeout releases an unfinished poll.")
+	var/mob/living/carbon/human/consistent/body = allocate(__IMPLIED_TYPE__, origin)
+	var/mob/dead/observer/observer = allocate(__IMPLIED_TYPE__)
+	TEST_ASSERT(!entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, token, body, observer), "The expired async worker cannot commit.")
+	TEST_ASSERT_EQUAL(board["used"], 0, "Timeout must not consume an offer.")
+	TEST_ASSERT_EQUAL(entity.active_freight_contract_count(), 0, "Timeout must not register a contract.")
+	entity.freight_passenger_retry_at = 0
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "The same offer can be retried after cooldown.")
+	var/list/new_reservation = entity.freight_reservations[offer["id"]]
+	TEST_ASSERT(!entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, token, body, observer), "The old token cannot use the new reservation.")
+	entity.release_freight_offer(offer["id"], FALSE, token)
+	TEST_ASSERT(entity.freight_reservations[offer["id"]] == new_reservation, "The old worker cannot release a newer reservation.")
+	TEST_ASSERT(!entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, new_reservation["token"], body, observer), "A disconnected volunteer cannot create an accepted passenger.")
+	entity.release_freight_offer(offer["id"], FALSE, new_reservation["token"])
+	discard_unowned_freight_payload(body)
+	TEST_ASSERT(QDELETED(body) && (offer in pool) && !board["used"], "Failed acceptance removes only the unowned body and keeps the offer.")
+	TEST_ASSERT(!entity.freight_pending && !length(entity.freight_reservations), "All reservation resources are released.")
+	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 50, "Uncommitted acceptance cannot penalize reputation.")
+
+/datum/unit_test/overmap_docking/freight_cancelled_relocation
+	var/obj/structure/closet/crate/freight_contract/removed_crate
+	var/datum/overmap_freight_contract/removed_contract
+
+/datum/unit_test/overmap_docking/freight_cancelled_relocation/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/freight_contract/retained = allocate(__IMPLIED_TYPE__, origin)
+	retained.anchored = TRUE
+	var/datum/overmap_freight_contract/retained_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, retained)
+	removed_crate = allocate(__IMPLIED_TYPE__, get_step(origin, NORTH))
+	removed_contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, removed_crate)
+	ship.preflight_action = CALLBACK(src, PROC_REF(remove_during_preflight))
+	TEST_ASSERT(!navigation.dock(instant = TRUE), "The real native approach must cancel.")
+	TEST_ASSERT(!navigation.relocating && !navigation.berth_operation, "The cancelled worker must release its navigation state.")
+	TEST_ASSERT_EQUAL(retained_contract.status, "active", "A crate still aboard cannot fail merely because a move cancelled.")
+	TEST_ASSERT_EQUAL(removed_contract.status, "failed", "The relocation boundary immediately checks the removed crate.")
+	TEST_ASSERT_EQUAL(ship.overmap_ship.freight_reputation_for("Nanotrasen"), 35, "Only the removed cargo incurs a penalty.")
+
+/datum/unit_test/overmap_docking/freight_cancelled_relocation/proc/remove_during_preflight()
+	TEST_ASSERT(navigation.relocating && navigation.berth_operation, "The native preflight must own the relocation lock.")
+	removed_crate.forceMove(space.bottom_left_turfs[reservation_decks])
+	TEST_ASSERT_EQUAL(removed_contract.status, "active", "Intermediate relocation membership is not authoritative.")
+	navigation.berth_operation.finish()
+
+
+/// The hijack is attributed to the passenger who actually starts the native jump.
+/datum/unit_test/overmap_docking/freight_hijack_jump/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/datum/overmap/sector/space/origin = navigation.sector
+	origin.id = "unit_test_freight_hijack_origin"
+	origin.ready = TRUE
+	var/datum/overmap/sector/space/destination = allocate(__IMPLIED_TYPE__)
+	destination.id = "unit_test_freight_hijack_destination"
+	destination.ready = TRUE
+	TEST_ASSERT(SSovermap.register_sector(origin), "Register the hijack origin.")
+	TEST_ASSERT(SSovermap.register_sector(destination), "Register the hijack destination.")
+	origin.jump_routes = list(destination.id)
+	var/datum/overmap/site/space/jump_point/point = allocate(__IMPLIED_TYPE__)
+	point.id = "unit_test_freight_hijack_point"
+	point.sector_x = navigation.motion.sector_x + 100000
+	point.sector_y = navigation.motion.sector_y
+	origin.jump_points += point
+	origin.sites[point.id] = point
+	var/obj/machinery/overmap_bluespace_drive/drive = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	drive.charges = 2
+	drive.connect_to_shuttle(TRUE, ship)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	passenger.mind_initialize()
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, origin, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	var/datum/antagonist/freight_agent/agent = allocate(__IMPLIED_TYPE__)
+	agent.owner = passenger.mind
+	agent.operation = "hijack"
+	agent.hostile = TRUE
+	agent.mission = new /datum/objective
+	agent.arrival = new /datum/objective
+	agent.objectives += list(agent.mission, agent.arrival)
+	contract.passenger_agent = WEAKREF(agent)
+	contract.hostile_passenger = TRUE
+	TEST_ASSERT_EQUAL(entity.freight_hijack_contract_for(passenger), contract, "Only the actual hostile passenger owns the hijack.")
+	TEST_ASSERT(!navigation.request_jump(destination.id, passenger), "A hijack cannot start outside a jump point.")
+	TEST_ASSERT(!agent.mission.completed, "Reaching or controlling the helm is not success.")
+	point.sector_x = navigation.motion.sector_x
+	TEST_ASSERT(navigation.request_jump(destination.id), "An ordinary jump without the passenger's order can start.")
+	TEST_ASSERT(!navigation.jump.freight_hijack_ref, "An unrelated pilot must never retire the hull.")
+	navigation.cancel_jump()
+	TEST_ASSERT(navigation.request_jump(destination.id, passenger), "A real passenger-initiated jump can start at the point.")
+	TEST_ASSERT_EQUAL(navigation.jump.freight_hijack_ref?.resolve(), contract, "The exact contract is bound to the jump.")
+	navigation.cancel_jump()
+	TEST_ASSERT(!agent.mission.completed && !agent.arrival.completed, "Cancelling the warmup cannot complete the objectives.")
+	TEST_ASSERT_EQUAL(drive.charges, 2, "Cancellation cannot spend a charge.")
+	TEST_ASSERT(navigation.request_jump(destination.id, passenger), "The hijacker may retry.")
+	var/obj/item/restraints/handcuffs/cuffs = allocate(__IMPLIED_TYPE__, passenger)
+	passenger.set_handcuffed(cuffs)
+	TEST_ASSERT(!navigation.jump.finish(), "Handcuffs prevent a hostile passenger from retiring the ship.")
+	passenger.set_handcuffed(null)
+	TEST_ASSERT(!QDELETED(ship) && !agent.mission.completed, "A failed hijack leaves the physical ship and objective intact.")
+	TEST_ASSERT_EQUAL(drive.charges, 2, "A rejected hijack must not spend a charge.")
+	TEST_ASSERT(navigation.request_jump(destination.id, passenger), "The released hijacker may attempt another jump.")
+	var/original_shuttle_id = ship.shuttle_id
+	ship.shuttle_id = "overmap_cargo_s"
+	TEST_ASSERT(!navigation.jump.finish(), "Cargo S must never be retired by a hostile freight contract.")
+	ship.shuttle_id = original_shuttle_id
+	TEST_ASSERT(!QDELETED(ship) && !agent.mission.completed, "Cargo S protection leaves the physical hull and objective intact.")
+	TEST_ASSERT_EQUAL(drive.charges, 2, "Rejecting Cargo S retirement cannot spend a charge.")
+	TEST_ASSERT(navigation.request_jump(destination.id, passenger), "A permitted vessel may still be hijacked.")
+	var/ship_id = ship.shuttle_id
+	TEST_ASSERT(navigation.jump.finish(), "Completing the native jump retires the hijacked vessel.")
+	TEST_ASSERT(agent.mission.completed && agent.arrival.completed, "Successful retirement completes both objectives.")
+	TEST_ASSERT(QDELETED(ship), "The native physical hull must be retired.")
+	TEST_ASSERT_NULL(origin.get_ship_navigation(ship_id), "The retired hull disappears from the departure map.")
+	TEST_ASSERT_NULL(destination.get_ship_navigation(ship_id), "The retired hull must not appear in another playable system.")
+
+/// Manual transport must not be eligible for the old camera settlement path.
+/datum/unit_test/overmap_docking/freight_manual_transport/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	contract.manual_transport = TRUE
+	TEST_ASSERT(contract.check_validity(), "A manually carried shipment is valid aboard the assigned hull.")
+	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, origin)
+	contract.settling = TRUE
+	TEST_ASSERT(!entity.commit_freight_delivery(operator, contract, navigation, origin), "The camera path must never settle a manual shipment.")
+	contract.settling = FALSE
+	TEST_ASSERT(!contract.reward_paid, "An invalid camera delivery cannot pay.")
+	crate.forceMove(space.bottom_left_turfs[reservation_decks])
+	TEST_ASSERT_EQUAL(contract.status, "failed", "A manual shipment off the ship in free flight is lost.")
+
+/// A cuffed hostile passenger can be surrendered at the destination terminal without a detention area.
+/datum/unit_test/overmap_docking/freight_manual_hostile_surrender/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	contract.manual_transport = TRUE
+	contract.hostile_passenger = TRUE
+	var/obj/item/restraints/handcuffs/cuffs = allocate(__IMPLIED_TYPE__, passenger)
+	passenger.set_handcuffed(cuffs)
+	TEST_ASSERT_EQUAL(contract.deadline - world.time, 40 MINUTES, "Standard passenger contracts have a forty-minute deadline.")
+	TEST_ASSERT(contract.hostile_is_detained(passenger), "Handcuffs detain the passenger without a special area.")
+	TEST_ASSERT(contract.check_validity(), "A cuffed prisoner remains a valid live contract aboard the ship.")
+	TEST_ASSERT(navigation.set_engines_running(TRUE), "The fixture requires propulsion.")
+	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The ship must dock at the destination.")
+	TEST_ASSERT_EQUAL(contract.status, FREIGHT_CONTRACT_ACTIVE, "Docking alone must not surrender a cuffed passenger.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/turf/counter = space.bottom_left_turfs[reservation_decks]
+	var/obj/machinery/trade_hub_core/core = allocate(__IMPLIED_TYPE__, counter)
+	core.hub_id = "freight_surrender_[REF(src)]"
+	var/obj/machinery/computer/trade_hub/terminal = allocate(__IMPLIED_TYPE__, get_step(counter, EAST))
+	terminal.hub_id = core.hub_id
+	core.power_change()
+	terminal.power_change()
+	var/turf/drop_tile = get_step(counter, NORTH)
+	TEST_ASSERT_NOTNULL(drop_tile, "The terminal needs a free adjacent floor tile.")
+	passenger.forceMove(drop_tile)
+	passenger.set_handcuffed(null)
+	TEST_ASSERT(!entity.manual_freight_hostile_surrender_valid(contract, terminal), "An uncuffed hostile passenger cannot be surrendered as a prisoner.")
+	var/obj/item/restraints/handcuffs/reapplied_cuffs = allocate(__IMPLIED_TYPE__, passenger)
+	passenger.set_handcuffed(reapplied_cuffs)
+	contract.deadline = world.time - 1
+	TEST_ASSERT(contract.hostile_is_detained(passenger), "A cuffed prisoner remains detained after being carried to the trade node.")
+	TEST_ASSERT(contract.check_validity(), "The prisoner is not failed by the ordinary delivery deadline.")
+	TEST_ASSERT(entity.manual_freight_hostile_surrender_valid(contract, terminal), "A live cuffed prisoner at the destination terminal is eligible for surrender.")
+	TEST_ASSERT(entity.complete_manual_hostile_surrender(contract, terminal), "The trade terminal accepts the cuffed prisoner.")
+	TEST_ASSERT_EQUAL(contract.status, FREIGHT_CONTRACT_NEUTRALIZED, "Surrender neutralizes the hostile contract.")
+	TEST_ASSERT(!contract.reward_paid && !contract.reward, "Surrender pays no fare or bonus.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 50, "Surrender does not penalize passenger standing.")

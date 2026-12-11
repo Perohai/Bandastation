@@ -13,6 +13,8 @@
 	var/completion_timer
 	var/list/effect_timers = list()
 	var/finishing = FALSE
+	/// Only a real passenger-initiated jump can retire a hijacked hull.
+	var/datum/weakref/freight_hijack_ref
 
 /datum/overmap/operation/jump/New(datum/overmap/navigation/space/initiator, datum/overmap/sector/space/destination)
 	leader = initiator
@@ -57,6 +59,9 @@
 		if(leader.is_operational())
 			leader.update_parallax()
 			leader.sync_carrier()
+	for(var/datum/overmap/navigation/space/member as anything in members)
+		if(!QDELETED(member) && !QDELETED(member.vessel))
+			member.vessel.overmap_ship?.prune_freight_contracts()
 	phase = NONE
 	leader = null
 	origin = target = null
@@ -89,14 +94,19 @@
 	return routes
 
 /** Reserve a valid inter-sector jump and start its stoppable hyperspace effect sequence. */
-/datum/overmap/navigation/space/proc/request_jump(id)
+/datum/overmap/navigation/space/proc/request_jump(id, mob/living/initiator)
 	advance()
 	if(!jump_ready(id))
+		return FALSE
+	var/datum/overmap_freight_contract/hijack = vessel.overmap_ship?.freight_hijack_contract_for(initiator)
+	if(hijack && !hijack.can_retire_hijacked_ship(src))
 		return FALSE
 	clear_flight_order("Зарядка блюспейс-привода")
 	arrival_pending = FALSE
 	preparing = TRUE
 	jump = new(src, SSovermap.get_sector(id))
+	if(hijack)
+		jump.freight_hijack_ref = WEAKREF(hijack)
 	if(jump.begin())
 		return TRUE
 	cancel_jump()

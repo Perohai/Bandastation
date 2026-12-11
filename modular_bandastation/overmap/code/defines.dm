@@ -125,3 +125,17 @@
 #define OVERMAP_THRUSTER_ACCEL 0.5
 /// Active electrical draw of a firing maneuvering thruster, in watts.
 #define OVERMAP_THRUSTER_POWER 400
+
+/// Passenger contracts get more time for manual boarding and terminal handoff.
+#define FREIGHT_PASSENGER_STANDARD_DURATION (40 MINUTES)
+#define FREIGHT_PASSENGER_EXPRESS_DURATION (20 MINUTES)
+/// Event roll uses 1000 slots: 2% major, 20% minor, 1.5% positive telemetry.
+#define FREIGHT_INCIDENT_ROLL_RANGE 1000
+#define FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS 20
+#define FREIGHT_MINOR_INCIDENT_ROLL_SLOTS 200
+#define FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS 15
+/// Delay after takeoff, measured only while the payload is aboard and the ship is in free flight.
+#define FREIGHT_INCIDENT_DELAY_MIN (1 MINUTES)
+#define FREIGHT_INCIDENT_DELAY_MAX (3 MINUTES)
+/// Standing loss for failing one minor cargo minigame.
+#define FREIGHT_MINIGAME_REPUTATION_PENALTY 3

@@ -185,9 +185,13 @@
 	catch(var/exception/failure)
 		relocating = FALSE
 		preparing = was_preparing
+		if(!QDELETED(src) && !QDELETED(vessel))
+			vessel.overmap_ship?.prune_freight_contracts()
 		throw failure
 	relocating = FALSE
 	preparing = was_preparing
+	if(!QDELETED(src) && !QDELETED(vessel))
+		vessel.overmap_ship?.prune_freight_contracts()
 	if(QDELETED(src) || QDELETED(vessel) || result != DOCKING_SUCCESS \
 		|| ((QDELETED(target) || vessel.get_docked() != target) && !claim?.reached_deleted_berth(src, target, target_anchor, target_heading)))
 		status = "Манёвр не выполнен: корабль остался у прежней стоянки"

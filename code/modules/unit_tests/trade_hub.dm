@@ -214,6 +214,9 @@
 	card.set_access(list(ACCESS_CARGO), FORCE_ADD_ALL)
 	TEST_ASSERT(operator.put_in_active_hand(card), "Could not hold the cargo ID.")
 	TEST_ASSERT_NULL(terminal.ui_data(operator)["terminal_reason"], "Presenting valid cargo access did not clear the denial.")
+	var/list/stock_offer = find_entry(terminal, pack_type, user = operator)
+	TEST_ASSERT_EQUAL(stock_offer?["stock"], 3, "The catalogue did not expose the exact local stock count.")
+	TEST_ASSERT_EQUAL(terminal.ui_data(operator)["name"], core.name, "The terminal did not preserve the linked trade hub name.")
 	terminal.set_panel_open(TRUE)
 	var/terminal_reason = terminal.ui_data(operator)["terminal_reason"]
 	TEST_ASSERT(terminal_reason && terminal_reason != access_reason, "An open terminal reported the same problem as missing credentials.")
@@ -277,6 +280,7 @@
 	TEST_ASSERT(terminal.ui_act("accept", list("id" = iron_id), supplier_ui), "An unsuccessful delivery did not request a UI update.")
 	var/list/failure = terminal.ui_data(supplier)["receipt"]
 	TEST_ASSERT(failure && !failure["success"] && failure["message"] && failure["id"] == iron_id, "The empty delivery did not return a failure to its operator.")
+	TEST_ASSERT(istext(failure["message"]), "A failed transaction must return a readable message rather than a boolean.")
 	TEST_ASSERT_NULL(terminal.ui_data(colleague)["receipt"], "An operator saw someone else's receipt.")
 	terminal.ui_act("accept", list("id" = crate_id), colleague_ui)
 	allocate(/obj/item/stack/sheet/iron, get_turf(input_pad), 1, FALSE)
@@ -284,6 +288,9 @@
 	var/list/success = terminal.ui_data(supplier)["receipt"]
 	TEST_ASSERT(success?["success"] && success["action"] == "accept" && success["id"] == iron_id, "The delivered iron did not replace the operator's failure receipt.")
 	TEST_ASSERT(success["sequence"] > failure["sequence"], "The next submission did not advance the receipt sequence.")
+	terminal.ui_act("accept", list("id" = iron_id), supplier_ui)
+	var/list/third_receipt = terminal.ui_data(supplier)["receipt"]
+	TEST_ASSERT(third_receipt["sequence"] > success["sequence"], "Receipt sequence numbers must keep increasing beyond the second submission.")
 	terminal.ui_close(supplier)
 	TEST_ASSERT_NULL(terminal.ui_data(supplier)["receipt"], "Closing a terminal left its last receipt visible on reopening.")
 	var/list/other_receipt = terminal.ui_data(colleague)["receipt"]
@@ -439,6 +446,8 @@
 	var/turf/core_tile = get_turf(core)
 	core.forceMove(unpowered_tile)
 	core.power_change()
+	var/list/future_quote = find_entry(create_terminal(core), request_type, "requests")
+	TEST_ASSERT(future_quote && !future_quote["waiting_for_power"], "A future restock deadline was incorrectly reported as already waiting for power.")
 	// Allow the actual due callback to run while the core is unpowered.
 	var/deadline = world.time + request.restock_delay + 2 SECONDS
 	UNTIL(world.time >= deadline)
@@ -510,7 +519,8 @@
 		TEST_ASSERT_NOTNULL(hub.requests[/datum/trade_hub_request/crates], "[hub.type] did not offer standing crate returns.")
 		for(var/request_type in hub.requests - /datum/trade_hub_request/crates)
 			var/datum/trade_hub_request/request = hub.requests[request_type]
-			request_groups[request.group] = (request_groups[request.group] || 0) + 1
+			var/group_count = request_groups[request.group]
+			request_groups[request.group] = (isnull(group_count) ? 0 : group_count) + 1
 			TEST_ASSERT(request_groups[request.group] <= hub.requests_per_group, "[hub.type] exceeded its active demand limit for [request.group].")
 			TEST_ASSERT(!(request.item_type in request_items), "[hub.type] selected the same commodity for concurrent demands.")
 			request_items[request.item_type] = TRUE
@@ -842,7 +852,8 @@
 	var/list/medications = list()
 	for(var/request_type in quotas)
 		var/datum/trade_hub_request/request = hub.requests[request_type]
-		medical_groups[request.group] = (medical_groups[request.group] || 0) + 1
+		var/group_count = medical_groups[request.group]
+		medical_groups[request.group] = (isnull(group_count) ? 0 : group_count) + 1
 		TEST_ASSERT(!(request.item_type in medical_items), "The colony supplier opened duplicate simultaneous commodities.")
 		medical_items[request.item_type] = TRUE
 		if(request.group == "Медикаменты")
@@ -1035,6 +1046,19 @@
 	TEST_ASSERT_NULL(find_entry(terminal, pack_id, user = operator), "Ordinary cargo access revealed Donk's private offer.")
 	var/list/hub_report = find_row(sector.trade_report_for(operator), REF(supplier))
 	TEST_ASSERT_NOTNULL(hub_report, "Donk was absent from the shared sector report.")
+	TEST_ASSERT(isnull(hub_report["input_problem"]) && isnull(hub_report["output_problem"]), "An operational trade hub must not report boolean placeholders for missing errors.")
+	var/original_machine_stat = supplier.machine_stat
+	supplier.machine_stat |= NOPOWER
+	sector.trade_report_at = null
+	TEST_ASSERT(sector.refresh_trade_report(), "The sector report could not refresh after a hub power change.")
+	hub_report = find_row(sector.trade_report_for(operator), REF(supplier))
+	TEST_ASSERT(istext(hub_report["input_problem"]) && findtext(hub_report["input_problem"], "нет питания"), "The sector report lost the core's readable input error.")
+	TEST_ASSERT(istext(hub_report["output_problem"]) && findtext(hub_report["output_problem"], "нет питания"), "The sector report lost the core's readable output error.")
+	supplier.machine_stat = original_machine_stat
+	supplier.power_change()
+	sector.trade_report_at = null
+	TEST_ASSERT(sector.refresh_trade_report(), "The sector report could not refresh after restoring hub power.")
+	hub_report = find_row(sector.trade_report_for(operator), REF(supplier))
 	TEST_ASSERT_NULL(find_row(hub_report["offers"], pack_id), "The sector report disclosed the private offer.")
 	var/list/random_offer = find_row(hub_report["offers"], /datum/supply_pack/service/randomized/donkpockets)
 	TEST_ASSERT(length(random_offer?["description"]), "A randomized crate must retain its supplier's description.")
@@ -1389,6 +1413,7 @@
 	TEST_ASSERT(terminal.ui_data(seller)["receipt"]["success"], "A visitor could not sell the shared delivery.")
 	var/obj/item/holochip/proceeds = seller.get_active_held_item()
 	TEST_ASSERT(istype(proceeds) && proceeds.credits == 3 * request.unit_reward, "The seller did not receive exact proceeds in hand.")
+	TEST_ASSERT_EQUAL(terminal.ui_data(seller)["cash_balance"], proceeds.credits, "The terminal did not display the exact held cash balance.")
 	terminal.ui_act("accept", params, ui)
 	TEST_ASSERT(!terminal.ui_data(seller)["receipt"]["success"], "An empty pad paid twice.")
 	TEST_ASSERT_EQUAL(request.delivered, 3, "The cash delivery did not advance the shared quota.")
@@ -1428,6 +1453,13 @@
 	params["gross"] = gross + 1
 	terminal.ui_act("sell_reward", params, ui)
 	TEST_ASSERT(!QDELETED(cube) && !terminal.ui_data(seller)["receipt"]["success"], "An altered price consumed a cube.")
+	params["gross"] = gross
+	input_pad.set_panel_open(TRUE)
+	terminal.ui_act("sell_reward", params, ui)
+	var/list/pad_failure = terminal.ui_data(seller)["receipt"]
+	TEST_ASSERT(!pad_failure["success"] && istext(pad_failure["message"]) && findtext(pad_failure["message"], "Площадка приёма"), "The reward market did not preserve a readable input-pad denial.")
+	TEST_ASSERT(!QDELETED(cube), "An unavailable input pad consumed a reward.")
+	input_pad.set_panel_open(FALSE)
 
 	var/holder_balance = holder.account_balance
 	var/cargo_balance = cargo_account.account_balance
