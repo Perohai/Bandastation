@@ -28,3 +28,4 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 | ID | Приоритет | Замечание |
 |---|---|---|
 | [P2-025](findings/P2-025-neutral-civilian-rendered-as-arrest.md) | P2 | Нейтральная сдача обычного пассажира отображается как задержание |
+| [P2-026](findings/P2-026-finance-ui-hides-debt-and-posted-amount.md) | P2 | Финансовый интерфейс скрывает задолженность и фактическое списание |
