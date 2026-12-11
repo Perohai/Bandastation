@@ -1,0 +1,7 @@
+# Реестр проблем Traders Quests
+
+Проверяемый SHA: `2d510811a3244c812fb6eeadf28e9964018d1f54`.
+База: `e4a26bda46191e37431c39600d2c67d7a8db605f` (SpaceStation220/Primera:codex/space-overmap).
+
+| ID | Приоритет | Статус | Проблема |
+|---|---|---|---|
