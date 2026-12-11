@@ -370,7 +370,7 @@
 				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
 				near_console = ship.manual_freight_delivery_valid(user, contract, terminal, src)
 			else if(near_console)
-				near_console = ship.freight_payload_on_hull(payload, hull)
+				near_console = freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
 			if(near_console)
 				contract_data["ready"] = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
@@ -460,7 +460,7 @@
 			if(!istext(params["id"]))
 				return TRUE
 			var/list/selected_offer
-			var/source_name = freight_current_outpost(TRUE)
+			var/source_name = ship.freight_current_outpost(TRUE)
 			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name)))
 				if(offer["id"] == params["id"])
 					selected_offer = offer
@@ -491,7 +491,7 @@
 				if(REF(contract) == params["id"])
 					selected_contract = contract
 					break
-			if(QDELETED(selected_contract) || selected_contract.status != FREIGHT_CONTRACT_ACTIVE || selected_contract.settling || selected_contract.incident_deadline || selected_contract.destination_name != freight_current_outpost(TRUE) || selected_contract.sector_ref?.resolve() != ship.navigation?.sector)
+			if(QDELETED(selected_contract) || selected_contract.status != FREIGHT_CONTRACT_ACTIVE || selected_contract.settling || selected_contract.incident_deadline || selected_contract.destination_name != ship.freight_current_outpost(TRUE) || selected_contract.sector_ref?.resolve() != ship.navigation?.sector)
 				return FALSE
 			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
@@ -503,7 +503,7 @@
 					return FALSE
 				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal, src)
 			else
-				if(!ship.freight_payload_on_hull(payload, hull))
+				if(!freight_payload_on_hull(payload, hull))
 					return FALSE
 				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_freight_contract), freight_session, params["id"], payload_turf, TRUE)
 			return TRUE
