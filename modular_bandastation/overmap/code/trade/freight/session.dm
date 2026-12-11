@@ -27,7 +27,7 @@
 		return FALSE
 	if(console_ref)
 		var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref.resolve()
-		if(QDELETED(console) || console.freight_session != src || !console.session_valid(user))
+		if(QDELETED(console) || console.freight_session != src || (manual ? !console.base_session_valid(user) : !console.session_valid(user)))
 			return FALSE
 	if(program_ref)
 		var/datum/computer_file/program/freight_manager/program = program_ref.resolve()

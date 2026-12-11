@@ -13,9 +13,9 @@
 	return null
 
 /// Deliver one selected payload. Passenger consent may yield; the session is revalidated afterward.
-/datum/overmap/ship/proc/deliver_freight_contract(datum/freight_operation_session/session, contract_id, turf/tile)
+/datum/overmap/ship/proc/deliver_freight_contract(datum/freight_operation_session/session, contract_id, turf/tile, manual = FALSE)
 	var/mob/living/user = session?.user_ref?.resolve()
-	if(!tile || QDELETED(session) || session.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE, "DELIVER"))
+	if(!tile || QDELETED(session) || session.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE, "DELIVER", manual))
 		return FALSE
 	if(!freight_has_permission(user.mind, "DELIVER"))
 		to_chat(user, span_warning("Нет разрешения DELIVER на сдачу грузов."))
@@ -53,7 +53,7 @@
 				throw problem
 			if(QDELETED(contract))
 				return FALSE
-			if(consent != "Да" || QDELETED(passenger) || passenger.mind != passenger_mind || passenger.ckey != passenger_key || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER") || freight_current_outpost(TRUE) != destination_name)
+			if(consent != "Да" || QDELETED(passenger) || passenger.mind != passenger_mind || passenger.ckey != passenger_key || QDELETED(navigation) || navigation != src.navigation || QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER", manual) || freight_current_outpost(TRUE) != destination_name)
 				contract.settling = FALSE
 				return FALSE
 			if(!contract.check_validity() || !freight_payload_at(passenger, tile) || !passenger.client || IS_UNCONSCIOUS_OR_CRIT(passenger) || passenger.buckled)
@@ -62,20 +62,20 @@
 			if(contract.hostile_mission_completed())
 				contract.settling = FALSE
 				return contract.escape_hostile_passenger(passenger)
-			var/success = settle_freight_delivery(session, user, contract, navigation, tile, exit_tile)
+			var/success = settle_freight_delivery(session, user, contract, navigation, tile, exit_tile, manual)
 			if(success && !QDELETED(contract) && !QDELETED(passenger) && passenger.client && passenger.mind == passenger_mind && passenger.ckey == passenger_key && passenger.loc == exit_tile && !contract.hostile_passenger)
 				contract.collect_trip_review_after_delivery(passenger, passenger_mind, passenger_key)
 			return success
-		return settle_freight_delivery(session, user, contract, navigation, tile)
+		return settle_freight_delivery(session, user, contract, navigation, tile, null, manual)
 	if(user?.client)
 		to_chat(user, span_warning("На выбранном тайле нет активного контракта для этого узла."))
 	return FALSE
 
 /// Settlement is ship-owned and independent of which UI requested the delivery.
-/datum/overmap/ship/proc/settle_freight_delivery(datum/freight_operation_session/session, mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile)
+/datum/overmap/ship/proc/settle_freight_delivery(datum/freight_operation_session/session, mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, turf/exit_tile, manual = FALSE)
 	if(QDELETED(contract))
 		return FALSE
-	if(QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER"))
+	if(QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER", manual))
 		contract.settling = FALSE
 		return FALSE
 	var/success = FALSE

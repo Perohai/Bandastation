@@ -19,6 +19,7 @@
 	var/datum/weakref/session_hull_ref
 	var/datum/weakref/session_camera_ref
 	var/session_generation = 0
+	var/camera_mode = FALSE
 	var/datum/freight_operation_session/freight_session
 	var/datum/freight_reputation_view/reputation_view
 
@@ -103,7 +104,7 @@
 
 /obj/machinery/computer/camera_advanced/freight_contract/can_use(mob/living/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(user)
-	return operator_access(user, hull) && hull.overmap_ship?.freight_has_permission(user.mind, "VIEW") && !!get_cargo_camera(hull)
+	return operator_access(user, hull) && hull.overmap_ship?.freight_has_permission(user.mind, "VIEW")
 
 /obj/machinery/computer/camera_advanced/freight_contract/process()
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
@@ -122,36 +123,78 @@
 /obj/machinery/computer/camera_advanced/freight_contract/attack_hand(mob/user, list/modifiers)
 	if(current_user && !session_valid(current_user))
 		unset_machine()
-	if(current_user)
-		if(current_user != user)
-			balloon_alert(user, "консоль занята")
-		return
 	if(!isliving(user))
 		return
-	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(user)
-	if(!operator_access(user, hull) || !hull.overmap_ship?.freight_has_permission(user.mind, "VIEW"))
-		balloon_alert(user, "нет доступа к логистике")
+	var/mob/living/operator = user
+	if(freight_session)
+		var/mob/living/active_operator = freight_session.user_ref?.resolve()
+		if(active_operator?.client && active_operator != operator)
+			balloon_alert(operator, "консоль занята")
+			return
+		if(active_operator == operator)
+			ui_interact(operator)
+			return
+		unset_machine()
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(operator)
+	if(!operator_access(operator, hull) || !hull.overmap_ship?.freight_has_permission(operator.mind, "VIEW"))
+		balloon_alert(operator, "нет доступа к логистике")
 		return
+	session_hull_ref = WEAKREF(hull)
+	session_camera_ref = null
+	session_generation++
+	camera_mode = FALSE
+	QDEL_NULL(freight_session)
+	freight_session = new(operator, hull.overmap_ship, null, FALSE, src)
+	ui_interact(operator)
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/base_session_valid(mob/living/user)
+	var/obj/docking_port/mobile/overmap_ship/hull = session_hull_ref?.resolve()
+	var/datum/overmap/ship/ship = hull?.overmap_ship
+	return !QDELETED(src) && !QDELETED(user) && user.client && freight_session && freight_session.user_ref?.resolve() == user && ship?.is_registered() && freight_session.ship_ref?.resolve() == ship && operator_access(user, hull) && ship.freight_has_permission(user.mind, "VIEW")
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/ui_session_valid(mob/living/user)
+	return base_session_valid(user) && (!camera_mode || session_valid(user))
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/open_camera_session(mob/living/user)
+	if(camera_mode || !base_session_valid(user))
+		return FALSE
+	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(user)
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
 	if(!camera)
 		balloon_alert(user, "грузовая камера недоступна")
-		return
-	session_hull_ref = WEAKREF(hull)
+		return FALSE
 	session_camera_ref = WEAKREF(camera)
 	session_generation++
 	QDEL_NULL(freight_session)
 	freight_session = new(user, hull.overmap_ship, camera, FALSE, src)
+	camera_mode = TRUE
 	if(!eyeobj)
 		if(!CreateEye())
 			unset_machine()
-			return
+			return FALSE
 		SEND_SIGNAL(src, COMSIG_ADVANCED_CAMERA_EYE_CREATED, eyeobj)
 	eyeobj.setLoc(get_turf(camera), TRUE)
 	give_eye_control(user)
 	if(!session_valid(user))
 		unset_machine()
-		return
+		return FALSE
 	ui_interact(user)
+	return TRUE
+
+/obj/machinery/computer/camera_advanced/freight_contract/proc/return_to_menu(mob/living/user)
+	if(!camera_mode || current_user != user || !base_session_valid(user))
+		return FALSE
+	var/obj/docking_port/mobile/overmap_ship/hull = session_hull_ref?.resolve()
+	remove_eye_control(user)
+	if(QDELETED(hull) || !operator_access(user, hull) || !hull.overmap_ship?.freight_has_permission(user.mind, "VIEW"))
+		return FALSE
+	session_hull_ref = WEAKREF(hull)
+	session_camera_ref = null
+	session_generation++
+	camera_mode = FALSE
+	freight_session = new(user, hull.overmap_ship, null, FALSE, src)
+	ui_interact(user)
+	return TRUE
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/get_cached_camera_view(obj/machinery/camera/freight_contract/camera)
 	return overmap_freight_camera_view(camera)
@@ -175,7 +218,7 @@
 	return overmap_freight_placement_clear(tile, kind, hull, camera, fresh, anchor_checked, sight_tiles, except_payload)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/session_valid(mob/living/user, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull))
-	return !QDELETED(src) && !QDELETED(user) && !QDELETED(eyeobj) && session_hull_ref && session_camera_ref && current_user == user && user.client?.eye == eyeobj && user.remote_control == eyeobj && operator_access(user, hull) && hull.overmap_ship?.freight_has_permission(user.mind, "VIEW") && !!camera
+	return camera_mode && base_session_valid(user) && !QDELETED(eyeobj) && session_camera_ref && current_user == user && user.client?.eye == eyeobj && user.remote_control == eyeobj && !!camera
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_valid(mob/living/user, turf/tile, obj/docking_port/mobile/overmap_ship/hull = get_hull(), obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull), fresh = FALSE)
 	return session_valid(user, hull, camera) && get_turf(eyeobj) == tile && camera_covers(tile, hull, camera, fresh)
@@ -241,7 +284,7 @@
 		console.open_reputation(owner)
 
 /obj/machinery/computer/camera_advanced/freight_contract/ui_status(mob/user, datum/ui_state/state)
-	if(!isliving(user) || !session_valid(user))
+	if(!isliving(user) || !ui_session_valid(user))
 		return UI_CLOSE
 	return UI_INTERACTIVE
 
@@ -280,13 +323,14 @@
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	var/datum/overmap/navigation/space/navigation = ship?.navigation
-	var/turf/tile = get_turf(eyeobj)
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
+	var/camera_active = camera_mode && session_valid(user, hull, camera)
+	var/turf/tile = camera_active ? get_turf(eyeobj) : null
 	var/source_name = current_outpost(navigation)
 	var/list/offers = list()
 	var/list/contracts = list()
 	var/active_count = 0
-	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
-	var/can_view = ship && operator_valid(user, tile, hull, camera) && ship.freight_has_permission(user.mind, "VIEW")
+	var/can_view = ship && base_session_valid(user) && ship.freight_has_permission(user.mind, "VIEW")
 	var/can_accept = can_view && ship.freight_has_permission(user.mind, "ACCEPT")
 	var/can_deliver = can_view && ship.freight_has_permission(user.mind, "DELIVER")
 	if(can_view)
@@ -294,13 +338,12 @@
 		if(source_name)
 			var/list/board_offers = ship.visible_freight_offers(source_name, ship.freight_routes(source_name))
 			if(length(board_offers))
-				// operator_valid already checked the anchor visibility against this camera.
-				var/clear_small = overmap_freight_clear_tile(tile)
+				var/clear_small = camera_active && tile ? overmap_freight_clear_tile(tile) : FALSE
 				var/clear_heavy
 				var/turf/manual_spawn = ship.manual_freight_spawn_tile("crate")
-				var/heavy_reserved
+				var/heavy_reserved = FALSE
 				for(var/list/offer as anything in board_offers)
-					if(offer["kind"] == "heavy" && isnull(clear_heavy))
+					if(offer["kind"] == "heavy" && camera_active && isnull(clear_heavy))
 						clear_heavy = clear_small && placement_clear(tile, "heavy", hull, camera, anchor_checked = TRUE)
 						heavy_reserved = ship.freight_tile_reserved(tile, "heavy")
 					offers += list(list(
@@ -311,16 +354,35 @@
 						"reward" = offer["reward"],
 						"express" = offer["express"],
 						"durationMinutes" = offer["durationMinutes"],
-						"ready" = (offer["kind"] == "heavy" ? (clear_heavy && !heavy_reserved) : !!manual_spawn) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
+						"ready" = (offer["kind"] == "heavy" ? (camera_active && clear_heavy && !heavy_reserved) : !!manual_spawn) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
-		contracts = ship.freight_manifest(tile, source_name, can_deliver)
+		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver)
+		for(var/list/contract_data as anything in contracts)
+			var/datum/overmap_freight_contract/contract
+			for(var/datum/overmap_freight_contract/candidate as anything in ship.freight_contracts)
+				if(REF(candidate) == contract_data["id"])
+					contract = candidate
+					break
+			var/atom/movable/payload = contract?.payload_ref?.resolve()
+			var/turf/payload_turf = get_turf(payload)
+			var/near_console = payload && payload_turf && payload_turf.z == z && get_dist(src, payload) <= 1
+			if(near_console && contract.manual_transport)
+				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
+				near_console = ship.manual_freight_delivery_valid(user, contract, terminal)
+			else if(near_console)
+				near_console = ship.freight_payload_on_hull(payload, hull)
+			contract_data["nearConsole"] = !!near_console
+			if(near_console)
+				contract_data["ready"] = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
 	return list(
-		"accessDenied" = !!(ship && operator_valid(user, tile, hull, camera) && !can_view),
+		"accessDenied" = !!(ship && operator_access(user, hull) && !can_view),
 		"accessReason" = "Капитан должен выдать разрешение VIEW.",
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
 		"outpost" = can_view ? source_name : null,
-		"tile" = can_view && tile ? "[tile.x], [tile.y]" : null,
+		"cameraMode" = camera_active,
+		"cameraAvailable" = !!camera,
+		"tile" = camera_active && tile ? "[tile.x], [tile.y]" : null,
 		"pending" = can_view && !!ship?.freight_pending,
 		"cooldown" = can_view ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
 		"limit" = FREIGHT_MAX_ACTIVE_CONTRACTS,
@@ -353,7 +415,7 @@
 /datum/freight_reputation_view/ui_status(mob/user, datum/ui_state/state)
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
-	return console?.session_valid(user, hull, console.get_cargo_camera(hull)) && hull.overmap_ship.freight_has_permission(user.mind, "VIEW") ? UI_INTERACTIVE : UI_CLOSE
+	return console?.ui_session_valid(user) && hull.overmap_ship.freight_has_permission(user.mind, "VIEW") ? UI_INTERACTIVE : UI_CLOSE
 
 /datum/freight_reputation_view/ui_interact(mob/user, datum/tgui/ui)
 	if(ui_status(user) != UI_INTERACTIVE)
@@ -367,13 +429,13 @@
 /datum/freight_reputation_view/ui_data(mob/user)
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
-	if(!console || !console.session_valid(user, hull, console.get_cargo_camera(hull)) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
+	if(!console || !console.ui_session_valid(user) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
 		return list("reputation" = list())
 	return list("reputation" = hull.overmap_ship.freight_reputation_data())
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
-	if(!session_valid(user, hull, get_cargo_camera(hull)) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
+	if(!ui_session_valid(user) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
 		return
 	if(!reputation_view)
 		reputation_view = new(src)
@@ -383,23 +445,67 @@
 	if(..())
 		return TRUE
 	var/mob/living/user = ui.user
-	var/turf/tile = get_turf(eyeobj)
-	if(!operator_valid(user, tile))
+	if(!base_session_valid(user))
 		return FALSE
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	if(!ship?.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	switch(action)
+		if("open_camera")
+			return open_camera_session(user)
+		if("close_camera")
+			return return_to_menu(user)
 		if("accept")
-			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
+			if(!istext(params["id"]))
 				return TRUE
-			INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["id"], tile, session_generation)
+			var/list/selected_offer
+			var/source_name = freight_current_outpost(TRUE)
+			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name)))
+				if(offer["id"] == params["id"])
+					selected_offer = offer
+					break
+			if(!selected_offer)
+				return TRUE
+			if(selected_offer["kind"] == "heavy")
+				var/turf/tile = get_turf(eyeobj)
+				if(!camera_mode || !operator_valid(user, tile, hull, get_cargo_camera(hull), TRUE) || params["tile"] != "[tile.x], [tile.y]")
+					return TRUE
+				INVOKE_ASYNC(src, PROC_REF(choose_contract), user, params["id"], tile, session_generation)
+			else
+				if(!freight_session?.is_valid(user, null, TRUE, "ACCEPT", TRUE))
+					return FALSE
+				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, accept_freight_offer), freight_session, params["id"], null)
 			return TRUE
 		if("deliver")
-			if(params["tile"] != "[tile.x], [tile.y]" || !istext(params["id"]))
+			var/turf/tile = get_turf(eyeobj)
+			if(!camera_mode || !istext(params["id"]) || params["tile"] != "[tile.x], [tile.y]")
 				return TRUE
 			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user, params["id"], tile, session_generation)
+			return TRUE
+		if("deliver_nearby")
+			if(!istext(params["id"]) || !freight_session?.is_valid(user, null, TRUE, "DELIVER", TRUE))
+				return FALSE
+			var/datum/overmap_freight_contract/selected_contract
+			for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
+				if(REF(contract) == params["id"])
+					selected_contract = contract
+					break
+			if(QDELETED(selected_contract) || selected_contract.status != FREIGHT_CONTRACT_ACTIVE || selected_contract.settling || selected_contract.incident_deadline || selected_contract.destination_name != freight_current_outpost(TRUE) || selected_contract.sector_ref?.resolve() != ship.navigation?.sector)
+				return FALSE
+			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
+			var/turf/payload_turf = get_turf(payload)
+			if(QDELETED(payload) || !payload_turf || payload_turf.z != z || get_dist(src, payload) > 1)
+				return FALSE
+			if(selected_contract.manual_transport)
+				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
+				if(!ship.manual_freight_delivery_valid(user, selected_contract, terminal))
+					return FALSE
+				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal)
+			else
+				if(!ship.freight_payload_on_hull(payload, hull))
+					return FALSE
+				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_freight_contract), freight_session, params["id"], payload_turf, TRUE)
 			return TRUE
 		if("reputation")
 			open_reputation(user)
@@ -423,6 +529,8 @@
 		session_hull_ref = null
 		session_camera_ref = null
 		session_generation++
+		camera_mode = FALSE
+		SStgui.close_uis(src)
 		QDEL_NULL(reputation_view)
 	end_processing()
 
@@ -440,6 +548,7 @@
 	if(user?.client && should_supress_view_changes)
 		user.client.view_size.unsupress()
 	current_user = null
+	camera_mode = FALSE
 	QDEL_NULL(freight_session)
 	session_hull_ref = null
 	session_camera_ref = null
