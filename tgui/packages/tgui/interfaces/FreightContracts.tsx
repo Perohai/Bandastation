@@ -105,7 +105,7 @@ export const FreightContracts = () => {
               </Stack>
               {cameraMode && <Box mt={1}>Выбранная клетка: {tile || '—'}</Box>}
               {!cameraMode && !cameraAvailable && (
-                <NoticeBox>Грузовая камера недоступна. Приём ящиков и пассажиров рядом с консолью остаётся доступен.</NoticeBox>
+                <NoticeBox>Грузовая камера недоступна. Приём ящиков и пассажиров рядом с терминалом сдачи остаётся доступен.</NoticeBox>
               )}
               <Box mt={1}>Активные контракты: {active_count}/{limit} · Резерв: {reserved_count}</Box>
               {!!pending && <NoticeBox>Поиск пассажира. Обычные перевозки остаются доступны.</NoticeBox>}
