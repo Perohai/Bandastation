@@ -209,6 +209,8 @@
 	TEST_ASSERT(entity.freight_board("Nanotrasen") == first_board, "Route changes must preserve board identity.")
 	entity.freight_reputation["Nanotrasen"] = 100
 	var/list/pool = first_board["offers"]
+	for(var/list/offer as anything in pool)
+		TEST_ASSERT_EQUAL(offer["durationMinutes"], overmap_freight_contract_duration(offer["kind"], offer["express"]) / (1 MINUTES), "Every offer exposes its actual deadline to the booking UI.")
 	var/list/passenger_offer
 	for(var/list/offer as anything in pool)
 		if(offer["kind"] == "passenger")
