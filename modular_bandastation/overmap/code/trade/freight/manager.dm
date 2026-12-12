@@ -72,7 +72,7 @@
 	extended_desc = "Управление контрактами, грузовой камерой, репутацией и финансами корабля."
 	downloader_category = PROGRAM_CATEGORY_SUPPLY
 	program_flags = PROGRAM_ON_NTNET_STORE
-	can_run_on_flags = PROGRAM_PDA
+	can_run_on_flags = PROGRAM_ALL
 	size = 2
 	tgui_id = "NtosFreightManager"
 	program_icon = "truck"
@@ -193,13 +193,8 @@
 	return camera?.can_use() && camera.cargo_link == "freight" && camera.z == selected_z && (selected_z in visible_decks) && ship.get_freight_camera_for_deck("freight", selected_z) == camera && freight_session?.is_valid(user, null, FALSE)
 
 /datum/computer_file/program/freight_manager/on_start(mob/living/user)
-	if(!..())
-		return FALSE
-	if(!bind_camera_session(user))
-		to_chat(user, span_warning("Логистика недоступна: требуется находиться на корабле, иметь разрешение VIEW."))
-		release_camera_session()
-		return FALSE
-	return TRUE
+	// Opening the app is independent of ship location; ship context is required only for data/actions.
+	return ..()
 
 /datum/computer_file/program/freight_manager/ui_interact(mob/user, datum/tgui/ui)
 	if(!isliving(user))
@@ -208,8 +203,7 @@
 		return
 	var/mob/living/living_user = user
 	if(!bind_camera_session(living_user) || !application_session_valid(living_user))
-		if(ui?.window)
-			ui.close()
+		// Keep the application open even when no valid ship session is available.
 		return
 	if(active_page == "camera")
 		update_camera_screen()
@@ -231,7 +225,7 @@
 
 /datum/computer_file/program/freight_manager/ui_data(mob/user)
 	if(!application_session_valid(user))
-		return list("missing" = TRUE, "reason" = "Нет действующей сессии. Проверьте разрешение VIEW и положение на борту.")
+		return list("missing" = TRUE, "reason" = "Приложение доступно на любом модульном компьютере. Для управления контрактами требуется разрешение VIEW и действующая корабельная сессия.")
 	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship.port
@@ -422,7 +416,8 @@
 	if(!viewer)
 		return .
 	if(!application_session_valid(viewer))
-		kill_program(viewer)
+		release_camera_session()
+		SStgui.update_uis(computer)
 		return .
 	// A broken or missing camera must cancel cargo actions, but not disable access and finance.
 	if(world.time < next_camera_refresh)
