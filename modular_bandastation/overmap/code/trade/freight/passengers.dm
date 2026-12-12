@@ -1,52 +1,74 @@
 /// Pick once per board entry so that the advert, ghost poll and assignment agree.
-/proc/freight_passenger_profile(corporation, title = null)
+/proc/freight_passenger_profile(corporation, title = null, list/remaining_titles = null)
 	var/static/list/profiles = list(
 		"Концерн Sable" = list(
-			"Инспектор производства" = list("seal", "Попросите показать крепления груза и составьте список нарушений."),
-			"Профсоюзный делегат" = list("seal", "Узнайте, кому достаются премии. Добейтесь обещания для грузчиков."),
-			"Мастер смены" = list("seal", "Вы ищете пропавшую партию стали. Сверьте манифест с логистом."),
+			"Инспектор производства" = list("seal", "В прошлой партии помялись калибры. Попросите показать, как здесь крепят груз, и согласуйте с перевозчиком один пункт для акта приёмки."),
+			"Профсоюзный делегат" = list("gyro", "Вам жаловались, что ночные погрузки никто не оплачивает. Узнайте, как здесь делят премии, и предложите условие для следующего договора."),
+			"Мастер смены" = list("motor", "На заводе спорят, кто отвечает за царапины на стали. Обсудите с экипажем, как передавать груз так, чтобы потом можно было установить причину."),
+			"Ученик токаря" = list("motor", "Это ваша первая командировка. Попросите моряка научить вас одному местному выражению и попробуйте употребить его перед высадкой."),
+			"Диспетчер литейной" = list("battery", "Печь встанет, если следующая партия опоздает. Спросите, какой запас времени заложить на разгрузку. Решите, что сообщите смене."),
 		),
 		"Зелёная Экспансия" = list(
-			"Переселенец" = list("seal", "Вы летите к семье. Попросите показать колонию на карте и найдите попутчика."),
-			"Картограф" = list("sample", "Узнайте у пилота название опасного участка и предложите ему своё."),
-			"Врач колонии" = list("cold", "Выбираете перевозчика для эвакуации. Попросите экскурсию в медотсек."),
+			"Переселенец" = list("seal", "Вас встречает сестра, с которой вы не виделись десять лет. Расспросите попутчика о местных обычаях и выберите слова для встречи."),
+			"Картограф" = list("calibration", "В старом атласе этот путь назван тихим. Спросите у пилота, с чем он не согласен, и придумайте примечание на полях."),
+			"Врач колонии" = list("cold", "Колонии нужен перевозчик для маломобильных пациентов. Обсудите, где в пути разместить носилки и кто встретит их у причала."),
+			"Учительница колонии" = list("sample", "Дети прислали вопрос о том, как в космосе узнают дорогу домой. Попросите кого-нибудь из экипажа объяснить это без специальных терминов."),
+			"Смотритель оранжереи" = list("flood", "В дороге у вас однажды залило целую партию саженцев. Расскажите об этом и попросите совета, как упаковать следующую."),
 		),
 		"Ol Corp" = list(
-			"Агроном" = list("cold", "Проведите опрос о вкусе гидропонных овощей. Найдите худший сорт."),
-			"Пасечник" = list("cold", "Вас беспокоит гул в трюме. Убедите логиста проверить груз вместе с вами."),
-			"Ресторанный критик" = list("cold", "Попросите приготовить фирменное блюдо корабля и объявите оценку перед высадкой."),
+			"Агроном" = list("cold", "Новая зелень хорошо растёт, но её никто не ест. Узнайте, чего не хватает в корабельном меню, и предложите сорт для следующего рейса."),
+			"Пасечник" = list("cold", "Пчёлы плохо переносят вибрацию. Попросите показать самое тихое место на борту и обсудите, годится ли оно для перевозки ульев."),
+			"Ресторанный критик" = list("sample", "Вы пишете о еде в пути. Расспросите о любимом блюде вахты и придумайте с собеседником название для заметки."),
+			"Селекционер" = list("calibration", "Вы обещали назвать новый сорт в честь человека, который его вырастит. Узнайте, какое растение прижилось бы на этом судне, и предложите название."),
+			"Координатор ярмарки" = list("sorting", "У двух поставщиков перепутали ящики с фруктами. Спросите, какую маркировку экипаж различит даже после ночной смены."),
 		),
 		"Верфи Зувийена" = list(
-			"Корабельный инженер" = list("seal", "Попросите механика показать самый капризный узел корабля."),
-			"Оценщик судов" = list("seal", "Узнайте цену судна по отдельности у капитана и у рядового матроса."),
-			"Стажёр лоцмана" = list("seal", "Уговорите пилота прокомментировать стыковку и запишите порядок действий."),
+			"Корабельный инженер" = list("cascade", "Верфь готовит новую серию судов. Спросите, какой узел неудобнее всего обслуживать, и обсудите одну переделку."),
+			"Оценщик судов" = list("seal", "Ваша фирма оценивает корабли по возрасту корпуса. Узнайте, какую доработку владелец считает бесценной, и решите, как учесть её в отчёте."),
+			"Стажёр лоцмана" = list("gyro", "Вам предстоит первый зачёт. Пока пилот свободен, спросите, когда лучше прервать заход на стыковку. Повторите ответ своими словами."),
+			"Обивщик кают" = list("smoke", "Заказчик требует красивый салон, а вам важен комфорт. Спросите, где на борту удаётся отдохнуть, и предложите недорогую переделку."),
+			"Приёмщик верфи" = list("motor", "Вы разбираете спор по гарантии. Попросите описать необычный звук в полёте и решите вместе, стоит ли вызывать мастера к причалу."),
 		),
 		"WitherVit" = list(
-			"Оценщик артефактов" = list("sample", "Выберите на борту самую странную вещь и предложите владельцу выставить её на торги."),
-			"Корреспондент" = list("sample", "Возьмите два интервью о самом неудачном рейсе и сравните версии."),
-			"Экспедиционный фотограф" = list("seal", "Соберите экипаж на групповое фото. Договоритесь, кто будет в центре кадра."),
+			"Оценщик артефактов" = list("sample", "На аукционе ценят вещи с историей. С разрешения владельца выберите обычный предмет и придумайте для него убедительное описание лота."),
+			"Корреспондент" = list("calibration", "В редакции ждут рассказ о трудовой смене. Попросите назвать самый недооценённый труд на борту и согласуйте с собеседником одну цитату."),
+			"Экспедиционный фотограф" = list("seal", "Составьте замысел портрета корабля. Предложите экипажу выбрать место и предмет, без которого снимок потеряет смысл."),
+			"Реставратор" = list("flood", "В пути отсырела старая коллекция карт. Спросите, где экипаж держит ценные бумаги, и расскажите, какую карту вам удалось спасти."),
+			"Наследник коллекции" = list("sorting", "Вы везёте на торги семейную реликвию и сомневаетесь, стоит ли её продавать. Расскажите её историю и выслушайте совет."),
 		),
 		"Donk Co." = list(
-			"Дегустатор" = list("cold", "Проведите слепой опрос о любимой начинке и придумайте новый вкус."),
-			"Торговый представитель" = list("cold", "Убедите капитана назвать следующий рейс в честь Donk Co."),
-			"Курьер с претензией" = list("cold", "Ваш прошлый заказ остыл. Выясните, кто отвечает за сроки доставки."),
+			"Дегустатор" = list("cold", "После месяца проб вы устали от сладких начинок. Узнайте, какой вкус напоминает собеседнику дом, и предложите рецепт для пробной партии."),
+			"Торговый представитель" = list("battery", "У вас остался бюджет на один вид пайка. Выясните, что важнее вахте — горячая еда или долгий срок хранения. Обоснуйте свой выбор."),
+			"Курьер с претензией" = list("cold", "Клиент получил холодный обед. Выясните, когда на рейсе удобнее проверять температуру, и предложите мирное решение спора."),
+			"Автор упаковки" = list("sorting", "Покупатели путают острые и обычные пайки. Попросите придумать знак, который можно узнать при тусклом свете, и опишите новый пакет."),
+			"Бывший повар" = list("flood", "Вы собираете рецепты из трёх продуктов. Спросите, что обычно остаётся в кладовой к концу рейса, и предложите из этого ужин."),
 		),
 		"Interdyne Pharmaceutics" = list(
-			"Клинический исследователь" = list("sample", "Найдите добровольца и сравните его самочувствие до и после прыжка."),
-			"Специалист по сну" = list("sample", "Расспросите вахту о режиме сна и предложите график отдыха."),
-			"Страховой врач" = list("cold", "Попросите показать аптечку и узнайте, кто оказывает первую помощь."),
+			"Клинический исследователь" = list("sample", "Вы готовите памятку о первом полёте. Спросите у желающего, что его удивило в первый раз, и предложите первую строчку памятки."),
+			"Специалист по сну" = list("calibration", "Вам поручили улучшить отдых между сменами. Узнайте, какой шум будит вахту, и обсудите, как его уменьшить."),
+			"Страховой врач" = list("cold", "Уточните, кто встретит пассажира, если ему станет плохо у трапа. Предложите понятную фразу для вызова помощи."),
+			"Координатор доноров" = list("battery", "В клинике хотят провести выездную акцию. Спросите, когда экипаж бывает на узле достаточно долго, и выберите подходящее время."),
+			"Фармацевт" = list("cold", "В удалённой аптеке часто задерживают приёмку. Обсудите, кому передать охлаждённую партию, если дежурный не выйдет к причалу."),
 		),
 		"Nanotrasen" = list(
-			"Корпоративный аудитор" = list("sample", "Спросите капитана, за что платят премии. Сверьте ответ с мнением матроса."),
-			"Архивист" = list("sample", "Восстановите историю названия корабля по рассказам экипажа."),
-			"Рекрутер" = list("sample", "Проведите шуточное собеседование и выберите кандидата в кадровый резерв."),
+			"Корпоративный аудитор" = list("sample", "Вам поручили сократить бумажную работу. Узнайте, какое поле накладной чаще всего приходится заполнять повторно, и предложите упрощение."),
+			"Архивист" = list("sorting", "В каталоге есть только название корабля. Расспросите о его происхождении и зачитайте собеседнику первую строку будущей записи."),
+			"Рекрутер" = list("sample", "Вы составляете объявление для новичков. Спросите, с какой обязанностью труднее всего освоиться, и предложите честное описание вакансии."),
+			"Радиоведущий" = list("battery", "В следующем эфире прозвучат приветы моряков. Предложите передать короткое пожелание на узел и уточните, как подписать его в эфире."),
+			"Инспектор перевозок" = list("cascade", "Вам поступила жалоба на запутанные объявления. Спросите, как пассажир узнает о высадке, и предложите экипажу короткую формулировку."),
 		),
 	)
 	var/list/pool = profiles[corporation]
 	if(!length(pool))
 		return null
 	if(isnull(title))
-		title = pick(pool)
+		if(islist(remaining_titles))
+			if(!length(remaining_titles))
+				for(var/available_title in pool)
+					remaining_titles += available_title
+			title = pick_n_take(remaining_titles)
+		else
+			title = pick(pool)
 	var/list/profile = pool[title]
 	if(!length(profile))
 		return null
@@ -74,22 +96,48 @@
 			return /datum/outfit/freight_passenger/technical
 	return /datum/outfit/freight_passenger/traveller
 
+/datum/action/innate/freight_ticket
+	name = "Билет и личные заметки"
+	desc = "Вспомнить цель поездки и уточнить место высадки."
+	button_icon = 'icons/mob/actions/actions_silicon.dmi'
+	button_icon_state = "camera_jump"
+	can_be_shared = FALSE
+
+/datum/action/innate/freight_ticket/Activate()
+	var/datum/overmap_freight_contract/trip = target
+	if(istype(trip) && !QDELETED(trip))
+		trip.show_ticket(owner)
+
+/datum/overmap_freight_contract/proc/show_ticket(mob/passenger)
+	if(!passenger || payload_ref?.resolve() != passenger || status != FREIGHT_CONTRACT_ACTIVE)
+		return
+	to_chat(passenger, span_boldnotice("[passenger_title] · [source_name] → [destination_name]. До высадки [max(0, ceil((deadline - world.time) / (1 MINUTES)))] мин."))
+	to_chat(passenger, span_notice("Личные заметки. [passenger_brief]"))
+
 /datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE)
 	if(QDELETED(src) || QDELETED(passenger) || !passenger.mind || status != FREIGHT_CONTRACT_ACTIVE)
 		return
 	passenger_title = offer["shipment"]
 	passenger_specialty = offer["specialty"]
-	to_chat(passenger, span_boldnotice("[source_name] → [destination_name]. [offer["brief"]]"))
+	passenger_brief = offer["brief"]
+	ticket_action = new(src)
+	ticket_action.Grant(passenger)
+	show_ticket(passenger)
 	to_chat(passenger, span_notice("Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."))
 	if(!undercover)
 		return
 	var/datum/antagonist/freight_agent/agent = new
-	var/list/operations = list("records", "identity")
+	var/list/operations = list("records")
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(ship)
+		for(var/datum/mind/member as anything in ship.freight_crew_minds())
+			var/mob/living/crew = member.current
+			if(istype(crew) && crew.client && crew != passenger && crew.stat == STABLE && freight_payload_on_hull(crew, ship.port))
+				operations += list("identity", "courier")
+				break
 		for(var/datum/overmap_freight_contract/shipment as anything in ship.freight_contracts)
 			if(shipment.can_forge_freight_manifest())
-				operations += "invoice"
+				operations += list("invoice", "tag", "survey")
 				break
 	agent.operation = pick(operations)
 	if(hostile)
@@ -97,6 +145,12 @@
 	agent.mission = new /datum/objective
 	agent.mission.owner = passenger.mind
 	switch(agent.operation)
+		if("courier")
+			agent.mission.explanation_text = "Под видом интервью запишите голос члена экипажа, затем заверьте запись у навигационной консоли или грузовой камеры. Используйте поручение в обоих местах."
+		if("survey")
+			agent.mission.explanation_text = "Сверьте груз с маршрутом. Во время полёта используйте поручение у ящика или контейнера с накладной, затем у навигационной консоли или грузовой камеры."
+		if("tag")
+			agent.mission.explanation_text = "Оставьте метку конкурента на грузе с накладной в полёте. Получатель должен принять груз с меткой. При осмотре её можно заметить и снять."
 		if("invoice")
 			agent.mission.explanation_text = "Во время полёта подмените накладную одного из активных грузов корабля. Если экипаж не обнаружит подлог, перевозчик потеряет 25% оплаты груза."
 		if("records")
@@ -133,6 +187,7 @@
 	var/hostile = FALSE
 	var/datum/weakref/victim_ref
 	var/datum/weakref/invoice_target_ref
+	var/first_recorded = FALSE
 	var/datum/objective/mission
 	var/datum/objective/arrival
 
@@ -163,7 +218,7 @@
 	if(busy || !istype(user) || QDELETED(contract))
 		return
 	var/datum/antagonist/freight_agent/agent = contract.passenger_agent?.resolve()
-	if(!agent || agent.owner != user.mind)
+	if(!agent || agent.owner != user.mind || action_disabled || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.settling || contract.payload_ref?.resolve() != user)
 		return
 	if(agent.hostile)
 		if(agent.mission.completed)
@@ -178,9 +233,15 @@
 		return
 	if(agent.mission.completed)
 		return
+	// Losing the last eligible shipment before any action must not strand the operative.
+	if(!agent.first_recorded && !agent.invoice_target_ref && (agent.operation in list("invoice", "tag", "survey")) && !contract.covert_shipment(null, agent))
+		agent.operation = "records"
+		agent.mission.explanation_text = "Груз недоступен. Скопируйте журнал рейса у навигационной консоли или грузовой камеры."
+		to_chat(user, span_notice(agent.mission.explanation_text))
 	var/atom/focus = contract.covert_target(user, agent)
 	if(!focus)
-		to_chat(user, span_warning("Дождитесь свободного полёта и встаньте рядом с целью. [agent.mission.explanation_text]"))
+		var/hint = agent.first_recorded ? "Для передачи подойдите к навигационной консоли или грузовой камере." : agent.mission.explanation_text
+		to_chat(user, span_warning("Дождитесь свободного полёта и встаньте рядом с целью. [hint]"))
 		return
 	busy = TRUE
 	user.visible_message(span_notice("[user] сосредоточенно изучает [focus]."), span_notice("Вы начинаете запись…"))
@@ -188,10 +249,24 @@
 	if(QDELETED(src))
 		return
 	busy = FALSE
-	if(!success || QDELETED(contract) || QDELETED(agent) || QDELETED(focus) || agent.mission.completed || contract.covert_target(user, agent, focus) != focus)
+	if(!success || QDELETED(user) || owner != user || QDELETED(contract) || QDELETED(agent) || contract.passenger_agent?.resolve() != agent || QDELETED(focus) || agent.mission.completed || contract.covert_target(user, agent, focus) != focus)
+		return
+	if(!agent.first_recorded && (agent.operation == "courier" || agent.operation == "survey"))
+		agent.first_recorded = TRUE
+		to_chat(user, span_notice("Запись сохранена. Для передачи используйте поручение у навигационной консоли или грузовой камеры в полёте."))
+		return
+	if(agent.operation == "tag")
+		var/datum/overmap_freight_contract/tagged = contract.covert_shipment(focus, agent)
+		if(!tagged)
+			return
+		tagged.freight_tag_ref = WEAKREF(agent)
+		agent.first_recorded = TRUE
+		action_disabled = TRUE
+		to_chat(user, span_notice("Метка на месте. Результат станет известен при сдаче партии."))
+		log_game("[key_name(user)] tagged freight [tagged.operation_id] on [contract.operation_id].")
 		return
 	if(agent.operation == "invoice")
-		var/datum/overmap_freight_contract/shipment = contract.invoice_cargo_target(focus)
+		var/datum/overmap_freight_contract/shipment = contract.covert_shipment(focus, agent)
 		if(!shipment?.forge_freight_manifest(user, agent))
 			to_chat(user, span_warning("Накладную не удалось подменить."))
 			return
@@ -213,34 +288,48 @@
 	log_game("[key_name(user)] completed [agent.operation] on [ship.port] ([contract.operation_id]).")
 	to_chat(user, span_boldnotice(agent.operation == "invoice" ? "Накладная подменена. Успех поручения будет засчитан при оплате груза с необнаруженной подделкой." : "Поручение выполнено. Теперь доберитесь до места назначения."))
 
-/datum/overmap_freight_contract/proc/invoice_cargo_target(atom/payload)
+/// Resolve only cargo owned by the passenger's ship. A null focus is a feasibility query.
+/datum/overmap_freight_contract/proc/covert_shipment(atom/focus, datum/antagonist/freight_agent/agent)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(!ship)
+	if(!ship || agent.first_recorded || agent.invoice_target_ref)
 		return null
 	for(var/datum/overmap_freight_contract/shipment as anything in ship.freight_contracts)
-		if(shipment.payload_ref?.resolve() == payload && shipment.can_forge_freight_manifest())
-			return shipment
+		if(shipment == src || shipment.kind == FREIGHT_KIND_PASSENGER || shipment.status != FREIGHT_CONTRACT_ACTIVE || shipment.accepting || shipment.settling || !shipment.freight_waybill_number)
+			continue
+		var/atom/movable/cargo = shipment.payload_ref?.resolve()
+		if(QDELETED(cargo) || (focus && cargo != focus))
+			continue
+		if(agent.operation == "invoice" && !shipment.can_forge_freight_manifest())
+			continue
+		if(agent.operation == "tag" && shipment.freight_tag_ref?.resolve())
+			continue
+		return shipment
 	return null
 
 /datum/overmap_freight_contract/proc/covert_target(mob/living/user, datum/antagonist/freight_agent/agent, atom/required)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(QDELETED(user) || !user.client || user.incapacitated || !user.mind || user.mind != agent.owner || user.mind.has_antag_datum(/datum/antagonist/freight_agent) != agent || payload_ref?.resolve() != user || !isturf(user.loc) || !ship?.navigation?.manual_helm_available() || settling || !check_validity())
+	if(QDELETED(user) || !user.client || user.incapacitated || !user.mind || user.mind != agent.owner || user.mind.has_antag_datum(/datum/antagonist/freight_agent) != agent || payload_ref?.resolve() != user || !isturf(user.loc) || !ship?.navigation?.manual_helm_available() || !freight_payload_on_hull(user, ship.port) || settling || !check_validity())
 		return null
+	var/step_kind = agent.operation
+	if(step_kind == "courier")
+		step_kind = agent.first_recorded ? "records" : "identity"
+	else if(step_kind == "survey" && agent.first_recorded)
+		step_kind = "records"
 	for(var/atom/movable/candidate in range(1, user))
 		if((required && candidate != required) || !user.Adjacent(candidate) || !freight_payload_on_hull(candidate, ship.port))
 			continue
-		if(agent.operation == "invoice")
-			if(!agent.invoice_target_ref && invoice_cargo_target(candidate))
+		if(step_kind in list("invoice", "survey", "tag"))
+			if(covert_shipment(candidate, agent))
 				return candidate
-		else if(agent.operation == "identity")
+		else if(step_kind == "identity")
 			var/mob/living/crew = candidate
-			if(istype(crew) && crew != user && crew.mind && crew.stat == STABLE && overmap_freight_crew_member(crew.mind, ship.port))
+			if(istype(crew) && crew != user && crew.mind && crew.client && crew.stat == STABLE && overmap_freight_crew_member(crew.mind, ship.port))
 				return crew
-		else if(istype(candidate, /obj/machinery/camera/freight_contract))
+		else if(step_kind == "records" && istype(candidate, /obj/machinery/camera/freight_contract))
 			var/obj/machinery/camera/freight_contract/freight_camera = candidate
 			if(freight_camera.can_use())
 				return freight_camera
-		else if(agent.operation == "records" && istype(candidate, /obj/machinery/computer/overmap_navigation))
+		else if(step_kind == "records" && istype(candidate, /obj/machinery/computer/overmap_navigation))
 			var/obj/machinery/computer/overmap_navigation/navigation_console = candidate
 			if(navigation_console.is_operational && !navigation_console.panel_open)
 				return navigation_console

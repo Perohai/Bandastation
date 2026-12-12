@@ -37,6 +37,8 @@
 	/// Original fare is retained after payment for the receipt and round-trip retries.
 	var/fare_before_rating
 	var/passenger_title
+	var/passenger_brief
+	var/datum/action/innate/freight_ticket/ticket_action
 	var/passenger_specialty
 	var/hostile_passenger = FALSE
 	var/datum/weakref/passenger_agent
@@ -237,6 +239,7 @@
 
 /datum/overmap_freight_contract/proc/stop_tracking()
 	QDEL_NULL(covert_action)
+	QDEL_NULL(ticket_action)
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(incident_deadline)
 		update_freight_manifest_incident_notice("Проблема не устранена до завершения контракта.")
@@ -400,6 +403,10 @@
 			if(!trip.accepting && trip.status == FREIGHT_CONTRACT_ACTIVE && trip.destination_name == destination_name && trip.sector_ref?.resolve() == sector_ref?.resolve())
 				trip.route_bonus_pending = TRUE
 	if(kind != FREIGHT_KIND_PASSENGER && pay_reward)
+		var/datum/antagonist/freight_agent/tag_owner = freight_tag_ref?.resolve()
+		if(tag_owner?.operation == "tag" && tag_owner.mission)
+			tag_owner.mission.completed = TRUE
+			log_game("Freight [operation_id] arrived with a competitor tag.")
 		stamp_freight_delivery_manifest(manifest_status)
 		if(manifest_status in list("missing", "damaged", "substituted", "detected"))
 			ship?.notify_freight_crew("Приёмка [payload_name]: оригинальные реквизиты не подтверждены; оформляется официальный дубликат. Ранее зафиксированный саботаж учитывается отдельно.")

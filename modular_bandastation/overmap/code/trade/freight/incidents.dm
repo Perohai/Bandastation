@@ -21,6 +21,9 @@
 	var/flight_remaining
 	var/incident_deadline
 	var/next_alarm = 0
+	/// A completed first step survives interruption of the second.
+	var/secured_at
+	var/sorting_lamp
 	var/incident_report
 	var/incident_original_color
 	var/incident_visual_active = FALSE
@@ -82,7 +85,7 @@
 	var/list/weights
 	switch(tier)
 		if("major")
-			weights = list("pressure" = 2, "seal" = 4)
+			weights = list("pressure" = 2, "seal" = 4, "flood" = 2, "cascade" = 2)
 			if(kind_definition?["crate_incidents"])
 				weights["ticking"] = 1
 				weights["rats"] = 3
@@ -93,13 +96,20 @@
 				"butterflies" = 7, "flour" = 8, "roaches" = 4, "gyro" = 7,
 				"magnet" = 7,
 			)
+			weights["battery"] = 7
+			weights["sorting"] = 6
 			if(overmap_freight_has_cold_chain(source_name))
-				weights["cold"] = 5
+				weights["cold"] = 12
+				weights["butterflies"] = 10
+			else
+				weights -= list("butterflies", "flour")
+				weights["gyro"] = 12
+				weights["motor"] = 12
 			if(kind_definition?["crate_incidents"])
 				weights["vents"] = 8
 				weights["fragile"] = 8
 		if("bonus")
-			incident = "sample"
+			incident = pick("sample", "calibration")
 		else
 			return FALSE
 	if(islist(weights))
@@ -113,6 +123,16 @@
 	if(!incident_deadline)
 		return incident_report
 	switch(incident)
+		if("battery")
+			return "Резервное питание на исходе. Alt+ЛКМ — переключить питание или отключить часть секций. Под угрозой 30% оплаты."
+		if("sorting")
+			return "Сбилась сортировка. Осмотрите груз и введите номер секции с мигающей лампой через Alt+ЛКМ. Удержание за пересорт — 15%."
+		if("cascade")
+			return secured_at ? "Резерв включён. Alt+ЛКМ — перезапустить контроллер. Иначе потеряем 35%." : "Отказ контроллера! Alt+ЛКМ — включить резерв, затем перезапустить систему. Без резерва партия погибнет."
+		if("flood")
+			return secured_at ? "Подача перекрыта. Alt+ЛКМ — осушить отсек. Свободная сторона ускорит слив. Иначе потеряем 30%." : "Затопление упаковки! Alt+ЛКМ — перекрыть подачу, затем осушить отсек. Под угрозой 65% оплаты."
+		if("calibration")
+			return secured_at ? "После прогрева повторите замер через Alt+ЛКМ. За пару показаний доплатят 15%." : "Заказчик собирает данные. Alt+ЛКМ — снять два показания с интервалом от 10 секунд. Премия 15%."
 		if("ticking")
 			return "Ящик взорвётся! Выбросьте его за борт. Вскрытие и стыковка не остановят отсчёт."
 		if("rats")
@@ -152,19 +172,27 @@
 		flight_remaining -= FREIGHT_AUDIT_INTERVAL
 		if(flight_remaining > 0)
 			return
+		// A second shipment may need attention, but never start both clocks together.
+		if(world.time < ship.freight_next_alarm)
+			return
+		ship.freight_next_alarm = world.time + (25 SECONDS)
 		var/duration = 60 SECONDS
 		if(incident == "rats" || incident == "leak")
 			duration = 30 SECONDS
 		else if(incident == "stowaway")
 			// Polling returns only after its full duration, on a later subsystem tick.
 			duration = FREIGHT_STOWAWAY_POLL_TIME + (5 SECONDS)
-		else if(incident == "label")
-			label_code = rand(1000, 9999)
+		else if(incident == "cascade" || incident == "flood")
+			duration = 75 SECONDS
+		else if(incident == "label" || incident == "sorting")
+			label_code = rand(1002, 9997)
+			if(incident == "sorting")
+				sorting_lamp = rand(1, 3)
 		incident_deadline = world.time + duration
 		log_game("Freight incident [incident] on [ship.port] ([operation_id]) at [AREACOORD(payload)].")
 		set_freight_incident_visual(payload, TRUE)
 		update_freight_manifest_incident_notice()
-		var/signal_name = incident == "sample" ? "Запрос телеметрии" : "Требуется осмотр"
+		var/signal_name = (incident == "sample" || incident == "calibration") ? "Запрос телеметрии" : "Требуется осмотр"
 		var/dispatch_message = "Трюм · [freight_waybill_number || operation_id] · [payload_name]. [signal_name]. Осталось [duration / (1 SECONDS)] с."
 		ship.notify_freight_crew(dispatch_message, dispatch = TRUE)
 		for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
@@ -221,17 +249,40 @@
 	update_freight_manifest_incident_notice(emergency ? "Проблема устранена аварийным способом." : success ? "Проблема устранена." : "Проблема не устранена.")
 	incident = null
 	incident_deadline = null
-	if(emergency)
+	if(emergency && event_kind == "battery")
+		reward = round(reward * 0.9)
+		incident_report = "Часть секций обесточена. Удержано 10%."
+	else if(emergency)
 		reward = round(reward * 0.75)
 		incident_report = "Аварийный сброс. Потеряно 25% оплаты."
 	else if(success)
-		if(event_kind == "sample")
+		if(event_kind == "calibration")
+			reward += round(reward * 0.15)
+			incident_report = "Оба замера приняты. Начислена премия 15%."
+		else if(event_kind == "sample")
 			reward += round(reward * 0.25)
 			incident_report = "Данные приняты. Премия 25% включена в оплату."
 		else
 			incident_report = "Груз стабилизирован. Оплата сохранена."
 	else
 		switch(event_kind)
+			if("cascade")
+				if(!secured_at)
+					fail("Контроллер вышел из строя. Партия забракована.")
+					return
+				reward = round(reward * 0.65)
+				incident_report = "Резерв спас часть партии. Удержано 35%."
+			if("flood")
+				reward = round(reward * (secured_at ? 0.7 : 0.35))
+				incident_report = secured_at ? "Отсек остался сырым. Удержано 30%." : "Партия затоплена. Удержано 65%."
+			if("battery")
+				reward = round(reward * 0.7)
+				incident_report = "Батарея разряжена. Удержано 30%."
+			if("sorting")
+				reward = round(reward * 0.85)
+				incident_report = "Потребовалась пересортировка. Удержано 15%."
+			if("calibration")
+				incident_report = "Замеры не получены. Основной тариф сохранён."
 			if("rats")
 				if(freight_payload_on_hull(payload, ship.port))
 					release_freight_rats(payload, ship, 3)
@@ -260,13 +311,13 @@
 				incident_report = "Окно телеметрии закрыто. Оплата без премии."
 			else
 				expire_cargo_problem(event_kind, payload, ship)
-	if(!success && (event_kind in list("leak", "cold", "label", "motor", "smoke", "butterflies", "flour", "roaches", "gyro", "magnet", "vents", "fragile")))
+	if(!success && (event_kind in list("battery", "sorting", "leak", "cold", "label", "motor", "smoke", "butterflies", "flour", "roaches", "gyro", "magnet", "vents", "fragile")))
 		var/previous_standing = ship.freight_reputation_for(source_name)
-		var/new_standing = ship.adjust_freight_reputation(source_name, -FREIGHT_MINIGAME_REPUTATION_PENALTY, "Не устранена проблема с грузом ([event_kind]).", null, count_outcome = FALSE)
+		var/new_standing = ship.adjust_freight_reputation(source_name, -FREIGHT_MINIGAME_REPUTATION_PENALTY, "Не устранена неисправность груза [freight_waybill_number].", null, count_outcome = FALSE)
 		var/reputation_delta = new_standing - previous_standing
 		if(reputation_delta)
 			incident_report += " Репутация [source_name] [reputation_delta]."
-
+	ship.notify_freight_crew("[freight_waybill_number || operation_id] · [incident_report]", dispatch = TRUE)
 
 /// Only ship crew, a VIEW-authorized operator, or the passenger assigned to this exact incident may resolve it.
 /datum/overmap_freight_contract/proc/incident_operator_authorized(mob/user)
@@ -276,32 +327,60 @@
 	return ship && (overmap_freight_crew_member(user.mind, ship.port) || ship.freight_has_permission(user.mind, "VIEW") || is_specialist(user))
 
 /datum/overmap_freight_contract/proc/respond_to_incident(mob/user, atom/movable/payload)
-	if(!incident_deadline || !isliving(user) || !incident_operator_authorized(user) || !user.can_perform_action(payload) || !user.Adjacent(payload))
+	if(!incident_deadline || payload_ref?.resolve() != payload || !isliving(user) || !incident_operator_authorized(user) || !user.can_perform_action(payload) || !user.Adjacent(payload))
 		return
 	if(incident in list("ticking", "stowaway", "vents", "fragile"))
 		to_chat(user, span_warning(incident_description()))
 		return
-	if(incident == "label")
-		var/answer = tgui_input_text(user, "Введите четыре цифры с уцелевшей части этикетки. Осмотрите груз, чтобы прочитать номер.", "Восстановление маркировки", max_length = 4, timeout = 20 SECONDS)
-		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != "label" || !incident_deadline || payload_ref?.resolve() != payload || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
+	if(world.time >= incident_deadline)
+		resolve_incident(FALSE)
+		return
+	var/event_kind = incident
+	var/first_step = secured_at
+	if(incident == "label" || incident == "sorting")
+		var/prompt = incident == "sorting" ? "Введите номер секции с мигающей лампой. Сверьте его на корпусе." : "Введите четыре цифры с уцелевшей части этикетки."
+		var/answer = tgui_input_text(user, prompt, "Сверка маркировки", max_length = 4, timeout = 20 SECONDS)
+		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != event_kind || !incident_deadline || payload_ref?.resolve() != payload || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 			return
 		if(world.time >= incident_deadline)
 			resolve_incident(FALSE)
 		else if(answer == "[label_code]")
 			resolve_incident(TRUE)
 		else if(answer)
-			to_chat(user, span_warning("Номер не совпал. Сверьтесь с этикеткой и попробуйте ещё раз."))
+			to_chat(user, span_warning("Номер не совпал. Осмотрите груз и попробуйте ещё раз."))
 		return
 	var/emergency = FALSE
-	if(incident == "pressure")
+	if(incident == "calibration" && secured_at && world.time < secured_at + (10 SECONDS))
+		to_chat(user, span_notice("Датчик прогревается. Осталось [ceil((secured_at + (10 SECONDS) - world.time) / (1 SECONDS))] с."))
+		return
+	if(incident == "battery")
+		var/choice = tgui_alert(user, "Переключить все секции за 16 секунд или сохранить основную партию за 3 секунды с удержанием 10%?", "Резервное питание", list("Все секции", "Основная партия", "Отмена"), timeout = 10 SECONDS)
+		if(!(choice in list("Все секции", "Основная партия")))
+			return
+		emergency = choice == "Основная партия"
+	else if(incident == "pressure")
 		var/choice = tgui_alert(user, "Обычный сброс займёт 12 секунд. Аварийный займёт 3 секунды, но заказчик удержит четверть оплаты.", "Давление растёт", list("Обычный", "Аварийный", "Отмена"), timeout = 10 SECONDS)
 		if(!(choice in list("Обычный", "Аварийный")))
 			return
 		emergency = choice == "Аварийный"
-	if(QDELETED(src) || !incident_deadline || QDELETED(payload) || QDELETED(user) || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
+	if(QDELETED(src) || !incident_deadline || incident != event_kind || QDELETED(payload) || QDELETED(user) || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 		return
 	var/duration = emergency ? (3 SECONDS) : (12 SECONDS)
-	if(incident != "pressure" && is_specialist(user))
+	if(!emergency && incident == "battery")
+		duration = 16 SECONDS
+	if(incident == "calibration")
+		duration = 6 SECONDS
+	if(incident == "flood" && secured_at)
+		var/datum/overmap/ship/hull_ship = ship_ref?.resolve()
+		if(!hull_ship)
+			return
+		if(length(cargo_exits(payload, hull_ship)))
+			duration = 5 SECONDS
+			to_chat(user, span_notice("Есть место для слива. Осушение займёт пять секунд."))
+		else
+			duration = 18 SECONDS
+			to_chat(user, span_notice("Слив перекрыт. Придётся откачивать вручную."))
+	if(!emergency && duration > (6 SECONDS) && incident != "pressure" && is_specialist(user))
 		duration = 6 SECONDS
 		to_chat(user, span_notice("Профессиональный опыт сокращает работу до шести секунд."))
 	var/obj/item/tool = user.get_active_held_item()
@@ -318,6 +397,14 @@
 		return
 	if(world.time >= incident_deadline)
 		resolve_incident(FALSE)
+		return
+	if(incident != event_kind || secured_at != first_step)
+		return
+	if(!secured_at && (incident in list("cascade", "flood", "calibration")))
+		secured_at = world.time
+		payload.visible_message(span_notice("[payload]: [incident_description()]"))
+		var/datum/overmap/ship/ship = ship_ref?.resolve()
+		ship?.notify_freight_crew("[freight_waybill_number] · [incident_description()]", dispatch = TRUE)
 		return
 	if(using_tool && (QDELETED(tool) || user.get_active_held_item() != tool))
 		return

@@ -90,12 +90,13 @@
 		return null
 	var/list/candidates = list()
 	var/list/distances = freight_distances(corporation)
+	var/list/remaining_titles = list()
 	for(var/destination in overmap_freight_corporations())
 		if(destination == corporation)
 			continue
 		var/distance = distances[destination] || 0
 		for(var/kind in list(FREIGHT_KIND_CRATE, FREIGHT_KIND_HEAVY, FREIGHT_KIND_PASSENGER))
-			var/list/profile = kind == FREIGHT_KIND_PASSENGER ? freight_passenger_profile(corporation) : null
+			var/list/profile = kind == FREIGHT_KIND_PASSENGER ? freight_passenger_profile(corporation, remaining_titles = remaining_titles) : null
 			var/express = prob(FREIGHT_EXPRESS_CHANCE)
 			var/paperwork = kind != FREIGHT_KIND_PASSENGER && prob(30) ? pick("records", "seal", "receipt") : null
 			freight_offer_serial++

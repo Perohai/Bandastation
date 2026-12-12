@@ -5,6 +5,7 @@
 	var/freight_passenger_retry_at = 0
 	var/list/freight_reservations = list()
 	var/freight_next_offer = 0
+	var/freight_next_alarm = 0
 	var/list/freight_reputation = list()
 	var/list/freight_completed_by_corporation = list()
 	var/list/freight_failed_by_corporation = list()

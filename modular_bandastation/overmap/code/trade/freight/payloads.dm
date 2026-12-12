@@ -213,6 +213,7 @@
 	var/datum/weakref/freight_latest_manifest_ref
 	var/datum/weakref/freight_forged_manifest_ref
 	var/datum/weakref/freight_invoice_agent_ref
+	var/datum/weakref/freight_tag_ref
 	var/freight_invoice_sabotaged = FALSE
 	var/freight_invoice_detected = FALSE
 	/// A reported readable discrepancy outside the scripted sabotage path.
@@ -277,8 +278,14 @@
 
 /datum/overmap_freight_contract/proc/freight_examine_notes()
 	var/list/notes = list()
+	if(status == FREIGHT_CONTRACT_ACTIVE && freight_tag_ref?.resolve())
+		notes += span_warning("Под краем накладной видна тонкая серебристая полоска без заводского клейма. Её можно снять через меню груза.")
 	if(incident_deadline)
 		notes += span_warning(incident_description())
+		if(incident == "sorting")
+			var/first_number = label_code - sorting_lamp + 1
+			var/lamp = sorting_lamp == 1 ? "левая" : (sorting_lamp == 2 ? "средняя" : "правая")
+			notes += span_notice("Секции слева направо: [first_number], [first_number + 1], [first_number + 2]. Мигает [lamp] лампа.")
 		if(incident == "label")
 			notes += span_notice("На уцелевшем краю этикетки виден номер [label_code].")
 	if(freight_waybill_number)
@@ -605,6 +612,9 @@
 	if(!freight_manifest_operator_valid(user, payload))
 		return FALSE
 	var/list/options = list("Официальные сведения", "Сообщить о несоответствии")
+	var/datum/weakref/observed_tag = freight_tag_ref
+	if(observed_tag?.resolve())
+		options += "Снять серебристую полоску"
 	if(freight_manifest_status() in list("missing", "damaged"))
 		options += "Получить дубликат на узле назначения"
 	var/task_option = "Дополнительное оформление: [freight_paperwork_label()]"
@@ -614,6 +624,11 @@
 	if(QDELETED(src) || !freight_manifest_operator_valid(user, payload))
 		return TRUE
 	switch(choice)
+		if("Снять серебристую полоску")
+			if(observed_tag && observed_tag == freight_tag_ref && !incident_deadline)
+				freight_tag_ref = null
+				payload.visible_message(span_notice("[user] снимает с упаковки постороннюю метку."))
+				log_game("[key_name(user)] removed the freight tag on [operation_id].")
 		if("Официальные сведения")
 			var/list/records = list()
 			for(var/field in freight_expected_fields)
