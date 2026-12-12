@@ -881,6 +881,22 @@
 	crate.forceMove(space.bottom_left_turfs[reservation_decks])
 	TEST_ASSERT_EQUAL(contract.status, "failed", "A manual shipment off the ship in free flight is lost.")
 
+/// Regression: a manual shipment spawned at the source terminal must stay valid before boarding.
+/// Destination-only off-hull validity failed such contracts immediately at acceptance.
+/datum/unit_test/overmap_docking/freight_manual_source_pickup/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Donk Co.", "Ol Corp", "crate", 500, crate)
+	contract.manual_transport = TRUE
+	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The fixture ship must dock at the source node.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/turf/counter = space.bottom_left_turfs[reservation_decks]
+	crate.forceMove(get_step(counter, NORTH))
+	TEST_ASSERT(contract.check_validity(), "A manual shipment awaiting pickup at the source node remains valid.")
+	TEST_ASSERT_EQUAL(contract.status, "active", "Source-node pickup must not fail the contract.")
+
 /// A cuffed hostile passenger can be surrendered at the destination terminal without a detention area.
 /datum/unit_test/overmap_docking/freight_manual_hostile_surrender/Run()
 	var/datum/overmap/ship/entity = ship.overmap_ship

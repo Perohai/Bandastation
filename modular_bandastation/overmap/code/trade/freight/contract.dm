@@ -313,7 +313,10 @@
 	// Berth approach/departure delays and inter-sector chart jumps do not move physical turfs.
 	if(ship.navigation?.relocating)
 		return TRUE
-	if(!freight_payload_on_hull(payload, ship.port) && !(terminal_handoff_allowed && ship.manual_freight_node(payload) == destination_name))
+	// Manual freight may wait at the source or an intermediate docked node;
+	// non-manual payloads may offload only at their destination terminal.
+	var/current_node = ship.manual_freight_node(payload)
+	if(!freight_payload_on_hull(payload, ship.port) && !(terminal_handoff_allowed && (current_node == destination_name || (manual_transport && current_node))))
 		fail("Груз оставлен вне корабля или потерян")
 		return FALSE
 	return TRUE
