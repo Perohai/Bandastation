@@ -131,14 +131,76 @@
 /// A sealed crate is a transport object, not a supply order or a source of free goods.
 /obj/structure/closet/crate/freight_contract
 	name = "опломбированный транспортный ящик"
-	desc = "Коммерческий груз. Вскрытие пломбы аннулирует договор перевозки."
+	desc = "Коммерческий груз под замком отправителя. Вскрытие пломбы аннулирует договор перевозки."
+	icon = 'modular_bandastation/overmap/icons/freight_crates.dmi'
+	icon_state = "nt"
+	base_icon_state = "nt"
+	secure = TRUE
+	locked = TRUE
+	paint_jobs = FALSE
+	can_install_electronics = FALSE
+	max_integrity = 300
+	armor_type = /datum/armor/crate_secure
 	divable = FALSE
 	allow_objects = FALSE
-	// Contract cargo is not salvage; cutting an opened crate must not create free iron.
+	// A broken shipment yields its cargo once, never replacement lock electronics or iron.
 	material_drop = null
 	material_drop_amount = 0
 	var/seal_broken = FALSE
 	var/datum/weakref/freight_contract_ref
+
+/obj/structure/closet/crate/freight_contract/Initialize(mapload)
+	obj_flags |= NO_DEBRIS_AFTER_DECONSTRUCTION
+	return ..()
+
+/// The sender seals the lock before departure. Local crew IDs cannot authorize opening.
+/obj/structure/closet/crate/freight_contract/can_unlock(mob/living/user, obj/item/card/id/player_id, obj/item/card/id/registered_id)
+	return FALSE
+
+/obj/structure/closet/crate/freight_contract/proc/mark_sender(sender)
+	var/static/list/brands = list(
+		"Концерн Sable" = "sable",
+		"Зелёная Экспансия" = "green",
+		"Ol Corp" = "ol",
+		"Верфи Зувийена" = "zuviyen",
+		"WitherVit" = "withervit",
+		"Donk Co." = "donk",
+		"Interdyne Pharmaceutics" = "interdyne",
+		"Nanotrasen" = "nt",
+	)
+	if(!brands[sender])
+		return
+	base_icon_state = brands[sender]
+	desc = "[initial(desc)] Отправитель — [sender]."
+	update_appearance()
+
+/// Only a breach of an active consignment releases merchandise. Never roll on deletion or handoff.
+/obj/structure/closet/crate/freight_contract/bust_open()
+	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
+	var/turf/drop_tile = get_turf(src)
+	var/sender
+	if(drop_tile && !seal_broken && !broken && !opened && contract && !contract.accepting && !contract.settling)
+		if(contract.status == FREIGHT_CONTRACT_ACTIVE && contract.payload_ref?.resolve() == src && world.time < contract.deadline)
+			seal_broken = TRUE
+			sender = contract.source_name
+			contract.fail("Корпус транспортного ящика взломан")
+	. = ..()
+	if(!sender)
+		return
+	var/static/list/merchandise = list(
+		"Концерн Sable" = list(/obj/item/stock_parts/servo, /obj/item/stock_parts/micro_laser, /obj/item/wrench),
+		"Зелёная Экспансия" = list(/obj/item/analyzer, /obj/item/flashlight, /obj/item/tank/internals/emergency_oxygen),
+		"Ol Corp" = list(/obj/item/seeds/tomato, /obj/item/seeds/carrot, /obj/item/seeds/wheat, /obj/item/seeds/potato),
+		"Верфи Зувийена" = list(/obj/item/stock_parts/capacitor, /obj/item/wirecutters, /obj/item/screwdriver),
+		"WitherVit" = list(/obj/item/binoculars, /obj/item/camera, /obj/item/pickaxe),
+		"Donk Co." = list(/obj/item/food/donkpocket, /obj/item/food/donkpocket/spicy, /obj/item/food/donkpocket/berry, /obj/item/food/donkpocket/teriyaki, /obj/item/food/donkpocket/pizza),
+		"Interdyne Pharmaceutics" = list(/obj/item/healthanalyzer, /obj/item/stack/medical/suture, /obj/item/reagent_containers/cup/beaker),
+		"Nanotrasen" = list(/obj/item/clipboard, /obj/item/folder, /obj/item/pen),
+	)
+	var/list/options = merchandise[sender]
+	if(length(options))
+		var/item_type = pick(options)
+		new item_type(drop_tile)
 
 /obj/structure/closet/crate/freight_contract/after_open(mob/living/user, force)
 	. = ..()

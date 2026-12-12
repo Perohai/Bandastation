@@ -91,6 +91,7 @@
 	if(istype(payload, /obj/structure/closet/crate/freight_contract))
 		var/obj/structure/closet/crate/freight_contract/crate = payload
 		crate.freight_contract_ref = WEAKREF(src)
+		crate.mark_sender(source_name)
 	else if(istype(payload, /obj/structure/shipping_container/freight_contract))
 		var/obj/structure/shipping_container/freight_contract/container = payload
 		container.freight_contract_ref = WEAKREF(src)
