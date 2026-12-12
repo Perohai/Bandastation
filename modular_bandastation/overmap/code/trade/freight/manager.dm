@@ -44,24 +44,37 @@
 			return can_manage_access
 	return FALSE
 
-/// Resolve the registered ship carrying the user without scanning all world objects.
-/// Away-mission crew use their authoritative assignment; Cargo S uses the native containment API.
-/proc/overmap_freight_hull_for_user(mob/living/user)
+/datum/mind
+	/// Last known freight hull. Updated on session bind and cleared when the user leaves it.
+	var/datum/weakref/freight_hull_ref
+	/// Active Freight Manager program, used for notifications without scanning PDA inventories.
+	var/datum/weakref/freight_manager_program_ref
+
+/proc/overmap_freight_user_on_hull(mob/living/user, obj/docking_port/mobile/overmap_ship/hull)
+	if(QDELETED(user) || QDELETED(hull))
+		return FALSE
+	var/turf/user_turf = get_turf(user)
+	return user_turf && hull.overmap_ship?.is_registered() && hull.contains_deck(user_turf.z) && hull.shuttle_areas[get_area(user_turf)]
+
+/// Resolve the hull once on initial bind or explicit refresh; ordinary session checks use the mind weakref.
+/proc/overmap_freight_hull_for_user(mob/living/user, force_resolve = FALSE)
 	if(QDELETED(user) || !user.mind)
 		return null
-
-	var/obj/docking_port/mobile/overmap_ship/hull = user.mind.away_mission_ship?.resolve()
-	if(!hull)
+	var/obj/docking_port/mobile/overmap_ship/hull = user.mind.freight_hull_ref?.resolve()
+	if(!QDELETED(hull) && overmap_freight_user_on_hull(user, hull) && overmap_freight_crew_member(user.mind, hull))
+		return hull
+	user.mind.freight_hull_ref = null
+	if(!force_resolve)
+		return null
+	hull = user.mind.away_mission_ship?.resolve()
+	if(QDELETED(hull))
 		var/obj/docking_port/mobile/containing_port = SSshuttle.get_containing_shuttle(user)
 		if(!istype(containing_port, /obj/docking_port/mobile/overmap_ship))
 			return null
 		hull = containing_port
-
-	var/turf/user_turf = get_turf(user)
-	if(!user_turf || !hull.overmap_ship?.is_registered() || !hull.contains_deck(user_turf.z) || !hull.shuttle_areas[get_area(user_turf)])
+	if(!overmap_freight_user_on_hull(user, hull) || !overmap_freight_crew_member(user.mind, hull))
 		return null
-	if(!overmap_freight_crew_member(user.mind, hull))
-		return null
+	user.mind.freight_hull_ref = WEAKREF(hull)
 	return hull
 
 /// PDA application for the ship-owned freight service. The camera remains an interface adapter;
@@ -103,11 +116,12 @@
 	cam_screen.generate_view("freight_camera_[REF(src)]_map")
 
 /datum/computer_file/program/freight_manager/Destroy()
+	clear_mind_program_ref(viewer_ref?.resolve())
 	release_camera_session()
 	QDEL_NULL(cam_screen)
 	return ..()
 
-/datum/computer_file/program/freight_manager/proc/release_camera_session()
+/datum/computer_file/program/freight_manager/proc/release_camera_session(preserve_ship = FALSE, preserve_viewer = FALSE)
 	var/mob/living/viewer = viewer_ref?.resolve()
 	map_click_intercept?.restore_on(viewer)
 	QDEL_NULL(map_click_intercept)
@@ -123,19 +137,21 @@
 	cam_screen?.set_display(null)
 	QDEL_NULL(freight_session)
 	QDEL_NULL(manual_freight_session)
-	viewer_ref = null
-	ship_ref = null
+	if(!preserve_viewer)
+		viewer_ref = null
+	if(!preserve_ship)
+		ship_ref = null
 	camera_ref = null
 	selected_turf_ref = null
 	selected_z = null
 	visible_decks.Cut()
 
-/datum/computer_file/program/freight_manager/proc/bind_camera_session(mob/living/user)
+/datum/computer_file/program/freight_manager/proc/bind_camera_session(mob/living/user, force_resolve = FALSE)
 	var/mob/living/current_viewer = viewer_ref?.resolve()
 	if(current_viewer && current_viewer != user)
 		return FALSE
 
-	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user)
+	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user, force_resolve)
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	if(!ship || (ship_ref && ship_ref.resolve() != ship) || !ship.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
@@ -161,6 +177,8 @@
 		QDEL_NULL(freight_session)
 		selected_turf_ref = null
 
+	user.mind.freight_hull_ref = WEAKREF(hull)
+	user.mind.freight_manager_program_ref = WEAKREF(src)
 	viewer_ref = WEAKREF(user)
 	ship_ref = WEAKREF(ship)
 	if(!manual_freight_session || manual_freight_session.ship_ref?.resolve() != ship || manual_freight_session.user_ref?.resolve() != user)
@@ -177,15 +195,20 @@
 	visible_decks = available_decks.Copy()
 	return TRUE
 
-/// Viewing commercial data requires a live onboard user and device, not a working camera.
+/// Validate against the bound hull directly. No global shuttle search is allowed from process_tick.
 /datum/computer_file/program/freight_manager/proc/application_session_valid(mob/user)
 	if(!isliving(user) || QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user || QDELETED(computer) || !computer.enabled || computer.active_program != src)
 		return FALSE
 	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(living_user)
+	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	var/turf/device_tile = get_turf(computer)
-	return ship && hull && hull == ship.port && ship.freight_has_permission(user.mind, "VIEW") && device_tile && hull.contains_deck(device_tile.z) && hull.shuttle_areas[get_area(device_tile)]
+	if(!ship || QDELETED(hull) || !overmap_freight_user_on_hull(living_user, hull) || !ship.freight_has_permission(user.mind, "VIEW") || !device_tile || !hull.contains_deck(device_tile.z) || !hull.shuttle_areas[get_area(device_tile)])
+		if(living_user.mind?.freight_hull_ref?.resolve() == hull)
+			living_user.mind.freight_hull_ref = null
+		return FALSE
+	living_user.mind.freight_hull_ref = WEAKREF(hull)
+	return TRUE
 
 /datum/computer_file/program/freight_manager/proc/camera_session_valid(mob/user)
 	if(!application_session_valid(user))
@@ -196,7 +219,13 @@
 
 /datum/computer_file/program/freight_manager/on_start(mob/living/user)
 	// Opening the app is independent of ship location; ship context is required only for data/actions.
+	if(user?.mind)
+		user.mind.freight_manager_program_ref = WEAKREF(src)
 	return ..()
+
+/datum/computer_file/program/freight_manager/proc/clear_mind_program_ref(mob/user)
+	if(user?.mind?.freight_manager_program_ref?.resolve() == src)
+		user.mind.freight_manager_program_ref = null
 
 /datum/computer_file/program/freight_manager/ui_interact(mob/user, datum/tgui/ui)
 	if(!isliving(user))
@@ -204,7 +233,9 @@
 			ui.close()
 		return
 	var/mob/living/living_user = user
-	if(!bind_camera_session(living_user) || !application_session_valid(living_user))
+	if(living_user.mind)
+		living_user.mind.freight_manager_program_ref = WEAKREF(src)
+	if(!bind_camera_session(living_user, TRUE) || !application_session_valid(living_user))
 		// Keep the UI alive and remember its viewer so a later move onto a ship can bind a session.
 		release_camera_session()
 		viewer_ref = WEAKREF(living_user)
@@ -322,6 +353,16 @@
 	if(!isliving(ui.user))
 		return FALSE
 	var/mob/living/living_user = ui.user
+	if(action == "refresh_connection")
+		release_camera_session(FALSE, TRUE)
+		if(!bind_camera_session(living_user, TRUE) || !application_session_valid(living_user))
+			release_camera_session(TRUE, TRUE)
+			session_missing = TRUE
+			SStgui.update_uis(computer)
+			return FALSE
+		session_missing = FALSE
+		SStgui.update_uis(computer)
+		return TRUE
 	if(!application_session_valid(living_user))
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -404,17 +445,20 @@
 	return FALSE
 
 /datum/computer_file/program/freight_manager/ui_close(mob/user)
+	clear_mind_program_ref(user)
 	if(viewer_ref?.resolve() == user)
 		release_camera_session()
 	session_missing = FALSE
 	return ..()
 
 /datum/computer_file/program/freight_manager/background_program(mob/user)
+	clear_mind_program_ref(user)
 	release_camera_session()
 	session_missing = FALSE
 	return ..()
 
 /datum/computer_file/program/freight_manager/kill_program(mob/user)
+	clear_mind_program_ref(user)
 	release_camera_session()
 	session_missing = FALSE
 	return ..()
@@ -429,16 +473,14 @@
 		session_missing = FALSE
 		return .
 	if(!application_session_valid(viewer))
-		var/was_session_missing = session_missing
-		if(!was_session_missing)
-			release_camera_session()
-			viewer_ref = WEAKREF(viewer)
-		if(!bind_camera_session(viewer) || !application_session_valid(viewer))
-			// Retry on subsequent ticks; release and refresh only on the initial transition.
-			viewer_ref = WEAKREF(viewer)
-			if(!was_session_missing)
-				session_missing = TRUE
-				SStgui.update_uis(computer)
+		if(!session_missing)
+			// Preserve the bound ship and viewer; membership checks are O(1) until the user returns or refreshes.
+			release_camera_session(TRUE, TRUE)
+			session_missing = TRUE
+			SStgui.update_uis(computer)
+		return .
+	if(session_missing)
+		if(!bind_camera_session(viewer))
 			return .
 		session_missing = FALSE
 		SStgui.update_uis(computer)

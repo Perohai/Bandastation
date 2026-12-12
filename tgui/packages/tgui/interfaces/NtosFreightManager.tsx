@@ -209,6 +209,9 @@ export const NtosFreightManager = () => {
           <NoticeBox danger>
             {data.reason || 'Корабельная логистика недоступна.'}
           </NoticeBox>
+          <Button fluid onClick={() => act('refresh_connection')}>
+            Обновить подключение
+          </Button>
         </NtosWindow.Content>
       </NtosWindow>
     );
