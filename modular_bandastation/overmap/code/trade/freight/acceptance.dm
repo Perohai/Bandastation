@@ -26,7 +26,7 @@
 	switch(kind)
 		if("passenger")
 			passenger = payload
-			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || (chosen.mind && chosen.mind.current != chosen))
+			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen.mind && chosen.mind.current != chosen))
 				return FALSE
 		if("heavy")
 			if(!istype(payload, /obj/structure/shipping_container/freight_contract))
@@ -180,13 +180,15 @@
 		chosen = pick(eligible)
 		var/datum/mind/chosen_mind = chosen.mind
 		var/chosen_key = chosen.ckey
+		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen_mind && chosen_mind.current != chosen))
+			return FALSE
 		var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
 		var/roll = rand(1, 100)
 		if(roll <= risk[1] + risk[2] && SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
 			if(!QDELETED(chosen) && chosen.client && chosen.ckey == chosen_key)
 				reservation["undercover"] = chosen_key
 				reservation["hostile"] = roll <= risk[2]
-		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || chosen.ckey != chosen_key || (chosen_mind && chosen_mind.current != chosen))
+		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || chosen.ckey != chosen_key || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen_mind && chosen_mind.current != chosen))
 			return FALSE
 	// Another operation may have committed while the passenger poll was yielding.
 	if(QDELETED(src) || !freight_offer_cooldown_ready())
