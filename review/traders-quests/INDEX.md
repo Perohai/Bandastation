@@ -36,6 +36,8 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 
 P2-030 повторно подтверждено на текущем SHA без изменения релевантных строк. P2-031 расширено: последние коммиты добавили безусловный `manual_freight_node(payload)` в `check_validity()`, который приводит к линейному поиску среди `mobile_docking_ports` на движении payload.
 
+Основной отчёт: [ARCHITECTURE_REVIEW.md](ARCHITECTURE_REVIEW.md) (исследованный HEAD `f34214422cd23f5f3f6d3d1ba3d22f8594317086`; безусловный вызов ноды из `check_validity` убран там же, остальная цепочка P2-031 прежняя).
+
 | ID | Приоритет | Замечание |
 |---|---|---|
 | [P2-032](findings/P2-032-click-control-params-conversion.md) | P2 | Базовый `Click()` конвертирует параметры клика для любого click_intercept ради одного freight-потребителя |
