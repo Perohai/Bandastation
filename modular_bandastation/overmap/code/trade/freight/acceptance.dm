@@ -212,6 +212,8 @@
 		chosen_mind = chosen.mind
 		chosen_key = chosen.ckey
 		var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
+		if(offer["express"])
+			risk[1] += FREIGHT_EXPRESS_AGENT_CHANCE_BONUS
 		var/roll = rand(1, 100)
 		if(roll <= risk[1] + risk[2] && SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
 			reservation["undercover"] = chosen_key

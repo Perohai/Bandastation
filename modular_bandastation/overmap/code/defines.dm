@@ -148,6 +148,8 @@
 #define FREIGHT_REPUTATION_FAILURE 15
 #define FREIGHT_PASSENGER_REPUTATION_FAILURE 25
 #define FREIGHT_EXPRESS_CHANCE 25
+/// Express passenger bookings skip document checks, so covert agents volunteer more often.
+#define FREIGHT_EXPRESS_AGENT_CHANCE_BONUS 15
 #define FREIGHT_ROUTE_BONUS 50
 #define FREIGHT_DISTANCE_STEP 600
 #define FREIGHT_DISTANCE_MAX_STEPS 4
