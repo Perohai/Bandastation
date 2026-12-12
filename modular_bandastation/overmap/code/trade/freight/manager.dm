@@ -203,7 +203,9 @@
 		return
 	var/mob/living/living_user = user
 	if(!bind_camera_session(living_user) || !application_session_valid(living_user))
-		// Keep the application open even when no valid ship session is available.
+		// Keep the UI alive and remember its viewer so a later move onto a ship can bind a session.
+		release_camera_session()
+		viewer_ref = WEAKREF(living_user)
 		return
 	if(active_page == "camera")
 		update_camera_screen()
@@ -415,10 +417,17 @@
 	var/mob/living/viewer = viewer_ref?.resolve()
 	if(!viewer)
 		return .
+	if(!viewer.client)
+		release_camera_session()
+		return .
 	if(!application_session_valid(viewer))
 		release_camera_session()
-		SStgui.update_uis(computer)
-		return .
+		viewer_ref = WEAKREF(viewer)
+		if(!bind_camera_session(viewer) || !application_session_valid(viewer))
+			// Retry on subsequent ticks; the app stays open while the viewer is away from the ship.
+			viewer_ref = WEAKREF(viewer)
+			SStgui.update_uis(computer)
+			return .
 	// A broken or missing camera must cancel cargo actions, but not disable access and finance.
 	if(world.time < next_camera_refresh)
 		return .
