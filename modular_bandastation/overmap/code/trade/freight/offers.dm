@@ -101,7 +101,8 @@
 	if(!board)
 		return result
 	var/list/pool = board["offers"]
-	var/budget = max(0, overmap_freight_offer_count(freight_reputation_for(corporation)) - board["used"])
+	// Consuming one offer must not shrink the visible board: the next candidate fills only that slot.
+	var/budget = max(0, overmap_freight_offer_count(freight_reputation_for(corporation)))
 	if(!budget)
 		return result
 	if(!passenger_only)
