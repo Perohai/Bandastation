@@ -47,7 +47,7 @@
 		SEND_SIGNAL(src, COMSIG_CLICK, location, control, params, usr)
 
 		// Click interceptors may need the native control, which ClickOn otherwise discards.
-		if(usr?.click_intercept)
+		if(istype(usr?.click_intercept, /datum/click_intercept/freight_manager))
 			var/list/click_params = params2list(params)
 			click_params["click-control"] = control
 			params = list2params(click_params)
