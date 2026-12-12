@@ -173,6 +173,11 @@
 		freight_pending = FALSE
 		if(!success)
 			freight_passenger_retry_at = world.time + (1 MINUTES)
+			// Preserve the same offer through the retry window if its normal refresh elapsed during polling.
+			var/list/board = freight_offer_boards[reservation["source"]]
+			var/retry_board_expiry = freight_passenger_retry_at + FREIGHT_OFFER_REFRESH
+			if(board && board["refresh_at"] < retry_board_expiry)
+				board["refresh_at"] = retry_board_expiry
 	freight_reservations -= offer_id
 
 /proc/overmap_freight_corporations()
