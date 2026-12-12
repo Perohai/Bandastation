@@ -470,7 +470,7 @@
 	return TRUE
 
 /datum/overmap_freight_contract/proc/freight_field_answer_matches(answer, expected)
-	return istext(answer) && !isnull(expected) && lowertext(trim(answer)) == lowertext(trim("[expected]"))
+	return istext(answer) && !isnull(expected) && LOWER_TEXT(trim(answer)) == LOWER_TEXT(trim("[expected]"))
 
 /// A missing paper can be reissued at the destination, but a duplicate is not evidence
 /// that the original was genuine. A pending sabotage penalty survives loss of the paper.

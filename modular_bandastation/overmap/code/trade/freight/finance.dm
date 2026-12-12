@@ -1,5 +1,6 @@
 /// Lazily create an account that is deliberately excluded from the station's personal-account registry.
 /datum/overmap/ship/proc/get_freight_account()
+	RETURN_TYPE(/datum/bank_account/remote)
 	if(QDELETED(src) || QDELETED(port))
 		return null
 	if(!freight_account || QDELETED(freight_account))
