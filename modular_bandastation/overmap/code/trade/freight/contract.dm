@@ -54,6 +54,8 @@
 	var/history_timer
 	/// Movement subscriptions for every movable container holding a passenger.
 	var/list/payload_holder_refs = list()
+	/// Passengers protected by this contract, including incident stowaways that are not the payload.
+	var/list/freight_protected_passenger_refs = list()
 
 /datum/overmap_freight_contract/New(datum/overmap/ship/ship, datum/overmap/sector/space/sector, source_name, destination_name, kind, reward, atom/movable/payload, deferred = FALSE, express = FALSE)
 	. = ..()
@@ -76,7 +78,7 @@
 		RegisterSignal(payload, COMSIG_MOVABLE_MOVED, PROC_REF(payload_moved))
 		if(isliving(payload))
 			var/mob/living/passenger = payload
-			passenger.freight_contract_passenger = TRUE
+			register_freight_protected_passenger(passenger)
 			RegisterSignal(payload, COMSIG_LIVING_DEATH, PROC_REF(passenger_died))
 			refresh_payload_holder_signals()
 		else if(istype(payload, /obj/structure/shipping_container/freight_contract))
@@ -89,6 +91,24 @@
 		container.freight_contract_ref = WEAKREF(src)
 	if(!accepting)
 		start_freight_tracking()
+
+/datum/overmap_freight_contract/proc/register_freight_protected_passenger(mob/living/passenger)
+	if(QDELETED(passenger))
+		return FALSE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	passenger.freight_contract_passenger = TRUE
+	passenger.freight_passenger_ship_ref = ship?.port ? WEAKREF(ship.port) : null
+	passenger.freight_passenger_contract_ref = WEAKREF(src)
+	freight_protected_passenger_refs += WEAKREF(passenger)
+	return TRUE
+
+/// Re-evaluate protected passengers after contract shutdown or destruction.
+/datum/overmap_freight_contract/proc/update_freight_protected_passengers()
+	for(var/datum/weakref/passenger_ref as anything in freight_protected_passenger_refs)
+		var/mob/living/passenger = passenger_ref?.resolve()
+		if(!QDELETED(passenger))
+			passenger.update_freight_passenger_protection()
+	freight_protected_passenger_refs.Cut()
 
 /datum/overmap_freight_contract/proc/start_freight_tracking()
 	if(deadline_timer || status != FREIGHT_CONTRACT_ACTIVE)
@@ -260,6 +280,7 @@
 		if(holder)
 			UnregisterSignal(holder, COMSIG_MOVABLE_MOVED)
 	payload_holder_refs.Cut()
+	update_freight_protected_passengers()
 
 /datum/overmap_freight_contract/proc/finish_tracking()
 	stop_tracking()

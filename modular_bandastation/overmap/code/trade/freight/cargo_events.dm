@@ -106,11 +106,8 @@
 			if(!drunk.key)
 				qdel(drunk)
 				continue
-			// This is not the contract payload; retain export protection while its incident contract is active or it remains aboard.
-			drunk.freight_contract_passenger = TRUE
-			drunk.freight_passenger_ship_ref = WEAKREF(ship.port)
-			drunk.freight_passenger_contract_ref = WEAKREF(src)
-			drunk.track_freight_passenger_status()
+			// This is not the contract payload; the contract still owns its export-protection lifecycle.
+			register_freight_protected_passenger(drunk)
 			incident_report = "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела."
 			drunk.visible_message(span_warning(incident_report))
 			var/memory = pick("Вы поспорили, что сможете бесплатно добраться до [destination_name].", "Последнее, что вы помните — прятки с грузчиками.", "Вы искали туалет в баре и перепутали двери.")

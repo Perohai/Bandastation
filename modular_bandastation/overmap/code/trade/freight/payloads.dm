@@ -1,26 +1,105 @@
-/// Generated passenger ghost roles must never become free ransom or export income.
+/// Freight passengers cannot be exported while their contract is active or while they remain aboard the originating ship.
 /mob/living
-	/// True while a freight-event stowaway remains aboard its originating ship or its incident contract is active.
 	var/freight_contract_passenger = FALSE
 	var/datum/weakref/freight_passenger_ship_ref
 	var/datum/weakref/freight_passenger_contract_ref
+	/// Movement sources watched after the owning contract stops tracking the passenger.
+	var/list/freight_passenger_holder_refs
 
-/// Keep a stowaway protected until its incident contract has ended and it has left the originating hull.
-/mob/living/proc/track_freight_passenger_status()
+/// Remove this mob's movement subscriptions from its current holders and originating hull.
+/mob/living/proc/stop_freight_passenger_movement_tracking()
+	if(!length(freight_passenger_holder_refs))
+		return
+	for(var/datum/weakref/holder_ref as anything in freight_passenger_holder_refs)
+		var/atom/movable/holder = holder_ref?.resolve()
+		if(holder)
+			UnregisterSignal(holder, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+	freight_passenger_holder_refs = null
+
+/// Watch the passenger, every movable container holding it, and its originating hull.
+/mob/living/proc/refresh_freight_passenger_movement_tracking()
+	stop_freight_passenger_movement_tracking()
 	if(!freight_contract_passenger)
+		return
+	freight_passenger_holder_refs = list()
+	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
+	RegisterSignal(src, COMSIG_QDELETING, PROC_REF(freight_passenger_deleted))
+	freight_passenger_holder_refs += WEAKREF(src)
+	var/atom/current_location = loc
+	while(ismovable(current_location))
+		var/atom/movable/holder = current_location
+		RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
+		freight_passenger_holder_refs += WEAKREF(holder)
+		current_location = holder.loc
+	var/obj/docking_port/mobile/overmap_ship/hull = freight_passenger_ship_ref?.resolve()
+	if(!QDELETED(hull))
+		var/hull_already_tracked = FALSE
+		for(var/datum/weakref/holder_ref as anything in freight_passenger_holder_refs)
+			if(holder_ref?.resolve() == hull)
+				hull_already_tracked = TRUE
+				break
+		if(!hull_already_tracked)
+			RegisterSignal(hull, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
+			freight_passenger_holder_refs += WEAKREF(hull)
+		RegisterSignal(hull, COMSIG_QDELETING, PROC_REF(freight_passenger_hull_deleted))
+
+/// Apply the contract-active OR still-on-origin-hull rule without periodic polling.
+/mob/living/proc/update_freight_passenger_protection()
+	if(!freight_contract_passenger)
+		stop_freight_passenger_movement_tracking()
 		freight_passenger_ship_ref = null
 		freight_passenger_contract_ref = null
 		return
 	var/obj/docking_port/mobile/overmap_ship/hull = freight_passenger_ship_ref?.resolve()
 	var/datum/overmap_freight_contract/owner = freight_passenger_contract_ref?.resolve()
+	var/contract_active = !QDELETED(owner) && owner.status == FREIGHT_CONTRACT_ACTIVE
 	var/still_aboard = !QDELETED(hull) && freight_payload_on_hull(src, hull)
-	// Keep export protection while the owning contract is active or the stowaway remains aboard.
-	if(!still_aboard && (!owner || owner.status != FREIGHT_CONTRACT_ACTIVE))
-		freight_contract_passenger = FALSE
-		freight_passenger_ship_ref = null
-		freight_passenger_contract_ref = null
+	if(contract_active)
+		stop_freight_passenger_movement_tracking()
 		return
-	addtimer(CALLBACK(src, PROC_REF(track_freight_passenger_status)), 5 SECONDS)
+	if(still_aboard)
+		if(!length(freight_passenger_holder_refs))
+			refresh_freight_passenger_movement_tracking()
+		return
+	freight_contract_passenger = FALSE
+	freight_passenger_ship_ref = null
+	freight_passenger_contract_ref = null
+	stop_freight_passenger_movement_tracking()
+
+/// Once the contract ends, movement of the passenger or any enclosing container releases protection after leaving the origin hull.
+/mob/living/proc/freight_passenger_moved(atom/movable/source)
+	SIGNAL_HANDLER
+	if(!freight_contract_passenger)
+		stop_freight_passenger_movement_tracking()
+		return
+	var/obj/docking_port/mobile/overmap_ship/hull = freight_passenger_ship_ref?.resolve()
+	var/datum/overmap_freight_contract/owner = freight_passenger_contract_ref?.resolve()
+	if(!QDELETED(owner) && owner.status == FREIGHT_CONTRACT_ACTIVE)
+		stop_freight_passenger_movement_tracking()
+		return
+	if(QDELETED(hull) || !freight_payload_on_hull(src, hull))
+		update_freight_passenger_protection()
+		return
+	var/atom/movable/current_parent = ismovable(loc) ? loc : null
+	var/atom/movable/tracked_parent
+	if(length(freight_passenger_holder_refs) > 1)
+		var/datum/weakref/tracked_parent_ref = freight_passenger_holder_refs[2]
+		tracked_parent = tracked_parent_ref?.resolve()
+	if(source != src || current_parent != tracked_parent)
+		refresh_freight_passenger_movement_tracking()
+
+/// A deleted origin hull cannot leave a permanent export-protection flag behind.
+/mob/living/proc/freight_passenger_hull_deleted(obj/docking_port/mobile/overmap_ship/source)
+	SIGNAL_HANDLER
+	freight_contract_passenger = FALSE
+	freight_passenger_ship_ref = null
+	freight_passenger_contract_ref = null
+	stop_freight_passenger_movement_tracking()
+
+/// Clean up subscriptions on enclosing containers if the passenger is deleted.
+/mob/living/proc/freight_passenger_deleted(mob/living/source)
+	SIGNAL_HANDLER
+	stop_freight_passenger_movement_tracking()
 
 /// Identity is permanent, including after the contract history has expired.
 /proc/overmap_freight_export_cargo(atom/candidate)
