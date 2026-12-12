@@ -172,7 +172,7 @@
 		if(terminal_handoff_allowed)
 			try_auto_manual_delivery()
 
-/// Automatically hand off a manually transported payload when it reaches its destination terminal.
+/// Automatically hand off an eligible payload when it reaches its destination terminal.
 /// Uses the same permission, passenger-consent, validation and payment path as the terminal action.
 /datum/overmap_freight_contract/proc/try_auto_manual_delivery()
 	if(!terminal_handoff_allowed || status != FREIGHT_CONTRACT_ACTIVE || accepting || settling || handing_off || incident_deadline || world.time < auto_delivery_retry_at)

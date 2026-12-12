@@ -62,6 +62,7 @@ type Contract = {
   ready: boolean;
   status: 'active' | 'failed' | 'completed' | 'neutralized';
   manual?: boolean;
+  terminalHandoffPending?: boolean;
   stage?: string;
   rating: number;
   reputationDelta: number;
@@ -451,8 +452,8 @@ export const NtosFreightManager = () => {
             <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
           ) : contract.status === 'completed' ? (
             <Box color="good">Доставлен. Награда перечислена на счёт корабля.</Box>
-          ) : contract.manual ? (
-            <NoticeBox>{!data.canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Доставьте груз или пассажира к терминалу назначения. Alt+ЛКМ по терминалу для сдачи.'}</NoticeBox>
+          ) : contract.manual || contract.terminalHandoffPending ? (
+            <NoticeBox>{!data.canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Доставьте груз или пассажира к терминалу назначения — сдача произойдёт автоматически.'}</NoticeBox>
           ) : (
             <>
               <Box color={contract.selected ? 'good' : 'label'}>
