@@ -120,7 +120,7 @@
 		sight_tiles = overmap_freight_camera_view(camera, fresh)
 	if(!anchor_checked && (!overmap_freight_camera_covers(tile, hull, camera, fresh, sight_tiles) || !overmap_freight_clear_tile(tile, except_payload)))
 		return FALSE
-	if(kind != "heavy")
+	if(kind != FREIGHT_KIND_HEAVY)
 		return TRUE
 	for(var/offset in 1 to 2)
 		var/turf/part = locate(tile.x + offset, tile.y, tile.z)

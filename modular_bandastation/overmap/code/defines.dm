@@ -127,6 +127,10 @@
 #define OVERMAP_THRUSTER_POWER 400
 
 /// Contract states, reputation changes, offer cadence and shared booking limits.
+#define FREIGHT_KIND_CRATE "crate"
+#define FREIGHT_KIND_HEAVY "heavy"
+#define FREIGHT_KIND_PASSENGER "passenger"
+
 #define FREIGHT_CONTRACT_ACTIVE "active"
 #define FREIGHT_CONTRACT_FAILED "failed"
 #define FREIGHT_CONTRACT_COMPLETED "completed"

@@ -65,7 +65,8 @@
 	return TRUE
 
 /datum/overmap_freight_contract/proc/plan_incident()
-	if(kind == "passenger" || incident || incident_roll_pending)
+	var/list/kind_definition = overmap_freight_kind_data(kind)
+	if(!kind_definition?["cargo_incidents"] || incident || incident_roll_pending)
 		return
 	incident_roll_pending = TRUE
 
@@ -77,11 +78,12 @@
 	// Once triggered, preserve the existing major/minor/bonus proportions.
 	var/tier_weight_total = FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS + FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS
 	var/tier = overmap_freight_incident_tier(rand(1, tier_weight_total))
+	var/list/kind_definition = overmap_freight_kind_data(kind)
 	var/list/weights
 	switch(tier)
 		if("major")
 			weights = list("pressure" = 2, "seal" = 4)
-			if(kind == "crate")
+			if(kind_definition?["crate_incidents"])
 				weights["ticking"] = 1
 				weights["rats"] = 3
 				weights["stowaway"] = 2
@@ -93,7 +95,7 @@
 			)
 			if(overmap_freight_has_cold_chain(source_name))
 				weights["cold"] = 5
-			if(kind == "crate")
+			if(kind_definition?["crate_incidents"])
 				weights["vents"] = 8
 				weights["fragile"] = 8
 		if("bonus")
@@ -337,7 +339,7 @@
 	if(!ship)
 		return FALSE
 	for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
-		if(trip.kind != "passenger" || trip.status != FREIGHT_CONTRACT_ACTIVE || trip.payload_ref?.resolve() != user)
+		if(trip.kind != FREIGHT_KIND_PASSENGER || trip.status != FREIGHT_CONTRACT_ACTIVE || trip.payload_ref?.resolve() != user)
 			continue
 		return trip.passenger_specialty == incident
 	return FALSE

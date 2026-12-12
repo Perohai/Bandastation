@@ -284,16 +284,16 @@
 	var/list/nodes = show_nodes ? ship.freight_trade_nodes(computer, quartermaster_restricted) : list()
 	if(active_page == "offers")
 		var/sight_tiles = camera_available ? overmap_freight_camera_view(camera) : null
-		var/turf/manual_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("crate") : null
-		var/turf/passenger_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile("passenger") : null
+		var/turf/manual_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile(FREIGHT_KIND_CRATE) : null
+		var/turf/passenger_spawn = source_name && can_accept ? ship.manual_freight_spawn_tile(FREIGHT_KIND_PASSENGER) : null
 		var/has_capacity = ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
 		for(var/list/node as anything in nodes)
 			var/list/node_offers = node["offers"]
 			for(var/list/offer as anything in node_offers)
 				var/ready = FALSE
 				if(node["current"] && source_name == node["name"] && can_accept && has_capacity && world.time >= ship.freight_next_offer)
-					ready = offer["kind"] == "heavy" ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : (offer["kind"] == "passenger" ? !!passenger_spawn : !!manual_spawn)
-				if(offer["kind"] == "passenger" && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
+					ready = offer["kind"] == FREIGHT_KIND_HEAVY ? (selected_turf && overmap_freight_placement_clear(selected_turf, offer["kind"], hull, camera, sight_tiles = sight_tiles) && !ship.freight_tile_reserved(selected_turf, offer["kind"])) : (offer["kind"] == FREIGHT_KIND_PASSENGER ? !!passenger_spawn : !!manual_spawn)
+				if(offer["kind"] == FREIGHT_KIND_PASSENGER && (ship.freight_pending || world.time < ship.freight_passenger_retry_at))
 					ready = FALSE
 				offer["ready"] = ready
 			node["offerCount"] = length(node_offers)
@@ -413,7 +413,7 @@
 			if(!source_name)
 				return FALSE
 			for(var/list/offer as anything in ship.visible_freight_offers(source_name, ship.freight_routes(source_name), overmap_freight_is_station_quartermaster(living_user.mind, ship.port)))
-				if(offer["id"] == params["id"] && offer["kind"] != "heavy")
+				if(offer["id"] == params["id"] && offer["kind"] != FREIGHT_KIND_HEAVY)
 					if(!manual_freight_session?.is_valid(living_user, null, TRUE, "ACCEPT", TRUE))
 						return FALSE
 					INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, accept_freight_offer), manual_freight_session, params["id"], null)

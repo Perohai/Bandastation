@@ -343,7 +343,7 @@
 		"Пункт отправления" = "торговый узел [source_name]",
 		"Пункт назначения" = "торговый узел [destination_name]",
 		"Груз" = shipment_name,
-		"Тип" = kind == "heavy" ? "Крупногабаритный контейнер" : "Опломбированный ящик",
+		"Тип" = kind == FREIGHT_KIND_HEAVY ? "Крупногабаритный контейнер" : "Опломбированный ящик",
 		"Категория" = instructions[1],
 		"Перевозчик" = ship?.port?.name || "неизвестное судно",
 		"Тариф" = "[reward] кредитов",
@@ -364,7 +364,7 @@
 	var/manifest_text = "<b>Оформлено:</b> [server_timestamp(ic_time = TRUE)] ([round_timestamp()])<br/>"
 	manifest_text += "<hr/><i>Настоящий документ подтверждает приём отправления перевозчиком и ответственность за сохранность груза. Пломба должна оставаться неповреждённой.</i>"
 	manifest_text += "<hr/><b>Особые условия:</b> [instructions[2]]<br/>"
-	manifest_text += kind == "heavy" ? "<b>Обращение:</b> крупногабаритный груз, не нарушать крепления.<br/>" : "<b>Обращение:</b> опломбированная тара, не вскрывать.<br/>"
+	manifest_text += kind == FREIGHT_KIND_HEAVY ? "<b>Обращение:</b> крупногабаритный груз, не нарушать крепления.<br/>" : "<b>Обращение:</b> опломбированная тара, не вскрывать.<br/>"
 	manifest_text += express ? "<b>Пометка логиста:</b> приоритетное отправление; не задерживать приёмку.<br/>" : "<b>Пометка логиста:</b> стандартная очередь приёмки.<br/>"
 	manifest_text += "<b>Отметка о принятии:</b> оформлено при выдаче перевозчику.<br/>"
 	manifest_text += "<b>Отметка о доставке:</b> ____________________<br/><i>Рукописные пометки не меняют официальные реквизиты выше.</i>"
@@ -407,7 +407,7 @@
 	return attach_freight_manifest(document)
 
 /datum/overmap_freight_contract/proc/create_freight_manifest()
-	if(kind == "passenger" || !shipment_name || freight_waybill_number)
+	if(kind == FREIGHT_KIND_PASSENGER || !shipment_name || freight_waybill_number)
 		return FALSE
 	var/static/waybill_serial = 0
 	waybill_serial++
@@ -428,7 +428,7 @@
 	return TRUE
 
 /datum/overmap_freight_contract/proc/can_forge_freight_manifest()
-	return kind != "passenger" && !accepting && !settling && status == FREIGHT_CONTRACT_ACTIVE && freight_waybill_number && !freight_invoice_sabotaged && freight_manifest_matches(attached_freight_manifest())
+	return kind != FREIGHT_KIND_PASSENGER && !accepting && !settling && status == FREIGHT_CONTRACT_ACTIVE && freight_waybill_number && !freight_invoice_sabotaged && freight_manifest_matches(attached_freight_manifest())
 
 /datum/overmap_freight_contract/proc/forge_freight_manifest(mob/living/user, datum/antagonist/freight_agent/agent)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -437,7 +437,7 @@
 		return FALSE
 	var/datum/overmap_freight_contract/trip
 	for(var/datum/overmap_freight_contract/candidate as anything in ship.freight_contracts)
-		if(candidate.kind == "passenger" && candidate.status == FREIGHT_CONTRACT_ACTIVE && candidate.payload_ref?.resolve() == user && candidate.passenger_agent?.resolve() == agent)
+		if(candidate.kind == FREIGHT_KIND_PASSENGER && candidate.status == FREIGHT_CONTRACT_ACTIVE && candidate.payload_ref?.resolve() == user && candidate.passenger_agent?.resolve() == agent)
 			trip = candidate
 			break
 	if(!trip || !trip.check_validity())

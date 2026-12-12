@@ -20,7 +20,7 @@
 	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || !contract.settling || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0 || !IS_FINITE(detention_bonus_amount) || detention_bonus_amount < 0)
 		return FALSE
 	var/operation_id = contract.operation_id
-	if(contract.reward_paid || contract.detention_bonus_paid || !operation_id || (detention_bonus_amount && (contract.kind != "passenger" || !contract.hostile_passenger)))
+	if(contract.reward_paid || contract.detention_bonus_paid || !operation_id || (detention_bonus_amount && (contract.kind != FREIGHT_KIND_PASSENGER || !contract.hostile_passenger)))
 		return FALSE
 	var/amount = contract.rated_fare()
 	var/total_amount = amount + detention_bonus_amount
@@ -46,7 +46,7 @@
 		"source" = contract.source_name,
 		"destination" = contract.destination_name,
 		"amount" = contract.reward,
-		"rating" = contract.kind == "passenger" ? contract.trip_rating : null,
+		"rating" = contract.kind == FREIGHT_KIND_PASSENGER ? contract.trip_rating : null,
 		"fare" = contract.fare_before_rating,
 		"balance" = base_balance,
 		"posted_amount" = amount - base_debt_collected,
@@ -75,7 +75,7 @@
 /// Apply passenger feedback only after the passenger has been handed off and the contract is complete.
 /// The base fare and baseline standing are settled first; this applies only the rating difference.
 /datum/overmap_freight_contract/proc/apply_trip_review(rating, review)
-	if(status != FREIGHT_CONTRACT_COMPLETED || kind != "passenger" || !reward_paid || trip_rating_locked || !isnum(rating) || !(rating in list(0, 1, 2, 3, 4, 5)))
+	if(status != FREIGHT_CONTRACT_COMPLETED || kind != FREIGHT_KIND_PASSENGER || !reward_paid || trip_rating_locked || !isnum(rating) || !(rating in list(0, 1, 2, 3, 4, 5)))
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(QDELETED(ship))
@@ -267,6 +267,6 @@
 
 /// Unrated trips retain their fare. Ratings apply to the final, possibly modified fare once.
 /datum/overmap_freight_contract/proc/rated_fare()
-	if(reward_paid || kind != "passenger" || !(trip_rating in list(1, 2, 3, 4, 5)))
+	if(reward_paid || kind != FREIGHT_KIND_PASSENGER || !(trip_rating in list(1, 2, 3, 4, 5)))
 		return reward
 	return round(reward * (0.4 + 0.2 * trip_rating))

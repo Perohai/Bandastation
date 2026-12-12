@@ -1,7 +1,8 @@
 /proc/overmap_freight_contract_duration(kind, express)
-	if(kind == "passenger")
-		return express ? FREIGHT_PASSENGER_EXPRESS_DURATION : FREIGHT_PASSENGER_STANDARD_DURATION
-	return express ? FREIGHT_EXPRESS_DURATION : FREIGHT_STANDARD_DURATION
+	var/list/definition = overmap_freight_kind_data(kind)
+	if(!definition)
+		return express ? FREIGHT_EXPRESS_DURATION : FREIGHT_STANDARD_DURATION
+	return definition[express ? "express_duration" : "standard_duration"]
 
 /datum/overmap_freight_contract
 	var/datum/weakref/ship_ref
@@ -201,7 +202,7 @@
 		fail("Пассажир погиб")
 
 /datum/overmap_freight_contract/proc/consent_grace_active()
-	return settling && kind == "passenger" && !hostile_passenger && !isnull(consent_started_at) && consent_started_at < deadline && world.time < consent_grace_until
+	return settling && kind == FREIGHT_KIND_PASSENGER && !hostile_passenger && !isnull(consent_started_at) && consent_started_at < deadline && world.time < consent_grace_until
 
 /datum/overmap_freight_contract/proc/expire()
 	deadline_timer = null
@@ -342,14 +343,14 @@
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE)
 		return FALSE
 	status = FREIGHT_CONTRACT_FAILED
-	if(kind != "passenger" && freight_invoice_sabotaged)
+	if(kind != FREIGHT_KIND_PASSENGER && freight_invoice_sabotaged)
 		mark_freight_forgery_detected()
 	failure_reason = reason
 	resolved_at = world.time
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	var/penalty = kind == "passenger" ? FREIGHT_PASSENGER_REPUTATION_FAILURE : FREIGHT_REPUTATION_FAILURE
+	var/penalty = kind == FREIGHT_KIND_PASSENGER ? FREIGHT_PASSENGER_REPUTATION_FAILURE : FREIGHT_REPUTATION_FAILURE
 	if(ship && apply_penalty)
-		if(kind == "passenger")
+		if(kind == FREIGHT_KIND_PASSENGER)
 			reputation_delta = ship.adjust_passenger_standing(-penalty, reason, FALSE)
 		else
 			var/previous_standing = ship.freight_reputation_for(source_name)
@@ -363,17 +364,17 @@
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/old_reward = reward
-	if(pay_reward && kind != "passenger" && freight_paperwork_done)
+	if(pay_reward && kind != FREIGHT_KIND_PASSENGER && freight_paperwork_done)
 		reward = max(1, round(reward * (100 + 5 * freight_paperwork_result) / 100))
 	var/manifest_status
-	if(pay_reward && kind != "passenger")
+	if(pay_reward && kind != FREIGHT_KIND_PASSENGER)
 		manifest_status = freight_manifest_status()
 		// Only a matching, non-duplicate document can establish correction.
 		if(freight_invoice_sabotaged && manifest_status == "original")
 			freight_invoice_corrected = TRUE
 			mark_freight_forgery_detected()
 			manifest_status = "corrected"
-	var/invoice_penalty = pay_reward && kind != "passenger" && freight_invoice_penalty_due(manifest_status)
+	var/invoice_penalty = pay_reward && kind != FREIGHT_KIND_PASSENGER && freight_invoice_penalty_due(manifest_status)
 	if(invoice_penalty)
 		reward = max(1, round(reward * 0.75))
 	if(pay_reward && !ship?.pay_freight_contract(src))
@@ -382,10 +383,10 @@
 	if(invoice_penalty)
 		confirm_freight_forgery()
 		ship?.notify_freight_crew("Приёмка [payload_name]: расхождения в накладной. Удержано 25% тарифа.")
-	else if(kind != "passenger" && freight_invoice_sabotaged)
+	else if(kind != FREIGHT_KIND_PASSENGER && freight_invoice_sabotaged)
 		mark_freight_forgery_detected()
 	status = FREIGHT_CONTRACT_COMPLETED
-	if(kind != "passenger" && pay_reward)
+	if(kind != FREIGHT_KIND_PASSENGER && pay_reward)
 		stamp_freight_delivery_manifest(manifest_status)
 		if(manifest_status in list("missing", "damaged", "substituted", "detected"))
 			ship?.notify_freight_crew("Приёмка [payload_name]: оригинальные реквизиты не подтверждены; оформляется официальный дубликат. Ранее зафиксированный саботаж учитывается отдельно.")
@@ -394,14 +395,14 @@
 		agent.arrival.completed = TRUE
 	resolved_at = world.time
 	if(ship)
-		if(kind == "passenger")
+		if(kind == FREIGHT_KIND_PASSENGER)
 			var/rating_label = trip_rating ? "[trip_rating]/5" : "без оценки"
 			reputation_delta = ship.adjust_passenger_standing(overmap_freight_passenger_reputation(trip_rating), "Пассажир доставлен в [destination_name]: [rating_label]", TRUE)
 		else
 			var/previous_standing = ship.freight_reputation_for(source_name)
 			reputation_delta = ship.adjust_freight_reputation(source_name, FREIGHT_REPUTATION_SUCCESS, "Доставка в [destination_name] завершена", TRUE) - previous_standing
 	finish_tracking()
-	if(kind == "passenger" && pay_reward && (trip_rating || length(trip_review)))
+	if(kind == FREIGHT_KIND_PASSENGER && pay_reward && (trip_rating || length(trip_review)))
 		ship?.record_freight_passenger_review(src)
 		var/review = trip_rating ? "[trip_rating]/5" : "без оценки"
 		var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"

@@ -145,7 +145,7 @@
 	var/obj/machinery/computer/trade_hub/terminal = manual_freight_terminal()
 	if(!tile || QDELETED(terminal) || get_area(tile) != get_area(terminal) || get_dist(tile, terminal) != 1 || !overmap_freight_clear_tile(tile, except_payload) || freight_tile_reserved(tile, kind, except_id))
 		return FALSE
-	if(kind == "passenger" && !overmap_freight_passenger_air_safe(tile.return_air()))
+	if(kind == FREIGHT_KIND_PASSENGER && !overmap_freight_passenger_air_safe(tile.return_air()))
 		return FALSE
 	if(port.contains_deck(tile.z) && port.shuttle_areas[get_area(tile)])
 		return FALSE
@@ -181,7 +181,7 @@
 		return FALSE
 	if(!terminal_context)
 		terminal_context = manual_freight_context(TRUE)
-	if(!contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !manual_freight_at_terminal(contract, terminal, terminal_context))
+	if(!contract.hostile_passenger || contract.kind != FREIGHT_KIND_PASSENGER || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !manual_freight_at_terminal(contract, terminal, terminal_context))
 		return FALSE
 	var/mob/living/carbon/passenger = contract.payload_ref?.resolve()
 	return istype(passenger) && passenger.handcuffed && passenger.stat != DEAD && contract.hostile_is_detained(passenger) && contract.check_validity()
@@ -211,7 +211,7 @@
 /// A disconnected civilian can be settled neutrally, but never removed from the world.
 /// Hostile escape and detention retain their existing separate rules.
 /datum/overmap_freight_contract/proc/manual_passenger_handoff_ready()
-	if(kind != "passenger")
+	if(kind != FREIGHT_KIND_PASSENGER)
 		return TRUE
 	var/mob/living/passenger = payload_ref?.resolve()
 	if(QDELETED(passenger) || passenger.stat == DEAD || passenger.buckled)
@@ -223,7 +223,7 @@
 /// Neutral payment is not a successful voluntary handoff. It closes only the
 /// transport obligation; the original passenger remains in the world, including on reconnect.
 /datum/overmap/ship/proc/settle_unconsented_passenger(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, mob/living/passenger, reason, list/terminal_context)
-	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != "passenger" || contract.hostile_passenger || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger)
+	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != FREIGHT_KIND_PASSENGER || contract.hostile_passenger || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger)
 		return FALSE
 	// Unrated fare and no reputation change. The normal payment guard also prevents
 	// simultaneous or repeated settlement of the same operation.

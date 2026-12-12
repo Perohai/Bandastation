@@ -358,22 +358,23 @@
 			if(length(board_offers))
 				var/clear_small = camera_active && tile ? overmap_freight_clear_tile(tile) : FALSE
 				var/clear_heavy
-				var/turf/manual_spawn = ship.manual_freight_spawn_tile("crate")
-				var/turf/passenger_spawn = ship.manual_freight_spawn_tile("passenger")
+				var/turf/manual_spawn = ship.manual_freight_spawn_tile(FREIGHT_KIND_CRATE)
+				var/turf/passenger_spawn = ship.manual_freight_spawn_tile(FREIGHT_KIND_PASSENGER)
 				var/heavy_reserved = FALSE
 				for(var/list/offer as anything in board_offers)
-					if(offer["kind"] == "heavy" && camera_active && isnull(clear_heavy))
-						clear_heavy = clear_small && placement_clear(tile, "heavy", hull, camera, anchor_checked = TRUE)
-						heavy_reserved = ship.freight_tile_reserved(tile, "heavy")
+					if(offer["kind"] == FREIGHT_KIND_HEAVY && camera_active && isnull(clear_heavy))
+						clear_heavy = clear_small && placement_clear(tile, FREIGHT_KIND_HEAVY, hull, camera, anchor_checked = TRUE)
+						heavy_reserved = ship.freight_tile_reserved(tile, FREIGHT_KIND_HEAVY)
 					offers += list(list(
 						"id" = offer["id"],
 						"destination" = offer["destination"],
 						"kind" = offer["kind"],
+						"kindLabel" = offer["kindLabel"],
 						"shipment" = offer["shipment"],
 						"reward" = offer["reward"],
 						"express" = offer["express"],
 						"durationMinutes" = offer["durationMinutes"],
-						"ready" = (offer["kind"] == "heavy" ? (camera_active && clear_heavy && !heavy_reserved) : (offer["kind"] == "passenger" ? !!passenger_spawn : !!manual_spawn)) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
+						"ready" = (offer["kind"] == FREIGHT_KIND_HEAVY ? (camera_active && clear_heavy && !heavy_reserved) : (offer["kind"] == FREIGHT_KIND_PASSENGER ? !!passenger_spawn : !!manual_spawn)) && (offer["kind"] != FREIGHT_KIND_PASSENGER || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver)
 		var/list/terminal_context
@@ -387,7 +388,7 @@
 			var/atom/movable/payload = contract?.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
 			var/near_console = FALSE
-			if(contract && contract.kind != "heavy" && payload && payload_turf)
+			if(contract && contract.kind != FREIGHT_KIND_HEAVY && payload && payload_turf)
 				if(contract.manual_transport)
 					if(!terminal_context_resolved)
 						terminal_context = ship.manual_freight_context()
@@ -400,7 +401,7 @@
 					near_console = payload_turf.z == z && get_dist(src, payload) <= 1 && freight_payload_on_hull(payload, hull)
 			contract_data["nearConsole"] = !!near_console
 			if(near_console)
-				contract_data["ready"] = can_deliver && (contract.kind != "passenger" || (contract.hostile_passenger ? (contract.hostile_is_detained(payload) || (contract.hostile_mission_completed() && contract.manual_passenger_handoff_ready())) : contract.manual_passenger_handoff_ready())) && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
+				contract_data["ready"] = can_deliver && (contract.kind != FREIGHT_KIND_PASSENGER || (contract.hostile_passenger ? (contract.hostile_is_detained(payload) || (contract.hostile_mission_completed() && contract.manual_passenger_handoff_ready())) : contract.manual_passenger_handoff_ready())) && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
 	return list(
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
@@ -493,7 +494,7 @@
 					break
 			if(!selected_offer)
 				return TRUE
-			if(selected_offer["kind"] == "heavy")
+			if(selected_offer["kind"] == FREIGHT_KIND_HEAVY)
 				var/turf/tile = get_turf(eyeobj)
 				if(!camera_mode || !operator_valid(user, tile, hull, get_cargo_camera(hull), TRUE) || params["tile"] != "[tile.x], [tile.y]")
 					return TRUE
@@ -522,7 +523,7 @@
 				return FALSE
 			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
-			if(QDELETED(payload) || selected_contract.kind == "heavy" || !payload_turf)
+			if(QDELETED(payload) || selected_contract.kind == FREIGHT_KIND_HEAVY || !payload_turf)
 				return FALSE
 			if(selected_contract.manual_transport)
 				var/obj/machinery/computer/trade_hub/terminal = terminal_context["terminal"]

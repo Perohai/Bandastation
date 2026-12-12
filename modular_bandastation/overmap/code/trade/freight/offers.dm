@@ -73,14 +73,15 @@
 	for(var/destination in overmap_freight_corporations())
 		if(destination == corporation)
 			continue
-		for(var/kind in list("crate", "heavy", "passenger"))
-			var/list/profile = kind == "passenger" ? freight_passenger_profile(corporation) : null
+		for(var/kind in list(FREIGHT_KIND_CRATE, FREIGHT_KIND_HEAVY, FREIGHT_KIND_PASSENGER))
+			var/list/profile = kind == FREIGHT_KIND_PASSENGER ? freight_passenger_profile(corporation) : null
 			var/express = prob(FREIGHT_EXPRESS_CHANCE)
 			freight_offer_serial++
 			candidates += list(list(
 				"id" = "[REF(src)]-freight-[freight_offer_serial]",
 				"destination" = destination,
 				"kind" = kind,
+				"kindLabel" = overmap_freight_kind_label(kind),
 				"shipment" = profile ? profile["title"] : freight_shipment(corporation, kind),
 				"brief" = profile?["brief"],
 				"specialty" = profile?["specialty"],
@@ -107,13 +108,13 @@
 		return result
 	if(!passenger_only)
 		for(var/list/offer as anything in pool)
-			if(offer["kind"] == "crate" && (offer["destination"] in routes))
+			if(offer["kind"] == FREIGHT_KIND_CRATE && (offer["destination"] in routes))
 				result += list(offer)
 				break
 	for(var/list/offer as anything in pool)
 		if(length(result) >= budget)
 			break
-		if((passenger_only && offer["kind"] != "passenger") || !(offer["destination"] in routes) || (offer in result))
+		if((passenger_only && offer["kind"] != FREIGHT_KIND_PASSENGER) || !(offer["destination"] in routes) || (offer in result))
 			continue
 		result += list(offer)
 	return result
@@ -134,13 +135,13 @@
 /datum/overmap/ship/proc/freight_tile_reserved(turf/tile, kind, except_id)
 	if(!tile)
 		return TRUE
-	var/end_x = tile.x + (kind == "heavy" ? 2 : 0)
+	var/end_x = tile.x + (kind == FREIGHT_KIND_HEAVY ? 2 : 0)
 	for(var/id in freight_reservations)
 		if(id == except_id)
 			continue
 		var/list/reservation = freight_reservations[id]
 		var/turf/other = reservation["tile"]
-		if(other && other.z == tile.z && other.y == tile.y && other.x <= end_x && tile.x <= other.x + (reservation["kind"] == "heavy" ? 2 : 0))
+		if(other && other.z == tile.z && other.y == tile.y && other.x <= end_x && tile.x <= other.x + (reservation["kind"] == FREIGHT_KIND_HEAVY ? 2 : 0))
 			return TRUE
 	return FALSE
 
@@ -149,11 +150,11 @@
 	var/kind = offer["kind"]
 	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
 		return FALSE
-	if(kind == "passenger" && (freight_pending || world.time < freight_passenger_retry_at))
+	if(kind == FREIGHT_KIND_PASSENGER && (freight_pending || world.time < freight_passenger_retry_at))
 		return FALSE
 	var/token = ++freight_reservation_serial
 	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind, "manual" = manual, "express" = !!offer["express"], "token" = token, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id, token), 2 MINUTES, TIMER_STOPPABLE))
-	if(kind == "passenger")
+	if(kind == FREIGHT_KIND_PASSENGER)
 		freight_pending = TRUE
 	return TRUE
 
@@ -169,7 +170,7 @@
 		return
 	if(reservation["timer"])
 		deltimer(reservation["timer"])
-	if(reservation["kind"] == "passenger")
+	if(reservation["kind"] == FREIGHT_KIND_PASSENGER)
 		freight_pending = FALSE
 		if(!success)
 			freight_passenger_retry_at = world.time + (1 MINUTES)
@@ -218,15 +219,22 @@
 		return "Низкое доверие"
 	return "Нежелательный перевозчик"
 
+/// Immutable kind definitions; callers must not mutate the shared lists.
+/proc/overmap_freight_kind_data(kind)
+	var/static/list/kinds = list(
+		FREIGHT_KIND_CRATE = list("label" = "Ящик · 1 тайл", "reward" = 500, "standard_duration" = FREIGHT_STANDARD_DURATION, "express_duration" = FREIGHT_EXPRESS_DURATION, "manual" = TRUE, "payload_type" = /obj/structure/closet/crate/freight_contract, "cargo_incidents" = TRUE, "crate_incidents" = TRUE),
+		FREIGHT_KIND_HEAVY = list("label" = "Контейнер · 3×1 тайла", "reward" = 1200, "standard_duration" = FREIGHT_STANDARD_DURATION, "express_duration" = FREIGHT_EXPRESS_DURATION, "manual" = FALSE, "payload_type" = /obj/structure/shipping_container/freight_contract, "cargo_incidents" = TRUE, "crate_incidents" = FALSE),
+		FREIGHT_KIND_PASSENGER = list("label" = "Пассажир", "reward" = 800, "standard_duration" = FREIGHT_PASSENGER_STANDARD_DURATION, "express_duration" = FREIGHT_PASSENGER_EXPRESS_DURATION, "manual" = TRUE, "payload_type" = /mob/living, "cargo_incidents" = FALSE, "crate_incidents" = FALSE),
+	)
+	return kinds[kind]
+
+/proc/overmap_freight_kind_label(kind)
+	var/list/definition = overmap_freight_kind_data(kind)
+	return definition?["label"]
+
 /proc/overmap_freight_reward(kind)
-	switch(kind)
-		if("crate")
-			return 500
-		if("heavy")
-			return 1200
-		if("passenger")
-			return 800
-	return 0
+	var/list/definition = overmap_freight_kind_data(kind)
+	return definition ? definition["reward"] : 0
 
 /// Time-sensitive cargo pays a premium for giving up half the delivery window.
 /proc/freight_quote(kind, express)
@@ -249,9 +257,9 @@
 	if(!choices)
 		return null
 	switch(kind)
-		if("crate")
+		if(FREIGHT_KIND_CRATE)
 			return choices[1]
-		if("heavy")
+		if(FREIGHT_KIND_HEAVY)
 			return choices[2]
 
 /// A rating changes the independent passenger standing, independently of payment.

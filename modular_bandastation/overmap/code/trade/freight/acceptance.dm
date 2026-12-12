@@ -21,21 +21,17 @@
 	var/index = pool.Find(offer)
 	if(!index || reservation["express"] != !!offer["express"] || offer["reward"] != freight_quote(kind, reservation["express"]))
 		return FALSE
+	var/list/kind_definition = overmap_freight_kind_data(kind)
+	if(!kind_definition || !istype(payload, kind_definition["payload_type"]))
+		return FALSE
 	var/mob/living/passenger
 	var/passenger_key
 	switch(kind)
-		if("passenger")
+		if(FREIGHT_KIND_PASSENGER)
 			passenger = payload
 			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen.mind && chosen.mind.current != chosen))
 				return FALSE
-		if("heavy")
-			if(!istype(payload, /obj/structure/shipping_container/freight_contract))
-				return FALSE
-		if("crate")
-			if(!istype(payload, /obj/structure/closet/crate/freight_contract))
-				return FALSE
-		else
-			return FALSE
+
 	var/original_payload_name = payload.name
 	if(!passenger)
 		payload.name = "[payload.name]: [offer["shipment"]] → [offer["destination"]]"
@@ -124,12 +120,15 @@
 		if(candidate["id"] == offer_id)
 			offer = candidate
 			break
-	if(!offer || (overmap_freight_is_station_quartermaster(user.mind, port) && offer["kind"] != "passenger"))
+	if(!offer || (overmap_freight_is_station_quartermaster(user.mind, port) && offer["kind"] != FREIGHT_KIND_PASSENGER))
 		return FALSE
-	var/manual = offer["kind"] != "heavy"
+	var/list/kind_definition = overmap_freight_kind_data(offer["kind"])
+	if(!kind_definition)
+		return FALSE
+	var/manual = kind_definition["manual"]
 	if(manual)
 		tile = manual_freight_spawn_tile(offer["kind"])
-		if(!tile && offer["kind"] == "passenger")
+		if(!tile && offer["kind"] == FREIGHT_KIND_PASSENGER)
 			to_chat(user, span_warning("Нет свободной безопасной клетки для пассажира рядом с терминалом: проверьте атмосферу и освободите пол."))
 			return FALSE
 	if(!tile || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || (manual ? !manual_freight_spawn_valid(tile, offer["kind"]) : !overmap_freight_placement_clear(tile, offer["kind"], port, camera, TRUE)) || !reserve_freight_offer(source_name, offer, tile, manual))
@@ -159,11 +158,11 @@
 	var/kind = offer["kind"]
 	var/list/reservation = freight_reservations[offer_id]
 	var/manual = !!reservation?["manual"]
-	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || (overmap_freight_is_station_quartermaster(user.mind, port) && kind != "passenger"))
+	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || (overmap_freight_is_station_quartermaster(user.mind, port) && kind != FREIGHT_KIND_PASSENGER))
 		return FALSE
 	var/mob/dead/observer/chosen
 	var/datum/mind/chosen_mind
-	if(kind == "passenger")
+	if(kind == FREIGHT_KIND_PASSENGER)
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Пассажирский контракт: летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
 		var/list/eligible = list()
 		// The polling subsystem has already enforced ghost-role preferences and bans.
@@ -200,24 +199,24 @@
 	var/atom/movable/payload
 	var/success = FALSE
 	try
-		if(kind == "passenger")
+		if(kind == FREIGHT_KIND_PASSENGER)
 			if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || (chosen_mind && chosen_mind.current != chosen))
 				return FALSE
 			var/mob/living/carbon/human/passenger = new(tile)
 			payload = passenger
 			passenger.fully_replace_character_name(newname = passenger.generate_random_mob_name())
 			passenger.equipOutfit(freight_passenger_outfit(source_name))
-		else if(kind == "heavy")
+		else if(kind == FREIGHT_KIND_HEAVY)
 			payload = new /obj/structure/shipping_container/freight_contract(tile)
 		else
 			payload = new /obj/structure/closet/crate/freight_contract(tile)
-		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost(TRUE) == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && (!overmap_freight_is_station_quartermaster(user.mind, port) || kind == "passenger") && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
+		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost(TRUE) == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && (!overmap_freight_is_station_quartermaster(user.mind, port) || kind == FREIGHT_KIND_PASSENGER) && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
 			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
 	catch(var/exception/problem)
 		discard_unowned_freight_payload(payload)
 		throw problem
 	if(!success)
-		if(kind == "passenger" && chosen && user?.client)
+		if(kind == FREIGHT_KIND_PASSENGER && chosen && user?.client)
 			to_chat(user, span_warning("Передача пассажира не завершилась. Контракт не принят, предложение возвращено в список."))
 		discard_unowned_freight_payload(payload)
 		return FALSE
@@ -225,7 +224,7 @@
 		var/reward = freight_quote(kind, reservation["express"])
 		var/minutes = overmap_freight_contract_duration(kind, reservation["express"]) / (1 MINUTES)
 		to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: [minutes] мин."))
-		if(manual && kind == "passenger")
+		if(manual && kind == FREIGHT_KIND_PASSENGER)
 			to_chat(user, span_notice("Пассажир [payload.name] ожидает у грузового терминала узла. Доставьте его на борт вручную."))
 		else if(manual)
 			to_chat(user, span_notice("Груз ожидает у грузового терминала узла. Доставьте его на борт вручную."))

@@ -81,6 +81,7 @@
 			"destination" = contract.destination_name,
 			"source" = contract.source_name,
 			"kind" = contract.kind,
+			"kindLabel" = overmap_freight_kind_label(contract.kind),
 			"express" = contract.express,
 			"reward" = contract.reward,
 			"rewardPaid" = contract.reward_paid,
@@ -104,7 +105,7 @@
 
 /// Retain feedback independently of the short-lived manifest and financial permissions.
 /datum/overmap/ship/proc/record_freight_passenger_review(datum/overmap_freight_contract/contract)
-	if(QDELETED(contract) || contract.ship_ref?.resolve() != src || contract.kind != "passenger" || contract.status != FREIGHT_CONTRACT_COMPLETED || (!contract.trip_rating && !length(contract.trip_review)))
+	if(QDELETED(contract) || contract.ship_ref?.resolve() != src || contract.kind != FREIGHT_KIND_PASSENGER || contract.status != FREIGHT_CONTRACT_COMPLETED || (!contract.trip_rating && !length(contract.trip_review)))
 		return
 	freight_passenger_reviews.Insert(1, list(list(
 		"time" = round_timestamp("hh:mm"),

@@ -19,6 +19,7 @@ type Offer = {
   id: string;
   destination: string;
   kind: string;
+  kindLabel: string;
   reward: number;
   express: boolean;
   durationMinutes: number;
@@ -53,6 +54,7 @@ type Contract = {
   destination: string;
   source: string;
   kind: string;
+  kindLabel: string;
   reward: number;
   rewardPaid?: boolean;
   detentionBonus?: number;
@@ -181,11 +183,6 @@ type Data = {
   } | null;
 };
 
-const kindLabels: Record<string, string> = {
-  crate: 'Ящик · 1 тайл',
-  heavy: 'Контейнер · 3×1 тайла',
-  passenger: 'Пассажир',
-};
 
 const permissionLabels: Record<string, string> = {
   VIEW: 'Просмотр',
@@ -348,7 +345,7 @@ export const NtosFreightManager = () => {
             <Stack key={offer.id} align="center" mb={1}>
               <Stack.Item grow>
                 <Box bold>{offer.destination}</Box>
-                <Box color="label">{kindLabels[offer.kind]} · {offer.shipment}</Box>
+                <Box color="label">{offer.kindLabel} · {offer.shipment}</Box>
                 {(!offer.ready || !data.canAccept) && (
                   <Box color="bad">
                     {!activeNode.current
@@ -417,7 +414,7 @@ export const NtosFreightManager = () => {
             <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
           )}
           <Box color="label">
-            {kindLabels[contract.kind]} · {contract.reward} кр.
+            {contract.kindLabel} · {contract.reward} кр.
             {contract.status === 'active' && (
               <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
             )}
