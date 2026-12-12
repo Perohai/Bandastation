@@ -3,7 +3,7 @@
 - **ID:** P2-034
 - **Приоритет:** P2
 - **Категория:** Performance / Server / Hot Path / TGUI
-- **Статус:** потенциальная нагрузка; алгоритмические цепочки подтверждены статически, фактическая стоимость требует профилирования
+- **Статус:** исправлено в `traders-quests`; ожидается пользовательское тестирование. Сборка и профилирование не выполнялись.
 - **Проверяемый SHA:** `080ba8b7d364b1d42a26f085695f6efac5cbcd91`
 - **База:** `e4a26bda46191e37431c39600d2c67d7a8db605f` (`SpaceStation220/Primera:codex/space-overmap`)
 
@@ -57,3 +57,8 @@
 ## Проверка
 
 Подтверждены статически: реализации `freight_crew_minds`, `record_mind`, `find_member`, `overmap_freight_hull_for_user`, `get_containing_shuttle` и частоты вызовов из `freight_access_data`, уведомлений, валидаций сессии и `process_tick`. Профилирование, DreamMaker и игровые сценарии не запускались.
+
+
+## Реализация
+
+Коммиты [`c6f9766e`](https://github.com/Perohai/Bandastation/commit/c6f9766e6b1322451989679b549c363f9d100990) и [`3ce7419f`](https://github.com/Perohai/Bandastation/commit/3ce7419fa31f59498d8f605b3e8ffed97971772d) реализовали общий линейный индекс `mind → manifest record`, TTL-снимок экипажа, weakref корпуса в mind, suspend/refresh PDA и уведомления только капитану/квартирмейстеру. Поиск корпуса не выполняется на каждом process_tick; обход компьютеров каждого моба заменён weakref активной программы.

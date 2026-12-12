@@ -3,7 +3,7 @@
 - **ID:** P2-032
 - **Приоритет:** P2
 - **Категория:** Performance / Server / Hot Path / Upstream Coupling
-- **Статус:** потенциальная нагрузка; цепочка подтверждена статически, фактическая стоимость требует профилирования
+- **Статус:** исправлено в `traders-quests`; ожидается пользовательское тестирование. Сборка и профилирование не выполнялись.
 - **Проверяемый SHA:** `080ba8b7d364b1d42a26f085695f6efac5cbcd91`
 - **База:** `e4a26bda46191e37431c39600d2c67d7a8db605f` (`SpaceStation220/Primera:codex/space-overmap`)
 
@@ -47,3 +47,8 @@ BYOND `Click(location, control, params)` не пробрасывает `control`
 ## Проверка
 
 Подтверждены статически: место инъекции, единственный потребитель ключа и перечень штатных пользователей click_intercept. Профилирование кликов, DreamMaker и игровые сценарии не запускались.
+
+
+## Реализация
+
+Коммит [`6a81cdb4507859deccd9ef434acdf8929d19ec90`](https://github.com/Perohai/Bandastation/commit/6a81cdb4507859deccd9ef434acdf8929d19ec90) локализовал преобразование параметров клика проверкой `istype(usr?.click_intercept, /datum/click_intercept/freight_manager)`. Только Freight Manager получает `click-control`; остальные click_intercept не проходят `params2list()` / `list2params()`.
