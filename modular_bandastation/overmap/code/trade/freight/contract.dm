@@ -315,10 +315,11 @@
 		return TRUE
 	// Manual freight may wait at the source or an intermediate docked node;
 	// non-manual payloads may offload only at their destination terminal.
-	var/current_node = ship.manual_freight_node(payload)
-	if(!freight_payload_on_hull(payload, ship.port) && !(terminal_handoff_allowed && (current_node == destination_name || (manual_transport && current_node))))
-		fail("Груз оставлен вне корабля или потерян")
-		return FALSE
+	if(!freight_payload_on_hull(payload, ship.port))
+		var/current_node = ship.manual_freight_node(payload)
+		if(!(terminal_handoff_allowed && (current_node == destination_name || (manual_transport && current_node))))
+			fail("Груз оставлен вне корабля или потерян")
+			return FALSE
 	return TRUE
 
 /// No reputation penalty for an intact shipment that arrived but cannot be accepted by an offline destination.
