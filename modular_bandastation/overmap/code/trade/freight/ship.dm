@@ -45,6 +45,7 @@
 /// Both the PDA and the console use the same delivery eligibility and countdown.
 /datum/overmap/ship/proc/freight_manifest(turf/selected_turf, source_name, can_deliver)
 	var/list/contracts = list()
+	var/list/terminal_context
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
 		if(contract.accepting)
 			continue
@@ -55,10 +56,13 @@
 			var/node = manual_freight_node(payload)
 			if(freight_payload_on_hull(payload, port))
 				stage = source_name == contract.destination_name ? "На борту: выгрузите на узел назначения" : "На борту"
-			else if(node == contract.destination_name && manual_freight_at_terminal(contract, manual_freight_terminal()))
-				stage = "У терминала назначения: автоматическая сдача"
 			else if(node == contract.destination_name)
-				stage = "На узле назначения: доставьте к терминалу"
+				if(isnull(terminal_context))
+					terminal_context = manual_freight_context()
+				if(manual_freight_at_terminal(contract, terminal_context?["terminal"], terminal_context))
+					stage = "У терминала назначения: готов к ручной сдаче"
+				else
+					stage = "На узле назначения: доставьте к терминалу"
 			else if(node)
 				stage = "На узле: доставьте на борт до отстыковки"
 			else

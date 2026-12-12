@@ -512,15 +512,16 @@
 				if(REF(contract) == params["id"])
 					selected_contract = contract
 					break
-			if(QDELETED(selected_contract) || selected_contract.status != FREIGHT_CONTRACT_ACTIVE || selected_contract.settling || selected_contract.incident_deadline || selected_contract.destination_name != ship.freight_current_outpost(TRUE) || selected_contract.sector_ref?.resolve() != ship.navigation?.sector)
+			var/list/terminal_context = ship.manual_freight_context(TRUE)
+			if(QDELETED(selected_contract) || selected_contract.status != FREIGHT_CONTRACT_ACTIVE || selected_contract.settling || selected_contract.incident_deadline || !terminal_context || selected_contract.destination_name != terminal_context["outpost"] || selected_contract.sector_ref?.resolve() != ship.navigation?.sector)
 				return FALSE
 			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
 			var/turf/payload_turf = get_turf(payload)
 			if(QDELETED(payload) || selected_contract.kind == "heavy" || !payload_turf)
 				return FALSE
 			if(selected_contract.manual_transport)
-				var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-				if(QDELETED(terminal) || payload_turf.z != terminal.z || get_area(payload_turf) != get_area(terminal) || get_dist(payload, terminal) != 1 || !ship.manual_freight_delivery_valid(user, selected_contract, terminal, src))
+				var/obj/machinery/computer/trade_hub/terminal = terminal_context["terminal"]
+				if(QDELETED(terminal) || payload_turf.z != terminal.z || get_area(payload_turf) != get_area(terminal) || get_dist(payload, terminal) != 1 || !ship.manual_freight_delivery_valid(user, selected_contract, terminal, src, terminal_context))
 					to_chat(user, span_warning("Сдача недоступна: проверьте положение груза, состояние пассажира и разрешения."))
 					return FALSE
 				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal, src)

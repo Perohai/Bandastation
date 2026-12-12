@@ -37,8 +37,12 @@
 	return found
 
 /// Resolve the unique terminal connected to the unique core. No core means no valid terminal.
-/proc/overmap_freight_terminal_at_level(level, fresh = FALSE)
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, fresh)
+/proc/overmap_freight_terminal_at_level(level, fresh = FALSE, obj/machinery/trade_hub_core/resolved_core = null)
+	var/obj/machinery/trade_hub_core/core = resolved_core
+	if(!core)
+		core = overmap_freight_core_at_level(level, fresh)
+	if(QDELETED(core) || core.z != level)
+		return null
 	if(!core)
 		return null
 	var/static/list/terminal_refs = list()
@@ -62,6 +66,18 @@
 		terminal_refs[cache_key] = WEAKREF(found)
 	return found
 
+/// Resolve the current core and its unique terminal with one scan per machine type.
+/proc/overmap_freight_resolve_infrastructure(level, fresh = FALSE)
+	if(!level)
+		return null
+	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, fresh)
+	if(QDELETED(core))
+		return null
+	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level, fresh, core)
+	if(QDELETED(terminal) || terminal.get_core() != core)
+		return null
+	return list("core" = core, "terminal" = terminal)
+
 /// The registered ship is the source of truth for current docking and commercial routes.
 /datum/overmap/ship/proc/freight_current_outpost(fresh = FALSE)
 	var/datum/overmap/navigation/space/navigation = src.navigation
@@ -72,8 +88,9 @@
 	var/outpost = sector?.trade_outpost_names?["[level]"]
 	if(!overmap_freight_is_corporation(outpost))
 		return null
-	var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, fresh)
-	var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level, fresh)
+	var/list/infrastructure = overmap_freight_resolve_infrastructure(level, fresh)
+	var/obj/machinery/trade_hub_core/core = infrastructure?["core"]
+	var/obj/machinery/computer/trade_hub/terminal = infrastructure?["terminal"]
 	if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 		return null
 	return outpost

@@ -453,7 +453,7 @@ export const NtosFreightManager = () => {
           ) : contract.status === 'completed' ? (
             <Box color="good">Доставлен. Награда перечислена на счёт корабля.</Box>
           ) : contract.manual || contract.terminalHandoffPending ? (
-            <NoticeBox>{!data.canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Доставьте груз или пассажира к терминалу назначения — сдача произойдёт автоматически.'}</NoticeBox>
+            <NoticeBox>{!data.canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Подведите груз или пассажира к терминалу назначения и подтвердите ручную сдачу.'}</NoticeBox>
           ) : (
             <>
               <Box color={contract.selected ? 'good' : 'label'}>

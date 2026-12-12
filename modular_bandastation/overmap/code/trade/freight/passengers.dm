@@ -373,8 +373,9 @@
 	var/mob/living/carbon/human/traveller = user
 	if(!istype(traveller) || traveller.handcuffed)
 		return FALSE
-	var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
-	if(!ship.manual_freight_at_terminal(src, terminal))
+	var/list/terminal_context = ship.manual_freight_context(TRUE)
+	var/obj/machinery/computer/trade_hub/terminal = terminal_context?["terminal"]
+	if(!ship.manual_freight_at_terminal(src, terminal, terminal_context))
 		to_chat(user, span_warning("Для побега самостоятельно покиньте корабль и подойдите к грузовому терминалу узла."))
 		return FALSE
 	agent.arrival.completed = TRUE

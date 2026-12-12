@@ -43,8 +43,6 @@
 	/// Registered before possession, but not settleable until acceptance commits.
 	var/accepting = FALSE
 	var/settling = FALSE
-	/// Throttle automatic terminal handoff attempts if an operator or passenger prompt becomes invalid.
-	var/auto_delivery_retry_at = 0
 	/// Bounded grace for a civilian handoff physically initiated before the original deadline.
 	var/consent_started_at
 	var/consent_grace_until
@@ -189,29 +187,6 @@
 	if(check_validity())
 		refresh_payload_holder_signals()
 		schedule_audit()
-		if(terminal_handoff_allowed)
-			try_auto_manual_delivery()
-
-/// Automatically hand off an eligible payload when it reaches its destination terminal.
-/// Uses the same permission, passenger-consent, validation and payment path as the terminal action.
-/datum/overmap_freight_contract/proc/try_auto_manual_delivery()
-	if(!terminal_handoff_allowed || status != FREIGHT_CONTRACT_ACTIVE || accepting || settling || handing_off || incident_deadline || world.time < auto_delivery_retry_at)
-		return FALSE
-	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(QDELETED(ship))
-		return FALSE
-	var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal(TRUE)
-	if(QDELETED(terminal) || !ship.manual_freight_at_terminal(src, terminal, TRUE))
-		return FALSE
-	for(var/mob/living/operator in range(1, terminal))
-		if(QDELETED(operator) || !operator.client || !operator.mind || operator.client.mob != operator)
-			continue
-		if(!ship.manual_freight_delivery_valid(operator, src, terminal, null))
-			continue
-		auto_delivery_retry_at = world.time + (10 SECONDS)
-		INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), operator, src, terminal, null)
-		return TRUE
-	return FALSE
 
 /datum/overmap_freight_contract/proc/container_damaged(atom/source, old_integrity, new_integrity)
 	SIGNAL_HANDLER
@@ -250,8 +225,6 @@
 		process_incident()
 		if(status != FREIGHT_CONTRACT_ACTIVE)
 			return
-	if(terminal_handoff_allowed && try_auto_manual_delivery())
-		return
 	if(!deadline_warning_sent && deadline - world.time <= (5 MINUTES))
 		deadline_warning_sent = TRUE
 		var/datum/overmap/ship/ship = ship_ref?.resolve()
