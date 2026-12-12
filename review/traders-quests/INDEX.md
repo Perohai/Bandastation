@@ -2,7 +2,7 @@
 
 Исходный SHA игрового ревью: `0ad642439dfe893367b7080c266a942f519a0c1a`.
 База: `e4a26bda46191e37431c39600d2c67d7a8db605f` (SpaceStation220/Primera:codex/space-overmap).
-Проверенный SHA исправлений: `e2cddd7b791f8227ffeb69753fd6f421eb58d29d`.
+Проверенный SHA исправлений: `004a9120edb2077f96631bde8bc53c22d9bab1e3`.
 
 ## Открытые замечания и гипотезы
 
@@ -40,6 +40,5 @@ P2-030 и P2-031 закрыты. P2-034: общий индекс манифес�
 |---|---|---|
 | [P2-035](findings/P2-035-ship-god-datum.md) | P2 | /datum/overmap/ship — владелец всего состояния и 62 процедур подсистемы в девяти файлах |
 | [P2-037](findings/P2-037-duplicated-ui-logic-and-sessions.md) | P2 | Готовность офферов и контрактов повторно считается в обоих UI; две реализации валидации сессий |
-| [P3-038](findings/P3-038-large-procs-and-delivery-tail.md) | P3 | Монолитные finish/commit процедуры принятия и сдачи; дословно продублированный финал грузовой доставки |
 | [P3-039](findings/P3-039-cache-policy-fragmentation.md) | P3 | Пять независимых TTL-кешей инфраструктуры без единой политики свежести |
 | [P3-040](findings/P3-040-upstream-file-coupling.md) | P3 | Freight-семантика и защитные гарды в штатных файлах TG: цена при upstream-мержах |
