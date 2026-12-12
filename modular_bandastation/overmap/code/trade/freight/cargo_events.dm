@@ -23,7 +23,7 @@
 				qdel(src)
 		return
 	playsound(src, 'sound/items/barcodebeep.ogg', remaining <= (10 SECONDS) ? 80 : 65, FALSE)
-	src.Shake(duration = 0.4 SECONDS))
+	src.Shake(duration = 0.4 SECONDS)
 	var/interval = remaining <= (10 SECONDS) ? (1 SECONDS) : (5 SECONDS)
 	addtimer(CALLBACK(src, PROC_REF(freight_countdown), vessel_ref, detonation_time), min(interval, remaining))
 
