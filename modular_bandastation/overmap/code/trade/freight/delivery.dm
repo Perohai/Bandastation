@@ -142,8 +142,8 @@
 	return TRUE
 
 /// Small shipments use only free floor next to the actual terminal, never a shuttle tile.
-/datum/overmap/ship/proc/manual_freight_spawn_valid(turf/tile, kind, except_id, atom/movable/except_payload)
-	var/obj/machinery/computer/trade_hub/terminal = manual_freight_terminal()
+/datum/overmap/ship/proc/manual_freight_spawn_valid(turf/tile, kind, except_id, atom/movable/except_payload, obj/machinery/computer/trade_hub/resolved_terminal)
+	var/obj/machinery/computer/trade_hub/terminal = resolved_terminal ? resolved_terminal : manual_freight_terminal(TRUE)
 	if(!tile || QDELETED(terminal) || get_area(tile) != get_area(terminal) || get_dist(tile, terminal) != 1 || !overmap_freight_clear_tile(tile, except_payload) || freight_tile_reserved(tile, kind, except_id))
 		return FALSE
 	if(kind == FREIGHT_KIND_PASSENGER && !overmap_freight_passenger_air_safe(tile.return_air()))
@@ -157,7 +157,7 @@
 	if(!terminal)
 		return null
 	for(var/turf/tile in range(1, terminal))
-		if(manual_freight_spawn_valid(tile, kind))
+		if(manual_freight_spawn_valid(tile, kind, resolved_terminal = terminal))
 			return tile
 	return null
 

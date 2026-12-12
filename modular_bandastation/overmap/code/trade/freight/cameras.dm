@@ -26,16 +26,16 @@
 		if(camera.z != deck_z || camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
 			continue
 		if(found)
-			freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
+			freight_camera_deck_scan_retry[cache_key] = world.time + FREIGHT_CAMERA_CACHE_TTL
 			return null
 		found = camera
 
 	if(found)
 		freight_camera_deck_refs[cache_key] = WEAKREF(found)
-		freight_camera_deck_cache_until[cache_key] = world.time + (2 SECONDS)
+		freight_camera_deck_cache_until[cache_key] = world.time + FREIGHT_CAMERA_CACHE_TTL
 		freight_camera_deck_scan_retry -= cache_key
 	else
-		freight_camera_deck_scan_retry[cache_key] = world.time + (2 SECONDS)
+		freight_camera_deck_scan_retry[cache_key] = world.time + FREIGHT_CAMERA_CACHE_TTL
 	return found
 
 /// Return only decks with exactly one active freight camera for this hull and cargo link.
@@ -99,7 +99,7 @@
 	if(camera.freight_cached_origin != origin || world.time >= camera.freight_cached_until || isnull(camera.freight_cached_view))
 		camera.freight_cached_view = camera.can_see()
 		camera.freight_cached_origin = origin
-		camera.freight_cached_until = world.time + (1 SECONDS)
+		camera.freight_cached_until = world.time + FREIGHT_CAMERA_VIEW_CACHE_TTL
 	return camera.freight_cached_view
 
 /// The selected tile must belong to the ship, the camera's cargo area, and its current sight cone.

@@ -25,6 +25,9 @@
 	var/list/freight_offer_boards = list()
 	var/list/freight_route_cache = list()
 	var/list/freight_route_cache_until = list()
+	var/datum/weakref/freight_route_sector_ref
+	var/datum/weakref/freight_route_berth_ref
+	var/freight_route_transitioning = FALSE
 	var/freight_offer_serial = 0
 	var/freight_reservation_serial = 0
 

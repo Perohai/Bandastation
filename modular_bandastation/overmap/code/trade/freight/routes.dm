@@ -24,7 +24,7 @@
 		if(!cached_ref || (cached_core && cached_core.z == level))
 			return cached_core
 	core_refs -= cache_key
-	core_scan_until[cache_key] = world.time + (2 SECONDS)
+	core_scan_until[cache_key] = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL
 	var/obj/machinery/trade_hub_core/found
 	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
 		if(QDELETED(core) || core.z != level)
@@ -52,7 +52,7 @@
 		if(!cached_ref || (cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core))
 			return cached_terminal
 	terminal_refs -= cache_key
-	terminal_scan_until[cache_key] = world.time + (2 SECONDS)
+	terminal_scan_until[cache_key] = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL
 	var/obj/machinery/computer/trade_hub/found
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
 		if(QDELETED(terminal) || terminal.z != level || terminal.get_core() != core)
@@ -116,7 +116,7 @@
 		if(!overmap_freight_is_corporation(destination_name) || destination_name == source_name)
 			continue
 		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z, fresh)
-		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(site.berth.z, fresh)
+		var/obj/machinery/computer/trade_hub/terminal = core ? overmap_freight_terminal_at_level(site.berth.z, fresh, core) : null
 		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 			continue
 		if(istype(site.berth, /obj/docking_port/stationary/overmap_berth/standard))
@@ -128,15 +128,28 @@
 		destinations |= destination_name
 	return destinations
 
+/// A navigation transition invalidates every corporation's display routes together.
+/datum/overmap/ship/proc/invalidate_freight_route_cache()
+	freight_route_cache.Cut()
+	freight_route_cache_until.Cut()
+
 /// Cached route display is shared by every client; acceptance always asks for fresh routes.
 /datum/overmap/ship/proc/freight_routes(corporation, fresh = FALSE)
 	if(!is_registered() || !navigation || navigation.vessel != port || !overmap_freight_is_corporation(corporation))
 		return list()
+	var/datum/overmap/sector/space/sector = navigation.sector
+	var/obj/docking_port/stationary/berth = navigation.docked?.berth
+	var/transitioning = !!(navigation.relocating || navigation.berth_operation || navigation.ship_docking)
+	if(freight_route_sector_ref?.resolve() != sector || freight_route_berth_ref?.resolve() != berth || freight_route_transitioning != transitioning)
+		invalidate_freight_route_cache()
+		freight_route_sector_ref = sector ? WEAKREF(sector) : null
+		freight_route_berth_ref = berth ? WEAKREF(berth) : null
+		freight_route_transitioning = transitioning
 	if(!fresh && world.time < freight_route_cache_until[corporation])
 		return freight_route_cache[corporation]
 	var/list/routes = freight_available_destinations(corporation, fresh)
 	freight_route_cache[corporation] = routes
-	freight_route_cache_until[corporation] = world.time + (2 SECONDS)
+	freight_route_cache_until[corporation] = world.time + FREIGHT_ROUTE_CACHE_TTL
 	return routes
 
 /// Discover only operational trade hubs in the current sector that pass the native SecurEye communications check.
@@ -164,7 +177,7 @@
 		if(!overmap_freight_is_corporation(corporation))
 			continue
 		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level)
-		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level)
+		var/obj/machinery/computer/trade_hub/terminal = core ? overmap_freight_terminal_at_level(level, FALSE, core) : null
 		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 			continue
 		if(!overmap_comms_in_range(communications_origin, terminal))

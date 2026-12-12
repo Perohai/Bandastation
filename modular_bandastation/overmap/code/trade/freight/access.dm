@@ -23,8 +23,8 @@
 	return crew_mind && hull && hull.shuttle_id == "overmap_cargo_s" && crew_mind.assigned_role?.type == /datum/job/quartermaster
 
 /// Build one linear snapshot: one pass over locked records and one over general records.
-/datum/overmap/ship/proc/freight_manifest_snapshot()
-	if(!isnull(freight_crew_snapshot_cache) && world.time < freight_crew_snapshot_until)
+/datum/overmap/ship/proc/freight_manifest_snapshot(fresh = FALSE)
+	if(!fresh && !isnull(freight_crew_snapshot_cache) && world.time < freight_crew_snapshot_until)
 		return freight_crew_snapshot_cache
 	var/list/locked_by_ref = list()
 	var/list/manifest_index = list()
@@ -48,7 +48,7 @@
 			if(overmap_freight_crew_member(mind, port))
 				minds |= mind
 	freight_crew_snapshot_cache = list("index" = manifest_index, "minds" = minds)
-	freight_crew_snapshot_until = world.time + (5 SECONDS)
+	freight_crew_snapshot_until = world.time + FREIGHT_CREW_CACHE_TTL
 	return freight_crew_snapshot_cache
 
 /// Resolve the crew roster from the cached snapshot.
@@ -65,8 +65,10 @@
 /datum/overmap/ship/proc/freight_resolve_crew_mind(member_id)
 	if(!istext(member_id))
 		return null
-	for(var/datum/mind/mind as anything in freight_crew_minds())
-		if(REF(mind) == member_id)
+	// This resolver is used for access mutations and financial transfers, not display.
+	var/list/snapshot = freight_manifest_snapshot(TRUE)
+	for(var/datum/mind/mind as anything in snapshot["minds"])
+		if(REF(mind) == member_id && overmap_freight_crew_member(mind, port))
 			return mind
 	return null
 

@@ -127,6 +127,13 @@
 #define OVERMAP_THRUSTER_POWER 400
 
 /// Contract states, reputation changes, offer cadence and shared booking limits.
+// Display-only cache lifetimes. Server-side effects must validate fresh state.
+#define FREIGHT_INFRASTRUCTURE_CACHE_TTL (2 SECONDS)
+#define FREIGHT_ROUTE_CACHE_TTL (2 SECONDS)
+#define FREIGHT_CAMERA_CACHE_TTL (2 SECONDS)
+#define FREIGHT_CAMERA_VIEW_CACHE_TTL (1 SECONDS)
+#define FREIGHT_CREW_CACHE_TTL (5 SECONDS)
+
 #define FREIGHT_KIND_CRATE "crate"
 #define FREIGHT_KIND_HEAVY "heavy"
 #define FREIGHT_KIND_PASSENGER "passenger"
