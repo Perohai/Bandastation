@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | [P2-015](findings/P2-015-destination-berth-contention-hypothesis.md) | P2 | Gameplay / Logic / Multiplayer | Гипотеза | Два корабля могут принять контракты к одному свободному причалу без брони назначения; второй корабль может расходовать дедлайн в ожидании |
 | [P2-030](findings/P2-030-passenger-protection-flag-lifecycle.md) | P2 | Lifecycle / State / Cargo Export | Подтверждено статически | Для обычных пассажирских контрактов не запускается tracker флага защиты; Cargo Export может навсегда считать бывшего пассажира защищённым |
-| [P2-031](findings/P2-031-repeated-terminal-scans-on-payload-movement.md) | P2 | Performance / Server / Hot Path | Потенциальная нагрузка | При каждом движении payload безусловно сканируется mobile_docking_ports, затем автосдача повторно разрешает core/terminal |
+| [P2-031](findings/P2-031-repeated-terminal-scans-on-payload-movement.md) | P2 | Performance / Server / Hot Path | Потенциальная нагрузка | Автосдача повторно разрешает core/terminal при каждом движении; коммит f342 убрал лишний поиск containing shuttle для payload на hull |
 
 Подтверждённые замечания второго статического ревью устранены в рабочей ветке. Для проверки гипотезы о конкуренции за причал требуется двухкорабельная игровая сессия. Успешная сборка, выполнение UNIT_TESTS, TGUI typecheck и динамическая приёмка не подтверждены.
 
@@ -32,11 +32,11 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 
 Все пять замечаний нового ревью реализованы и отправлены в traders-quests. Ожидается пользовательское тестирование; гипотеза P2-015 не изменялась.
 
-## Архитектурное ревью SHA 080ba8b7d364b1d42a26f085695f6efac5cbcd91
+## Архитектурное ревью — исследованный HEAD f34214422cd23f5f3f6d3d1ba3d22f8594317086
 
-P2-030 повторно подтверждено на текущем SHA без изменения релевантных строк. P2-031 расширено: последние коммиты добавили безусловный `manual_freight_node(payload)` в `check_validity()`, который приводит к линейному поиску среди `mobile_docking_ports` на движении payload.
+P2-030 повторно подтверждено на текущем HEAD без изменения релевантных строк. P2-031 уточнено: коммит `f34214422cd` переместил `manual_freight_node(payload)` внутрь off-hull ветки и устранил лишний линейный поиск содержащего shuttle для payload на корпусе. Повторные fresh core/terminal lookups в `try_auto_manual_delivery()` остались.
 
-Основной отчёт: [ARCHITECTURE_REVIEW.md](ARCHITECTURE_REVIEW.md) (исследованный HEAD `f34214422cd23f5f3f6d3d1ba3d22f8594317086`; безусловный вызов ноды из `check_validity` убран там же, остальная цепочка P2-031 прежняя).
+Основной отчёт: [ARCHITECTURE_REVIEW.md](ARCHITECTURE_REVIEW.md).
 
 | ID | Приоритет | Замечание |
 |---|---|---|

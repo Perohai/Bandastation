@@ -4,7 +4,7 @@
 - **Приоритет:** P2
 - **Категория:** Lifecycle / State / Cargo Export
 - **Статус:** подтверждено статическим анализом
-- **Проверяемый SHA:** `080ba8b7d364b1d42a26f085695f6efac5cbcd91` (повторно подтверждено; релевантные строки не изменились с первоначального обнаружения на `498e1384`)
+- **Проверяемый SHA:** `f34214422cd23f5f3f6d3d1ba3d22f8594317086` (повторно подтверждено; релевантные строки не менялись) (повторно подтверждено; релевантные строки не изменились с первоначального обнаружения на `498e1384`)
 - **База:** `e4a26bda46191e37431c39600d2c67d7a8db605f` (`SpaceStation220/Primera:codex/space-overmap`)
 
 ## Проблема
@@ -15,11 +15,11 @@
 
 ## Код
 
-- [contract.dm:65–82](https://github.com/Perohai/Bandastation/blob/080ba8b7d364b1d42a26f085695f6efac5cbcd91/modular_bandastation/overmap/code/trade/freight/contract.dm#L65-L82) — конструктор контракта устанавливает `passenger.freight_contract_passenger = TRUE`, но не присваивает `freight_passenger_ship_ref` / `freight_passenger_contract_ref` и не вызывает tracker.
-- [payloads.dm:4–23](https://github.com/Perohai/Bandastation/blob/080ba8b7d364b1d42a26f085695f6efac5cbcd91/modular_bandastation/overmap/code/trade/freight/payloads.dm#L4-L23) — флаг снимается только внутри `track_freight_passenger_status()`; повторный вызов планируется таймером.
-- [cargo_events.dm:104–113](https://github.com/Perohai/Bandastation/blob/080ba8b7d364b1d42a26f085695f6efac5cbcd91/modular_bandastation/overmap/code/trade/freight/cargo_events.dm#L104-L113) — для stowaway обе weakref-ссылки устанавливаются и tracker запускается явно.
-- [payloads.dm:30–40](https://github.com/Perohai/Bandastation/blob/080ba8b7d364b1d42a26f085695f6efac5cbcd91/modular_bandastation/overmap/code/trade/freight/payloads.dm#L30-L40) — Cargo Export использует флаг как основание для защиты пассажира и содержащего его объекта.
-- [exports.dm:47–87](https://github.com/Perohai/Bandastation/blob/080ba8b7d364b1d42a26f085695f6efac5cbcd91/code/modules/cargo/exports.dm#L47-L87) — проверка защищённого пассажира блокирует экспорт/удаление.
+- [contract.dm:65–82](https://github.com/Perohai/Bandastation/blob/f34214422cd23f5f3f6d3d1ba3d22f8594317086/modular_bandastation/overmap/code/trade/freight/contract.dm#L65-L82) — конструктор контракта устанавливает `passenger.freight_contract_passenger = TRUE`, но не присваивает `freight_passenger_ship_ref` / `freight_passenger_contract_ref` и не вызывает tracker.
+- [payloads.dm:4–23](https://github.com/Perohai/Bandastation/blob/f34214422cd23f5f3f6d3d1ba3d22f8594317086/modular_bandastation/overmap/code/trade/freight/payloads.dm#L4-L23) — флаг снимается только внутри `track_freight_passenger_status()`; повторный вызов планируется таймером.
+- [cargo_events.dm:104–113](https://github.com/Perohai/Bandastation/blob/f34214422cd23f5f3f6d3d1ba3d22f8594317086/modular_bandastation/overmap/code/trade/freight/cargo_events.dm#L104-L113) — для stowaway обе weakref-ссылки устанавливаются и tracker запускается явно.
+- [payloads.dm:30–40](https://github.com/Perohai/Bandastation/blob/f34214422cd23f5f3f6d3d1ba3d22f8594317086/modular_bandastation/overmap/code/trade/freight/payloads.dm#L30-L40) — Cargo Export использует флаг как основание для защиты пассажира и содержащего его объекта.
+- [exports.dm:47–87](https://github.com/Perohai/Bandastation/blob/f34214422cd23f5f3f6d3d1ba3d22f8594317086/code/modules/cargo/exports.dm#L47-L87) — проверка защищённого пассажира блокирует экспорт/удаление.
 
 ## Последствия
 
