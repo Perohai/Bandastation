@@ -209,6 +209,11 @@
 
 /datum/overmap_freight_contract/proc/stop_tracking()
 	QDEL_NULL(covert_action)
+	var/atom/movable/payload = payload_ref?.resolve()
+	if(incident_deadline)
+		update_freight_manifest_incident_notice("Проблема не устранена до завершения контракта.")
+	if(payload)
+		set_freight_incident_visual(payload, FALSE)
 	incident_deadline = null
 	incident = null
 	incident_roll_pending = FALSE
@@ -218,7 +223,6 @@
 	if(audit_timer)
 		deltimer(audit_timer)
 		audit_timer = null
-	var/atom/movable/payload = payload_ref?.resolve()
 	if(payload)
 		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
 	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)

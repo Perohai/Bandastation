@@ -22,8 +22,8 @@
 			if(!QDELETED(src))
 				qdel(src)
 		return
-	playsound(src, 'sound/items/barcodebeep.ogg', 65, FALSE)
-	visible_message(span_danger("[src] пронзительно пищит! До взрыва [ceil(remaining / (1 SECONDS))] сек. Выбросьте ящик за борт!"))
+	playsound(src, 'sound/items/barcodebeep.ogg', remaining <= (10 SECONDS) ? 80 : 65, FALSE)
+	src.Shake(duration = 0.4 SECONDS))
 	var/interval = remaining <= (10 SECONDS) ? (1 SECONDS) : (5 SECONDS)
 	addtimer(CALLBACK(src, PROC_REF(freight_countdown), vessel_ref, detonation_time), min(interval, remaining))
 
@@ -79,6 +79,8 @@
 		incident_report = "Окно помощи закрылось до выхода безбилетника."
 		resolve_incident(FALSE)
 		return
+	set_freight_incident_visual(payload, FALSE)
+	update_freight_manifest_incident_notice("Инцидент завершён.")
 	incident = null
 	incident_deadline = null
 	incident_report = "Стук утих. Внутри перекатываются пустые бутылки."
@@ -114,4 +116,4 @@
 			var/memory = pick("Вы поспорили, что сможете бесплатно добраться до [destination_name].", "Последнее, что вы помните — прятки с грузчиками.", "Вы искали туалет в баре и перепутали двери.")
 			to_chat(drunk, span_notice("[memory] Вы мирный безбилетник. Объяснитесь с экипажем и договоритесь о высадке."))
 			break
-	ship.notify_freight_crew("[payload_name] · [incident_report]")
+

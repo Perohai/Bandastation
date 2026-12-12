@@ -121,6 +121,7 @@
 	var/freight_waybill_number
 	var/freight_seal_code
 	var/datum/weakref/freight_original_manifest_ref
+	var/datum/weakref/freight_latest_manifest_ref
 	var/datum/weakref/freight_forged_manifest_ref
 	var/datum/weakref/freight_invoice_agent_ref
 	var/freight_invoice_sabotaged = FALSE
@@ -221,6 +222,8 @@
 	var/list/freight_fields
 	/// Reissued papers cannot prove that the missing original was not substituted.
 	var/freight_reissued = FALSE
+	/// Prevent repeated incident notes when the same paper is detached and reattached.
+	var/freight_incident_notice_added = FALSE
 
 /obj/item/paper/fluff/jobs/cargo/manifest/freight/proc/freight_header()
 	var/header = "<h2>Межкорпоративная транспортная накладная</h2><hr/>"
@@ -291,12 +294,18 @@
 		var/obj/structure/closet/crate/freight_contract/crate = payload
 		manifest.forceMove(crate)
 		crate.manifest = WEAKREF(manifest)
+		freight_latest_manifest_ref = WEAKREF(manifest)
+		if(incident_deadline)
+			update_freight_manifest_incident_notice()
 		crate.update_appearance()
 		return TRUE
 	if(istype(payload, /obj/structure/shipping_container/freight_contract))
 		var/obj/structure/shipping_container/freight_contract/container = payload
 		manifest.forceMove(container)
 		container.freight_manifest_ref = WEAKREF(manifest)
+		freight_latest_manifest_ref = WEAKREF(manifest)
+		if(incident_deadline)
+			update_freight_manifest_incident_notice()
 		container.update_appearance()
 		return TRUE
 	return FALSE

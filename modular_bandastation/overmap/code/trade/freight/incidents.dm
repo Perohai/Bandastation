@@ -22,6 +22,47 @@
 	var/incident_deadline
 	var/next_alarm = 0
 	var/incident_report
+	var/incident_original_color
+	var/incident_visual_active = FALSE
+
+
+/// Apply a container-only visual warning without exposing the incident type in chat.
+/datum/overmap_freight_contract/proc/set_freight_incident_visual(atom/movable/payload, active)
+	if(!payload || QDELETED(payload))
+		return
+	if(active)
+		if(incident_visual_active)
+			return
+		incident_original_color = payload.color
+		incident_visual_active = TRUE
+		payload.color = "#ff4444"
+		payload.Shake(duration = 0.8 SECONDS)
+		playsound(payload, 'sound/items/barcodebeep.ogg', 65, FALSE)
+		return
+	if(!incident_visual_active)
+		return
+	payload.color = incident_original_color
+	incident_original_color = null
+	incident_visual_active = FALSE
+
+/// Append the generic incident status to the standard paper, never replacing its official header.
+/datum/overmap_freight_contract/proc/update_freight_manifest_incident_notice(result_text)
+	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = attached_freight_manifest()
+	if(!document)
+		document = freight_latest_manifest_ref?.resolve()
+	if(!document)
+		document = freight_forged_manifest_ref?.resolve()
+	if(!document)
+		document = freight_original_manifest_ref?.resolve()
+	if(!istype(document) || QDELETED(document))
+		return FALSE
+	if(!document.freight_incident_notice_added)
+		document.add_raw_text("<hr/><b>Состояние перевозки:</b> При перевозке груза возникла проблема. Проверьте транспортный груз.", advanced_html = TRUE)
+		document.freight_incident_notice_added = TRUE
+	if(result_text)
+		document.add_raw_text("<br/><b>Отметка по инциденту:</b> [html_encode(result_text)]", advanced_html = TRUE)
+	document.update_appearance()
+	return TRUE
 
 /datum/overmap_freight_contract/proc/plan_incident()
 	if(kind == "passenger" || incident || incident_roll_pending)
@@ -30,7 +71,12 @@
 
 /// Resolve the tier and weighted event after the ship has left the berth with the payload aboard.
 /datum/overmap_freight_contract/proc/roll_cargo_incident()
-	var/tier = overmap_freight_incident_tier(rand(1, FREIGHT_INCIDENT_ROLL_RANGE))
+	// One global chance decides whether this contract gets an incident at all.
+	if(!prob(FREIGHT_INCIDENT_CHANCE))
+		return FALSE
+	// Once triggered, preserve the existing major/minor/bonus proportions.
+	var/tier_weight_total = FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS + FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS
+	var/tier = overmap_freight_incident_tier(rand(1, tier_weight_total))
 	var/list/weights
 	switch(tier)
 		if("major")
@@ -113,8 +159,9 @@
 			label_code = rand(1000, 9999)
 		incident_deadline = world.time + duration
 		log_game("Freight incident [incident] on [ship.port] ([operation_id]) at [AREACOORD(payload)].")
-		ship.notify_freight_crew("[payload_name] · [incident_description()] Осталось [duration / (1 SECONDS)] сек.")
-		payload.visible_message(span_warning("[payload]: [incident_description()]"))
+		set_freight_incident_visual(payload, TRUE)
+		update_freight_manifest_incident_notice()
+		ship.notify_freight_crew("При перевозке груза возникла проблема. Проверьте транспортный груз.")
 		switch(incident)
 			if("ticking")
 				var/obj/structure/closet/crate/freight_contract/crate = payload
@@ -144,10 +191,9 @@
 				else
 					payload.Shake(duration = 0.6 SECONDS)
 					playsound(payload, 'sound/mobs/non-humanoids/mouse/mousesqueek.ogg', 45, TRUE)
-				payload.visible_message(span_warning("[payload]: [incident_description()]"))
 			return
 		playsound(payload, 'sound/items/barcodebeep.ogg', 45, TRUE)
-		payload.visible_message(span_warning("[payload] пищит. Осталось [ceil((incident_deadline - world.time) / (1 SECONDS))] сек. [incident_description()]"))
+		payload.Shake(duration = 0.4 SECONDS)
 
 /// Claim the event before notifications, deletion or effects can invoke other handlers.
 /datum/overmap_freight_contract/proc/resolve_incident(success, emergency = FALSE)
@@ -158,6 +204,8 @@
 	if(!ship || !payload || ship.navigation?.relocating)
 		return
 	var/event_kind = incident
+	set_freight_incident_visual(payload, FALSE)
+	update_freight_manifest_incident_notice(emergency ? "Проблема устранена аварийным способом." : success ? "Проблема устранена." : "Проблема не устранена.")
 	incident = null
 	incident_deadline = null
 	if(emergency)
@@ -203,7 +251,7 @@
 		var/reputation_delta = new_standing - previous_standing
 		if(reputation_delta)
 			incident_report += " Репутация [source_name] [reputation_delta]."
-	ship.notify_freight_crew("[payload_name] · [incident_report] К выплате [reward] кр.")
+
 
 /// Only ship crew, a VIEW-authorized operator, or the passenger assigned to this exact incident may resolve it.
 /datum/overmap_freight_contract/proc/incident_operator_authorized(mob/user)
