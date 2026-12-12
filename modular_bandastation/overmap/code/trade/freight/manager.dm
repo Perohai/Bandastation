@@ -87,6 +87,8 @@
 	var/next_camera_refresh = 0
 	var/active_page = "overview"
 	var/datum/weakref/ship_ref
+	/// Prevent repeated identical UI refreshes while waiting for a valid ship session.
+	var/session_missing = FALSE
 	var/datum/weakref/camera_ref
 	var/datum/weakref/selected_turf_ref
 	var/datum/freight_operation_session/freight_session
@@ -206,7 +208,9 @@
 		// Keep the UI alive and remember its viewer so a later move onto a ship can bind a session.
 		release_camera_session()
 		viewer_ref = WEAKREF(living_user)
+		session_missing = TRUE
 		return
+	session_missing = FALSE
 	if(active_page == "camera")
 		update_camera_screen()
 	if(!cam_screen || !ui?.window)
@@ -402,14 +406,17 @@
 /datum/computer_file/program/freight_manager/ui_close(mob/user)
 	if(viewer_ref?.resolve() == user)
 		release_camera_session()
+	session_missing = FALSE
 	return ..()
 
 /datum/computer_file/program/freight_manager/background_program(mob/user)
 	release_camera_session()
+	session_missing = FALSE
 	return ..()
 
 /datum/computer_file/program/freight_manager/kill_program(mob/user)
 	release_camera_session()
+	session_missing = FALSE
 	return ..()
 
 /datum/computer_file/program/freight_manager/process_tick(seconds_per_tick)
@@ -419,15 +426,20 @@
 		return .
 	if(!viewer.client)
 		release_camera_session()
+		session_missing = FALSE
 		return .
 	if(!application_session_valid(viewer))
 		release_camera_session()
 		viewer_ref = WEAKREF(viewer)
 		if(!bind_camera_session(viewer) || !application_session_valid(viewer))
-			// Retry on subsequent ticks; the app stays open while the viewer is away from the ship.
+			// Retry on subsequent ticks; refresh the UI only when its session state changes.
 			viewer_ref = WEAKREF(viewer)
-			SStgui.update_uis(computer)
+			if(!session_missing)
+				session_missing = TRUE
+				SStgui.update_uis(computer)
 			return .
+		session_missing = FALSE
+		SStgui.update_uis(computer)
 	// A broken or missing camera must cancel cargo actions, but not disable access and finance.
 	if(world.time < next_camera_refresh)
 		return .
