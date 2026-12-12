@@ -613,7 +613,9 @@
 		active_program.event_networkfailure(FALSE) // Active program requires NTNet to run but we've just lost connection. Crash.
 
 	for(var/datum/computer_file/program/idle_programs as anything in idle_threads)
-		if(QDELETED(idle_programs))
+		// Programs may be removed asynchronously while the computer is processing.
+		// QDELETED(null) is not a substitute for checking a null list entry.
+		if(!idle_programs || QDELETED(idle_programs))
 			continue
 		idle_programs.process_tick(seconds_per_tick)
 		if(QDELETED(idle_programs) || !(idle_programs in idle_threads))
