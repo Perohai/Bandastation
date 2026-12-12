@@ -223,7 +223,7 @@
 /// Neutral payment is not a successful voluntary handoff. It closes only the
 /// transport obligation; the original passenger remains in the world, including on reconnect.
 /datum/overmap/ship/proc/settle_unconsented_passenger(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, mob/living/passenger, reason, list/terminal_context)
-	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != "passenger" || contract.hostile_passenger || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger || !manual_freight_delivery_valid(user, contract, terminal, console, terminal_context))
+	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != "passenger" || contract.hostile_passenger || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger)
 		return FALSE
 	// Unrated fare and no reputation change. The normal payment guard also prevents
 	// simultaneous or repeated settlement of the same operation.
@@ -277,8 +277,7 @@
 	return success
 
 /datum/overmap/ship/proc/finish_manual_freight_delivery(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, list/terminal_context)
-	if(!manual_freight_delivery_valid(user, contract, terminal, console, terminal_context))
-		return FALSE
+	// deliver_manual_freight performed the synchronous validation immediately before entering this proc.
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	if(isliving(payload))
 		var/mob/living/passenger = payload

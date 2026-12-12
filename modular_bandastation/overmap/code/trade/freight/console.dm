@@ -376,6 +376,8 @@
 						"ready" = (offer["kind"] == "heavy" ? (camera_active && clear_heavy && !heavy_reserved) : (offer["kind"] == "passenger" ? !!passenger_spawn : !!manual_spawn)) && (offer["kind"] != "passenger" || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
 					))
 		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver)
+		var/list/terminal_context
+		var/terminal_context_resolved = FALSE
 		for(var/list/contract_data as anything in contracts)
 			var/datum/overmap_freight_contract/contract
 			for(var/datum/overmap_freight_contract/candidate as anything in ship.freight_contracts)
@@ -387,9 +389,12 @@
 			var/near_console = FALSE
 			if(contract && contract.kind != "heavy" && payload && payload_turf)
 				if(contract.manual_transport)
-					var/obj/machinery/computer/trade_hub/terminal = ship.manual_freight_terminal()
+					if(!terminal_context_resolved)
+						terminal_context = ship.manual_freight_context()
+						terminal_context_resolved = TRUE
+					var/obj/machinery/computer/trade_hub/terminal = terminal_context?["terminal"]
 					// Manual handoff is near the destination terminal, not the ship console.
-					// TGUI refresh only checks proximity; full validity and fresh scans belong to ui_act/delivery.
+					// TGUI refresh only checks proximity; full validation belongs to ui_act/delivery.
 					near_console = terminal && payload_turf.z == terminal.z && get_area(payload_turf) == get_area(terminal) && get_dist(payload, terminal) == 1
 				else
 					near_console = payload_turf.z == z && get_dist(src, payload) <= 1 && freight_payload_on_hull(payload, hull)
