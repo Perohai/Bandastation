@@ -417,7 +417,7 @@
 	return contract?.reattach_freight_manifest(user, tool) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
 
 /obj/structure/shipping_container/freight_contract/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
-	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest))
+	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest/freight))
 		return ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	return contract?.reattach_freight_manifest(user, tool) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
@@ -478,7 +478,8 @@
 	document.name += " (дубликат)"
 	document.add_raw_text("<hr/><i>Дубликат выдан получателем; не удостоверяет состояние исходной накладной.</i>", advanced_html = TRUE)
 	if(!QDELETED(old_document))
-		old_document.forceMove(get_turf(payload))
+		// Keep the invalid paper as audit evidence without leaving a loose copy on the floor.
+		old_document.forceMove(null)
 	if(!attach_freight_manifest(document))
 		qdel(document)
 		if(!QDELETED(old_document))
@@ -586,7 +587,7 @@
 		to_chat(user, span_warning("Ошибка оформления. При доставке будет удержано 5% тарифа; контракт остаётся действительным."))
 	return TRUE
 
-/// Keep a physical receipt at the place of handoff after the cargo itself is removed.
+/// Stamp the attached receipt in place; delivered cargo keeps its manifest.
 /datum/overmap_freight_contract/proc/stamp_freight_delivery_manifest(manifest_status)
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(QDELETED(payload))
@@ -614,7 +615,6 @@
 			document_result = "реквизиты не совпали; оформлен дубликат"
 	document.add_raw_text("<hr/><b>Отметка получателя:</b> доставка принята. [server_timestamp(ic_time = TRUE)] ([round_timestamp()]). Документы: [document_result]. Итоговый тариф: [reward] кр.", advanced_html = TRUE)
 	document.update_appearance()
-	document.forceMove(get_turf(payload))
 
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"

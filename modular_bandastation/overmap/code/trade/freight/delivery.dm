@@ -60,7 +60,7 @@
 		return FALSE
 	if(!contract.complete(TRUE))
 		return FALSE
-	qdel(payload)
+	// The delivered container remains in place with its waybill attached.
 	if(user?.client)
 		var/standing_label = contract.reputation_delta > 0 ? "+[contract.reputation_delta]" : "[contract.reputation_delta]"
 		to_chat(user, span_notice("Доставка завершена. Репутация: [standing_label]. На счёт корабля поступило [contract.reward] кредитов."))
@@ -290,7 +290,7 @@
 		return FALSE
 	if(!contract.complete(TRUE))
 		return FALSE
-	qdel(payload)
+	// The delivered container remains in place with its waybill attached.
 	return TRUE
 
 /// The actual desk provides physical handover even when the ship camera or PDA is broken.
