@@ -51,7 +51,7 @@
 		var/atom/movable/payload = contract.payload_ref?.resolve()
 		var/selected = !contract.manual_transport && payload && selected_turf && freight_payload_at(payload, selected_turf)
 		var/stage
-		if(contract.manual_transport && contract.status == FREIGHT_CONTRACT_ACTIVE)
+		if(contract.terminal_handoff_allowed && contract.status == FREIGHT_CONTRACT_ACTIVE)
 			var/node = manual_freight_node(payload)
 			if(freight_payload_on_hull(payload, port))
 				stage = source_name == contract.destination_name ? "На борту: выгрузите на узел назначения" : "На борту"

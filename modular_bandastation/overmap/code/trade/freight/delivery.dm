@@ -130,7 +130,7 @@
 
 /// A payload must have physically left its own ship and arrived at the local desk.
 /datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, fresh = FALSE)
-	if(QDELETED(contract) || QDELETED(terminal) || !contract.manual_transport || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal(fresh) != terminal)
+	if(QDELETED(contract) || QDELETED(terminal) || !contract.terminal_handoff_allowed || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || manual_freight_terminal(fresh) != terminal)
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	var/turf/tile = get_turf(payload)

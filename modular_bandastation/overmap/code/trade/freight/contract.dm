@@ -19,6 +19,9 @@
 	var/kind
 	/// Ordinary cargo and passengers travel through the physical berth, not the camera.
 	var/manual_transport = FALSE
+	/// Any freight payload may also be physically handed in at its destination terminal.
+	/// manual_transport still controls its initial spawn and camera-delivery path.
+	var/terminal_handoff_allowed = TRUE
 	var/deadline
 	var/express = FALSE
 	var/deadline_warning_sent = FALSE
@@ -166,13 +169,13 @@
 	if(check_validity())
 		refresh_payload_holder_signals()
 		schedule_audit()
-		if(manual_transport)
+		if(terminal_handoff_allowed)
 			try_auto_manual_delivery()
 
 /// Automatically hand off a manually transported payload when it reaches its destination terminal.
 /// Uses the same permission, passenger-consent, validation and payment path as the terminal action.
 /datum/overmap_freight_contract/proc/try_auto_manual_delivery()
-	if(!manual_transport || status != FREIGHT_CONTRACT_ACTIVE || accepting || settling || handing_off || incident_deadline || world.time < auto_delivery_retry_at)
+	if(!terminal_handoff_allowed || status != FREIGHT_CONTRACT_ACTIVE || accepting || settling || handing_off || incident_deadline || world.time < auto_delivery_retry_at)
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(QDELETED(ship))
@@ -227,7 +230,7 @@
 		process_incident()
 		if(status != FREIGHT_CONTRACT_ACTIVE)
 			return
-	if(manual_transport && try_auto_manual_delivery())
+	if(terminal_handoff_allowed && try_auto_manual_delivery())
 		return
 	if(!deadline_warning_sent && deadline - world.time <= (5 MINUTES))
 		deadline_warning_sent = TRUE
@@ -310,7 +313,7 @@
 	// Berth approach/departure delays and inter-sector chart jumps do not move physical turfs.
 	if(ship.navigation?.relocating)
 		return TRUE
-	if(!freight_payload_on_hull(payload, ship.port) && !(manual_transport && ship.manual_freight_node(payload)))
+	if(!freight_payload_on_hull(payload, ship.port) && !(terminal_handoff_allowed && ship.manual_freight_node(payload) == destination_name))
 		fail("Груз оставлен вне корабля или потерян")
 		return FALSE
 	return TRUE
@@ -321,7 +324,7 @@
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/atom/movable/payload = payload_ref?.resolve()
-	if(!QDELETED(ship) && !QDELETED(payload) && !incident_deadline && ship.freight_destination_outage(src) && (freight_payload_on_hull(payload, ship.port) || (manual_transport && ship.manual_freight_node(payload) == destination_name)))
+	if(!QDELETED(ship) && !QDELETED(payload) && !incident_deadline && ship.freight_destination_outage(src) && (freight_payload_on_hull(payload, ship.port) || (terminal_handoff_allowed && ship.manual_freight_node(payload) == destination_name)))
 		if(isliving(payload))
 			var/mob/living/passenger = payload
 			if(passenger.stat == DEAD)
