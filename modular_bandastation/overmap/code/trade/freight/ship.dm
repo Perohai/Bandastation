@@ -86,7 +86,7 @@
 			"seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))),
 			"selected" = selected,
 			"manual" = contract.manual_transport,
-			"terminalHandoffPending" = !QDELETED(payload) && contract.terminal_handoff_allowed && !freight_payload_on_hull(payload, port),
+			"terminalHandoffPending" = contract.status == FREIGHT_CONTRACT_ACTIVE && !QDELETED(payload) && contract.terminal_handoff_allowed && !freight_payload_on_hull(payload, port),
 			"stage" = stage,
 			"status" = contract.status,
 			"failure_reason" = contract.failure_reason,
