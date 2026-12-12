@@ -202,3 +202,11 @@ DreamMaker/OpenDream, UNIT_TESTS, TGUI typecheck, линтеры, CI и нагр
 
 - [x] По диффу к базе инвентаризированы правки в `click.dm`, `map_view.dm`, `exports.dm`, `computer.dm`, `role_tablet_presets.dm`, `tgui.dm` и разделены общие гарды и freight-семантика.
 - [x] Замечание опубликовано как P3-040.
+
+
+### Повторная верификация P2-030 / P2-031 на актуальном HEAD 080ba8b7
+
+- [x] P2-030 перепроверено: обычный пассажир по-прежнему не получает weakref-ссылки и tracker; релевантные строки не изменились.
+- [x] P2-031 расширено после последних коммитов: `check_validity()` безусловно вызывает `manual_freight_node(payload)` до проверки нахождения payload на hull.
+- [x] Подтверждено, что `manual_freight_node()` вызывает штатный `SSshuttle.get_containing_shuttle()`, который перебирает `mobile_docking_ports`.
+- [x] P2-031 finding обновлён и привязан к актуальному HEAD `080ba8b7d364b1d42a26f085695f6efac5cbcd91`.
