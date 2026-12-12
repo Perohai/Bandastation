@@ -56,7 +56,7 @@
 			if(freight_payload_on_hull(payload, port))
 				stage = source_name == contract.destination_name ? "На борту: выгрузите на узел назначения" : "На борту"
 			else if(node == contract.destination_name && manual_freight_at_terminal(contract, manual_freight_terminal()))
-				stage = "У терминала назначения: сдайте через меню заказов или Alt+ЛКМ по терминалу"
+				stage = "У терминала назначения: автоматическая сдача"
 			else if(node == contract.destination_name)
 				stage = "На узле назначения: доставьте к терминалу"
 			else if(node)
