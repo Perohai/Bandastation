@@ -91,7 +91,7 @@
 	var/datum/overmap/sector/space/sector = terminal_context["sector"]
 	var/obj/machinery/trade_hub_core/core = terminal_context["core"]
 	var/level = terminal_context["level"]
-	if(!is_registered() || !nav || nav.vessel != port || !overmap_freight_physical_dock(nav) || nav.sector != sector || QDELETED(nav.docked?.berth) || nav.docked.berth.z != level)
+	if(!is_registered() || !nav || nav.vessel != port || nav.sector != sector || QDELETED(nav.docked?.berth) || nav.docked.berth.z != level)
 		return FALSE
 	if(sector?.trade_outpost_names?["[level]"] != terminal_context["outpost"] || (destination_name && terminal_context["outpost"] != destination_name))
 		return FALSE
@@ -181,7 +181,7 @@
 		return FALSE
 	if(!terminal_context)
 		terminal_context = manual_freight_context(TRUE)
-	if(!contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !manual_freight_context_valid(terminal_context, terminal, contract.destination_name) || !manual_freight_at_terminal(contract, terminal, terminal_context))
+	if(!contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !manual_freight_at_terminal(contract, terminal, terminal_context))
 		return FALSE
 	var/mob/living/carbon/passenger = contract.payload_ref?.resolve()
 	return istype(passenger) && passenger.handcuffed && passenger.stat != DEAD && contract.hostile_is_detained(passenger) && contract.check_validity()
@@ -198,8 +198,6 @@
 		terminal_context = manual_freight_context(TRUE)
 	var/atom/interaction_point = console ? console : terminal
 	if(QDELETED(user) || !user.client || QDELETED(terminal) || QDELETED(interaction_point) || !interaction_point.Adjacent(user) || !user.can_perform_action(interaction_point) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
-		return FALSE
-	if(!manual_freight_context_valid(terminal_context, terminal, contract.destination_name))
 		return FALSE
 	if(contract.hostile_passenger)
 		var/mob/living/passenger = contract.payload_ref?.resolve()

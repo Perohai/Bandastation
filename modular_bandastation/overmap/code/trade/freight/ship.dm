@@ -46,6 +46,7 @@
 /datum/overmap/ship/proc/freight_manifest(turf/selected_turf, source_name, can_deliver)
 	var/list/contracts = list()
 	var/list/terminal_context
+	var/terminal_context_resolved = FALSE
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
 		if(contract.accepting)
 			continue
@@ -57,8 +58,9 @@
 			if(freight_payload_on_hull(payload, port))
 				stage = source_name == contract.destination_name ? "На борту: выгрузите на узел назначения" : "На борту"
 			else if(node == contract.destination_name)
-				if(isnull(terminal_context))
+				if(!terminal_context_resolved)
 					terminal_context = manual_freight_context()
+					terminal_context_resolved = TRUE
 				if(manual_freight_at_terminal(contract, terminal_context?["terminal"], terminal_context))
 					stage = "У терминала назначения: готов к ручной сдаче"
 				else

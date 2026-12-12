@@ -43,8 +43,6 @@
 		core = overmap_freight_core_at_level(level, fresh)
 	if(QDELETED(core) || core.z != level)
 		return null
-	if(!core)
-		return null
 	var/static/list/terminal_refs = list()
 	var/static/list/terminal_scan_until = list()
 	var/cache_key = "[level]"
