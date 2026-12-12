@@ -177,7 +177,7 @@
 	. = ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	if(contract?.freight_waybill_number)
-		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Alt+ЛКМ — работа с накладной.")
+		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Накладную можно снять обычным взаимодействием, прочитать как обычную бумагу и прикрепить обратно.")
 		if(!contract.attached_freight_manifest())
 			. += span_warning("Транспортная накладная отсутствует.")
 
@@ -185,7 +185,7 @@
 	. = ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	if(contract?.freight_waybill_number)
-		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Alt+ЛКМ — работа с накладной.")
+		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Накладную можно снять обычным взаимодействием, прочитать как обычную бумагу и прикрепить обратно.")
 		if(!contract.attached_freight_manifest())
 			. += span_warning("Транспортная накладная отсутствует.")
 
@@ -411,7 +411,7 @@
 	return TRUE
 
 /obj/structure/closet/crate/freight_contract/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
-	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest))
+	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest/freight))
 		return ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	return contract?.reattach_freight_manifest(user, tool) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
@@ -489,22 +489,16 @@
 /datum/overmap_freight_contract/proc/inspect_freight_manifest(mob/user, atom/movable/payload)
 	if(!freight_manifest_operator_valid(user, payload))
 		return FALSE
-	var/list/options = list("Прочитать накладную", "Официальные сведения", "Сообщить о несоответствии")
+	var/list/options = list("Официальные сведения", "Сообщить о несоответствии")
 	if(freight_manifest_status() in list("missing", "damaged"))
 		options += "Получить дубликат на узле назначения"
 	var/task_option = "Дополнительное оформление: [freight_paperwork_label()]"
 	if(freight_paperwork_task && !freight_paperwork_done)
 		options += task_option
-	var/choice = tgui_input_list(user, "Выберите действие. Для сверки используйте официальную запись и физическую накладную отдельно.", "Транспортная накладная", options, timeout = 20 SECONDS)
+	var/choice = tgui_input_list(user, "Выберите действие с документами. Для чтения снимите накладную с груза и откройте её стандартным способом.", "Транспортная накладная", options, timeout = 20 SECONDS)
 	if(QDELETED(src) || !freight_manifest_operator_valid(user, payload))
 		return TRUE
 	switch(choice)
-		if("Прочитать накладную")
-			var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = attached_freight_manifest()
-			if(manifest)
-				manifest.ui_interact(user)
-			else
-				to_chat(user, span_warning("На грузе нет накладной."))
 		if("Официальные сведения")
 			var/list/records = list()
 			for(var/field in freight_expected_fields)
