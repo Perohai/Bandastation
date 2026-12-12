@@ -757,8 +757,9 @@
 	TEST_ASSERT(islist(donk_node["offers"]) && islist(donk_node["routes"]), "The remote node card carries informational offers and routes.")
 
 	TEST_ASSERT(entity.commit_freight_delivery(operator, contract, navigation, get_turf(crate)), "The ship-owned settlement used by both interfaces must deliver the registered payload.")
-	TEST_ASSERT(!QDELETED(crate) && crate.manifest?.resolve() == manifest && manifest.loc == crate, "Delivery retains the crate and original waybill.")
-	TEST_ASSERT_EQUAL(contract.status, "completed", "The retained crate must have a closed contract.")
+	TEST_ASSERT(QDELETED(crate), "Delivery consumes the delivered crate.")
+	TEST_ASSERT(!QDELETED(manifest) && isturf(manifest.loc), "The stamped waybill stays behind as paper.")
+	TEST_ASSERT_EQUAL(contract.status, "completed", "The delivered crate must have a closed contract.")
 	var/datum/bank_account/remote/freight_account = entity.get_freight_account()
 	TEST_ASSERT_NOTNULL(freight_account, "The ship owns a dedicated freight account.")
 	TEST_ASSERT(!freight_account.add_to_accounts, "The ship account is not registered as a personal or station account.")

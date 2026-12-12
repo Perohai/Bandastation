@@ -64,8 +64,16 @@
 		if(user?.client)
 			to_chat(user, span_warning("Груз загрязнён посторонними предметами. Контракт провален."))
 		return FALSE
-	// The delivered container remains in place with its waybill attached.
-	return contract.complete(TRUE, user)
+	if(!contract.complete(TRUE, user))
+		return FALSE
+	// The receiver consumes the packaging; the stamped waybill stays behind as paper.
+	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = contract.attached_freight_manifest()
+	var/turf/drop_tile = get_turf(payload)
+	if(manifest && drop_tile)
+		manifest.forceMove(drop_tile)
+	if(!QDELETED(payload))
+		qdel(payload)
+	return TRUE
 
 /// Resolve one physical-dock snapshot for a manual delivery operation.
 /datum/overmap/ship/proc/manual_freight_context(fresh = FALSE)
