@@ -105,13 +105,20 @@
 /proc/overmap_freight_export_cargo(atom/candidate)
 	return istype(candidate, /obj/structure/closet/crate/freight_contract) || istype(candidate, /obj/structure/shipping_container/freight_contract)
 
-/// Do not let a recursive or single-object export delete a passenger via their holder.
-/proc/overmap_freight_protected_passenger_inside(atom/candidate)
+/// Check a root and its contents for protected passengers. A caller may pass its already-built contents list.
+/proc/overmap_freight_protected_passenger_inside(atom/candidate, list/precomputed_contents)
+	if(QDELETED(candidate))
+		return FALSE
 	if(isliving(candidate))
 		var/mob/living/passenger = candidate
 		if(passenger.freight_contract_passenger)
 			return TRUE
-	if(!length(candidate?.contents))
+	if(islist(precomputed_contents))
+		for(var/atom/movable/contained as anything in precomputed_contents)
+			if(isliving(contained) && contained.freight_contract_passenger)
+				return TRUE
+		return FALSE
+	if(!length(candidate.contents))
 		return FALSE
 	for(var/mob/living/passenger as anything in candidate.get_all_contents_type(/mob/living))
 		if(passenger.freight_contract_passenger)
