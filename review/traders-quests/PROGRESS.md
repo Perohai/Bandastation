@@ -345,3 +345,12 @@ DreamMaker, OpenDream, UNIT_TESTS, TGUI typecheck, ESLint, CI и нагрузо�
 - Поиск терминала переиспользует уже разрешённое ядро; UI-поиск клетки появления переиспользует терминал, критическая проверка без контекста разрешает свежий терминал.
 - Выбор получателя премии и изменение доступа разрешают участника по свежему снимку с проверкой живого членства.
 - Общий событийный UI-снимок остаётся в открытом P2-037. Сборка, тесты и профилирование не запускались.
+
+## Оптимизация Traders Quests — P3-040 — 12.12.2026
+
+**Коммит:** [`c35d52e95cc3d31b61e46ecee1fc8831ea8c9cc6`](https://github.com/Perohai/Bandastation/commit/c35d52e95cc3d31b61e46ecee1fc8831ea8c9cc6) — Implemented — pushed — awaiting user testing.
+
+- role_tablet_presets.dm восстановлен до точного содержания базового PrimEra. Установка Freight Manager перенесена в модульный install_default_programs, без замены штатных starting_programs и без повторной установки freight_command.
+- P2-032 и P2-033 оставляют минимальные интеграции click.dm и exports.dm; перенос root-guard исключительно в COMSIG_ITEM_PRE_EXPORT нарушил бы защиту целой транзакции.
+- Общие null/QDELETED и HUD lifecycle защиты map_view.dm, computer.dm и tgui.dm сохранены. История не переписывалась. Причины и границы описаны в UPSTREAM_INTEGRATION.md.
+- Сборка, тесты, карты и спрайты не проверялись. P2-035 и P2-037 остаются открытыми, P2-015 не затронуто.
