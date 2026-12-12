@@ -40,3 +40,4 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 |---|---|---|
 | [P2-032](findings/P2-032-click-control-params-conversion.md) | P2 | Базовый `Click()` конвертирует параметры клика для любого click_intercept ради одного freight-потребителя |
 | [P2-033](findings/P2-033-export-protected-passenger-scans.md) | P2 | Рекурсивная проверка защищённого пассажира на каждый атом штатного цикла экспорта, включая dry-run |
+| [P2-034](findings/P2-034-crew-and-hull-resolution-rescans.md) | P2 | Экипаж и корпус разрешаются полным перебором манифеста и док-портов при каждом вызове, без индекса |
