@@ -223,7 +223,7 @@
 	return TRUE
 
 /// Broadcast operational notifications only to the Quartermaster and Captain.
- /datum/overmap/ship/proc/notify_freight_crew(message, required_permission = "VIEW")
+/datum/overmap/ship/proc/notify_freight_crew(message, required_permission = "VIEW")
 	var/notified = 0
 	for(var/datum/mind/crew_mind as anything in freight_crew_minds())
 		var/is_quartermaster = crew_mind.assigned_role?.type == /datum/job/quartermaster

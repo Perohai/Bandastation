@@ -236,7 +236,7 @@
 	if(living_user.mind)
 		living_user.mind.freight_manager_program_ref = WEAKREF(src)
 	if(!bind_camera_session(living_user, TRUE) || !application_session_valid(living_user))
-		// Keep the UI alive and remember its viewer so a later move onto a ship can bind a session.
+		// Keep the UI alive; use the explicit refresh action to resolve a ship when opened off-board.
 		release_camera_session()
 		viewer_ref = WEAKREF(living_user)
 		session_missing = TRUE
