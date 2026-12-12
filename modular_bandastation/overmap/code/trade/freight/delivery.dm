@@ -134,7 +134,15 @@
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
 	var/turf/tile = get_turf(payload)
-	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
+	var/near_terminal = tile && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
+	if(istype(payload, /obj/structure/shipping_container/freight_contract))
+		var/obj/structure/shipping_container/freight_contract/container = payload
+		near_terminal = FALSE
+		for(var/turf/occupied as anything in container.locs)
+			if(occupied && get_area(occupied) == get_area(terminal) && get_dist(occupied, terminal) == 1)
+				near_terminal = TRUE
+				break
+	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == freight_current_outpost(TRUE) && near_terminal
 
 /datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console)
 	if(QDELETED(contract) || QDELETED(terminal) || !terminal.is_operational || !contract.hostile_passenger || contract.kind != "passenger" || !contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || freight_current_outpost(TRUE) != contract.destination_name || !manual_freight_at_terminal(contract, terminal, TRUE))
