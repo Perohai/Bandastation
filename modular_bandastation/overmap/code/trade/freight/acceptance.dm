@@ -26,7 +26,7 @@
 	switch(kind)
 		if("passenger")
 			passenger = payload
-			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || !chosen.ckey)
+			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || (chosen.mind && chosen.mind.current != chosen))
 				return FALSE
 		if("heavy")
 			if(!istype(payload, /obj/structure/shipping_container/freight_contract))
@@ -165,14 +165,20 @@
 	if(kind == "passenger")
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Пассажирский контракт: летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
 		var/list/eligible = list()
+		// The polling subsystem has already enforced ghost-role preferences and bans.
+		// Do not filter by prior participation in the current round.
 		for(var/mob/dead/observer/ghost in candidates)
-			if(ghost.client && ghost.key)
-				eligible += ghost
+			if(QDELETED(ghost) || !ghost.client || !ghost.key || ghost.client.mob != ghost)
+				continue
+			if(ghost.mind && (QDELETED(ghost.mind) || ghost.mind.current != ghost))
+				continue
+			eligible += ghost
 		if(!length(eligible))
 			if(user?.client)
-				to_chat(user, span_warning("Никто из наблюдателей не принял роль пассажира. Повторите через минуту."))
+				to_chat(user, span_warning("Никто из подходящих наблюдателей не принял роль или не прошёл штатные ограничения. Предложение сохранено; повторите через минуту."))
 			return FALSE
 		chosen = pick(eligible)
+		var/datum/mind/chosen_mind = chosen.mind
 		var/chosen_key = chosen.ckey
 		var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
 		var/roll = rand(1, 100)
@@ -180,7 +186,7 @@
 			if(!QDELETED(chosen) && chosen.client && chosen.ckey == chosen_key)
 				reservation["undercover"] = chosen_key
 				reservation["hostile"] = roll <= risk[2]
-		if(QDELETED(chosen) || !chosen.client || chosen.ckey != chosen_key)
+		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || chosen.ckey != chosen_key || (chosen_mind && chosen_mind.current != chosen))
 			return FALSE
 	// Another operation may have committed while the passenger poll was yielding.
 	if(QDELETED(src) || !freight_offer_cooldown_ready())
@@ -192,7 +198,7 @@
 	var/success = FALSE
 	try
 		if(kind == "passenger")
-			if(QDELETED(chosen) || !chosen.client || !chosen.ckey)
+			if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || (chosen_mind && chosen_mind.current != chosen))
 				return FALSE
 			var/mob/living/carbon/human/passenger = new(tile)
 			payload = passenger

@@ -94,7 +94,7 @@
 	return board
 
 /// Project a stable board onto the presently usable routes. A crate is always included,
-/// even at zero standing. Reservations consume offer budget.
+/// even at zero standing. A pending reservation remains visible in the same stable slot.
 /datum/overmap/ship/proc/visible_freight_offers(corporation, list/routes, passenger_only = FALSE)
 	var/list/result = list()
 	var/list/board = freight_board(corporation)
@@ -107,24 +107,15 @@
 		return result
 	if(!passenger_only)
 		for(var/list/offer as anything in pool)
-			if(offer["kind"] == "crate" && (offer["destination"] in routes) && !freight_reservations[offer["id"]])
+			if(offer["kind"] == "crate" && (offer["destination"] in routes))
 				result += list(offer)
 				break
 	for(var/list/offer as anything in pool)
 		if(length(result) >= budget)
 			break
-		if((passenger_only && offer["kind"] != "passenger") || !(offer["destination"] in routes) || (offer in result) || freight_reservations[offer["id"]])
+		if((passenger_only && offer["kind"] != "passenger") || !(offer["destination"] in routes) || (offer in result))
 			continue
 		result += list(offer)
-	// Pending offers count against the budget even though they are no longer displayed.
-	var/reserved_count = 0
-	for(var/id in freight_reservations)
-		var/list/reservation = freight_reservations[id]
-		if(reservation["source"] == corporation)
-			reserved_count++
-	var/remaining = max(0, budget - reserved_count)
-	if(length(result) > remaining)
-		result.Cut(remaining + 1)
 	return result
 
 /datum/overmap/ship/proc/consume_freight_offer(corporation, offer_id)
