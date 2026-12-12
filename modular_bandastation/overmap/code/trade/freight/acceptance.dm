@@ -162,6 +162,7 @@
 	if(!reservation || reservation["token"] != token || !sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || (overmap_freight_is_station_quartermaster(user.mind, port) && kind != "passenger"))
 		return FALSE
 	var/mob/dead/observer/chosen
+	var/datum/mind/chosen_mind
 	if(kind == "passenger")
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Пассажирский контракт: летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
 		var/list/eligible = list()
@@ -178,7 +179,7 @@
 				to_chat(user, span_warning("Никто из подходящих наблюдателей не принял роль или не прошёл штатные ограничения. Предложение сохранено; повторите через минуту."))
 			return FALSE
 		chosen = pick(eligible)
-		var/datum/mind/chosen_mind = chosen.mind
+		chosen_mind = chosen.mind
 		var/chosen_key = chosen.ckey
 		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen_mind && chosen_mind.current != chosen))
 			return FALSE
