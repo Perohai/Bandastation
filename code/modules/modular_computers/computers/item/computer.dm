@@ -609,7 +609,7 @@
 		shutdown_computer()
 		return
 
-	if(active_program && (active_program.program_flags & PROGRAM_REQUIRES_NTNET) && !get_ntnet_status())
+	if(active_program && !QDELETED(active_program) && (active_program.program_flags & PROGRAM_REQUIRES_NTNET) && !get_ntnet_status())
 		active_program.event_networkfailure(FALSE) // Active program requires NTNet to run but we've just lost connection. Crash.
 
 	for(var/datum/computer_file/program/idle_programs as anything in idle_threads)
@@ -625,7 +625,7 @@
 			idle_programs.event_networkfailure(TRUE)
 
 	var/datum/computer_file/program/processing_program = active_program
-	if(processing_program)
+	if(processing_program && !QDELETED(processing_program))
 		processing_program.process_tick(seconds_per_tick)
 		// A program can terminate or switch out during its own processing tick.
 		if(!QDELETED(processing_program) && active_program == processing_program)
