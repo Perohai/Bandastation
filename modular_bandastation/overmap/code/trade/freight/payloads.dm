@@ -311,6 +311,15 @@
 	return FALSE
 
 /// Issue exactly one genuine document per shipment.
+/// Reattach the same valid paper if it was detached but not destroyed before settlement.
+/datum/overmap_freight_contract/proc/reattach_latest_freight_manifest()
+	if(attached_freight_manifest())
+		return FALSE
+	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = freight_latest_manifest_ref?.resolve()
+	if(QDELETED(document) || !freight_manifest_matches(document))
+		return FALSE
+	return attach_freight_manifest(document)
+
 /datum/overmap_freight_contract/proc/create_freight_manifest()
 	if(kind == "passenger" || !shipment_name || freight_waybill_number)
 		return FALSE
@@ -601,6 +610,10 @@
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(QDELETED(payload))
 		return
+	// A detached but still-valid waybill is the same document, not a reason to issue a duplicate.
+	if(manifest_status == "missing" && reattach_latest_freight_manifest())
+		var/obj/item/paper/fluff/jobs/cargo/manifest/freight/restored_document = attached_freight_manifest()
+		manifest_status = restored_document.freight_reissued ? "duplicate" : freight_invoice_corrected ? "corrected" : "original"
 	// Never authenticate invalid printed fields. Produce a marked official receipt
 	// instead, preserving the original paper and the pre-replacement audit result.
 	if(!(manifest_status in list("original", "corrected", "duplicate")) && !restore_freight_manifest())
