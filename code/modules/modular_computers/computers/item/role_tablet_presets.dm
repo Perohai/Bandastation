@@ -5,16 +5,6 @@
 /obj/item/modular_computer/pda/crew
 	///The region that could paint this PDA.
 	var/painting_region = null
-	starting_programs = list(/datum/computer_file/program/freight_manager)
-
-/// Ensure role-specific crew presets retain the freight app when they replace starting_programs.
-/obj/item/modular_computer/pda/crew/Initialize(mapload)
-	. = ..()
-	if(find_file_by_name("freight_manager"))
-		return .
-	var/datum/computer_file/program/freight_manager/program = new
-	if(!store_file(program))
-		qdel(program)
 
 /obj/item/modular_computer/pda/crew/heads
 	icon_state = "/obj/item/modular_computer/pda/crew/heads"
@@ -139,7 +129,6 @@
 	starting_programs = list(
 		/datum/computer_file/program/shipping,
 		/datum/computer_file/program/restock_tracker,
-		/datum/computer_file/program/freight_manager,
 	)
 
 /**
@@ -304,7 +293,6 @@
 		/datum/computer_file/program/budgetorders,
 		/datum/computer_file/program/robocontrol,
 		/datum/computer_file/program/restock_tracker,
-		/datum/computer_file/program/freight_manager,
 	)
 
 /obj/item/modular_computer/pda/crew/shaftminer

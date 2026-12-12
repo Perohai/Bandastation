@@ -108,6 +108,7 @@
 #include "code/trade/freight/finance.dm"
 #include "code/trade/freight/incidents.dm"
 #include "code/trade/freight/manager.dm"
+#include "code/trade/freight/pda_presets.dm"
 #include "code/trade/freight/offers.dm"
 #include "code/trade/freight/passengers.dm"
 #include "code/trade/freight/payloads.dm"
