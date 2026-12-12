@@ -13,6 +13,9 @@
 	var/payload_name
 	var/shipment_name
 	var/reward
+	var/quoted_reward
+	var/route_bonus_pending = FALSE
+	var/route_bonus = 0
 	var/operation_id
 	var/reward_paid = FALSE
 	var/detention_bonus_paid = FALSE
@@ -66,6 +69,7 @@
 	src.destination_name = destination_name
 	src.kind = kind
 	src.reward = reward
+	quoted_reward = reward
 	ship.freight_contract_serial++
 	operation_id = "freight-[ship.freight_contract_serial]"
 	payload_name = payload?.name
@@ -197,7 +201,7 @@
 /datum/overmap_freight_contract/proc/passenger_died(mob/living/source)
 	SIGNAL_HANDLER
 	if(hostile_passenger)
-		neutralize_hostile("Опасный пассажир погиб")
+		neutralize_hostile("Пассажир погиб")
 	else
 		fail("Пассажир погиб")
 
@@ -229,7 +233,7 @@
 	if(!deadline_warning_sent && deadline - world.time <= (5 MINUTES))
 		deadline_warning_sent = TRUE
 		var/datum/overmap/ship/ship = ship_ref?.resolve()
-		ship?.notify_freight_crew("До сдачи осталось 5 минут. [payload_name] → [destination_name], награда [reward] кр.")
+		ship?.notify_freight_crew("До сдачи осталось 5 минут. [payload_name] → [destination_name], тариф [reward] кр.", dispatch = TRUE)
 
 /datum/overmap_freight_contract/proc/stop_tracking()
 	QDEL_NULL(covert_action)
@@ -275,7 +279,7 @@
 		var/mob/living/passenger = payload
 		if(passenger.stat == DEAD)
 			if(hostile_passenger)
-				neutralize_hostile("Опасный пассажир погиб")
+				neutralize_hostile("Пассажир погиб")
 			else
 				fail("Пассажир погиб")
 			return FALSE
@@ -377,7 +381,12 @@
 	var/invoice_penalty = pay_reward && kind != FREIGHT_KIND_PASSENGER && freight_invoice_penalty_due(manifest_status)
 	if(invoice_penalty)
 		reward = max(1, round(reward * 0.75))
+	// Only successful deliveries unlock the supplement for already booked companions.
+	if(pay_reward && route_bonus_pending)
+		route_bonus = FREIGHT_ROUTE_BONUS
+		reward += route_bonus
 	if(pay_reward && !ship?.pay_freight_contract(src))
+		route_bonus = 0
 		reward = old_reward
 		return FALSE
 	if(invoice_penalty)
@@ -386,6 +395,10 @@
 	else if(kind != FREIGHT_KIND_PASSENGER && freight_invoice_sabotaged)
 		mark_freight_forgery_detected()
 	status = FREIGHT_CONTRACT_COMPLETED
+	if(pay_reward)
+		for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
+			if(!trip.accepting && trip.status == FREIGHT_CONTRACT_ACTIVE && trip.destination_name == destination_name && trip.sector_ref?.resolve() == sector_ref?.resolve())
+				trip.route_bonus_pending = TRUE
 	if(kind != FREIGHT_KIND_PASSENGER && pay_reward)
 		stamp_freight_delivery_manifest(manifest_status)
 		if(manifest_status in list("missing", "damaged", "substituted", "detected"))
@@ -413,7 +426,7 @@
 	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
 	var/message = "Контракт [payload_name] завершён. Репутация: [standing_label]."
 	if(pay_reward)
-		message += " На счёт корабля поступило [reward] кредитов."
+		message += " Кораблю начислено [reward] кр."
 	if(kind == FREIGHT_KIND_PASSENGER && pay_reward && !trip_rating)
 		message += " Оценка поездки необязательна."
 	// One completion message per recipient, even when the operator is a captain or QM.

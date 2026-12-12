@@ -259,6 +259,20 @@
 	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
 	if(!ship || !operator_valid(user, tile, hull, camera, TRUE) || !freight_session?.is_valid(user, tile, TRUE))
 		return FALSE
+	// The native camera action selects by eye position. TGUI supplies an explicit contract ID.
+	if(isnull(contract_id) && isnull(requested_generation))
+		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
+			if(contract.status != FREIGHT_CONTRACT_ACTIVE || contract.manual_transport || contract.accepting || contract.settling)
+				continue
+			if(!freight_payload_at(contract.payload_ref?.resolve(), tile))
+				continue
+			if(contract_id)
+				to_chat(user, span_warning("На клетке несколько грузов. Выберите контракт в манифесте."))
+				return FALSE
+			contract_id = REF(contract)
+		if(!contract_id)
+			to_chat(user, span_warning("Наведите камеру на контейнер с активным контрактом."))
+			return FALSE
 	INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_freight_contract), freight_session, contract_id, tile)
 	return TRUE
 
@@ -273,7 +287,7 @@
 		console.ui_interact(owner)
 
 /datum/action/innate/freight_contract_delivery
-	name = "Сдать груз / высадить пассажира"
+	name = "Сдать контейнер под камерой"
 	button_icon = 'icons/mob/actions/actions_silicon.dmi'
 	button_icon_state = "slime_up"
 
@@ -365,43 +379,10 @@
 					if(offer["kind"] == FREIGHT_KIND_HEAVY && camera_active && isnull(clear_heavy))
 						clear_heavy = clear_small && placement_clear(tile, FREIGHT_KIND_HEAVY, hull, camera, anchor_checked = TRUE)
 						heavy_reserved = ship.freight_tile_reserved(tile, FREIGHT_KIND_HEAVY)
-					offers += list(list(
-						"id" = offer["id"],
-						"destination" = offer["destination"],
-						"kind" = offer["kind"],
-						"kindLabel" = offer["kindLabel"],
-						"shipment" = offer["shipment"],
-						"reward" = offer["reward"],
-						"express" = offer["express"],
-						"durationMinutes" = offer["durationMinutes"],
-						"ready" = (offer["kind"] == FREIGHT_KIND_HEAVY ? (camera_active && clear_heavy && !heavy_reserved) : (offer["kind"] == FREIGHT_KIND_PASSENGER ? !!passenger_spawn : !!manual_spawn)) && (offer["kind"] != FREIGHT_KIND_PASSENGER || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at)),
-					))
+					var/list/public_offer = ship.public_freight_offer(offer)
+					public_offer["ready"] = (offer["kind"] == FREIGHT_KIND_HEAVY ? (camera_active && clear_heavy && !heavy_reserved) : (offer["kind"] == FREIGHT_KIND_PASSENGER ? !!passenger_spawn : !!manual_spawn)) && (offer["kind"] != FREIGHT_KIND_PASSENGER || (!ship.freight_pending && world.time >= ship.freight_passenger_retry_at))
+					offers += list(public_offer)
 		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver)
-		var/list/terminal_context
-		var/terminal_context_resolved = FALSE
-		for(var/list/contract_data as anything in contracts)
-			var/datum/overmap_freight_contract/contract
-			for(var/datum/overmap_freight_contract/candidate as anything in ship.freight_contracts)
-				if(REF(candidate) == contract_data["id"])
-					contract = candidate
-					break
-			var/atom/movable/payload = contract?.payload_ref?.resolve()
-			var/turf/payload_turf = get_turf(payload)
-			var/near_console = FALSE
-			if(contract && contract.kind != FREIGHT_KIND_HEAVY && payload && payload_turf)
-				if(contract.manual_transport)
-					if(!terminal_context_resolved)
-						terminal_context = ship.manual_freight_context()
-						terminal_context_resolved = TRUE
-					var/obj/machinery/computer/trade_hub/terminal = terminal_context?["terminal"]
-					// Manual handoff is near the destination terminal, not the ship console.
-					// TGUI refresh only checks proximity; full validation belongs to ui_act/delivery.
-					near_console = terminal && payload_turf.z == terminal.z && get_area(payload_turf) == get_area(terminal) && get_dist(payload, terminal) == 1
-				else
-					near_console = payload_turf.z == z && get_dist(src, payload) <= 1 && freight_payload_on_hull(payload, hull)
-			contract_data["nearConsole"] = !!near_console
-			if(near_console)
-				contract_data["ready"] = can_deliver && (contract.kind != FREIGHT_KIND_PASSENGER || (contract.hostile_passenger ? (contract.hostile_is_detained(payload) || (contract.hostile_mission_completed() && contract.manual_passenger_handoff_ready())) : contract.manual_passenger_handoff_ready())) && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && !contract.settling && contract.destination_name == source_name && contract.sector_ref?.resolve() == navigation?.sector
 	return list(
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
@@ -506,7 +487,7 @@
 			return TRUE
 		if("deliver")
 			var/turf/tile = get_turf(eyeobj)
-			if(!camera_mode || !istext(params["id"]) || params["tile"] != "[tile.x], [tile.y]")
+			if(!camera_mode || !tile || !istext(params["id"]) || params["tile"] != "[tile.x], [tile.y]")
 				return TRUE
 			INVOKE_ASYNC(src, PROC_REF(deliver_contract), user, params["id"], tile, session_generation)
 			return TRUE
@@ -518,23 +499,9 @@
 				if(REF(contract) == params["id"])
 					selected_contract = contract
 					break
-			var/list/terminal_context = ship.manual_freight_context(TRUE)
-			if(QDELETED(selected_contract) || selected_contract.status != FREIGHT_CONTRACT_ACTIVE || selected_contract.settling || selected_contract.incident_deadline || !terminal_context || selected_contract.destination_name != terminal_context["outpost"] || selected_contract.sector_ref?.resolve() != ship.navigation?.sector)
+			if(QDELETED(selected_contract) || !selected_contract.manual_transport)
 				return FALSE
-			var/atom/movable/payload = selected_contract.payload_ref?.resolve()
-			var/turf/payload_turf = get_turf(payload)
-			if(QDELETED(payload) || selected_contract.kind == FREIGHT_KIND_HEAVY || !payload_turf)
-				return FALSE
-			if(selected_contract.manual_transport)
-				var/obj/machinery/computer/trade_hub/terminal = terminal_context["terminal"]
-				if(QDELETED(terminal) || payload_turf.z != terminal.z || get_area(payload_turf) != get_area(terminal) || get_dist(payload, terminal) != 1 || !ship.manual_freight_delivery_valid(user, selected_contract, terminal, src, terminal_context))
-					to_chat(user, span_warning("Сдача недоступна: проверьте положение груза, состояние пассажира и разрешения."))
-					return FALSE
-				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, terminal, src)
-			else
-				if(payload_turf.z != z || get_dist(src, payload) > 1 || !freight_payload_on_hull(payload, hull))
-					return FALSE
-				INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_freight_contract), freight_session, params["id"], payload_turf, TRUE)
+			INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, null, src)
 			return TRUE
 		if("reputation")
 			open_reputation(user)

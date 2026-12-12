@@ -63,6 +63,25 @@
 			return TRUE
 	return FALSE
 
+/// Quote the direct chart distance once per board. Detours and duplicate berths never increase pay.
+/datum/overmap/ship/proc/freight_distances(source_name)
+	var/list/nodes = list()
+	var/list/distances = list()
+	var/datum/overmap/sector/space/sector = navigation?.sector
+	for(var/site_id in sector?.sites)
+		var/datum/overmap/site/space/site = sector.sites[site_id]
+		if(QDELETED(site?.berth))
+			continue
+		var/corporation = sector.trade_outpost_names?["[site.berth.z]"]
+		if(corporation && !nodes[corporation])
+			nodes[corporation] = site
+	var/datum/overmap/site/space/origin = nodes[source_name]
+	if(origin)
+		for(var/destination in nodes)
+			var/datum/overmap/site/space/target = nodes[destination]
+			distances[destination] = round(sqrt((target.sector_x - origin.sector_x) ** 2 + (target.sector_y - origin.sector_y) ** 2))
+	return distances
+
 /datum/overmap/ship/proc/freight_board(corporation)
 	var/list/board = freight_offer_boards[corporation]
 	if(board && (world.time < board["refresh_at"] || freight_board_reserved(corporation)))
@@ -70,12 +89,15 @@
 	if(!overmap_freight_is_corporation(corporation))
 		return null
 	var/list/candidates = list()
+	var/list/distances = freight_distances(corporation)
 	for(var/destination in overmap_freight_corporations())
 		if(destination == corporation)
 			continue
+		var/distance = distances[destination] || 0
 		for(var/kind in list(FREIGHT_KIND_CRATE, FREIGHT_KIND_HEAVY, FREIGHT_KIND_PASSENGER))
 			var/list/profile = kind == FREIGHT_KIND_PASSENGER ? freight_passenger_profile(corporation) : null
 			var/express = prob(FREIGHT_EXPRESS_CHANCE)
+			var/paperwork = kind != FREIGHT_KIND_PASSENGER && prob(30) ? pick("records", "seal", "receipt") : null
 			freight_offer_serial++
 			candidates += list(list(
 				"id" = "[REF(src)]-freight-[freight_offer_serial]",
@@ -87,12 +109,30 @@
 				"specialty" = profile?["specialty"],
 				"express" = express,
 				"durationMinutes" = overmap_freight_contract_duration(kind, express) / (1 MINUTES),
-				"reward" = freight_quote(kind, express),
+				"distance" = distance,
+				"paperwork" = paperwork,
+				"reward" = freight_quote(kind, express, distance),
 			))
 	shuffle_inplace(candidates)
 	board = list("offers" = candidates, "used" = 0, "refresh_at" = world.time + FREIGHT_OFFER_REFRESH)
 	freight_offer_boards[corporation] = board
 	return board
+
+/datum/overmap/ship/proc/freight_en_route(destination)
+	for(var/datum/overmap_freight_contract/trip as anything in freight_contracts)
+		if(!trip.accepting && trip.status == FREIGHT_CONTRACT_ACTIVE && trip.destination_name == destination && trip.sector_ref?.resolve() == navigation?.sector)
+			return TRUE
+	return FALSE
+
+/// Both clients receive the same public terms. Never serialize private passenger instructions.
+/datum/overmap/ship/proc/public_freight_offer(list/offer)
+	var/list/result = list()
+	for(var/field in list("id", "destination", "kind", "kindLabel", "shipment", "express", "durationMinutes", "distance", "reward"))
+		result[field] = offer[field]
+	result["paperwork"] = offer["paperwork"] ? overmap_freight_paperwork_label(offer["paperwork"]) : null
+	result["distanceBonus"] = offer["reward"] - freight_quote(offer["kind"], offer["express"])
+	result["routeBonus"] = freight_en_route(offer["destination"]) ? FREIGHT_ROUTE_BONUS : 0
+	return result
 
 /// Project a stable board onto the presently usable routes. A crate is always included,
 /// even at zero standing. A pending reservation remains visible in the same stable slot.
@@ -109,6 +149,14 @@
 	if(!passenger_only)
 		for(var/list/offer as anything in pool)
 			if(offer["kind"] == FREIGHT_KIND_CRATE && (offer["destination"] in routes))
+				result += list(offer)
+				break
+	// Reserve at most one additional slot for the current itinerary.
+	if(length(result) < budget && length(freight_contracts))
+		for(var/list/offer as anything in pool)
+			if((offer in result) || !(offer["destination"] in routes) || (passenger_only && offer["kind"] != FREIGHT_KIND_PASSENGER))
+				continue
+			if(freight_en_route(offer["destination"]))
 				result += list(offer)
 				break
 	for(var/list/offer as anything in pool)
@@ -237,9 +285,10 @@
 	return definition ? definition["reward"] : 0
 
 /// Time-sensitive cargo pays a premium for giving up half the delivery window.
-/proc/freight_quote(kind, express)
+/proc/freight_quote(kind, express, distance = 0)
 	var/base_reward = overmap_freight_reward(kind)
-	return express ? round(base_reward * 1.5) : base_reward
+	var/steps = clamp(round(distance / FREIGHT_DISTANCE_STEP), 0, FREIGHT_DISTANCE_MAX_STEPS)
+	return round(base_reward * (100 + (express ? 50 : 0) + 5 * steps) / 100)
 
 /// Each sender has a small consignment and an industrial load.
 /proc/freight_shipment(corporation, kind)

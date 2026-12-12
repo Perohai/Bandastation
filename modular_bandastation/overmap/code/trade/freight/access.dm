@@ -224,15 +224,16 @@
 		return FALSE
 	return TRUE
 
-/// Broadcast operational notifications only to the Quartermaster and Captain.
-/datum/overmap/ship/proc/notify_freight_crew(message, required_permission = "VIEW", datum/mind/excluded_recipient)
+/// Logistics staff receive dispatch alerts, never private financial or access notices.
+/datum/overmap/ship/proc/notify_freight_crew(message, required_permission = "VIEW", datum/mind/excluded_recipient, dispatch = FALSE)
 	var/notified = 0
 	for(var/datum/mind/crew_mind as anything in freight_crew_minds())
 		if(crew_mind == excluded_recipient)
 			continue
 		var/is_quartermaster = crew_mind.assigned_role?.type == /datum/job/quartermaster
 		if(!freight_is_captain(crew_mind) && !is_quartermaster)
-			continue
+			if(!dispatch || !(freight_has_permission(crew_mind, "ACCEPT") || freight_has_permission(crew_mind, "DELIVER")))
+				continue
 		if(notify_freight_member(crew_mind, message, required_permission))
 			notified++
 	return notified

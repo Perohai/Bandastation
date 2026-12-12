@@ -186,6 +186,44 @@
 	TEST_ASSERT(hostile.trip_rating_locked && !hostile.reward_paid && !hostile.reward, "Neutralized criminals cannot rate or pay a fare.")
 	TEST_ASSERT(!hostile.complete(TRUE), "Neutralization prevents later payout or reviews.")
 
+/// Standard observers keep a reference to their former mind, not ownership of a living body.
+/datum/unit_test/freight_observer_body/Run()
+	var/mob/living/carbon/human/consistent/body = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
+	body.mind_initialize()
+	var/mob/dead/observer/ghost = allocate(__IMPLIED_TYPE__, body)
+	TEST_ASSERT_EQUAL(ghost.mind, body.mind, "The observer must reference the original mind.")
+	TEST_ASSERT(!freight_observer_available(ghost), "A living former body blocks volunteering.")
+	body.death()
+	TEST_ASSERT(freight_observer_available(ghost), "A dead former body must not block a passenger role.")
+
+/// A delayed review replaces only the standing actually credited at handoff.
+/datum/unit_test/overmap_docking/freight_review_cap/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	entity.freight_passenger_standing = 98
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	contract.settling = TRUE
+	TEST_ASSERT(contract.complete(TRUE), "The unrated trip must settle first.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 100, "Only two baseline points fit below the cap.")
+	TEST_ASSERT(contract.apply_trip_review(1, null), "The completed trip can be rated once.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 83, "A one-star trip costs fifteen points from the original standing.")
+	TEST_ASSERT_EQUAL(contract.reputation_delta, -15, "The review must report the net change.")
+	TEST_ASSERT(!contract.apply_trip_review(5, null), "A second review cannot revise the payment.")
+
+/// A stowaway poll may time out while native movement prevents incident settlement.
+/datum/unit_test/overmap_docking/freight_stowaway_timeout/Run()
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	contract.incident = "stowaway"
+	contract.incident_deadline = world.time
+	navigation.relocating = TRUE
+	contract.process_incident()
+	navigation.relocating = FALSE
+	TEST_ASSERT(contract.incident, "Do not commit the incident during relocation.")
+	contract.process_incident()
+	TEST_ASSERT(!contract.incident && !contract.incident_deadline, "The first stable audit must release delivery even if the poll already returned.")
+	TEST_ASSERT_EQUAL(contract.status, "active", "A missed volunteer does not fail the delivery.")
+
 /// Existing native relocation must preserve an intact crate.
 /datum/unit_test/overmap_docking/freight_native_relocation/Run()
 	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
@@ -275,8 +313,9 @@
 	ship.record_away_crew(crew.mind)
 	TEST_ASSERT(overmap_freight_crew_member(crew.mind, ship), "The ship's assigned crew can operate freight.")
 	TEST_ASSERT(!overmap_freight_crew_member(stranger.mind, ship), "A stranger on the deck is not crew.")
-	TEST_ASSERT_EQUAL(overmap_freight_hull_for_user(crew), ship, "The PDA resolver binds assigned crew to their current hull.")
-	TEST_ASSERT(!overmap_freight_hull_for_user(stranger), "The PDA resolver rejects non-crew even when they stand on the hull.")
+	TEST_ASSERT_EQUAL(overmap_freight_hull_for_user(crew, TRUE), ship, "Initial PDA binding resolves the current hull.")
+	TEST_ASSERT_EQUAL(overmap_freight_hull_for_user(crew), ship, "Later checks reuse the validated hull.")
+	TEST_ASSERT(!overmap_freight_hull_for_user(stranger, TRUE), "The PDA resolver rejects non-crew even when they stand on the hull.")
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(__IMPLIED_TYPE__, get_turf(ship))
 	TEST_ASSERT(console.hull_contains(get_turf(ship), ship), "The ship's own deck belongs to its hull.")
 	TEST_ASSERT(!console.hull_contains(get_turf(bay), ship), "An unrelated area at the same z-level is not part of the hull.")
@@ -415,6 +454,7 @@
 	TEST_ASSERT_NOTNULL(ship_account, "The ship account was not created for its first financial read.")
 	ship_account.account_balance = 1234
 	var/obj/item/card/id/advanced/captain_id = allocate(__IMPLIED_TYPE__, lower)
+	crew.equip_to_slot_or_del(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
 	TEST_ASSERT(crew.equip_to_slot_if_possible(captain_id, ITEM_SLOT_ID), "The test captain needs an ID card for personal banking.")
 	TEST_ASSERT(!crew.account_id, "The test captain starts without a paycheck-created personal account.")
 	TEST_ASSERT(entity.pay_freight_bonus(crew.mind, REF(crew.mind), 100), "The captain can issue a bonus to their own newly linked account.")
@@ -432,6 +472,11 @@
 	no_id_captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_commander))
 	host_ship.record_away_crew(no_id_captain.mind)
 	TEST_ASSERT(!no_id_captain.account_id && !no_id_captain.wear_id, "The second captain starts without a personal account or equipped ID.")
+	var/saved_balance = ship_account.account_balance
+	ship_account.account_balance = 0
+	TEST_ASSERT(!entity.pay_freight_bonus(no_id_captain.mind, REF(no_id_captain.mind), 100), "An unfunded bonus must fail.")
+	TEST_ASSERT(!no_id_captain.account_id, "A rejected bonus must not register a personal account.")
+	ship_account.account_balance = saved_balance
 	TEST_ASSERT(entity.pay_freight_bonus(no_id_captain.mind, REF(no_id_captain.mind), 100), "A captain without an equipped ID can still pay a bonus to themselves.")
 	var/datum/bank_account/no_id_personal = SSeconomy.bank_accounts_by_id["[no_id_captain.account_id]"]
 	TEST_ASSERT_NOTNULL(no_id_personal, "Self-payment without an ID creates a registered personal account.")
@@ -442,6 +487,7 @@
 	foreign_card_recipient.mind_initialize()
 	var/obj/item/card/id/advanced/foreign_card = allocate(__IMPLIED_TYPE__, lower)
 	foreign_card.set_account(personal_account)
+	foreign_card_recipient.equip_to_slot_or_del(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
 	TEST_ASSERT(foreign_card_recipient.equip_to_slot_if_possible(foreign_card, ITEM_SLOT_ID), "The recipient wears another crew member's card.")
 	TEST_ASSERT(!foreign_card_recipient.account_id, "The recipient has no established account.")
 	var/datum/bank_account/own_account = entity.freight_personal_account_for(foreign_card_recipient)
@@ -604,6 +650,9 @@
 	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
 	passenger.forceMove(inner)
 	TEST_ASSERT(contract.check_validity(), "A nested passenger is still physically aboard.")
+	var/datum/export_report/filtered = export_item_and_contents(outer, ignore_typecache = typecacheof(inner.type, only_root_path = TRUE))
+	allocated += filtered
+	TEST_ASSERT(!length(filtered.total_value) && !QDELETED(outer) && inner.loc == outer, "Ignoring a nested container for pricing must not hide its passenger.")
 	var/datum/export_report/estimate = export_item_and_contents(outer, dry_run = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
 	allocated += estimate
 	TEST_ASSERT(!length(estimate.total_value), "Recursive quotes must reject a protected passenger and their containing object.")
@@ -648,10 +697,13 @@
 	entity.release_freight_offer(offer["id"], TRUE, token)
 	var/datum/overmap_freight_contract/contract = crate.freight_contract_ref?.resolve()
 	TEST_ASSERT_NOTNULL(contract, "Acceptance must register its exact payload.")
-	var/obj/item/paper/fluff/jobs/cargo/manifest/manifest = crate.manifest?.resolve()
+	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/manifest = crate.manifest?.resolve()
 	TEST_ASSERT_NOTNULL(manifest, "Accepted cargo crates receive an attached transport invoice.")
-	TEST_ASSERT_EQUAL(manifest.order_id, contract.operation_id, "The invoice number matches the unique freight contract ID.")
-	TEST_ASSERT_EQUAL(manifest.order_cost, contract.reward, "The invoice records the quoted contract tariff.")
+	TEST_ASSERT_EQUAL(manifest.order_id, contract.freight_waybill_number, "The invoice must carry the issued waybill number.")
+	TEST_ASSERT_EQUAL(manifest.freight_fields["Номер контракта"], contract.operation_id, "The printed contract ID matches the ledger.")
+	TEST_ASSERT_EQUAL(manifest.freight_fields["Тариф"], "[expected_reward] кредитов", "The invoice shows the quoted tariff.")
+	TEST_ASSERT_EQUAL(manifest.order_cost, 0, "Freight invoices must not carry a refundable supply order value.")
+	TEST_ASSERT(contract.freight_manifest_matches(manifest), "The issued paper must pass the receiving terminal check.")
 	TEST_ASSERT_EQUAL(manifest.loc, crate, "The invoice is attached inside the crate and exposed by its manifest overlay.")
 	TEST_ASSERT(!overmap_freight_payload_has_unexpected_contents(crate), "The attached invoice is not treated as unauthorized cargo.")
 	contract.incident = null
@@ -705,7 +757,8 @@
 	TEST_ASSERT(islist(donk_node["offers"]) && islist(donk_node["routes"]), "The remote node card carries informational offers and routes.")
 
 	TEST_ASSERT(entity.commit_freight_delivery(operator, contract, navigation, get_turf(crate)), "The ship-owned settlement used by both interfaces must deliver the registered payload.")
-	TEST_ASSERT(QDELETED(crate), "Material settlement consumes the delivered crate.")
+	TEST_ASSERT(!QDELETED(crate) && crate.manifest?.resolve() == manifest && manifest.loc == crate, "Delivery retains the crate and original waybill.")
+	TEST_ASSERT_EQUAL(contract.status, "completed", "The retained crate must have a closed contract.")
 	var/datum/bank_account/remote/freight_account = entity.get_freight_account()
 	TEST_ASSERT_NOTNULL(freight_account, "The ship owns a dedicated freight account.")
 	TEST_ASSERT(!freight_account.add_to_accounts, "The ship account is not registered as a personal or station account.")
@@ -831,6 +884,8 @@
 	agent.objectives += list(agent.mission, agent.arrival)
 	contract.passenger_agent = WEAKREF(agent)
 	contract.hostile_passenger = TRUE
+	TEST_ASSERT(!entity.freight_hijack_contract_for(passenger), "An ordinary ticket never permits hijacking, even with a forced objective.")
+	contract.express = TRUE
 	TEST_ASSERT_EQUAL(entity.freight_hijack_contract_for(passenger), contract, "Only the actual hostile passenger owns the hijack.")
 	TEST_ASSERT(!navigation.request_jump(destination.id, passenger), "A hijack cannot start outside a jump point.")
 	TEST_ASSERT(!agent.mission.completed, "Reaching or controlling the helm is not success.")
@@ -893,7 +948,9 @@
 	var/datum/overmap/sector/space/sector = navigation.sector
 	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
-	crate.forceMove(get_step(counter, NORTH))
+	var/turf/pickup = get_step(counter, NORTH)
+	pickup = pickup.ChangeTurf(/turf/open/floor/plating)
+	crate.forceMove(pickup)
 	TEST_ASSERT(contract.check_validity(), "A manual shipment awaiting pickup at the source node remains valid.")
 	TEST_ASSERT_EQUAL(contract.status, "active", "Source-node pickup must not fail the contract.")
 
@@ -924,6 +981,7 @@
 	terminal.power_change()
 	var/turf/drop_tile = get_step(counter, NORTH)
 	TEST_ASSERT_NOTNULL(drop_tile, "The terminal needs a free adjacent floor tile.")
+	drop_tile = drop_tile.ChangeTurf(/turf/open/floor/plating)
 	passenger.forceMove(drop_tile)
 	passenger.set_handcuffed(null)
 	TEST_ASSERT(!entity.manual_freight_hostile_surrender_valid(contract, terminal), "An uncuffed hostile passenger cannot be surrendered as a prisoner.")

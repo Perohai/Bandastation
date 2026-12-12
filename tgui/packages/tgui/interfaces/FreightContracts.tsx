@@ -1,22 +1,16 @@
 import { useState } from 'react';
 import { Box, Button, NoticeBox, Section, Stack } from 'tgui-core/components';
-import { FreightBooking } from '../bandastation/FreightBooking';
+import {
+  FreightBooking,
+  FreightDetails,
+  FreightReceipt,
+  type FreightTerms,
+  type Offer,
+} from '../bandastation/FreightBooking';
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
 
-type Offer = {
-  id: string;
-  destination: string;
-  kind: string;
-  kindLabel: string;
-  reward: number;
-  express: boolean;
-  durationMinutes: number;
-  shipment: string;
-  ready: boolean;
-};
-
-type Contract = {
+type Contract = FreightTerms & {
   id: string;
   number?: string;
   waybill?: string | null;
@@ -29,9 +23,6 @@ type Contract = {
   source: string;
   kind: string;
   kindLabel: string;
-  reward: number;
-  rewardPaid?: boolean;
-  detentionBonus?: number;
   express: boolean;
   seconds: number;
   selected: boolean;
@@ -94,8 +85,8 @@ export const FreightContracts = () => {
                     </Box>
                   ) : (
                     <Box color="label">
-                      Ящик или пассажира можно сдать из меню, если груз находится не дальше одного тайла от терминала узла.
-                      Для крупного контейнера требуется камера.
+                      Подведите пассажира или груз вплотную к терминалу назначения. Для сдачи используйте Alt+ЛКМ по терминалу.
+                      Для погрузки контейнера нужна камера.
                     </Box>
                   )}
                 </Stack.Item>
@@ -151,13 +142,17 @@ export const FreightContracts = () => {
                   <Stack key={offer.id} align="center" mb={1}>
                     <Stack.Item grow>
                       <Box>{offer.destination}</Box>
-                      <Box color="label">{offer.kindLabel} · {offer.shipment}</Box>
+                      <FreightDetails offer={offer} />
                       {!canAccept ? (
                         <Box color="bad">Нет разрешения на принятие заказов. Обратитесь к капитану.</Box>
                       ) : !offer.ready && offer.kind === 'heavy' && !cameraMode ? (
-                        <Box color="bad">Для получения контейнера откройте камеру и выберите свободную клетку.</Box>
+                        <Box color="bad">Откройте камеру. Для контейнера нужны три свободные клетки в ряд.</Box>
                       ) : !offer.ready ? (
-                        <Box color="bad">Недоступно: проверьте место погрузки и атмосферу для пассажира, резерв и поиск пассажира.</Box>
+                        <Box color="bad">{offer.kind === 'heavy'
+                          ? 'Освободите выбранную клетку и две к востоку.'
+                          : offer.kind === 'passenger'
+                            ? 'Проверьте статус посадки, свободное место и атмосферу у терминала.'
+                            : 'Освободите место рядом с терминалом узла.'}</Box>
                       ) : null}
                     </Stack.Item>
                     <Stack.Item>
@@ -189,8 +184,9 @@ export const FreightContracts = () => {
                     {contract.status === 'active' && contract.settling && (
                       <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
                     )}
+                    <FreightReceipt contract={contract} />
                     <Box color="label">
-                      {contract.kindLabel} · Награда: {contract.reward} кр.
+                      {contract.kindLabel}
                       {contract.status === 'active' && (
                         <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
                       )}
@@ -221,8 +217,8 @@ export const FreightContracts = () => {
                         {contract.rewardPaid
                           ? (contract.detentionBonus || 0) > 0
                             ? `Опасный пассажир задержан. Тариф: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus} кр. (50% тарифа).`
-                            : `Нейтральное завершение: ${contract.failure_reason || 'Поездка закрыта без согласия'}. Выплачено ${contract.reward} кр. (100% тарифа), репутация не изменена. Персонаж остаётся в игре.`
-                          : `Опасный пассажир нейтрализован: ${contract.failure_reason || 'Контракт закрыт'}. Без выплаты.`}
+                            : `Поездка закрыта без оценки. ${contract.failure_reason || 'Поездка закрыта без согласия'}. Выплачено ${contract.reward} кр..`
+                          : `Перевозка прекращена. ${contract.failure_reason || 'Контракт закрыт'}. Без выплаты.`}
                       </Box>
                     ) : contract.status === 'failed' ? (
                       <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>

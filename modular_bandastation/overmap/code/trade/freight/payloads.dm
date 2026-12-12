@@ -105,17 +105,20 @@
 /proc/overmap_freight_export_cargo(atom/candidate)
 	return istype(candidate, /obj/structure/closet/crate/freight_contract) || istype(candidate, /obj/structure/shipping_container/freight_contract)
 
+/// Check only this atom, including immediately before deletion by cargo export.
+/proc/overmap_freight_protected_passenger(atom/candidate)
+	var/mob/living/passenger = candidate
+	return istype(passenger) && passenger.freight_contract_passenger
+
 /// Check a root and its contents for protected passengers. A caller may pass its already-built contents list.
 /proc/overmap_freight_protected_passenger_inside(atom/candidate, list/precomputed_contents)
 	if(QDELETED(candidate))
 		return FALSE
-	if(isliving(candidate))
-		var/mob/living/passenger = candidate
-		if(passenger.freight_contract_passenger)
-			return TRUE
+	if(overmap_freight_protected_passenger(candidate))
+		return TRUE
 	if(islist(precomputed_contents))
 		for(var/atom/movable/contained as anything in precomputed_contents)
-			if(isliving(contained) && contained.freight_contract_passenger)
+			if(overmap_freight_protected_passenger(contained))
 				return TRUE
 		return FALSE
 	if(!length(candidate.contents))
@@ -263,18 +266,26 @@
 /obj/structure/closet/crate/freight_contract/examine(mob/user)
 	. = ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
-	if(contract?.freight_waybill_number)
-		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Накладную можно снять обычным взаимодействием, прочитать как обычную бумагу и прикрепить обратно.")
-		if(!contract.attached_freight_manifest())
-			. += span_warning("Транспортная накладная отсутствует.")
+	if(contract)
+		. += contract.freight_examine_notes()
 
 /obj/structure/shipping_container/freight_contract/examine(mob/user)
 	. = ..()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
-	if(contract?.freight_waybill_number)
-		. += span_notice("Контрольный код пломбы: [contract.freight_seal_code]. Накладную можно снять обычным взаимодействием, прочитать как обычную бумагу и прикрепить обратно.")
-		if(!contract.attached_freight_manifest())
-			. += span_warning("Транспортная накладная отсутствует.")
+	if(contract)
+		. += contract.freight_examine_notes()
+
+/datum/overmap_freight_contract/proc/freight_examine_notes()
+	var/list/notes = list()
+	if(incident_deadline)
+		notes += span_warning(incident_description())
+		if(incident == "label")
+			notes += span_notice("На уцелевшем краю этикетки виден номер [label_code].")
+	if(freight_waybill_number)
+		notes += span_notice("Контрольный код пломбы: [freight_seal_code]. Накладную можно снять, прочитать и прикрепить обратно.")
+		if(!attached_freight_manifest())
+			notes += span_warning("Транспортная накладная отсутствует.")
+	return notes
 
 /// Corporate handling instructions depend on both the shipper and the cargo class.
 /datum/overmap_freight_contract/proc/freight_manifest_instructions()
@@ -421,10 +432,9 @@
 	freight_waybill_number = waybill_number
 	freight_seal_code = seal_code
 	freight_original_manifest_ref = WEAKREF(manifest)
-	if(prob(30))
-		freight_paperwork_task = pick("records", "seal", "receipt")
+	if(freight_paperwork_task)
 		var/datum/overmap/ship/ship = ship_ref?.resolve()
-		ship?.notify_freight_crew("Отправление [freight_waybill_number]: назначено дополнительное оформление — [freight_paperwork_label()]. Alt+ЛКМ по грузу. Успех +5% к тарифу, ошибка −5%; участие необязательно.")
+		ship?.notify_freight_crew("Отправление [freight_waybill_number]: назначено дополнительное оформление — [freight_paperwork_label()]. Alt+ЛКМ по грузу. Доплата 5% за сверку, удержание 5% за ошибку. По желанию.", dispatch = TRUE)
 	return TRUE
 
 /datum/overmap_freight_contract/proc/can_forge_freight_manifest()
@@ -620,13 +630,16 @@
 
 /// One optional task per selected shipment; the other shipments never receive a paperwork tax.
 /datum/overmap_freight_contract/proc/freight_paperwork_label()
-	switch(freight_paperwork_task)
+	return overmap_freight_paperwork_label(freight_paperwork_task)
+
+/proc/overmap_freight_paperwork_label(task)
+	switch(task)
 		if("records")
 			return "Сверка реквизитов"
 		if("seal")
 			return "Проверка пломбы"
 		if("receipt")
-			return "Оформление приёмки"
+			return "Оформление приёмки в пункте назначения"
 	return "Не требуется"
 
 /datum/overmap_freight_contract/proc/run_freight_paperwork(mob/user, atom/movable/payload)

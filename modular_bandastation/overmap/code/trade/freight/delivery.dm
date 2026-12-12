@@ -1,7 +1,7 @@
 /// Camera delivery is reserved for physical cargo. Passengers always use manual terminal handoff.
-/datum/overmap/ship/proc/deliver_freight_contract(datum/freight_operation_session/session, contract_id, turf/tile, manual = FALSE)
+/datum/overmap/ship/proc/deliver_freight_contract(datum/freight_operation_session/session, contract_id, turf/tile)
 	var/mob/living/user = session?.user_ref?.resolve()
-	if(!tile || QDELETED(session) || session.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE, "DELIVER", manual))
+	if(!istext(contract_id) || !length(contract_id) || !tile || QDELETED(session) || session.ship_ref?.resolve() != src || !session.is_valid(user, tile, TRUE, "DELIVER"))
 		return FALSE
 	if(!freight_has_permission(user.mind, "DELIVER"))
 		to_chat(user, span_warning("Нет разрешения DELIVER на сдачу грузов."))
@@ -12,7 +12,7 @@
 		to_chat(user, span_warning("Сначала пристыкуйтесь к торговому узлу назначения."))
 		return FALSE
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
-		if((contract_id && REF(contract) != contract_id) || contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector)
+		if(REF(contract) != contract_id || contract.manual_transport || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.settling || contract.destination_name != destination_name || contract.sector_ref?.resolve() != navigation.sector)
 			continue
 		var/atom/movable/payload = contract.payload_ref?.resolve()
 		// Fail closed if a passenger ever reaches the camera path; no mob is force-moved by this interface.
@@ -22,16 +22,16 @@
 			to_chat(user, span_warning(contract.incident_description()))
 			return FALSE
 		contract.settling = TRUE
-		return settle_freight_delivery(session, user, contract, navigation, tile, manual)
+		return settle_freight_delivery(session, user, contract, navigation, tile)
 	if(user?.client)
 		to_chat(user, span_warning("На выбранном тайле нет активного контракта для этого узла."))
 	return FALSE
 
 /// Settlement is ship-owned and independent of which UI requested the delivery.
-/datum/overmap/ship/proc/settle_freight_delivery(datum/freight_operation_session/session, mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile, manual = FALSE)
+/datum/overmap/ship/proc/settle_freight_delivery(datum/freight_operation_session/session, mob/living/user, datum/overmap_freight_contract/contract, datum/overmap/navigation/space/navigation, turf/tile)
 	if(QDELETED(contract))
 		return FALSE
-	if(QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER", manual))
+	if(QDELETED(session) || !session.is_valid(user, tile, TRUE, "DELIVER"))
 		contract.settling = FALSE
 		return FALSE
 	var/success = FALSE
@@ -51,7 +51,7 @@
 	if(QDELETED(src) || QDELETED(contract) || contract.manual_transport || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation.sector || freight_current_outpost(TRUE) != contract.destination_name || contract.incident_deadline || !contract.check_validity())
 		return FALSE
 	var/atom/movable/payload = contract.payload_ref?.resolve()
-	if(!payload || isliving(payload) || !freight_payload_at(payload, tile))
+	if(!payload || isliving(payload) || !freight_payload_at(payload, tile) || !freight_payload_on_hull(payload, port))
 		return FALSE
 	return finish_freight_cargo_delivery(user, contract, payload)
 
@@ -165,17 +165,24 @@
 /datum/overmap/ship/proc/manual_freight_at_terminal(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, list/terminal_context)
 	if(QDELETED(contract) || !contract.terminal_handoff_allowed || contract.ship_ref?.resolve() != src || contract.sector_ref?.resolve() != navigation?.sector || !manual_freight_context_valid(terminal_context, terminal, contract.destination_name))
 		return FALSE
-	var/atom/movable/payload = contract.payload_ref?.resolve()
-	var/turf/tile = get_turf(payload)
-	var/near_terminal = tile && get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
-	if(istype(payload, /obj/structure/shipping_container/freight_contract))
-		var/obj/structure/shipping_container/freight_contract/container = payload
-		near_terminal = FALSE
-		for(var/turf/occupied as anything in container.locs)
-			if(occupied && get_area(occupied) == get_area(terminal) && get_dist(occupied, terminal) == 1)
-				near_terminal = TRUE
-				break
-	return !QDELETED(payload) && isturf(payload.loc) && tile && !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == terminal_context["outpost"] && near_terminal
+	return freight_payload_at_desk(contract.payload_ref?.resolve(), terminal, terminal_context)
+
+/// Physical presence at a validated local desk is shared by delivery and independent escape.
+/datum/overmap/ship/proc/freight_payload_at_desk(atom/movable/payload, obj/machinery/computer/trade_hub/terminal, list/terminal_context)
+	if(QDELETED(payload) || !isturf(payload.loc) || freight_payload_on_hull(payload, port) || manual_freight_node(payload) != terminal_context["outpost"])
+		return FALSE
+	var/turf/tile = payload.loc
+	if(!istype(payload, /obj/structure/shipping_container/freight_contract))
+		return get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
+	var/obj/structure/shipping_container/freight_contract/container = payload
+	var/near_terminal = FALSE
+	for(var/turf/occupied as anything in container.locs)
+		// A partial overlap fails the all-on-hull check but is not a completed unload.
+		if(port.contains_deck(occupied.z) && port.shuttle_areas[get_area(occupied)])
+			return FALSE
+		if(get_area(occupied) == get_area(terminal) && get_dist(occupied, terminal) == 1)
+			near_terminal = TRUE
+	return near_terminal
 
 /datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, list/terminal_context)
 	if(QDELETED(contract))
@@ -197,6 +204,8 @@
 		return FALSE
 	if(!terminal_context)
 		terminal_context = manual_freight_context(TRUE)
+	if(console && (!console.base_session_valid(user) || console.freight_session.ship_ref?.resolve() != src))
+		return FALSE
 	var/atom/interaction_point = console ? console : terminal
 	if(QDELETED(user) || !user.client || QDELETED(terminal) || QDELETED(interaction_point) || !interaction_point.Adjacent(user) || !user.can_perform_action(interaction_point) || !freight_has_permission(user.mind, "DELIVER") || !freight_has_permission(user.mind, "VIEW"))
 		return FALSE
@@ -223,7 +232,7 @@
 
 /// Neutral payment is not a successful voluntary handoff. It closes only the
 /// transport obligation; the original passenger remains in the world, including on reconnect.
-/datum/overmap/ship/proc/settle_unconsented_passenger(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, mob/living/passenger, reason, list/terminal_context)
+/datum/overmap/ship/proc/settle_unconsented_passenger(datum/overmap_freight_contract/contract, mob/living/passenger, reason)
 	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != FREIGHT_KIND_PASSENGER || contract.hostile_passenger || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger)
 		return FALSE
 	// Unrated fare and no reputation change. The normal payment guard also prevents
@@ -241,9 +250,9 @@
 	if(agent?.owner?.current == passenger && agent.arrival)
 		agent.arrival.completed = TRUE
 	contract.finish_tracking()
-	notify_freight_crew("[contract.payload_name]: [reason]. Перевозка закрыта нейтрально, начислено [contract.reward] кр. (100% тарифа), репутация не изменена.")
+	notify_freight_crew("[contract.payload_name]: [reason]. Перевозка закрыта без оценки, начислено [contract.reward] кр. (100% тарифа), репутация не изменена.")
 	if(passenger.client)
-		to_chat(passenger, span_notice("Перевозка оплачена и закрыта без оценки. Ваша игровая роль не завершена принудительно."))
+		to_chat(passenger, span_notice("Перевозка оплачена и закрыта без оценки. Вы можете остаться на узле."))
 	return TRUE
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
@@ -252,9 +261,11 @@
 	if(QDELETED(contract) || contract.settling)
 		return FALSE
 	var/list/terminal_context = manual_freight_context(TRUE)
-	if(!manual_freight_delivery_valid(user, contract, terminal, console, terminal_context))
+	if(console)
+		terminal = terminal_context?["terminal"]
+	if(!terminal_context || !manual_freight_delivery_valid(user, contract, terminal, console, terminal_context))
 		if(user?.client)
-			to_chat(user, span_warning("Сдача недоступна: проверьте статус контракта, разрешения, узел и положение груза. Пассажир должен быть жив и не пристёгнут (при наличии клиента — в сознании); опасный пленник — в наручниках."))
+			to_chat(user, span_warning("Сдача недоступна: проверьте статус контракта, разрешения, узел и положение груза. Проверьте состояние пассажира и отстегните ремни."))
 		return FALSE
 	contract.settling = TRUE
 	var/success = FALSE
@@ -303,14 +314,21 @@
 		contract.settling = FALSE
 		return contract.escape_hostile_passenger(passenger)
 	if(!passenger.client)
-		return settle_unconsented_passenger(user, contract, terminal, console, passenger, "Пассажир отключён после прибытия", terminal_context)
+		return settle_unconsented_passenger(contract, passenger, "Пассажир не подтвердил прибытие")
 	// The physical handoff was validated above. Keep the original deadline intact;
 	// allow only the existing 20-second prompt plus a small callback scheduling margin.
 	if(!contract.hostile_passenger && world.time < contract.deadline)
 		contract.consent_started_at = world.time
 		contract.consent_grace_until = world.time + 25 SECONDS
-	var/consent = tgui_alert(passenger, "Вы прибыли на торговый узел [contract.destination_name]. Подтвердите завершение поездки. При отказе или отсутствии ответа перевозка будет оплачена без оценки, а персонаж останется в игре.", "Завершение перевозки", list("Завершить поездку", "Отказаться"), timeout = 20 SECONDS)
+	var/from_console = !isnull(console)
+	var/datum/freight_operation_session/original_session = console?.freight_session
+	var/datum/mind/operator_mind = user.mind
+	var/consent = tgui_alert(passenger, "Вы прибыли на торговый узел [contract.destination_name]. Подтвердите завершение поездки. При подтверждении вы покинете раунд. При отказе или отсутствии ответа вы останетесь на узле, перевозка будет оплачена без оценки.", "Завершение перевозки", list("Завершить поездку", "Отказаться"), timeout = 20 SECONDS)
 	if(QDELETED(contract) || QDELETED(src) || QDELETED(passenger))
+		return FALSE
+	if(QDELETED(user) || user.mind != operator_mind)
+		return FALSE
+	if(from_console && (QDELETED(console) || QDELETED(original_session) || console.freight_session != original_session))
 		return FALSE
 	// Revalidate the exact passenger and physical destination after the prompt,
 	// including on logout. An expired or moved shipment cannot be paid this way.
@@ -320,10 +338,10 @@
 			to_chat(user, span_warning("Условия сдачи изменились. Подведите пассажира к терминалу и повторите запрос."))
 		return FALSE
 	if(!passenger.client || passenger.ckey != passenger_key)
-		return settle_unconsented_passenger(user, contract, terminal, console, passenger, "Соединение пассажира прервано при сдаче", terminal_context)
+		return settle_unconsented_passenger(contract, passenger, "Подтверждение высадки не получено")
 	if(consent != "Завершить поездку")
 		var/reason = consent == "Отказаться" ? "Пассажир отказался завершить поездку" : "Пассажир не ответил на запрос"
-		return settle_unconsented_passenger(user, contract, terminal, console, passenger, reason, terminal_context)
+		return settle_unconsented_passenger(contract, passenger, reason)
 	if(!contract.complete(TRUE, user))
 		return FALSE
 	// The role ends at the terminal. Transfer the player before deleting the passenger,
@@ -339,6 +357,10 @@
 	return TRUE
 
 /// The actual desk provides physical handover even when the ship camera or PDA is broken.
+/obj/machinery/computer/trade_hub/examine(mob/user)
+	. = ..()
+	. += span_notice("Для сдачи перевозки разместите груз или пассажира рядом с терминалом и используйте Alt+ЛКМ по терминалу.")
+
 /obj/machinery/computer/trade_hub/click_alt(mob/user)
 	if(!isliving(user) || !Adjacent(user) || !user.can_perform_action(src))
 		return ..()
@@ -350,11 +372,11 @@
 		if(!ship?.is_registered() || !terminal_context || terminal_context["terminal"] != src || !ship.freight_has_permission(operator.mind, "DELIVER") || !ship.freight_has_permission(operator.mind, "VIEW"))
 			continue
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
-			if(contract.settling || !ship.manual_freight_delivery_valid(operator, contract, src, null, terminal_context))
+			if(contract.accepting || contract.settling || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !ship.manual_freight_at_terminal(contract, src, terminal_context))
 				continue
 			options["[hull.name]: [contract.payload_name] ([contract.operation_id])"] = contract
 	if(!length(options))
-		to_chat(operator, span_notice("Нет подходящих доставок. Подведите груз или пассажира к терминалу назначения. Пассажир должен быть жив и не пристёгнут (при наличии клиента — в сознании), опасный пленник — в наручниках. Требуется разрешение DELIVER."))
+		to_chat(operator, span_notice("Нет подходящих доставок. Подведите груз или пассажира к терминалу назначения. Требуется разрешение на сдачу контрактов."))
 		return CLICK_ACTION_SUCCESS
 	var/choice = tgui_input_list(operator, "Выберите физически доставленный груз или пассажира.", "Сдача транспортного контракта", options, timeout = 20 SECONDS)
 	if(!choice)

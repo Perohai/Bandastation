@@ -9,23 +9,17 @@ import {
   Section,
   Stack,
 } from 'tgui-core/components';
-import { FreightBooking } from '../bandastation/FreightBooking';
+import {
+  FreightBooking,
+  FreightDetails,
+  FreightReceipt,
+  type FreightTerms,
+  type Offer,
+} from '../bandastation/FreightBooking';
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
 
 type Page = 'overview' | 'offers' | 'manifest' | 'camera' | 'reputation' | 'finance' | 'access' | 'reviews';
-
-type Offer = {
-  id: string;
-  destination: string;
-  kind: string;
-  kindLabel: string;
-  reward: number;
-  express: boolean;
-  durationMinutes: number;
-  shipment: string;
-  ready: boolean;
-};
 
 type TradeNode = {
   id: string;
@@ -42,7 +36,7 @@ type TradeNode = {
   offers: Offer[];
 };
 
-type Contract = {
+type Contract = FreightTerms & {
   id: string;
   number?: string;
   waybill?: string | null;
@@ -55,9 +49,6 @@ type Contract = {
   source: string;
   kind: string;
   kindLabel: string;
-  reward: number;
-  rewardPaid?: boolean;
-  detentionBonus?: number;
   express: boolean;
   seconds: number;
   selected: boolean;
@@ -83,8 +74,6 @@ type Standing = {
   failed: number;
   passenger?: boolean;
   neutralized?: number;
-  agentChance?: number;
-  hostileChance?: number;
   last_delta?: number;
   last_reason?: string;
 };
@@ -230,7 +219,7 @@ export const NtosFreightManager = () => {
           <LabeledList.Item label="Корабль">{data.ship}</LabeledList.Item>
           <LabeledList.Item label="Связь">{data.connectionStatus}</LabeledList.Item>
           <LabeledList.Item label="Палуба">{data.selectedDeck === null ? 'Нет камеры' : `Z-${data.selectedDeck}`}</LabeledList.Item>
-          <LabeledList.Item label="Выбранный тайл">{data.selectedTile || 'Не выбран'}</LabeledList.Item>
+          <LabeledList.Item label="Выбранная клетка">{data.selectedTile || 'Не выбран'}</LabeledList.Item>
           <LabeledList.Item label="Активные контракты">
             {data.activeCount}/{data.limit} · резерв {data.reservedCount}
           </LabeledList.Item>
@@ -249,7 +238,7 @@ export const NtosFreightManager = () => {
         <Stack>
           <Stack.Item grow>
             <Button fluid icon="list" onClick={() => setPage('offers')}>
-              Заказы ({data.nodes.reduce((count, node) => count + node.offerCount, 0)})
+              Заказы у причала ({data.nodes.find((node) => node.current)?.offerCount || 0})
             </Button>
           </Stack.Item>
           <Stack.Item grow>
@@ -320,7 +309,7 @@ export const NtosFreightManager = () => {
         {!data.nodes.length && (
           <NoticeBox>Нет доступных торговых узлов. Удалённые предложения появятся после восстановления связи.</NoticeBox>
         )}
-        <Stack>
+        <Stack wrap>
           {data.nodes.map((node) => (
             <Stack.Item key={node.id}>
               <Button
@@ -337,7 +326,7 @@ export const NtosFreightManager = () => {
         <Section title={`Предложения: ${activeNode.name}`}>
           <Box color="label">
             {activeNode.current
-              ? 'Корабль пристыкован к источнику: доступно принятие после серверной проверки.'
+              ? 'Корабль у причала. Заберите ящики и пассажиров у терминала узла.'
               : 'Удалённый просмотр. Принятие станет доступно только после физической стыковки с этим узлом.'}
           </Box>
           {!activeNode.offers.length && <NoticeBox>Нет доступных предложений по текущим маршрутам.</NoticeBox>}
@@ -345,7 +334,7 @@ export const NtosFreightManager = () => {
             <Stack key={offer.id} align="center" mb={1}>
               <Stack.Item grow>
                 <Box bold>{offer.destination}</Box>
-                <Box color="label">{offer.kindLabel} · {offer.shipment}</Box>
+                <FreightDetails offer={offer} />
                 {(!offer.ready || !data.canAccept) && (
                   <Box color="bad">
                     {!activeNode.current
@@ -360,7 +349,7 @@ export const NtosFreightManager = () => {
                             ? 'Ожидается ответ на пассажирскую перевозку.'
                             : offer.kind === 'passenger' && data.passengerCooldown > 0
                               ? 'Действует задержка повторного поиска пассажира.'
-                              : offer.kind === 'heavy' ? 'Выберите свободный тайл в поле зрения камеры.' : 'Освободите место рядом с терминалом узла; для пассажира также нужна безопасная атмосфера.'}
+                              : offer.kind === 'heavy' ? 'В камере выберите три свободные клетки в ряд, нажав на западную.' : 'Освободите место рядом с терминалом узла; для пассажира также нужна безопасная атмосфера.'}
                   </Box>
                 )}
               </Stack.Item>
@@ -413,8 +402,9 @@ export const NtosFreightManager = () => {
           {contract.status === 'active' && contract.settling && (
             <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
           )}
+          <FreightReceipt contract={contract} />
           <Box color="label">
-            {contract.kindLabel} · {contract.reward} кр.
+            {contract.kindLabel}
             {contract.status === 'active' && (
               <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
             )}
@@ -445,13 +435,13 @@ export const NtosFreightManager = () => {
               {contract.rewardPaid
                 ? (contract.detentionBonus || 0) > 0
                   ? `Опасный пассажир задержан. Тариф: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus} кр. (50% тарифа).`
-                  : `Нейтральное завершение: ${contract.failure_reason || 'Поездка закрыта без согласия'}. Выплачено ${contract.reward} кр. (100% тарифа), репутация не изменена. Персонаж остаётся в игре.`
-                : `Опасный пассажир нейтрализован: ${contract.failure_reason || 'Контракт закрыт'}. Без выплаты.`}
+                  : `Поездка закрыта без оценки. ${contract.failure_reason || 'Поездка закрыта без согласия'}. Выплачено ${contract.reward} кр..`
+                : `Перевозка прекращена. ${contract.failure_reason || 'Контракт закрыт'}. Без выплаты.`}
             </Box>
           ) : contract.status === 'failed' ? (
             <Box color="bad">Провален: {contract.failure_reason || 'Нарушены условия перевозки'}</Box>
           ) : contract.status === 'completed' ? (
-            <Box color="good">Доставлен. Награда перечислена на счёт корабля.</Box>
+            <Box color="good">Доставлен. Расчёт завершён.</Box>
           ) : contract.manual || contract.terminalHandoffPending ? (
             <NoticeBox>{!data.canDeliver ? 'Нет разрешения на сдачу контрактов. Обратитесь к капитану.' : contract.stage || 'Подведите груз или пассажира к терминалу назначения и подтвердите ручную сдачу.'}</NoticeBox>
           ) : (
@@ -511,8 +501,8 @@ export const NtosFreightManager = () => {
       </Section>
       <NoticeBox info>
         {data.selectedTile
-          ? `Выбранный тайл: ${data.selectedTile}`
-          : 'Выберите тайл внутри грузовой зоны. Размещение контейнера проверяется сервером.'}
+          ? `Выбранная клетка: ${data.selectedTile}`
+          : 'Выберите клетку в грузовой зоне. Для контейнера освободите ещё две к востоку.'}
       </NoticeBox>
     </Stack>
   );
@@ -537,7 +527,7 @@ export const NtosFreightManager = () => {
           </Box>
           {standing.passenger && (
             <Box color="label">
-              Задержано или нейтрализовано: {standing.neutralized || 0} · Агенты: {standing.agentChance}% · Опасные пассажиры: {standing.hostileChance}% (если наблюдателю разрешена роль предателя)
+              Закрыто отдельно от обычных поездок · {standing.neutralized || 0}
             </Box>
           )}
           {!!standing.last_reason && (

@@ -156,14 +156,23 @@
 		if(incident == "rats" || incident == "leak")
 			duration = 30 SECONDS
 		else if(incident == "stowaway")
-			duration = 20 SECONDS
+			// Polling returns only after its full duration, on a later subsystem tick.
+			duration = FREIGHT_STOWAWAY_POLL_TIME + (5 SECONDS)
 		else if(incident == "label")
 			label_code = rand(1000, 9999)
 		incident_deadline = world.time + duration
 		log_game("Freight incident [incident] on [ship.port] ([operation_id]) at [AREACOORD(payload)].")
 		set_freight_incident_visual(payload, TRUE)
 		update_freight_manifest_incident_notice()
-		ship.notify_freight_crew("При перевозке груза возникла проблема. Проверьте транспортный груз.")
+		var/signal_name = incident == "sample" ? "Запрос телеметрии" : "Требуется осмотр"
+		var/dispatch_message = "Трюм · [freight_waybill_number || operation_id] · [payload_name]. [signal_name]. Осталось [duration / (1 SECONDS)] с."
+		ship.notify_freight_crew(dispatch_message, dispatch = TRUE)
+		for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
+			if(trip.kind != FREIGHT_KIND_PASSENGER || trip.status != FREIGHT_CONTRACT_ACTIVE || trip.passenger_specialty != incident)
+				continue
+			var/mob/living/expert = trip.payload_ref?.resolve()
+			if(expert?.client && freight_payload_on_hull(expert, ship.port))
+				to_chat(expert, span_notice("[dispatch_message] Вам знакомо это оборудование. Предложите экипажу помощь."))
 		switch(incident)
 			if("ticking")
 				var/obj/structure/closet/crate/freight_contract/crate = payload
@@ -173,11 +182,13 @@
 				release_freight_rats(payload, ship, 1)
 			if("stowaway")
 				INVOKE_ASYNC(src, PROC_REF(invite_stowaway))
-	// The crate owns its countdown. The poll owns the stowaway outcome.
-	if(incident == "ticking" || incident == "stowaway")
+	// The crate owns its countdown. A stalled poll must still expire after relocation.
+	if(incident == "ticking")
 		return
 	if(world.time >= incident_deadline)
 		resolve_incident(FALSE)
+		return
+	if(incident == "stowaway")
 		return
 	if(incident == "vents" || incident == "fragile")
 		check_cargo_placement(payload, ship)
@@ -243,6 +254,8 @@
 			if("cold")
 				reward = round(reward * 0.5)
 				incident_report = "Часть груза разморожена. Оплата снижена вдвое."
+			if("stowaway")
+				incident_report = "Окно помощи закрылось до выхода безбилетника."
 			if("sample")
 				incident_report = "Окно телеметрии закрыто. Оплата без премии."
 			else
@@ -269,7 +282,7 @@
 		to_chat(user, span_warning(incident_description()))
 		return
 	if(incident == "label")
-		var/answer = tgui_input_text(user, "Введите четыре цифры с уцелевшей части этикетки. Код виден в уведомлении о грузе.", "Восстановление маркировки", max_length = 4, timeout = 20 SECONDS)
+		var/answer = tgui_input_text(user, "Введите четыре цифры с уцелевшей части этикетки. Осмотрите груз, чтобы прочитать номер.", "Восстановление маркировки", max_length = 4, timeout = 20 SECONDS)
 		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != "label" || !incident_deadline || payload_ref?.resolve() != payload || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 			return
 		if(world.time >= incident_deadline)
@@ -277,7 +290,7 @@
 		else if(answer == "[label_code]")
 			resolve_incident(TRUE)
 		else if(answer)
-			to_chat(user, span_warning("Номер не совпал. Сверьтесь с накладной и попробуйте ещё раз."))
+			to_chat(user, span_warning("Номер не совпал. Сверьтесь с этикеткой и попробуйте ещё раз."))
 		return
 	var/emergency = FALSE
 	if(incident == "pressure")
@@ -308,11 +321,14 @@
 		return
 	if(using_tool && (QDELETED(tool) || user.get_active_held_item() != tool))
 		return
+	// Two people can work in parallel. A solo operator still needs two distinct actions.
 	if(incident == "gyro" && !second_latch)
 		if(!first_operator)
 			first_operator = WEAKREF(user)
 			payload.visible_message(span_notice("[payload]: [incident_description()]"))
-		return
+			return
+		if(first_operator.resolve() == user)
+			return
 	resolve_incident(TRUE, emergency)
 
 /obj/structure/closet/crate/freight_contract/click_alt(mob/user)
@@ -341,5 +357,5 @@
 	for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
 		if(trip.kind != FREIGHT_KIND_PASSENGER || trip.status != FREIGHT_CONTRACT_ACTIVE || trip.payload_ref?.resolve() != user)
 			continue
-		return trip.passenger_specialty == incident
+		return incident && trip.passenger_specialty == incident
 	return FALSE

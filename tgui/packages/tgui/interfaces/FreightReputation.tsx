@@ -10,8 +10,6 @@ type CorporationStanding = {
   failed: number;
   passenger?: boolean;
   neutralized?: number;
-  agentChance?: number;
-  hostileChance?: number;
   last_delta?: number;
   last_reason?: string;
 };
@@ -29,8 +27,8 @@ export const FreightReputation = () => {
       <Window.Content scrollable>
         <Section title="Репутация перевозчика">
           <Box color="label">
-            Репутация принадлежит кораблю, а не отдельному члену экипажа.
-            Грузовая доставка даёт +10, провал —15. Пассажирская репутация независима, зависит от оценок и влияет на риск появления недобросовестных пассажиров.
+            Заказчики оценивают работу всего экипажа.
+            Постоянным перевозчикам предлагают больше заказов. Отзывы пассажиров учитываются отдельно.
           </Box>
           {reputation.map((standing) => (
             <Section key={standing.name} title={standing.name}>
@@ -57,7 +55,7 @@ export const FreightReputation = () => {
               </Stack>
               {standing.passenger && (
                 <Box color="label">
-                  Задержано или нейтрализовано: {standing.neutralized || 0} · Агенты: {standing.agentChance}% · Опасные пассажиры: {standing.hostileChance}% (если наблюдателю разрешена роль предателя)
+                  Закрыто отдельно от обычных поездок · {standing.neutralized || 0}
                 </Box>
               )}
               {!!standing.last_reason && (

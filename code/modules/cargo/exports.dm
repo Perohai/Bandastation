@@ -48,8 +48,8 @@ Then the player gets the profit from selling his own wasted time.
 		external_report = new
 
 	var/list/contents = exported_atom.get_all_contents_ignoring(ignore_typecache)
-	// Refuse the complete root transaction using the contents list already built for export.
-	if(overmap_freight_protected_passenger_inside(exported_atom, contents))
+	// A filtered sale list can omit a whole subtree containing a passenger.
+	if(overmap_freight_protected_passenger_inside(exported_atom, length(ignore_typecache) ? null : contents))
 		return external_report
 
 	// We go backwards, so it'll be innermost objects sold first. We also make sure nothing is accidentally delete before everything is sold.
@@ -62,7 +62,7 @@ Then the player gets the profit from selling his own wasted time.
 			to_delete += thing
 
 	for(var/atom/movable/thing as anything in to_delete)
-		if(!QDELETED(thing) && !(isliving(thing) && thing.freight_contract_passenger))
+		if(!QDELETED(thing) && !overmap_freight_protected_passenger(thing))
 			qdel(thing)
 
 	return external_report
@@ -75,7 +75,7 @@ Then the player gets the profit from selling his own wasted time.
 	if(overmap_freight_protected_passenger_inside(exported_atom))
 		return external_report
 	var/sold = _export_loop(exported_atom, apply_elastic, dry_run, external_report, export_markets, TRUE)
-	if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE && !(isliving(exported_atom) && exported_atom.freight_contract_passenger))
+	if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE && !overmap_freight_protected_passenger(exported_atom))
 		if(ismob(exported_atom))
 			exported_atom.investigate_log("deleted through cargo export", INVESTIGATE_CARGO)
 		qdel(exported_atom)
@@ -86,7 +86,7 @@ Then the player gets the profit from selling his own wasted time.
 /proc/_export_loop(atom/movable/exported_atom, apply_elastic = TRUE, dry_run = FALSE, datum/export_report/external_report, export_markets, freight_protection_checked = FALSE)
 	if(!freight_protection_checked && overmap_freight_protected_passenger_inside(exported_atom))
 		return EXPORT_SOLD_DONT_DELETE
-	if(isliving(exported_atom) && exported_atom.freight_contract_passenger)
+	if(overmap_freight_protected_passenger(exported_atom))
 		return EXPORT_SOLD_DONT_DELETE
 	if(overmap_freight_export_cargo(exported_atom))
 		return EXPORT_SOLD_DONT_DELETE

@@ -197,7 +197,7 @@
 
 /// Validate against the bound hull directly. No global shuttle search is allowed from process_tick.
 /datum/computer_file/program/freight_manager/proc/application_session_valid(mob/user)
-	if(!isliving(user) || QDELETED(src) || QDELETED(user) || !user.client || viewer_ref?.resolve() != user || QDELETED(computer) || !computer.enabled || computer.active_program != src)
+	if(!isliving(user) || QDELETED(src) || QDELETED(user) || QDELETED(user.mind) || !user.client || viewer_ref?.resolve() != user || QDELETED(computer) || !computer.enabled || computer.active_program != src)
 		return FALSE
 	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -262,7 +262,7 @@
 
 /datum/computer_file/program/freight_manager/ui_data(mob/user)
 	if(!application_session_valid(user))
-		return list("missing" = TRUE, "reason" = "Приложение доступно на любом модульном компьютере. Для управления контрактами требуется разрешение VIEW и действующая корабельная сессия.")
+		return list("missing" = TRUE, "reason" = "Поднимитесь на борт своего корабля и обновите подключение. Если связи нет, уточните у капитана права просмотра. На узле для сдачи используйте Alt+ЛКМ по торговому терминалу.")
 	var/mob/living/living_user = user
 	var/datum/overmap/ship/ship = ship_ref.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship.port

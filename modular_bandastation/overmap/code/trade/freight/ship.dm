@@ -56,22 +56,26 @@
 		var/atom/movable/payload = contract.payload_ref?.resolve()
 		var/selected = !contract.manual_transport && payload && selected_turf && freight_payload_at(payload, selected_turf)
 		var/stage
-		if(contract.terminal_handoff_allowed && contract.status == FREIGHT_CONTRACT_ACTIVE)
-			var/node = manual_freight_node(payload)
-			if(freight_payload_on_hull(payload, port))
+		var/at_terminal = FALSE
+		var/active = contract.status == FREIGHT_CONTRACT_ACTIVE
+		var/on_hull = active && !QDELETED(payload) && freight_payload_on_hull(payload, port)
+		if(contract.terminal_handoff_allowed && active)
+			var/node = on_hull ? null : manual_freight_node(payload)
+			if(on_hull)
 				stage = source_name == contract.destination_name ? "На борту: выгрузите на узел назначения" : "На борту"
 			else if(node == contract.destination_name)
 				if(!terminal_context_resolved)
 					terminal_context = manual_freight_context()
 					terminal_context_resolved = TRUE
-				if(manual_freight_at_terminal(contract, terminal_context?["terminal"], terminal_context))
-					stage = "У терминала назначения: готов к ручной сдаче"
-				else
-					stage = "На узле назначения: доставьте к терминалу"
+				at_terminal = manual_freight_at_terminal(contract, terminal_context?["terminal"], terminal_context)
+				stage = at_terminal ? "У терминала назначения · Alt+ЛКМ по терминалу для сдачи" : "На узле назначения: доставьте к терминалу"
 			else if(node)
 				stage = "На узле: доставьте на борт до отстыковки"
 			else
 				stage = "Проверка местоположения"
+		var/near_console = contract.manual_transport && at_terminal
+		var/ready = can_deliver && active && !contract.incident_deadline && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation?.sector
+		// The desk advertises physical presence. Private objectives are evaluated only at settlement.
 		contracts += list(list(
 			"id" = REF(contract),
 			"number" = contract.operation_id,
@@ -87,6 +91,10 @@
 			"kindLabel" = overmap_freight_kind_label(contract.kind),
 			"express" = contract.express,
 			"reward" = contract.reward,
+			"base" = overmap_freight_reward(contract.kind),
+			"expressBonus" = freight_quote(contract.kind, contract.express) - overmap_freight_reward(contract.kind),
+			"quoted" = contract.quoted_reward,
+			"routeBonus" = active && contract.route_bonus_pending ? FREIGHT_ROUTE_BONUS : contract.route_bonus,
 			"rewardPaid" = contract.reward_paid,
 			"detentionBonus" = contract.detention_bonus_amount,
 			"rating" = contract.trip_rating,
@@ -96,13 +104,14 @@
 			"seconds" = max(0, ceil((contract.deadline - world.time) / (1 SECONDS))),
 			"selected" = selected,
 			"manual" = contract.manual_transport,
-			"terminalHandoffPending" = contract.status == FREIGHT_CONTRACT_ACTIVE && !QDELETED(payload) && contract.terminal_handoff_allowed && !freight_payload_on_hull(payload, port),
+			"terminalHandoffPending" = active && !QDELETED(payload) && contract.terminal_handoff_allowed && !on_hull,
 			"stage" = stage,
 			"status" = contract.status,
 			"failure_reason" = contract.failure_reason,
 			"incident" = contract.incident_description(),
 			"incidentSeconds" = contract.incident_deadline ? max(0, ceil((contract.incident_deadline - world.time) / (1 SECONDS))) : 0,
-			"ready" = can_deliver && !contract.incident_deadline && contract.status == FREIGHT_CONTRACT_ACTIVE && selected && !contract.settling && source_name == contract.destination_name && contract.sector_ref?.resolve() == navigation?.sector,
+			"nearConsole" = near_console,
+			"ready" = ready && ((selected && on_hull) || near_console),
 		))
 	return contracts
 
@@ -154,5 +163,4 @@
 
 /// Show this ninth, independent scale in both existing reputation interfaces.
 /datum/overmap/ship/proc/freight_passenger_standing_data()
-	var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
-	return list("name" = "Пассажирские перевозки", "value" = freight_passenger_standing, "tier" = overmap_freight_reputation_tier(freight_passenger_standing), "completed" = freight_passenger_completed, "failed" = freight_passenger_failed, "neutralized" = freight_passenger_neutralized, "last_delta" = freight_passenger_last_delta, "last_reason" = freight_passenger_last_reason, "passenger" = TRUE, "agentChance" = risk[1], "hostileChance" = risk[2])
+	return list("name" = "Пассажирские перевозки", "value" = freight_passenger_standing, "tier" = overmap_freight_reputation_tier(freight_passenger_standing), "completed" = freight_passenger_completed, "failed" = freight_passenger_failed, "neutralized" = freight_passenger_neutralized, "last_delta" = freight_passenger_last_delta, "last_reason" = freight_passenger_last_reason, "passenger" = TRUE)

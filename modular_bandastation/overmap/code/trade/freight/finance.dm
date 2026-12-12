@@ -83,7 +83,7 @@
 	var/base_fare = fare_before_rating
 	if(!isnum(base_fare) || base_fare <= 0)
 		base_fare = reward
-	var/new_fare = rating ? round(base_fare * (0.4 + 0.2 * rating)) : base_fare
+	var/new_fare = overmap_freight_rated_fare(base_fare - route_bonus, rating) + route_bonus
 	var/payment_delta = new_fare - reward
 	var/datum/bank_account/remote/account = ship.get_freight_account()
 	if(!account || !operation_id)
@@ -106,7 +106,9 @@
 		account.adjust_money(payment_delta, reason, "freight_rating", null, source_name, destination_name, rating_operation_id)
 	reward = new_fare
 	var/rating_label = rating ? "[rating]/5" : "без оценки"
-	var/standing_delta = overmap_freight_passenger_reputation(rating) - overmap_freight_passenger_reputation(0)
+	// The cap may have reduced the initial credit. Never claw back points the ship did not receive.
+	var/rated_standing = overmap_freight_passenger_reputation(rating)
+	var/standing_delta = rated_standing - (rated_standing < 0 ? reputation_delta : overmap_freight_passenger_reputation(0))
 	if(standing_delta)
 		reputation_delta += ship.adjust_passenger_standing(standing_delta, "Оценка поездки [rating_label]", null, FALSE)
 	// The original delivery entry is immutable; the rating has its own operation.
@@ -240,9 +242,11 @@
 	var/mob/living/carbon/human/recipient = member?.current
 	if(!istype(recipient) || recipient.mind != member)
 		return FALSE
-	var/datum/bank_account/personal = freight_personal_account_for(recipient)
 	var/datum/bank_account/remote/account = get_freight_account()
-	if(QDELETED(personal) || QDELETED(account) || personal == account || !account.has_money(amount))
+	if(QDELETED(account) || !account.has_money(amount))
+		return FALSE
+	var/datum/bank_account/personal = freight_personal_account_for(recipient)
+	if(QDELETED(personal) || personal == account)
 		return FALSE
 	var/reason = "Премия экипажу [port.name] от [actor.current?.real_name]"
 	var/previous_balance = account.account_balance
@@ -269,4 +273,8 @@
 /datum/overmap_freight_contract/proc/rated_fare()
 	if(reward_paid || kind != FREIGHT_KIND_PASSENGER || !(trip_rating in list(1, 2, 3, 4, 5)))
 		return reward
-	return round(reward * (0.4 + 0.2 * trip_rating))
+	return overmap_freight_rated_fare(reward - route_bonus, trip_rating) + route_bonus
+
+/// Apply feedback only to passenger service. The route supplement is fixed.
+/proc/overmap_freight_rated_fare(base_fare, rating)
+	return rating ? round(base_fare * (0.4 + 0.2 * rating)) : base_fare

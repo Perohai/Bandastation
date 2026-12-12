@@ -8,9 +8,20 @@
 			return
 	qdel(payload)
 
+/// Observers retain the former body's mind until they leave it or take a new role.
+/proc/freight_observer_available(mob/dead/observer/ghost)
+	if(!istype(ghost) || QDELETED(ghost))
+		return FALSE
+	var/mob/former_body = ghost.mind?.current
+	return !ghost.mind || (!QDELETED(ghost.mind) && (QDELETED(former_body) || former_body.stat == DEAD))
+
+/// Recheck identity after polling and any yielding ban lookup.
+/proc/freight_volunteer_matches(mob/dead/observer/ghost, expected_key, datum/mind/expected_mind)
+	return freight_observer_available(ghost) && ghost.client && ghost.client.mob == ghost && expected_key && ghost.ckey == expected_key && ghost.mind == expected_mind
+
 /// The reservation owns the exact offer and loading tile until this transaction commits.
 /// Once a key has moved, never delete its mob or restore the already committed offer.
-/datum/overmap/ship/proc/commit_freight_payload(datum/overmap/sector/space/sector, source_name, list/offer, turf/tile, token, atom/movable/payload, mob/dead/observer/chosen)
+/datum/overmap/ship/proc/commit_freight_payload(datum/overmap/sector/space/sector, source_name, list/offer, turf/tile, token, atom/movable/payload, mob/dead/observer/chosen, chosen_key, datum/mind/chosen_mind)
 	var/offer_id = offer["id"]
 	var/kind = offer["kind"]
 	var/list/reservation = freight_reservations[offer_id]
@@ -19,7 +30,7 @@
 	if(QDELETED(src) || QDELETED(payload) || !sector || navigation?.sector != sector || !reservation || reservation["token"] != token || reservation["source"] != source_name || reservation["tile"] != tile || reservation["kind"] != kind || !pool || payload.loc != tile || (reservation["manual"] ? !manual_freight_spawn_valid(tile, kind, offer_id, payload) : !freight_payload_on_hull(payload, port)))
 		return FALSE
 	var/index = pool.Find(offer)
-	if(!index || reservation["express"] != !!offer["express"] || offer["reward"] != freight_quote(kind, reservation["express"]))
+	if(!index || reservation["express"] != !!offer["express"] || offer["reward"] != freight_quote(kind, reservation["express"], offer["distance"]))
 		return FALSE
 	var/list/kind_definition = overmap_freight_kind_data(kind)
 	if(!kind_definition || !istype(payload, kind_definition["payload_type"]))
@@ -29,7 +40,7 @@
 	switch(kind)
 		if(FREIGHT_KIND_PASSENGER)
 			passenger = payload
-			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen.mind && chosen.mind.current != chosen))
+			if(!istype(passenger) || passenger.key || passenger.client || passenger.stat == DEAD || !freight_volunteer_matches(chosen, chosen_key, chosen_mind))
 				return FALSE
 
 	var/original_payload_name = payload.name
@@ -39,10 +50,10 @@
 	var/consumed = FALSE
 	var/exception/problem
 	try
-		contract = new(src, sector, source_name, offer["destination"], kind, freight_quote(kind, reservation["express"]), payload, deferred = TRUE, express = reservation["express"])
+		contract = new(src, sector, source_name, offer["destination"], kind, offer["reward"], payload, deferred = TRUE, express = reservation["express"])
 		if(!QDELETED(contract))
 			contract.manual_transport = !!reservation["manual"]
-		if(!QDELETED(contract) && freight_reservations[offer_id] == reservation && (!passenger || (!QDELETED(chosen) && chosen.client && chosen.ckey)))
+		if(!QDELETED(contract) && freight_reservations[offer_id] == reservation && (!passenger || freight_volunteer_matches(chosen, chosen_key, chosen_mind)))
 			consumed = consume_freight_offer(source_name, offer_id)
 			if(consumed && passenger)
 				passenger_key = chosen.ckey
@@ -71,13 +82,14 @@
 			if(contract.status == FREIGHT_CONTRACT_ACTIVE)
 				if(!passenger)
 					contract.shipment_name = offer["shipment"]
+					contract.freight_paperwork_task = offer["paperwork"]
 					contract.create_freight_manifest()
 				if(passenger)
 					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey, reservation["hostile"])
 				else
 					contract.plan_incident()
-				var/crew_message = passenger ? "Пассажир [contract.payload_name] ожидает у грузового терминала [source_name]. Доставьте его на борт вручную." : "Принят новый контракт: [contract.payload_name] → [contract.destination_name]."
-				notify_freight_crew(crew_message, "VIEW")
+				var/crew_message = passenger ? "Пассажир [contract.payload_name] ожидает у грузового терминала [source_name]. Проводите пассажира на борт." : "Принят новый контракт: [contract.payload_name] → [contract.destination_name]."
+				notify_freight_crew(crew_message, dispatch = TRUE)
 		if(problem)
 			stack_trace("Freight possession raised after ownership transfer: [problem]")
 		return TRUE
@@ -106,7 +118,7 @@
 	if(QDELETED(session) || session.ship_ref?.resolve() != src || !istext(offer_id) || !session.is_valid(user, null, TRUE, "ACCEPT", manual = TRUE))
 		return FALSE
 	if(!freight_has_permission(user.mind, "ACCEPT"))
-		to_chat(user, span_warning("Нет разрешения ACCEPT на принятие контрактов."))
+		to_chat(user, span_warning("Нет разрешения на принятие контрактов."))
 		return FALSE
 	var/source_name = freight_current_outpost(TRUE)
 	if(!source_name)
@@ -147,10 +159,30 @@
 		release_freight_offer(offer_id, success, token)
 	return success
 
+/// Both sides of spawning must validate the same reservation, operator and physical route.
+/datum/overmap/ship/proc/freight_reservation_valid(datum/freight_operation_session/session, mob/living/user, datum/overmap/navigation/space/nav, datum/overmap/sector/space/sector, list/offer, list/reservation, atom/movable/except_payload)
+	var/offer_id = offer["id"]
+	if(freight_reservations[offer_id] != reservation || !freight_offer_cooldown_ready())
+		return FALSE
+	if(QDELETED(nav) || nav != navigation || nav.vessel != port || nav.sector != sector)
+		return FALSE
+	var/turf/tile = reservation["tile"]
+	var/manual = reservation["manual"]
+	if(!tile || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual))
+		return FALSE
+	var/kind = offer["kind"]
+	if(kind != FREIGHT_KIND_PASSENGER && overmap_freight_is_station_quartermaster(user.mind, port))
+		return FALSE
+	var/source_name = reservation["source"]
+	if(freight_current_outpost(TRUE) != source_name || !(offer["destination"] in freight_routes(source_name, TRUE)))
+		return FALSE
+	if(manual)
+		return manual_freight_spawn_valid(tile, kind, offer_id, except_payload)
+	return overmap_freight_placement_clear(tile, kind, port, session.camera_ref?.resolve(), TRUE, except_payload = except_payload)
+
 /// Continue acceptance after optional ghost polling; every yield is followed by full session and route validation.
 /datum/overmap/ship/proc/finish_freight_accept(datum/freight_operation_session/session, source_name, list/offer, turf/tile, token)
 	var/mob/living/user = session?.user_ref?.resolve()
-	var/obj/machinery/camera/freight_contract/camera = session?.camera_ref?.resolve()
 	var/datum/overmap/navigation/space/navigation = src.navigation
 	var/datum/overmap/sector/space/sector = navigation?.sector
 	var/offer_id = offer["id"]
@@ -162,56 +194,50 @@
 		return FALSE
 	var/mob/dead/observer/chosen
 	var/datum/mind/chosen_mind
+	var/chosen_key
 	if(kind == FREIGHT_KIND_PASSENGER)
-		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "Пассажирский контракт: летите из [source_name] в [destination_name]? При включённой роли предателя возможна тайная задача против экипажа.", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Рейс [source_name] → [destination_name], до [offer["durationMinutes"]] мин. Принять место пассажира? При включённой роли предателя возможна тайная задача против экипажа.", role = ROLE_GHOST_ROLE, check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS)
 		var/list/eligible = list()
 		// The polling subsystem has already enforced ghost-role preferences and bans.
 		// Do not filter by prior participation in the current round.
 		for(var/mob/dead/observer/ghost in candidates)
-			if(QDELETED(ghost) || !ghost.client || !ghost.key || ghost.client.mob != ghost)
-				continue
-			if(ghost.mind && (QDELETED(ghost.mind) || ghost.mind.current != ghost))
+			if(!freight_volunteer_matches(ghost, ghost.ckey, ghost.mind))
 				continue
 			eligible += ghost
 		if(!length(eligible))
 			if(user?.client)
-				to_chat(user, span_warning("Никто из подходящих наблюдателей не принял роль или не прошёл штатные ограничения. Предложение сохранено; повторите через минуту."))
+				to_chat(user, span_warning("Пассажир не подтвердил посадку. Бронь сохранена. Повторите запрос через минуту."))
 			return FALSE
 		chosen = pick(eligible)
 		chosen_mind = chosen.mind
-		var/chosen_key = chosen.ckey
-		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen_mind && chosen_mind.current != chosen))
-			return FALSE
+		chosen_key = chosen.ckey
 		var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
 		var/roll = rand(1, 100)
 		if(roll <= risk[1] + risk[2] && SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
-			if(!QDELETED(chosen) && chosen.client && chosen.ckey == chosen_key)
-				reservation["undercover"] = chosen_key
-				reservation["hostile"] = roll <= risk[2]
-		if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || chosen.ckey != chosen_key || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null) || (chosen_mind && chosen_mind.current != chosen))
-			return FALSE
-	// Another operation may have committed while the passenger poll was yielding.
-	if(QDELETED(src) || !freight_offer_cooldown_ready())
-		return FALSE
-	// The session, reservation and physical route must survive every yielding step.
-	if(QDELETED(src) || QDELETED(navigation) || navigation != src.navigation || navigation.vessel != port || navigation.sector != sector || QDELETED(session) || !session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) || freight_current_outpost(TRUE) != source_name || !(destination_name in freight_routes(source_name, TRUE)) || freight_reservations[offer_id] != reservation || (manual ? !manual_freight_spawn_valid(tile, kind, offer_id) : !overmap_freight_placement_clear(tile, kind, port, camera, TRUE)))
+			reservation["undercover"] = chosen_key
+			reservation["hostile"] = roll <= risk[2]
+	if(QDELETED(src) || !freight_reservation_valid(session, user, navigation, sector, offer, reservation))
 		return FALSE
 	var/atom/movable/payload
 	var/success = FALSE
 	try
 		if(kind == FREIGHT_KIND_PASSENGER)
-			if(QDELETED(chosen) || !chosen.client || chosen.client.mob != chosen || !chosen.ckey || (chosen_mind && chosen_mind.current != chosen))
+			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind))
 				return FALSE
 			var/mob/living/carbon/human/passenger = new(tile)
 			payload = passenger
 			passenger.fully_replace_character_name(newname = passenger.generate_random_mob_name())
 			passenger.equipOutfit(freight_passenger_outfit(source_name))
+			// Ban checks can yield. Finish them before the final route and reservation checks.
+			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind) || !SSpolling.is_eligible(chosen, ROLE_GHOST_ROLE, ROLE_GHOST_ROLE, null))
+				discard_unowned_freight_payload(payload)
+				return FALSE
 		else if(kind == FREIGHT_KIND_HEAVY)
 			payload = new /obj/structure/shipping_container/freight_contract(tile)
 		else
 			payload = new /obj/structure/closet/crate/freight_contract(tile)
-		if(!QDELETED(payload) && !QDELETED(src) && !QDELETED(navigation) && navigation == src.navigation && !QDELETED(session) && session.is_valid(user, manual ? null : tile, TRUE, "ACCEPT", manual) && freight_current_outpost(TRUE) == source_name && (destination_name in freight_routes(source_name, TRUE)) && freight_reservations[offer_id] == reservation && (!overmap_freight_is_station_quartermaster(user.mind, port) || kind == FREIGHT_KIND_PASSENGER) && payload.loc == tile && (manual ? manual_freight_spawn_valid(tile, kind, offer_id, payload) : overmap_freight_placement_clear(tile, kind, port, camera, TRUE, except_payload = payload)))
-			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen)
+		if(!QDELETED(src) && !QDELETED(payload) && payload.loc == tile && freight_reservation_valid(session, user, navigation, sector, offer, reservation, payload))
+			success = commit_freight_payload(sector, source_name, offer, tile, token, payload, chosen, chosen_key, chosen_mind)
 	catch(var/exception/problem)
 		discard_unowned_freight_payload(payload)
 		throw problem
@@ -221,11 +247,11 @@
 		discard_unowned_freight_payload(payload)
 		return FALSE
 	if(user?.client)
-		var/reward = freight_quote(kind, reservation["express"])
+		var/reward = offer["reward"]
 		var/minutes = overmap_freight_contract_duration(kind, reservation["express"]) / (1 MINUTES)
 		to_chat(user, span_notice("Контракт принят: [destination_name], [reward] кредитов. Срок: [minutes] мин."))
 		if(manual && kind == FREIGHT_KIND_PASSENGER)
-			to_chat(user, span_notice("Пассажир [payload.name] ожидает у грузового терминала узла. Доставьте его на борт вручную."))
+			to_chat(user, span_notice("Пассажир [payload.name] ожидает у грузового терминала узла. Проводите пассажира на борт."))
 		else if(manual)
-			to_chat(user, span_notice("Груз ожидает у грузового терминала узла. Доставьте его на борт вручную."))
+			to_chat(user, span_notice("Груз ожидает у грузового терминала узла. Проводите пассажира на борт."))
 	return TRUE

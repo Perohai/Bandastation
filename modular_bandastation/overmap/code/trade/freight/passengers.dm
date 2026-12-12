@@ -80,7 +80,7 @@
 	passenger_title = offer["shipment"]
 	passenger_specialty = offer["specialty"]
 	to_chat(passenger, span_boldnotice("[source_name] → [destination_name]. [offer["brief"]]"))
-	to_chat(passenger, span_notice("Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После сдачи можете оценить поездку от 1 до 5: выплата составит от 60% до 140% тарифа. Можно пропустить оценку и оставить необязательный текстовый отзыв, доступный экипажу в КПК."))
+	to_chat(passenger, span_notice("Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."))
 	if(!undercover)
 		return
 	var/datum/antagonist/freight_agent/agent = new
@@ -104,7 +104,7 @@
 		if("identity")
 			agent.mission.explanation_text = "Снимите образец голоса рядом с членом экипажа вашего судна."
 		if("hijack")
-			agent.mission.explanation_text = "Угоните корабль: доберитесь до точки блюспейс-перехода, самостоятельно запустите межсистемный прыжок и не дайте экипажу отменить его. После завершения корабль навсегда покинет игровую карту."
+			agent.mission.explanation_text = "Угоните корабль: доберитесь до точки блюспейс-перехода, самостоятельно запустите межсистемный прыжок и не дайте экипажу отменить его. После перехода корабль будет потерян для местного флота."
 		if("murder")
 			var/datum/mind/victim = agent.victim_ref?.resolve()
 			agent.mission.explanation_text = "Убейте члена экипажа: [victim?.current?.real_name]."
@@ -113,7 +113,7 @@
 			agent.mission.explanation_text = "Ограбьте капитана ([captain?.current?.real_name]): заберите 250 кредитов с личного счёта, используя тайное поручение рядом с обездвиженным капитаном."
 	agent.arrival = new /datum/objective("Высадитесь живым через штатную сдачу контракта в пункте [destination_name].")
 	if(agent.operation == "hijack")
-		agent.arrival.explanation_text = "Покиньте игровую карту живым вместе с угнанным кораблём через блюспейс-переход."
+		agent.arrival.explanation_text = "Покиньте сектор живым вместе с угнанным кораблём через блюспейс-переход."
 	else if(agent.hostile)
 		agent.arrival.explanation_text = "После выполнения главной цели покиньте судно живым на любом действующем торговом узле."
 	agent.arrival.owner = passenger.mind
@@ -139,7 +139,7 @@
 /datum/antagonist/freight_agent/greet()
 	if(hostile)
 		if(operation == "hijack")
-			to_chat(owner.current, span_userdanger("Вы угонщик под видом пассажира. Доберитесь до точки перехода и сами запустите прыжок с блюспейс-терминала. Если прыжок завершится, судно навсегда покинет игровую карту."))
+			to_chat(owner.current, span_userdanger("Вы угонщик под видом пассажира. Доберитесь до точки перехода и сами запустите прыжок с блюспейс-терминала. Если прыжок завершится, судно навсегда покинет сектор."))
 		else
 			to_chat(owner.current, span_userdanger("Вы опасный преступник под видом пассажира. Выполните цель и воспользуйтесь «Тайным поручением» при стыковке с любым торговым узлом, чтобы покинуть судно. Не попадитесь охране."))
 		owner.announce_objectives()
@@ -248,14 +248,15 @@
 
 /// Cancel and timeout skip the review. Only a validated delivery may store the result.
 /datum/overmap_freight_contract/proc/request_trip_rating(mob/passenger)
-	var/list/options = list()
-	for(var/stars in 1 to 5)
-		var/amount = round(reward * (0.4 + 0.2 * stars))
-		var/standing = overmap_freight_passenger_reputation(stars)
-		var/standing_label = standing > 0 ? "+[standing]" : "[standing]"
-		options["[stars]/5 · [amount] кр. · репутация [standing_label]"] = stars
-	options["Без оценки · [reward] кр. · репутация +[overmap_freight_passenger_reputation(0)]"] = 0
-	var/choice = tgui_input_list(passenger, "Оцените обслуживание, комфорт и безопасность. От оценки зависят выплата и репутация перевозчика. Отмена или пропуск сохранят тариф [reward] кр. и базовую репутацию +5.", "Оценка поездки", options, timeout = 20 SECONDS)
+	var/list/options = list(
+		"5 · Отлично" = 5,
+		"4 · Хорошо" = 4,
+		"3 · Удовлетворительно" = 3,
+		"2 · Плохо" = 2,
+		"1 · Очень плохо" = 1,
+		"Без оценки" = 0,
+	)
+	var/choice = tgui_input_list(passenger, "Как прошла поездка? Учтите обслуживание, комфорт и безопасность. Ваша оценка повлияет на оплату перевозчика.", "Оценка поездки", options, timeout = 20 SECONDS)
 	return choice in options ? options[choice] : 0
 
 /// Optional plain-text feedback is rendered as text in TGUI, never as HTML or chat markup.
@@ -283,7 +284,7 @@
 			if(account?.has_money(250))
 				captains += member
 	var/list/operations = list()
-	if(ship.freight_can_assign_hijack())
+	if(express && ship.freight_can_assign_hijack())
 		operations += "hijack"
 	if(length(victims))
 		operations += "murder"
@@ -375,7 +376,8 @@
 		return FALSE
 	var/list/terminal_context = ship.manual_freight_context(TRUE)
 	var/obj/machinery/computer/trade_hub/terminal = terminal_context?["terminal"]
-	if(!ship.manual_freight_at_terminal(src, terminal, terminal_context))
+	// Escape is allowed at any operational dock. Only paid delivery requires the booked destination.
+	if(!ship.manual_freight_context_valid(terminal_context, terminal) || !ship.freight_payload_at_desk(user, terminal, terminal_context))
 		to_chat(user, span_warning("Для побега самостоятельно покиньте корабль и подойдите к грузовому терминалу узла."))
 		return FALSE
 	agent.arrival.completed = TRUE
@@ -409,7 +411,7 @@
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
 	var/mob/living/carbon/human/passenger = user
-	return hostile_passenger && !accepting && status == FREIGHT_CONTRACT_ACTIVE && world.time < deadline && !settling && !QDELETED(ship) && !QDELETED(navigation) && ship.navigation == navigation && ship.is_registered() && !QDELETED(passenger) && istype(passenger) && passenger == payload_ref?.resolve() && passenger.mind == agent?.owner && agent?.hostile && agent.operation == "hijack" && !agent.mission.completed && passenger.stat == STABLE && !passenger.incapacitated && !passenger.handcuffed && !passenger.buckled && !hostile_is_detained(passenger) && freight_payload_on_hull(passenger, ship.port)
+	return express && hostile_passenger && !accepting && status == FREIGHT_CONTRACT_ACTIVE && world.time < deadline && !settling && !QDELETED(ship) && !QDELETED(navigation) && ship.navigation == navigation && ship.is_registered() && !QDELETED(passenger) && istype(passenger) && passenger == payload_ref?.resolve() && passenger.mind == agent?.owner && agent?.hostile && agent.operation == "hijack" && !agent.mission.completed && passenger.stat == STABLE && !passenger.incapacitated && !passenger.handcuffed && !passenger.buckled && !hostile_is_detained(passenger) && freight_payload_on_hull(passenger, ship.port)
 
 /// An occupied carrier or a multideck hull must never be passed to single-deck
 /// retirement. The ordinary jump remains available to non-hijacking pilots.
