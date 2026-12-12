@@ -429,12 +429,14 @@
 		session_missing = FALSE
 		return .
 	if(!application_session_valid(viewer))
-		release_camera_session()
-		viewer_ref = WEAKREF(viewer)
-		if(!bind_camera_session(viewer) || !application_session_valid(viewer))
-			// Retry on subsequent ticks; refresh the UI only when its session state changes.
+		var/was_session_missing = session_missing
+		if(!was_session_missing)
+			release_camera_session()
 			viewer_ref = WEAKREF(viewer)
-			if(!session_missing)
+		if(!bind_camera_session(viewer) || !application_session_valid(viewer))
+			// Retry on subsequent ticks; release and refresh only on the initial transition.
+			viewer_ref = WEAKREF(viewer)
+			if(!was_session_missing)
 				session_missing = TRUE
 				SStgui.update_uis(computer)
 			return .
