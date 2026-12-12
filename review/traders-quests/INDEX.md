@@ -46,3 +46,4 @@ SHA: `5a45b9adccbc813585a926805ff8d860c81b9b12`. База: `e4a26bda46191e37431c
 | [P2-037](findings/P2-037-duplicated-ui-logic-and-sessions.md) | P2 | Готовность офферов и контрактов повторно считается в обоих UI; две реализации валидации сессий |
 | [P3-038](findings/P3-038-large-procs-and-delivery-tail.md) | P3 | Монолитные finish/commit процедуры принятия и сдачи; дословно продублированный финал грузовой доставки |
 | [P3-039](findings/P3-039-cache-policy-fragmentation.md) | P3 | Пять независимых TTL-кешей инфраструктуры без единой политики свежести |
+| [P3-040](findings/P3-040-upstream-file-coupling.md) | P3 | Freight-семантика и защитные гарды в штатных файлах TG: цена при upstream-мержах |
