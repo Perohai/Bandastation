@@ -359,7 +359,7 @@
 	ship?.notify_freight_crew("Контракт [payload_name] провален: [reason].")
 	return TRUE
 
-/datum/overmap_freight_contract/proc/complete(pay_reward = TRUE)
+/datum/overmap_freight_contract/proc/complete(pay_reward = TRUE, mob/living/operator)
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || hostile_mission_completed())
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -410,9 +410,17 @@
 		var/mob/living/passenger = payload_ref?.resolve()
 		if(passenger?.client)
 			to_chat(passenger, span_notice("Поездка завершена. [review]. Перевозчику выплачено [reward] кр."))
-	ship?.notify_freight_crew("Контракт [payload_name] завершён. Награда: [reward] кредитов.")
+	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
+	var/message = "Контракт [payload_name] завершён. Репутация: [standing_label]."
 	if(pay_reward)
-		ship?.notify_freight_crew("На счёт корабля поступило [reward] кредитов за контракт «[payload_name]».", "FINANCE_VIEW")
+		message += " На счёт корабля поступило [reward] кредитов."
+	if(kind == FREIGHT_KIND_PASSENGER && pay_reward && !trip_rating)
+		message += " Оценка поездки необязательна."
+	// One completion message per recipient, even when the operator is a captain or QM.
+	if(operator?.client)
+		if(!ship?.notify_freight_member(operator.mind, message))
+			to_chat(operator, span_notice(message))
+	ship?.notify_freight_crew(message, "VIEW", operator?.mind)
 	return TRUE
 
 /// Arresting and handing over a hostile passenger pays the ordinary fare plus a half-fare bonus.
