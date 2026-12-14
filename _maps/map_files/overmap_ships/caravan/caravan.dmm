@@ -407,6 +407,7 @@
 	name = "Технический отсек";
 	req_access = list("caravan")
 	},
+/obj/machinery/door/firedoor,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "bq" = (
@@ -566,7 +567,7 @@
 	req_one_access = list();
 	req_access = list("caravan")
 	},
-/turf/open/floor/iron,
+/turf/open/floor/wood/tile,
 /area/shuttle/overmap_ship/caravan/storage)
 "bN" = (
 /obj/effect/turf_decal/box/corners{
@@ -608,7 +609,7 @@
 	req_access = list("caravan");
 	req_one_access = list()
 	},
-/turf/open/floor/iron,
+/turf/open/floor/wood/tile,
 /area/shuttle/overmap_ship/caravan/eva)
 "bW" = (
 /obj/machinery/door/airlock/overmap_docking/ship{
@@ -875,6 +876,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/mess)
 "cV" = (
@@ -1321,6 +1323,7 @@
 	req_access = list("caravan");
 	req_one_access = list()
 	},
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/engineering)
 "ey" = (
@@ -1332,6 +1335,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/engineering)
 "ez" = (
@@ -1371,6 +1375,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/wood/tile,
 /area/shuttle/overmap_ship/caravan/storage)
 "eF" = (
@@ -1382,6 +1387,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/wood/tile,
 /area/shuttle/overmap_ship/caravan/eva)
 "eG" = (
@@ -1393,6 +1399,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/cargo)
 "eH" = (
@@ -1446,6 +1453,7 @@
 	req_access = list("caravan");
 	req_one_access = list()
 	},
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/armory)
 "eN" = (
@@ -1466,6 +1474,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/bridge)
 "eS" = (
@@ -1492,6 +1501,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/caravan/barracks)
 "eV" = (
@@ -1502,6 +1512,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/machinery/door/firedoor,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/caravan/medbay)
 "eW" = (

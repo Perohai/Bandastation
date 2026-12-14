@@ -1,14 +1,5 @@
 //MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
 "aa" = (
-/obj/machinery/computer/camera_advanced/freight_contract,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/effect/decal/cleanable/dirt,
-/turf/open/floor/mineral/plastitanium/pod/light,
-/area/shuttle/overmap_ship/mule/cargo)
-"ab" = (
-/obj/machinery/camera/freight_contract,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
@@ -125,6 +116,9 @@
 "cU" = (
 /obj/structure/cable,
 /obj/machinery/firealarm/directional/east,
+/obj/machinery/camera/freight_contract{
+	dir = 4
+	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
 "di" = (
@@ -297,16 +291,10 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/eva)
 "hu" = (
-/obj/structure/bed{
-	pixel_x = 1
-	},
 /obj/item/bedsheet/pirate,
-/obj/structure/bed{
-	pixel_x = 1;
-	pixel_y = 11
-	},
 /obj/item/bedsheet/pirate/upper,
 /obj/machinery/light/directional/west,
+/obj/structure/bed/caravan_bunk,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "hH" = (
@@ -357,15 +345,9 @@
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/overmap_ship/mule/cargo)
 "ip" = (
-/obj/structure/bed{
-	pixel_x = 1
-	},
 /obj/item/bedsheet/pirate,
-/obj/structure/bed{
-	pixel_x = 1;
-	pixel_y = 11
-	},
 /obj/item/bedsheet/pirate/upper,
+/obj/structure/bed/caravan_bunk,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "iq" = (
@@ -968,8 +950,10 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 10
 	},
-/obj/machinery/loot_locator,
 /obj/effect/turf_decal/tile/red/anticorner/contrasted{
+	dir = 8
+	},
+/obj/machinery/computer/camera_advanced/freight_contract{
 	dir = 8
 	},
 /turf/open/floor/mineral/plastitanium/pod/light,
@@ -2354,7 +2338,7 @@ ZJ
 Ia
 Kx
 uM
-ab
+aa
 Zv
 cU
 Sc
