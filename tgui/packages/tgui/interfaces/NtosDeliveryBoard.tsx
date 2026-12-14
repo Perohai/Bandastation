@@ -2,14 +2,15 @@ import { useState } from 'react';
 import {
   Box,
   Button,
+  Icon,
   Input,
   NoticeBox,
   Section,
   Tabs,
   TextArea,
 } from 'tgui-core/components';
-
 import { useBackend } from '../backend';
+import { FreightContent } from '../bandastation/FreightArt';
 import { NtosWindow } from '../layouts';
 
 const labels = {
@@ -49,16 +50,17 @@ export function NtosDeliveryBoard() {
 
   return (
     <NtosWindow width={520} height={620}>
-      <NtosWindow.Content scrollable>
+      <FreightContent title="Биржа" context={data.ship || 'Станция'} ntos>
         {data.denied ? (
           <NoticeBox>
             Держите КПК при себе. Для публикации нужна личная карта сотрудника
-            станции, для перевозки — регистрация в экипаже лицензированного перевозчика.
+            станции, для перевозки — регистрация в экипаже лицензированного
+            перевозчика.
           </NoticeBox>
         ) : (
           <Board key={data.ship || data.posts} />
         )}
-      </NtosWindow.Content>
+      </FreightContent>
     </NtosWindow>
   );
 }
@@ -74,29 +76,41 @@ function Board() {
   if (!data.ship) {
     tabs.push('Разместить');
   }
-  const orders = data.rows.filter((order) =>
+  const [query, setQuery] = useState('');
+  const [byPrice, setByPrice] = useState(false);
+  const rows = data.rows.filter((order) =>
     tab === 'Архив'
       ? order.archived
       : !order.archived && (tab === 'Мои' ? order.mine : !order.crew),
   );
 
+  const search = query.trim().toLowerCase();
+  const orders = rows.filter((order) =>
+    [order.details, order.customer, order.meeting, order.crew, order.id]
+      .join(' ')
+      .toLowerCase()
+      .includes(search),
+  );
+  if (byPrice) orders.sort((a, b) => b.price - a.price);
   return (
     <>
-      <Box mb={1}>
-        {data.ship ? `Корабль «${data.ship}»` : 'Личные заказы станции'} · Расчёт
-        при встрече. КПК деньги не списывает.
-      </Box>
       <Tabs>
         {tabs.map((name) => (
           <Tabs.Tab
             key={name}
             selected={tab === name}
-            onClick={() => setTab(name)}
+            onClick={() => {
+              setQuery('');
+              setTab(name);
+            }}
           >
             {name}
           </Tabs.Tab>
         ))}
       </Tabs>
+      <Box color="label" mb={1}>
+        <Icon name="handshake" /> Расчёт при встрече. КПК деньги не списывает.
+      </Box>
       {!!data.error && <NoticeBox danger>{data.error}</NoticeBox>}
       {tab === 'Разместить' ? (
         <Section title="Новый заказ">
@@ -125,12 +139,16 @@ function Board() {
             value={price}
             onChange={setPrice}
           />
-          <Box my={1}>
+          {!!price && !validPrice && (
+            <Box color="bad">Введите целое число от 0 до 1 000 000.</Box>
+          )}
+          <Box my={1} color="label">
             Ваше имя и условия сразу появятся на бирже. До трёх активных
             заказов, одна публикация в минуту.
           </Box>
           <Button
             fluid
+            className="FreightPrimary"
             icon="plus"
             disabled={!details.trim() || !meeting.trim() || !validPrice}
             onClick={() =>
@@ -142,49 +160,115 @@ function Board() {
         </Section>
       ) : (
         <>
-          <Box mb={1} color="label">
+          <div className="FreightSearch">
+            <Input
+              fluid
+              placeholder="Заказ, имя или место встречи"
+              value={query}
+              onChange={setQuery}
+            />
+            <Button
+              icon="sort-amount-down"
+              selected={byPrice}
+              onClick={() => setByPrice(!byPrice)}
+            >
+              По цене
+            </Button>
+          </div>
+          <Box color="label">
             {tab === 'Архив'
               ? 'Последние 15 закрытых заказов'
               : tab === 'Мои'
-                ? 'Здесь собраны ваши действующие заказы.'
+                ? 'Активные заказы'
                 : data.ship
-                  ? 'До трёх заказов на корабль. Принятые заказы ищите в «Мои».'
-                  : 'Свободные заказы. Следите за своими во вкладке «Мои».'}
+                  ? 'До трёх заказов на корабль. Принятые — в «Мои».'
+                  : 'Свободные заказы станции'}
           </Box>
-          {!orders.length && <NoticeBox>Здесь пока нет заказов.</NoticeBox>}
+          {!orders.length && (
+            <NoticeBox>
+              {search
+                ? 'Совпадений нет. Измените запрос.'
+                : 'Здесь пока нет заказов.'}
+            </NoticeBox>
+          )}
           {orders.map((order) => (
-            <Section
-              key={order.id}
-              title={`№${order.id} · ${order.status} · ${order.posted}`}
-              buttons={
-                <Box color="good" bold>
-                  {order.price ? `${order.price} кр.` : 'По договорённости'}
-                </Box>
-              }
-            >
-              <Box style={{ overflowWrap: 'anywhere' }}>
-                <Box bold mb={1}>
-                  {order.details}
-                </Box>
-                <Box>Заказчик — {order.customer}</Box>
-                <Box>Встреча — {order.meeting}</Box>
-                {!!order.crew && <Box>Перевозчик — {order.crew}</Box>}
+            <article className="FreightTicket" key={order.id}>
+              <div className="FreightRow">
+                <span className="FreightKicker">
+                  {order.status} · №{order.id}
+                </span>
+                <span className="FreightPrice">
+                  {order.price
+                    ? `${order.price.toLocaleString('ru-RU')} кр.`
+                    : 'По договорённости'}
+                </span>
+              </div>
+              <Box
+                bold
+                my={1}
+                fontSize="1.15rem"
+                style={{ whiteSpace: 'pre-wrap' }}
+              >
+                {order.details}
               </Box>
-              {order.actions.map((action) => (
-                <Button.Confirm
-                  key={action}
-                  mt={1}
-                  color={action === 'cancel' ? 'bad' : undefined}
-                  confirmContent="Подтвердить?"
-                  onClick={() => {
-                    act(action, { id: order.id, revision: order.revision });
-                    setTab(action === 'complete' || action === 'cancel' ? 'Архив' : 'Мои');
-                  }}
-                >
-                  {labels[action]}
-                </Button.Confirm>
-              ))}
-            </Section>
+              <div className="FreightRow">
+                <Box>
+                  <Icon name="user" color="label" /> {order.customer}
+                </Box>
+                <Box color="label">
+                  <Icon name="clock" /> {order.posted}
+                </Box>
+              </div>
+              <Box mt={0.5}>
+                <Icon name="location-dot" color="label" /> Встреча ·{' '}
+                {order.meeting}
+              </Box>
+              {!!order.crew && !order.archived && (
+                <div className="FreightTracking">
+                  <span className="is-done">Принят</span>
+                  <span className="is-done">В пути</span>
+                  <span
+                    className={order.status === 'На месте' ? 'is-done' : ''}
+                  >
+                    На месте
+                  </span>
+                  <span>Получен</span>
+                </div>
+              )}
+              {!!order.crew && (
+                <Box mt={0.5}>
+                  <Icon name="shuttle-space" color="label" /> Перевозчик ·{' '}
+                  {order.crew}
+                </Box>
+              )}
+              {!!order.actions.length && (
+                <div className="FreightTicket__foot">
+                  {order.actions.map((action) => (
+                    <Button.Confirm
+                      key={action}
+                      className={
+                        ['take', 'ready', 'complete'].includes(action)
+                          ? 'FreightPrimary'
+                          : undefined
+                      }
+                      color={action === 'cancel' ? 'bad' : undefined}
+                      confirmContent="Подтвердить?"
+                      onClick={() => {
+                        act(action, { id: order.id, revision: order.revision });
+                        setQuery('');
+                        setTab(
+                          action === 'complete' || action === 'cancel'
+                            ? 'Архив'
+                            : 'Мои',
+                        );
+                      }}
+                    >
+                      {labels[action]}
+                    </Button.Confirm>
+                  ))}
+                </div>
+              )}
+            </article>
           ))}
         </>
       )}

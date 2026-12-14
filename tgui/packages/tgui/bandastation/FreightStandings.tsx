@@ -1,4 +1,4 @@
-import { Box, Icon, ProgressBar, Section, Stack } from 'tgui-core/components';
+import { Box, Icon, Section } from 'tgui-core/components';
 
 export type Standing = {
   name: string;
@@ -29,62 +29,82 @@ export function FreightStandings({
         Каждый отправитель оценивает корабль отдельно. Отзывы пассажиров меняют
         только пассажирский рейтинг.
       </Box>
-      {reputation.map((standing) => (
-        <Section key={standing.name} title={standing.name}>
-          <Stack align="center" mb={0.5}>
-            <Stack.Item grow>
-              <Box
-                bold
-                color={
-                  standing.value >= 60
-                    ? 'good'
-                    : standing.value < 40
-                      ? 'bad'
-                      : 'label'
-                }
-              >
-                {standing.tier}
+      {!reputation.length && (
+        <Box color="label">Данных об отправителях пока нет.</Box>
+      )}
+      <div className="FreightGrid">
+        {reputation.map((standing) => {
+          const color =
+            standing.value >= 60
+              ? 'good'
+              : standing.value < 40
+                ? 'bad'
+                : 'orange';
+          return (
+            <article className="FreightStanding" key={standing.name}>
+              <div className="FreightRow">
+                <Box color={color} fontSize="1.6rem">
+                  <Icon name={standing.passenger ? 'users' : 'building'} />
+                </Box>
+                <div className="FreightStanding__name">
+                  {standing.name}
+                  <Box color={color} fontSize="0.95rem">
+                    {standing.tier}
+                  </Box>
+                </div>
+                <Box color={color} bold fontSize="1.55rem">
+                  {standing.value}
+                  <Box inline color="label" fontSize="1rem">
+                    {' '}
+                    / 100
+                  </Box>
+                </Box>
+              </div>
+              <Box className="FreightStanding__track" color={color}>
+                <div style={{ width: `${standing.value}%` }} />
               </Box>
-            </Stack.Item>
-            {!!standing.slots && (
-              <Stack.Item>Мест на доске · {standing.slots}</Stack.Item>
-            )}
-          </Stack>
-          <ProgressBar value={standing.value} maxValue={100}>
-            {standing.value}/100
-          </ProgressBar>
-          {!!standing.benefit && <Box mt={0.5}>{standing.benefit}</Box>}
-          {!!standing.charter && (
-            <Box color="good">
-              <Icon name="award" /> Приоритетная выдача · пополнение за 1 мин
-            </Box>
-          )}
-          {!!standing.trapChance && (
-            <Box color="orange">
-              <Icon name="triangle-exclamation" /> Риск подставы в ящике ·{' '}
-              {standing.trapChance}%
-            </Box>
-          )}
-          {!!standing.nextTier && (
-            <Box color="label">
-              Ещё {standing.nextTier - standing.value} очк. до{' '}
-              {standing.nextTier}
-              {standing.unlock && ` · ${standing.unlock}`}
-            </Box>
-          )}
-          <Box mt={0.5} color="label">
-            Успешно {standing.completed} · Провалено {standing.failed}
-            {!!standing.passenger &&
-              ` · Закрыто отдельно ${standing.neutralized || 0}`}
-          </Box>
-          {!!standing.last_reason && (
-            <Box color="label">
-              Последнее изменение: {(standing.last_delta || 0) > 0 ? '+' : ''}
-              {standing.last_delta || 0} · {standing.last_reason}
-            </Box>
-          )}
-        </Section>
-      ))}
+              <div className="FreightRow">
+                <Box color="label">
+                  <Icon name="check" color="good" /> Успешно{' '}
+                  {standing.completed} · Провалено {standing.failed}
+                  {!!standing.passenger &&
+                    ` · Закрыто отдельно ${standing.neutralized || 0}`}
+                </Box>
+                {!!standing.slots && (
+                  <Box color="label">Мест на доске · {standing.slots}</Box>
+                )}
+              </div>
+              {!!standing.benefit && <Box mt={0.5}>{standing.benefit}</Box>}
+              {!!standing.charter && (
+                <Box color="good">
+                  <Icon name="award" /> Приоритетная выдача · пополнение за 1
+                  мин
+                </Box>
+              )}
+              {!!standing.trapChance && (
+                <Box color="orange">
+                  <Icon name="triangle-exclamation" /> Риск подставы в ящике ·{' '}
+                  {standing.trapChance}%
+                </Box>
+              )}
+              {!!standing.nextTier && (
+                <Box color="label">
+                  Ещё {standing.nextTier - standing.value} очк. до{' '}
+                  {standing.nextTier}
+                  {standing.unlock && ` · ${standing.unlock}`}
+                </Box>
+              )}
+              {!!standing.last_reason && (
+                <Box color="label">
+                  Последнее изменение:{' '}
+                  {(standing.last_delta || 0) > 0 ? '+' : ''}
+                  {standing.last_delta || 0} · {standing.last_reason}
+                </Box>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </Section>
   );
 }

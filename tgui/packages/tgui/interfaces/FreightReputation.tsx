@@ -1,4 +1,5 @@
 import { useBackend } from '../backend';
+import { FreightContent } from '../bandastation/FreightArt';
 import {
   FreightStandings,
   type Standing,
@@ -9,9 +10,9 @@ export const FreightReputation = () => {
   const { data } = useBackend<{ reputation: Standing[] }>();
   return (
     <Window width={500} height={600} title="Репутация корабля">
-      <Window.Content scrollable>
+      <FreightContent title="Репутация">
         <FreightStandings reputation={data.reputation} />
-      </Window.Content>
+      </FreightContent>
     </Window>
   );
 };

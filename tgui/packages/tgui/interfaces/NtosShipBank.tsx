@@ -11,6 +11,7 @@ import {
   Tabs,
 } from 'tgui-core/components';
 import { useBackend } from '../backend';
+import { FreightContent } from '../bandastation/FreightArt';
 import { NtosWindow } from '../layouts';
 
 type FinanceEntry = {
@@ -97,52 +98,43 @@ export function NtosShipBank() {
   const debt = data.finance?.debt || 0;
   return (
     <NtosWindow width={720} height={620}>
-      <NtosWindow.Content scrollable>
+      <FreightContent page={selected} title="Банк" context={data.ship} ntos>
         {data.missing ? (
           <NoticeBox danger>
-            Банк доступен экипажу в составе экипажа своего корабля. Возьмите КПК с собой.
+            Банк доступен членам экипажа. Проверьте назначение на корабль и
+            держите КПК при себе.
           </NoticeBox>
         ) : (
           <>
-            <Box
-              backgroundColor="#112f40"
-              p={2}
-              mb={1}
-              style={{ borderRadius: '6px', borderLeft: '4px solid #46cbb3' }}
-            >
-              <Stack align="center">
-                <Stack.Item grow>
-                  <Box color="#90dcd2" bold>
-                    <Icon name="building-columns" /> БАНК КОРАБЛЯ · {data.ship}
-                  </Box>
-                  <Box fontSize="28px" bold mt={1}>
-                    {data.finance
-                      ? credits(balance)
-                      : 'Ваша доля · ' + data.share + '%'}
-                  </Box>
-                  <Box color="#b0cbd8">
-                    {data.finance
-                      ? 'Доступно на счёте'
-                      : 'От зарплатного фонда экипажа'}
-                  </Box>
-                </Stack.Item>
-                <Stack.Item textAlign="right">
-                  {data.access ? (
-                    <>
-                      <Box color="#b0cbd8">Следующая выплата</Box>
-                      <Box bold fontSize="18px" color="#8ae4c8">
-                        {credits(payroll)}
-                      </Box>
-                      <Box>Останется {credits(balance - payroll)}</Box>
-                    </>
-                  ) : (
-                    <Box>
-                      {data.buyer ? 'Закупки разрешены' : 'Без права закупок'}
-                    </Box>
-                  )}
-                </Stack.Item>
-              </Stack>
-            </Box>
+            <div className="FreightBalance">
+              <div>
+                {data.finance
+                  ? 'Доступно на счёте'
+                  : 'Ваша доля от фонда экипажа'}
+              </div>
+              <strong>
+                {data.finance ? credits(balance) : `${data.share}%`}
+              </strong>
+              <Icon name="wallet" />
+            </div>
+            {data.access ? (
+              <div className="FreightStats">
+                <div>
+                  Фонд экипажа<strong>{credits(budget)}</strong>
+                </div>
+                <div>
+                  Следующая выплата<strong>{credits(payroll)}</strong>
+                </div>
+                <div>
+                  После выплаты<strong>{credits(balance - payroll)}</strong>
+                </div>
+              </div>
+            ) : (
+              <Box color="label" mb={1}>
+                <Icon name={data.buyer ? 'unlock' : 'lock'} />{' '}
+                {data.buyer ? 'Закупки разрешены' : 'Без права закупок'}
+              </Box>
+            )}
             {!!debt && (
               <NoticeBox danger>
                 Долг {credits(debt)}. Ближайшие поступления сначала пойдут на
@@ -169,7 +161,7 @@ export function NtosShipBank() {
             )}
             {selected === 0 && !!data.access && (
               <Section title="Пополнение с личного счёта">
-                <Stack align="center">
+                <Stack wrap align="center">
                   <Stack.Item grow>
                     На вашем счёте{' '}
                     <Box inline bold>
@@ -191,7 +183,7 @@ export function NtosShipBank() {
                   )}
                   <Stack.Item>
                     <Button.Confirm
-                      color="good"
+                      className="FreightPrimary"
                       icon="arrow-up"
                       disabled={!deposit}
                       confirmContent={'Перевести ' + credits(deposit) + '?'}
@@ -215,59 +207,60 @@ export function NtosShipBank() {
                   const debtChange =
                     entry.debt_change ?? -(entry.debt_collected || 0);
                   return (
-                    <Box
-                      key={entry.time + '-' + i}
-                      p={1}
-                      backgroundColor={
-                        i % 2 ? 'transparent' : 'rgba(125,180,210,0.07)'
-                      }
-                    >
-                      <Stack align="center">
-                        <Stack.Item width="48px" color="label">
-                          {entry.time}
-                        </Stack.Item>
-                        <Stack.Item grow>
-                          <Box bold>
-                            {operations[entry.type] || entry.type}{' '}
-                            {entry.contract &&
-                              entry.contract !== operations[entry.type] &&
-                              ' · ' + entry.contract}
+                    <div className="FreightLedger" key={entry.time + '-' + i}>
+                      <Box
+                        className="FreightLedger__icon"
+                        color={delta > 0 ? 'good' : delta < 0 ? 'bad' : 'label'}
+                      >
+                        <Icon
+                          name={
+                            delta > 0
+                              ? 'arrow-down'
+                              : delta < 0
+                                ? 'arrow-up'
+                                : 'minus'
+                          }
+                        />
+                      </Box>
+                      <div className="FreightLedger__body">
+                        <Box bold>
+                          {operations[entry.type] || entry.type}{' '}
+                          {entry.contract &&
+                            entry.contract !== operations[entry.type] &&
+                            ' · ' + entry.contract}
+                        </Box>
+                        <Box color="label">
+                          {entry.time} · {entry.source} → {entry.destination}
+                        </Box>
+                        {!!debtChange && (
+                          <Box color="orange">
+                            Сумма {credits(entry.amount)} · Изменение долга{' '}
+                            {credits(debtChange)} · Долг{' '}
+                            {credits(entry.debt || 0)}
                           </Box>
-                          <Box color="label">
-                            {entry.source} → {entry.destination}
+                        )}
+                        {entry.rating != null && entry.fare != null && (
+                          <Box>
+                            {entry.rating ? entry.rating + '/5' : 'Без оценки'}{' '}
+                            · Тариф {credits(entry.fare)}
                           </Box>
-                          {!!debtChange && (
-                            <Box color="orange">
-                              Сумма {credits(entry.amount)} · Изменение долга{' '}
-                              {credits(debtChange)} · Долг{' '}
-                              {credits(entry.debt || 0)}
-                            </Box>
-                          )}
-                          {entry.rating != null && entry.fare != null && (
-                            <Box>
-                              {entry.rating
-                                ? entry.rating + '/5'
-                                : 'Без оценки'}{' '}
-                              · Тариф {credits(entry.fare)}
-                            </Box>
-                          )}
-                        </Stack.Item>
-                        <Stack.Item textAlign="right">
-                          <Box
-                            bold
-                            color={
-                              delta > 0 ? 'good' : delta < 0 ? 'bad' : 'label'
-                            }
-                          >
-                            {delta > 0 ? '+' : ''}
-                            {credits(delta)}
-                          </Box>
-                          <Box color="label">
-                            Остаток {credits(entry.balance)}
-                          </Box>
-                        </Stack.Item>
-                      </Stack>
-                    </Box>
+                        )}
+                      </div>
+                      <div className="FreightLedger__amount">
+                        <Box
+                          bold
+                          color={
+                            delta > 0 ? 'good' : delta < 0 ? 'bad' : 'label'
+                          }
+                        >
+                          {delta > 0 ? '+' : ''}
+                          {credits(delta)}
+                        </Box>
+                        <Box color="label">
+                          Остаток {credits(entry.balance)}
+                        </Box>
+                      </div>
+                    </div>
                   );
                 })}
               </Section>
@@ -326,10 +319,6 @@ export function NtosShipBank() {
                       ? `Фонд — ${budget} кр.`
                       : 'Выплаты приостановлены'}
                 </Box>
-                <Box mb={1}>
-                  По текущим долям к выплате {payroll} кр. · Останется{' '}
-                  {balance - payroll} кр.
-                </Box>
                 <Box bold mb={1}>
                   Распределено {allocated}% · Свободно {100 - allocated}%
                 </Box>
@@ -343,7 +332,7 @@ export function NtosShipBank() {
                   {allocated}% фонда
                 </ProgressBar>
                 {accessMembers.map((member) => (
-                  <Stack key={member.id} align="center" mb={1}>
+                  <Stack wrap key={member.id} align="center" mb={1}>
                     <Stack.Item grow>
                       <Box bold>{member.name}</Box>
                       <Box color="label">
@@ -383,7 +372,7 @@ export function NtosShipBank() {
                   личный счёт.
                 </Box>
                 {accessMembers.map((member) => (
-                  <Stack key={member.id} align="center" mb={1}>
+                  <Stack wrap key={member.id} align="center" mb={1}>
                     <Stack.Item grow>
                       <Box bold>{member.name}</Box>
                       <Box color="label">
@@ -420,7 +409,7 @@ export function NtosShipBank() {
                 {accessMembers
                   .filter((member) => !member.isCaptain)
                   .map((member) => (
-                    <Stack key={member.id} mb={1} align="center">
+                    <Stack wrap key={member.id} mb={1} align="center">
                       <Stack.Item grow>
                         <Box bold>{member.name}</Box>
                         <Box color="label">
@@ -458,7 +447,7 @@ export function NtosShipBank() {
             )}
           </>
         )}
-      </NtosWindow.Content>
+      </FreightContent>
     </NtosWindow>
   );
 }
