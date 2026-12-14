@@ -15,15 +15,19 @@
 /proc/overmap_freight_core_at_level(level, fresh = FALSE)
 	if(!level)
 		return null
-	var/static/list/core_refs = list()
-	var/static/list/core_scan_until = list()
+	var/static/list/cache = list()
 	var/cache_key = "[level]"
-	var/datum/weakref/cached_ref = core_refs[cache_key]
-	var/obj/machinery/trade_hub_core/cached_core = cached_ref?.resolve()
-	if(!fresh && world.time < core_scan_until[cache_key] && cached_ref && cached_core && cached_core.z == level)
-		return cached_core
-	core_refs -= cache_key
-	core_scan_until[cache_key] = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL
+	var/list/entry = cache[cache_key]
+	if(!fresh && entry && world.time < entry["until"])
+		var/datum/weakref/cached_ref = entry["machine"]
+		if(!cached_ref)
+			return null
+		var/obj/machinery/trade_hub_core/cached = cached_ref.resolve()
+		if(cached && cached.z == level)
+			return cached
+	// Absent and ambiguous lookups expire too. A deleted or moved machine is rescanned.
+	entry = list("until" = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL)
+	cache[cache_key] = entry
 	var/obj/machinery/trade_hub_core/found
 	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
 		if(QDELETED(core) || core.z != level)
@@ -32,7 +36,7 @@
 			return null
 		found = core
 	if(found)
-		core_refs[cache_key] = WEAKREF(found)
+		entry["machine"] = WEAKREF(found)
 	return found
 
 /// Resolve the unique terminal connected to the unique core. No core means no valid terminal.
@@ -42,15 +46,19 @@
 		core = overmap_freight_core_at_level(level, fresh)
 	if(QDELETED(core) || core.z != level)
 		return null
-	var/static/list/terminal_refs = list()
-	var/static/list/terminal_scan_until = list()
+	var/static/list/cache = list()
 	var/cache_key = "[level]"
-	var/datum/weakref/cached_ref = terminal_refs[cache_key]
-	var/obj/machinery/computer/trade_hub/cached_terminal = cached_ref?.resolve()
-	if(!fresh && world.time < terminal_scan_until[cache_key] && cached_ref && cached_terminal && cached_terminal.z == level && cached_terminal.get_core() == core)
-		return cached_terminal
-	terminal_refs -= cache_key
-	terminal_scan_until[cache_key] = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL
+	var/list/entry = cache[cache_key]
+	if(!fresh && entry && world.time < entry["until"])
+		var/datum/weakref/cached_ref = entry["machine"]
+		if(!cached_ref)
+			return null
+		var/obj/machinery/computer/trade_hub/cached = cached_ref.resolve()
+		if(cached && cached.z == level && cached.get_core() == core)
+			return cached
+	// Absent and ambiguous lookups expire too. A deleted or moved machine is rescanned.
+	entry = list("until" = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL)
+	cache[cache_key] = entry
 	var/obj/machinery/computer/trade_hub/found
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
 		if(QDELETED(terminal) || terminal.z != level || terminal.get_core() != core)
@@ -59,7 +67,7 @@
 			return null
 		found = terminal
 	if(found)
-		terminal_refs[cache_key] = WEAKREF(found)
+		entry["machine"] = WEAKREF(found)
 	return found
 
 /// Resolve the current core and its unique terminal with one scan per machine type.

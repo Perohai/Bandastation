@@ -88,6 +88,7 @@ type Data = {
   connectionStatus: string;
   permissions: string[];
   canAccept: boolean;
+  onHull: boolean;
   canDeliver: boolean;
   canManageAccess: boolean;
   carrier: boolean;
@@ -358,6 +359,7 @@ export const NtosFreightManager = () => {
                 source={activeNode.name}
                 disabled={
                   !data.canAccept ||
+                  !data.onHull ||
                   !activeNode.current ||
                   !offer.ready ||
                   offer.kind === 'heavy' ||
@@ -365,31 +367,37 @@ export const NtosFreightManager = () => {
                   data.activeCount + data.reservedCount >= data.limit
                 }
                 chooseTile={
-                  activeNode.current && data.canAccept && offer.kind === 'heavy'
+                  activeNode.current &&
+                  data.canAccept &&
+                  data.onHull &&
+                  offer.kind === 'heavy'
                     ? () => setPage('camera')
                     : undefined
                 }
                 accept={() => act('accept', { id: offer.id })}
               >
-                {!!activeNode.current && (!offer.ready || !data.canAccept) && (
-                  <Box color="bad">
-                    {!data.canAccept
-                      ? 'Нет разрешения на принятие заказов. Обратитесь к капитану.'
-                      : data.activeCount + data.reservedCount >= data.limit
-                        ? 'Достигнут лимит активных и зарезервированных контрактов.'
-                        : data.cooldown > 0
-                          ? 'Действует задержка между принятием заказов.'
-                          : offer.kind === 'passenger' && data.pending
-                            ? 'Ожидается ответ на пассажирскую перевозку.'
-                            : offer.kind === 'passenger' &&
-                                data.passengerCooldown > 0
-                              ? 'Действует задержка повторного поиска пассажира.'
-                              : offer.kind === 'heavy'
-                                ? offer.placementIssue ||
-                                  'Выберите левую клетку в камере.'
-                                : 'Место у терминала и безопасная атмосфера для пассажира проверяются при принятии.'}
-                  </Box>
-                )}
+                {!!activeNode.current &&
+                  (!offer.ready || !data.canAccept || !data.onHull) && (
+                    <Box color="bad">
+                      {!data.canAccept
+                        ? 'Нет разрешения на принятие заказов. Обратитесь к капитану.'
+                        : !data.onHull
+                          ? 'Чтобы принять заказ, вернитесь на борт своего корабля.'
+                          : data.activeCount + data.reservedCount >= data.limit
+                            ? 'Достигнут лимит активных и зарезервированных контрактов.'
+                            : data.cooldown > 0
+                              ? 'Действует задержка между принятием заказов.'
+                              : offer.kind === 'passenger' && data.pending
+                                ? 'Ожидается ответ на пассажирскую перевозку.'
+                                : offer.kind === 'passenger' &&
+                                    data.passengerCooldown > 0
+                                  ? 'Действует задержка повторного поиска пассажира.'
+                                  : offer.kind === 'heavy'
+                                    ? offer.placementIssue ||
+                                      'Выберите левую клетку в камере.'
+                                    : 'Место у терминала и безопасная атмосфера для пассажира проверяются при принятии.'}
+                    </Box>
+                  )}
               </FreightTicket>
             ))}
           </div>
@@ -521,7 +529,7 @@ export const NtosFreightManager = () => {
               {guestCard.granted ? 'Проход разрешён' : 'Нет гостевого доступа'}
               <Box color="label">
                 {guestCard.full
-                  ? 'Выдан полный доступ капитана'
+                  ? 'Выдан полный корабельный доступ'
                   : 'Полного корабельного доступа нет'}
               </Box>
             </Stack.Item>
@@ -630,8 +638,8 @@ export const NtosFreightManager = () => {
           </Stack>
           <Section title="Готовые профили">
             <Box color="label">
-              Выберите профиль. Новое назначение полностью заменяет прежний
-              набор прав.
+              Профиль заменяет только права логистики. Правами на просмотр счёта
+              и закупки капитан управляет в приложении «Банк корабля».
             </Box>
             <Stack mt={1} wrap>
               {data.access?.profiles.map((profile) => (
@@ -653,7 +661,7 @@ export const NtosFreightManager = () => {
           </Section>
           <Button.Confirm
             key={activeMember.id}
-            confirmContent={`Отозвать права у ${activeMember.name}?`}
+            confirmContent={`Отозвать права логистики у ${activeMember.name}?`}
             mt={1}
             color="bad"
             icon="times"
@@ -661,7 +669,7 @@ export const NtosFreightManager = () => {
               act('set_access', { member: activeMember.id, permissions: [] })
             }
           >
-            Отозвать все права
+            Отозвать права логистики
           </Button.Confirm>
         </Section>
       )}

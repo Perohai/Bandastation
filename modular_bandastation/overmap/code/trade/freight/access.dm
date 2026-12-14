@@ -172,6 +172,7 @@
 			"permissions" = bank ? (member_permissions & list("FINANCE_VIEW", "PURCHASE")) : (member_permissions - list("FINANCE_VIEW", "PURCHASE")),
 		)
 		if(bank)
+			member["payable"] = ishuman(current) && current.stat != DEAD
 			member["share"] = max(0, freight_shares[WEAKREF(mind)])
 		members += list(member)
 	if(bank)
@@ -318,6 +319,8 @@
 	// A cabin pass is independent of the ID trim and job wildcard slots.
 	if(grant)
 		card.access |= ACCESS_FREIGHT_PASSENGER
+		if(islist(card.freight_pass_grants))
+			card.freight_pass_grants -= ACCESS_FREIGHT_PASSENGER
 	else
 		card.access -= ACCESS_FREIGHT_PASSENGER
 	var/event = grant ? "Гостевой доступ выдан" : "Гостевой доступ отозван"
@@ -326,30 +329,38 @@
 	return TRUE
 
 /obj/item/card/id
-	/// Access list replaced by a captain-issued full ship pass, restored on revoke.
-	var/list/freight_saved_access
+	/// Only additions made by this pass may be removed on revoke.
+	var/list/freight_pass_grants
 
-/// Elevate the card in the captain's PDA alt slot to the captain's own full access set, or restore its previous access.
+/obj/item/card/id/proc/set_freight_pass(ship_id, grant)
+	if(!grant)
+		if(!islist(freight_pass_grants))
+			return FALSE
+		access -= freight_pass_grants
+		freight_pass_grants = null
+		return TRUE
+	if(islist(freight_pass_grants))
+		return FALSE
+	var/list/allowed = list(ACCESS_FREIGHT_PASSENGER)
+	switch(ship_id)
+		if("trade_caravan")
+			allowed |= list("caravan", "caravan_armory", ACCESS_CARAVAN_ENGINEER)
+		if("merchant_mule")
+			allowed |= ACCESS_SYNDICATE
+		if("nt_patrol_destroyer")
+			allowed |= list(ACCESS_NT_PATROL, "nt_patrol_armory", ACCESS_CENT_SPECOPS)
+		else
+			return FALSE
+	freight_pass_grants = allowed - access
+	access |= freight_pass_grants
+	return TRUE
+
 /datum/computer_file/program/freight_manager/proc/change_ship_pass(mob/living/user, datum/overmap/ship/ship, card_id, grant)
 	var/obj/item/card/id/card = computer.alt_stored_id
-	if(active_page != "access" || !ship.freight_is_captain(user.mind) || QDELETED(card) || card.loc != computer || REF(card) != card_id || !(grant in list(TRUE, FALSE)))
+	if(active_page != "access" || !ship.freight_is_captain(user.mind) || QDELETED(card) || card.loc != computer || REF(card) != card_id || !isnum(grant) || !(grant in list(TRUE, FALSE)))
 		return FALSE
-	if(grant)
-		var/obj/item/card/id/source_card = user.get_idcard(TRUE)
-		if(!source_card || source_card == card || !length(source_card.access))
-			return FALSE
-		if(isnull(card.freight_saved_access))
-			card.freight_saved_access = card.access.Copy()
-		var/list/full_access = source_card.access.Copy()
-		if(!(ACCESS_FREIGHT_PASSENGER in full_access))
-			full_access += ACCESS_FREIGHT_PASSENGER
-		card.access = full_access
-	else
-		if(islist(card.freight_saved_access))
-			card.access = card.freight_saved_access.Copy()
-		else
-			card.access = (ACCESS_FREIGHT_PASSENGER in card.access) ? list(ACCESS_FREIGHT_PASSENGER) : list()
-		card.freight_saved_access = null
+	if(!card.set_freight_pass(ship.port.shuttle_id, grant))
+		return FALSE
 	var/event = grant ? "Полный корабельный доступ выдан" : "Полный корабельный доступ отозван"
 	log_game("[key_name(user)] [event]: [card] ([REF(card)]) на [ship.port.name].")
 	to_chat(user, span_notice("[event]. Карта: [card]."))

@@ -552,9 +552,22 @@
 	if(agent.operation == "murder")
 		var/datum/mind/selected = pick(victims)
 		agent.victim_ref = WEAKREF(selected)
+		objective_body = WEAKREF(selected.current)
+		RegisterSignal(selected.current, COMSIG_LIVING_DEATH, PROC_REF(objective_body_died))
 	else if(agent.operation == "rob")
 		var/datum/mind/selected = pick(captains)
 		agent.victim_ref = WEAKREF(selected)
+
+/datum/overmap_freight_contract
+	var/datum/weakref/objective_body
+	var/objective_death_seen = FALSE
+
+/datum/overmap_freight_contract/proc/objective_body_died(mob/living/source)
+	SIGNAL_HANDLER
+	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
+	var/datum/mind/victim = agent?.victim_ref?.resolve()
+	if(status == FREIGHT_CONTRACT_ACTIVE && victim?.current == source)
+		objective_death_seen = TRUE
 
 /datum/overmap_freight_contract/proc/hostile_is_detained(mob/living/passenger)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
@@ -584,7 +597,7 @@
 		if("murder")
 			var/datum/mind/victim = agent.victim_ref?.resolve()
 			var/mob/living/body = victim?.current
-			if(!body || body.stat != DEAD)
+			if(!objective_death_seen && (!body || body.stat != DEAD))
 				return
 		if("hijack")
 			// Only the successful native jump transaction may complete this objective.

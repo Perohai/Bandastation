@@ -246,6 +246,10 @@
 		ship?.notify_freight_crew("До сдачи осталось 5 минут. [payload_name] → [destination_name], тариф [reward] кр.", dispatch = TRUE)
 
 /datum/overmap_freight_contract/proc/stop_tracking()
+	var/mob/living/target_body = objective_body?.resolve()
+	if(target_body)
+		UnregisterSignal(target_body, COMSIG_LIVING_DEATH)
+	objective_body = null
 	QDEL_NULL(covert_action)
 	QDEL_NULL(ticket_action)
 	var/atom/movable/payload = payload_ref?.resolve()
@@ -414,6 +418,19 @@
 		return reward
 	return max(1, round(reward * (100 + 5 * freight_paperwork_result) / 100))
 
+/datum/overmap_freight_contract/proc/pay_route_fare(datum/overmap/ship/ship)
+	if(route_bonus_pending)
+		route_bonus = FREIGHT_ROUTE_BONUS
+		reward += route_bonus
+	if(!ship?.pay_freight_contract(src))
+		reward -= route_bonus
+		route_bonus = 0
+		return FALSE
+	for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
+		if(trip != src && !trip.accepting && trip.status == FREIGHT_CONTRACT_ACTIVE && trip.destination_name == destination_name && trip.sector_ref?.resolve() == sector_ref?.resolve())
+			trip.route_bonus_pending = TRUE
+	return TRUE
+
 /datum/overmap_freight_contract/proc/complete(pay_reward = TRUE, mob/living/operator)
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || hostile_mission_completed())
 		return FALSE
@@ -449,12 +466,7 @@
 	var/invoice_penalty = pay_reward && kind != FREIGHT_KIND_PASSENGER && freight_invoice_penalty_due(manifest_status)
 	if(invoice_penalty)
 		reward = max(1, round(reward * 0.75))
-	// Only successful deliveries unlock the supplement for already booked companions.
-	if(pay_reward && route_bonus_pending)
-		route_bonus = FREIGHT_ROUTE_BONUS
-		reward += route_bonus
-	if(pay_reward && !ship?.pay_freight_contract(src))
-		route_bonus = 0
+	if(pay_reward && !pay_route_fare(ship))
 		reward = old_reward
 		return FALSE
 	paperwork_delta = after_paperwork - old_reward
@@ -465,10 +477,6 @@
 	else if(kind != FREIGHT_KIND_PASSENGER && freight_invoice_sabotaged)
 		mark_freight_forgery_detected()
 	status = FREIGHT_CONTRACT_COMPLETED
-	if(pay_reward)
-		for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
-			if(!trip.accepting && trip.status == FREIGHT_CONTRACT_ACTIVE && trip.destination_name == destination_name && trip.sector_ref?.resolve() == sector_ref?.resolve())
-				trip.route_bonus_pending = TRUE
 	if(pay_reward && service_terms?["charter"] && !ship.freight_charters[source_name])
 		ship.freight_charters[source_name] = TRUE
 		ship.notify_freight_crew("[source_name] выдал приоритетный допуск. До конца смены новые заказы этого отправителя пополняются за минуту.", dispatch = TRUE)

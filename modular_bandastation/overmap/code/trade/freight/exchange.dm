@@ -171,6 +171,8 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	var/datum/weakref/last_user
 	var/error
 	var/posts = 0
+	var/action_serial = 0
+	var/last_action
 	var/datum/weakref/member_ref
 	var/datum/weakref/viewer_ref
 	var/datum/weakref/account_ref
@@ -220,6 +222,8 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 		"ship" = hull?.name,
 		"error" = last_user?.resolve() == user ? error : null,
 		"posts" = posts,
+		"actionSerial" = action_serial,
+		"lastAction" = last_user?.resolve() == user ? last_action : null,
 	)
 
 /datum/computer_file/program/delivery_board/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
@@ -230,6 +234,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	if(!account)
 		return FALSE
 	last_user = WEAKREF(ui.user)
+	last_action = null
 	if(action == "post")
 		if(!istype(account, /datum/record/crew))
 			return FALSE
@@ -239,4 +244,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	else
 		var/obj/docking_port/mobile/overmap_ship/hull = istype(account, /obj/docking_port/mobile/overmap_ship) ? account : null
 		error = GLOB.delivery_board.change(ui.user, hull, action, params)
+		if(!error)
+			last_action = action
+			action_serial++
 	return TRUE

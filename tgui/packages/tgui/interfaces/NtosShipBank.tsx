@@ -35,6 +35,7 @@ type CrewMember = {
   name: string;
   role: string;
   status: string;
+  payable: boolean;
   share: number;
   isCaptain: boolean;
   permissions: string[];
@@ -84,12 +85,17 @@ export function NtosShipBank() {
   const budget = rate
     ? Math.floor((balance * rate) / 100)
     : (data.access?.budget ?? 0);
-  const salary = (share: number) =>
-    Math.floor(
-      Math.min((budget * share) / 100, (balance * share) / (allocated || 1)),
-    );
+  const salary = ({ share, payable }: CrewMember) =>
+    payable
+      ? Math.floor(
+          Math.min(
+            (budget * share) / 100,
+            (balance * share) / (allocated || 1),
+          ),
+        )
+      : 0;
   const payroll = accessMembers.reduce(
-    (sum, member) => sum + salary(member.share),
+    (sum, member) => sum + salary(member),
     0,
   );
 
@@ -354,7 +360,7 @@ export function NtosShipBank() {
                     </Stack.Item>
                     <Stack.Item>
                       <Box width="80px" textAlign="right">
-                        {salary(member.share)} кр.
+                        {salary(member)} кр.
                       </Box>
                     </Stack.Item>
                   </Stack>

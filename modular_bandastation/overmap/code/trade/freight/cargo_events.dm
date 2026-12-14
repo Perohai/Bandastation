@@ -112,12 +112,13 @@
 	if(!freight_volunteer_matches(ghost, chosen_key, chosen_mind))
 		discard_unowned_freight_payload(drunk)
 		return
+	register_freight_protected_passenger(drunk)
 	drunk.PossessByPlayer(chosen_key)
 	if(!drunk.key)
 		discard_unowned_freight_payload(drunk)
 		return
-	// This is not the contract payload; the contract still owns its export-protection lifecycle.
-	register_freight_protected_passenger(drunk)
+	if(QDELETED(src) || status != FREIGHT_CONTRACT_ACTIVE)
+		return
 	incident_report = "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела."
 	drunk.visible_message(span_warning(incident_report))
 	var/memory = pick("Вы поспорили, что сможете бесплатно добраться до [destination_name].", "Последнее, что вы помните — прятки с грузчиками.", "Вы искали туалет в баре и перепутали двери.")

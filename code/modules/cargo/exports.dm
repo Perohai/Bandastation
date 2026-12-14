@@ -88,7 +88,7 @@ Then the player gets the profit from selling his own wasted time.
 		return EXPORT_SOLD_DONT_DELETE
 	if(overmap_freight_protected_passenger(exported_atom))
 		return EXPORT_SOLD_DONT_DELETE
-	if(overmap_freight_export_cargo(exported_atom))
+	if(overmap_freight_export_cargo(exported_atom) || (istype(exported_atom, /obj/item/paper/fluff/jobs/cargo/manifest/freight) && overmap_freight_export_cargo(exported_atom.loc)))
 		return EXPORT_SOLD_DONT_DELETE
 	var/sold = EXPORT_NOT_SOLD
 	for(var/datum/export/export as anything in GLOB.exports_list)

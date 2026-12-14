@@ -85,6 +85,8 @@
 	if(length(freight_passenger_holder_refs) > 1)
 		var/datum/weakref/tracked_parent_ref = freight_passenger_holder_refs[2]
 		tracked_parent = tracked_parent_ref?.resolve()
+		if(tracked_parent == hull && !current_parent)
+			tracked_parent = null
 	if(source != src || current_parent != tracked_parent)
 		refresh_freight_passenger_movement_tracking()
 
@@ -326,6 +328,7 @@
 
 /datum/overmap_freight_contract
 	/// Round-unique identity of the issued waybill; never reset when the paper is lost.
+	var/freight_original_operation
 	var/freight_waybill_number
 	var/freight_seal_code
 	var/datum/weakref/freight_original_manifest_ref
@@ -530,7 +533,7 @@
 	if(attached_freight_manifest())
 		return FALSE
 	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = freight_latest_manifest_ref?.resolve()
-	if(QDELETED(document) || !freight_manifest_matches(document))
+	if(QDELETED(document) || !isturf(document.loc) || document.loc != get_turf(payload_ref?.resolve()) || !freight_manifest_matches(document))
 		return FALSE
 	return attach_freight_manifest(document)
 
@@ -625,7 +628,7 @@
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(QDELETED(user) || QDELETED(payload) || QDELETED(manifest) || status != FREIGHT_CONTRACT_ACTIVE || settling || !user.Adjacent(payload) || !user.can_perform_action(payload) || attached_freight_manifest())
 		return FALSE
-	if(!istype(manifest) || !manifest.freight_header_valid() || manifest.freight_fields["Номер отправления"] != freight_waybill_number || manifest.freight_fields["Номер контракта"] != "[operation_id]")
+	if(!istype(manifest) || !manifest.freight_header_valid() || manifest.freight_fields["Номер отправления"] != freight_waybill_number || manifest.freight_fields["Номер контракта"] != (freight_original_operation ? freight_original_operation : operation_id))
 		to_chat(user, span_warning("Накладная не относится к данному отправлению или её официальная часть повреждена."))
 		return FALSE
 	if(!user.transferItemToLoc(manifest, payload))
@@ -643,6 +646,17 @@
 /obj/structure/closet/crate/freight_contract/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(!istype(tool, /obj/item/paper/fluff/jobs/cargo/manifest/freight))
 		return ..()
+	if(freight_late_delivery)
+		var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = tool
+		if(!freight_late_intact() || !user.Adjacent(src) || !user.can_perform_action(src) || manifest?.resolve())
+			return ITEM_INTERACT_BLOCKING
+		if(!document.freight_header_valid() || document.freight_fields["Номер отправления"] != freight_late_delivery["waybill"] || document.freight_fields["Номер контракта"] != freight_late_delivery["number"])
+			return ITEM_INTERACT_BLOCKING
+		if(!user.transferItemToLoc(document, src))
+			return ITEM_INTERACT_BLOCKING
+		manifest = WEAKREF(document)
+		update_appearance()
+		return ITEM_INTERACT_SUCCESS
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	return contract?.reattach_freight_manifest(user, tool) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
 
@@ -716,7 +730,7 @@
 			attach_freight_manifest(old_document)
 		return FALSE
 	if(!QDELETED(old_document))
-		qdel(old_document)
+		old_document.forceMove(get_turf(payload))
 	return TRUE
 
 /datum/overmap_freight_contract/proc/inspect_freight_manifest(mob/user, atom/movable/payload)
@@ -795,13 +809,13 @@
 	var/detect_forgery = FALSE
 	document.ui_interact(user)
 	for(var/field in fields)
-		var/answer = tgui_input_text(user, "Введите значение поля «[field]» с физической накладной. Официальные данные доступны отдельно в меню груза.", freight_paperwork_label(), max_length = 120, timeout = 25 SECONDS)
+		var/answer = tgui_input_text(user, "Введите значение поля «[field]» с физической накладной. Официальные данные доступны отдельно в меню груза.", freight_paperwork_label(), max_length = 120, timeout = 25 SECONDS, force_tgui = TRUE)
 		if(QDELETED(src))
 			return FALSE
 		if(isnull(answer) || user.mind != operator || !freight_manifest_operator_valid(user, payload) || attached_freight_manifest() != document || !document.freight_header_valid())
 			freight_paperwork_busy = FALSE
 			return FALSE
-		var/comparison = tgui_input_list(user, "Совпадает ли указанное значение с официальной записью (для пломбы — с кодом на грузе)?", "Результат сверки", list("Совпадает", "Не совпадает"), timeout = 25 SECONDS)
+		var/comparison = tgui_input_list(user, "Совпадает ли указанное значение с официальной записью (для пломбы — с кодом на грузе)?", "Результат сверки", list("Совпадает", "Не совпадает"), timeout = 25 SECONDS, force_tgui = TRUE)
 		if(QDELETED(src))
 			return FALSE
 		if(isnull(comparison) || user.mind != operator || !freight_manifest_operator_valid(user, payload) || attached_freight_manifest() != document || !document.freight_header_valid())

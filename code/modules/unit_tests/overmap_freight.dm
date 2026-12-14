@@ -1311,3 +1311,46 @@
 	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, 150, "Salary and bonus debit the funded ship.")
 	TEST_ASSERT_EQUAL(personal.account_balance, 350, "Crew pay reaches the personal account.")
 	TEST_ASSERT(!entity.freight_board("Nanotrasen"), "Bank access does not enable freight.")
+
+/datum/unit_test/freight_ship_pass/Run()
+	var/obj/item/card/id/card = allocate(/obj/item/card/id)
+	card.access = list(ACCESS_CARGO, "freight_passenger")
+	TEST_ASSERT(!card.set_freight_pass("trade_caravan", FALSE), "A stale revoke must be rejected.")
+	TEST_ASSERT(ACCESS_CARGO in card.access, "A stale revoke must preserve job access.")
+	TEST_ASSERT(card.set_freight_pass("trade_caravan", TRUE), "A captain can grant caravan access.")
+	TEST_ASSERT("caravan_engineer" in card.access, "A full pass includes the engineering deck.")
+	card.access -= "freight_passenger"
+	card.access |= ACCESS_MEDICAL
+	TEST_ASSERT(card.set_freight_pass("trade_caravan", FALSE), "The pass can be removed.")
+	TEST_ASSERT(!("freight_passenger" in card.access) && !("caravan_engineer" in card.access), "Neither revoked guest nor temporary ship access survives.")
+	TEST_ASSERT((ACCESS_MEDICAL in card.access) && (ACCESS_CARGO in card.access), "Independent changes must survive.")
+	TEST_ASSERT(!card.set_freight_pass("unknown", TRUE), "An unknown hull grants nothing.")
+	TEST_ASSERT(card.set_freight_pass("merchant_mule", TRUE) && (ACCESS_SYNDICATE in card.access), "Mule access is ship specific.")
+	TEST_ASSERT(!(ACCESS_CENT_SPECOPS in card.access), "The Mule cannot issue patrol access.")
+
+/datum/unit_test/overmap_docking/freight_neutral_route/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	ship.freight_carrier = TRUE
+	var/mob/living/carbon/human/consistent/first = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/mob/living/carbon/human/consistent/second = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/lead = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 500, first)
+	var/datum/overmap_freight_contract/next_trip = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 500, second)
+	var/opening = entity.get_freight_account().account_balance
+	lead.settling = TRUE
+	next_trip.settling = TRUE
+	TEST_ASSERT(entity.settle_unconsented_passenger(lead, first, "No response"), "Neutral handoff settles.")
+	TEST_ASSERT(next_trip.route_bonus_pending, "Neutral handoff unlocks the companion fare.")
+	TEST_ASSERT(entity.settle_unconsented_passenger(next_trip, second, "Stayed"), "The companion can also stay.")
+	TEST_ASSERT(!entity.settle_unconsented_passenger(next_trip, second, "Retry"), "No double payment.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, opening + 1050, "Exactly one route bonus.")
+	TEST_ASSERT_EQUAL(entity.freight_passenger_neutralized, 2, "Both journeys counted exactly once.")
+
+/datum/unit_test/overmap_docking/freight_manifest_export/Run()
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	contract.shipment_name = "Test shipment"
+	TEST_ASSERT(contract.create_freight_manifest(), "Issue the waybill.")
+	var/obj/item/paper/document = contract.attached_freight_manifest()
+	var/datum/export_report/report = export_item_and_contents(crate, delete_unsold = TRUE)
+	allocated += report
+	TEST_ASSERT(!QDELETED(crate) && !QDELETED(document) && document.loc == crate, "Export preserves the crate and its waybill.")

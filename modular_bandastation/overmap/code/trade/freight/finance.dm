@@ -158,30 +158,37 @@
 		rating = request_trip_rating(reviewer)
 		if(QDELETED(src) || trip_rating_locked)
 			return FALSE
-		if(QDELETED(reviewer))
+		if(QDELETED(reviewer) || (reviewer.client && reviewer.ckey != passenger_key))
 			break
-		if(reviewer.client)
-			if(reviewer.ckey != passenger_key)
-				break
-			while(wait_for_trip_reviewer(reviewer, passenger_key, reconnect_deadline))
-				review = request_trip_review(reviewer)
-				if(QDELETED(src) || trip_rating_locked)
-					return FALSE
-				if(QDELETED(reviewer))
-					break
-				if(reviewer.client)
-					if(reviewer.ckey != passenger_key)
-						break
-					return apply_trip_review(rating, review)
-				if(world.time >= reconnect_deadline)
-					break
-			// A confirmed rating remains valid even if the optional review is interrupted.
-			return apply_trip_review(rating, null)
+		if(reviewer.client || rating)
+			if(!apply_trip_review(rating, null))
+				return FALSE
+			break
 		if(world.time >= reconnect_deadline)
 			break
-	if(!QDELETED(src))
+	if(QDELETED(src))
+		return FALSE
+	if(!trip_rating_locked)
 		trip_rating_locked = TRUE
-	return FALSE
+		return FALSE
+	if(!reviewer?.client || reviewer.ckey != passenger_key)
+		return TRUE
+	review = request_trip_review(reviewer)
+	if(QDELETED(src) || !length(review) || QDELETED(reviewer) || reviewer.ckey != passenger_key)
+		return TRUE
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!ship)
+		return TRUE
+	trip_review = review
+	if(!trip_rating)
+		ship.record_freight_passenger_review(src)
+	else
+		for(var/list/entry as anything in ship.freight_passenger_reviews)
+			if(entry["operation"] == operation_id)
+				entry["review"] = review
+				break
+	ship.ship_ui_changed("freight")
+	return TRUE
 
 /// Read model for the PDA finance page; entries are immutable after insertion.
 /datum/overmap/ship/proc/freight_finance_data(datum/mind/viewer)

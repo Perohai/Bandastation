@@ -111,7 +111,7 @@
 		if(active)
 			stage = contract.next_freight_step(source_name, on_hull, at_terminal, at_destination, selected)
 		var/display_reward = active ? contract.documented_freight_reward() : contract.reward
-		var/near_console = contract.manual_transport && at_terminal
+		var/near_console = at_terminal && (contract.hostile_passenger || contract.manual_passenger_handoff_ready())
 		var/ready = can_deliver && active && !contract.incident_deadline && !contract.settling && at_destination
 		// The desk advertises physical presence. Private objectives are evaluated only at settlement.
 		contracts += list(list(
@@ -194,6 +194,7 @@
 	if(QDELETED(contract) || contract.ship_ref?.resolve() != src || contract.kind != FREIGHT_KIND_PASSENGER || contract.status != FREIGHT_CONTRACT_COMPLETED || (!contract.trip_rating && !length(contract.trip_review)))
 		return
 	freight_passenger_reviews.Insert(1, list(list(
+		"operation" = contract.operation_id,
 		"time" = round_timestamp("hh:mm"),
 		"passenger" = contract.payload_name,
 		"title" = contract.passenger_title,

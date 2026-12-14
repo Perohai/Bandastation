@@ -39,7 +39,7 @@
 	return found
 
 /// Return only decks with exactly one active freight camera for this hull and cargo link.
-/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
+/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link, fresh = FALSE)
 	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
 		return list()
 
@@ -60,7 +60,7 @@
 			freight_camera_deck_refs -= cache_key
 			freight_camera_deck_cache_until -= cache_key
 			continue
-		if(get_freight_camera_for_deck(cargo_link, deck_z))
+		if(get_freight_camera_for_deck(cargo_link, deck_z, fresh))
 			available_decks += deck_z
 	return available_decks
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -42,6 +42,8 @@ type Data = {
   error: string | null;
   ship: string | null;
   posts: number;
+  actionSerial: number;
+  lastAction: keyof typeof labels | null;
   rows: Order[];
 };
 
@@ -77,6 +79,21 @@ function Board() {
     tabs.push('Разместить');
   }
   const [query, setQuery] = useState('');
+  const seenAction = useRef(data.actionSerial);
+  useEffect(() => {
+    if (seenAction.current === data.actionSerial) {
+      return;
+    }
+    seenAction.current = data.actionSerial;
+    if (data.lastAction) {
+      setQuery('');
+      setTab(
+        data.lastAction === 'complete' || data.lastAction === 'cancel'
+          ? 'Архив'
+          : 'Мои',
+      );
+    }
+  }, [data.actionSerial, data.lastAction]);
   const [byPrice, setByPrice] = useState(false);
   const rows = data.rows.filter((order) =>
     tab === 'Архив'
@@ -255,12 +272,6 @@ function Board() {
                       confirmContent="Подтвердить?"
                       onClick={() => {
                         act(action, { id: order.id, revision: order.revision });
-                        setQuery('');
-                        setTab(
-                          action === 'complete' || action === 'cancel'
-                            ? 'Архив'
-                            : 'Мои',
-                        );
                       }}
                     >
                       {labels[action]}

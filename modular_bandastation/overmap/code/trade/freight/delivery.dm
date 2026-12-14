@@ -247,13 +247,13 @@
 	// simultaneous or repeated settlement of the same operation.
 	contract.trip_rating = 0
 	contract.trip_review = null
-	if(!pay_freight_contract(contract))
+	if(!contract.pay_route_fare(src))
 		return FALSE
 	contract.trip_rating_locked = TRUE
 	contract.status = FREIGHT_CONTRACT_NEUTRALIZED
 	contract.failure_reason = reason
 	contract.resolved_at = world.time
-	contract.reputation_delta = 0
+	contract.reputation_delta = neutralize_passenger_standing(reason)
 	var/datum/antagonist/freight_agent/agent = contract.passenger_agent?.resolve()
 	if(agent?.owner?.current == passenger && agent.arrival)
 		agent.arrival.completed = TRUE
@@ -331,7 +331,7 @@
 	var/from_console = !isnull(console)
 	var/datum/freight_operation_session/original_session = console?.freight_session
 	var/datum/mind/operator_mind = user.mind
-	var/consent = tgui_alert(passenger, "Вы прибыли на узел [contract.destination_name]. Можно остаться и оставить отзыв или завершить роль и перейти в наблюдатели. Без ответа вы останетесь на узле, рейс оплатят без оценки.", "Завершение перевозки", list("Остаться", "Остаться и оценить", "Завершить роль"), timeout = 20 SECONDS)
+	var/consent = tgui_alert(passenger, "Вы прибыли на узел [contract.destination_name]. Можно остаться и оставить отзыв или завершить роль и перейти в наблюдатели. Без ответа вы останетесь на узле, рейс оплатят без оценки.", "Завершение перевозки", list("Остаться", "Остаться и оценить", "Завершить роль"), timeout = 20 SECONDS, force_tgui = TRUE)
 	if(QDELETED(contract) || QDELETED(src) || QDELETED(passenger))
 		return FALSE
 	if(QDELETED(user) || user.mind != operator_mind)
@@ -444,11 +444,13 @@
 	var/list/options = list()
 	for(var/obj/docking_port/mobile/overmap_ship/hull in SSshuttle.mobile_docking_ports)
 		var/datum/overmap/ship/ship = hull.overmap_ship
-		var/list/terminal_context = ship?.manual_freight_context(TRUE)
-		if(!ship?.is_registered() || !terminal_context || terminal_context["terminal"] != src || !ship.freight_has_permission(operator.mind, "DELIVER") || !ship.freight_has_permission(operator.mind, "VIEW"))
+		if(!ship?.is_registered() || !ship.freight_has_permission(operator.mind, "DELIVER") || !ship.freight_has_permission(operator.mind, "VIEW"))
+			continue
+		var/list/terminal_context = ship.manual_freight_context(TRUE)
+		if(!terminal_context || terminal_context["terminal"] != src)
 			continue
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
-			if(contract.accepting || contract.settling || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !ship.manual_freight_at_terminal(contract, src, terminal_context))
+			if(contract.accepting || contract.settling || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || (!contract.hostile_passenger && !contract.manual_passenger_handoff_ready()) || !ship.manual_freight_at_terminal(contract, src, terminal_context))
 				continue
 			options["[hull.name]: [contract.payload_name] ([contract.operation_id])"] = contract
 	// Check only crates in the terminal's immediate neighbourhood, never a global scan.

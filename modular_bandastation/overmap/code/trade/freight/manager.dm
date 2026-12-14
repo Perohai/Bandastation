@@ -156,6 +156,9 @@
 /datum/computer_file/program/freight_manager/proc/application_session_valid(mob/user)
 	if(!isliving(user) || QDELETED(src) || QDELETED(user) || QDELETED(user.mind) || user.mind.current != user || !user.client || viewer_ref?.resolve() != user || QDELETED(computer) || !computer.enabled || computer.active_program != src)
 		return FALSE
+	var/mob/living/operator = user
+	if(operator.incapacitated)
+		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/hull = ship?.port
 	return !QDELETED(ship) && ship.is_registered() && !QDELETED(hull) && hull.overmap_ship == ship && overmap_freight_crew_member(user.mind, hull) && ship.freight_has_permission(user.mind, "VIEW")
@@ -315,12 +318,21 @@
 	var/manifest_count = 0
 	if(active_page == "overview")
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
-			if(!contract.accepting)
+			if(contract.accepting)
+				continue
+			var/obj/structure/closet/crate/freight_contract/crate = contract.payload_ref?.resolve()
+			if(contract.status == FREIGHT_CONTRACT_FAILED && istype(crate) && crate.freight_late_delivery)
+				continue
+			manifest_count++
+		for(var/datum/weakref/crate_ref as anything in ship.freight_late_crates)
+			var/obj/structure/closet/crate/freight_contract/crate = crate_ref?.resolve()
+			var/datum/weakref/owner = crate?.freight_late_delivery?["ship"]
+			if(owner?.resolve() == ship)
 				manifest_count++
 	var/list/access = can_manage_access && active_page == "access" ? ship.freight_access_data(living_user.mind) : null
 	if(access && active_page == "access" && computer.alt_stored_id)
 		var/obj/item/card/id/card = computer.alt_stored_id
-		access["guestCard"] = list("id" = REF(card), "name" = card.name, "granted" = (ACCESS_FREIGHT_PASSENGER in card.access), "full" = !isnull(card.freight_saved_access))
+		access["guestCard"] = list("id" = REF(card), "name" = card.name, "granted" = (ACCESS_FREIGHT_PASSENGER in card.access), "full" = !isnull(card.freight_pass_grants))
 	return list(
 		"missing" = FALSE,
 		"page" = active_page,
@@ -330,6 +342,7 @@
 		"connectionStatus" = length(nodes) ? "Связь установлена: [length(nodes)] торговых узлов" : "Нет торговых узлов в радиусе связи",
 		"permissions" = permissions - list("FINANCE_VIEW", "PURCHASE"),
 		"canAccept" = can_accept,
+		"onHull" = overmap_freight_user_on_hull(living_user, ship.port),
 		"canDeliver" = can_deliver,
 		"carrier" = carrier,
 		"canManageAccess" = can_manage_access,
@@ -377,7 +390,7 @@
 		if("refresh_cameras")
 			if(active_page != "camera")
 				return FALSE
-			visible_decks = ship.get_freight_camera_decks("freight")
+			visible_decks = ship.get_freight_camera_decks("freight", TRUE)
 			return TRUE
 		if("activate_camera")
 			if(active_page != "camera")

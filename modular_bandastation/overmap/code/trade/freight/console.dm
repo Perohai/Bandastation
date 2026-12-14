@@ -561,7 +561,7 @@
 				if(REF(contract) == params["id"])
 					selected_contract = contract
 					break
-			if(QDELETED(selected_contract) || !selected_contract.manual_transport)
+			if(QDELETED(selected_contract) || !selected_contract.terminal_handoff_allowed)
 				return FALSE
 			INVOKE_ASYNC(ship, TYPE_PROC_REF(/datum/overmap/ship, deliver_manual_freight), user, selected_contract, null, src)
 			return TRUE
@@ -654,7 +654,7 @@
 	var/datum/overmap/ship/ship = receiver.overmap_ship
 	var/list/items = list()
 	var/list/space = list()
-	var/capacity = ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
+	var/capacity = receiver.has_ship_bank() && ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
 	for(var/datum/overmap_freight_contract/job as anything in victim.overmap_ship.freight_contracts)
 		if(!job.can_redirect(victim))
 			continue
@@ -669,7 +669,7 @@
 		return FALSE
 	var/obj/docking_port/mobile/overmap_ship/receiver = boarding_receiver(victim)
 	var/datum/overmap/ship/ship = receiver?.overmap_ship
-	if(!ship || ship.active_freight_contract_count() + length(ship.freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
+	if(!ship || !ship.get_freight_account() || ship.active_freight_contract_count() + length(ship.freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
 		return FALSE
 	for(var/datum/overmap_freight_contract/job as anything in victim.overmap_ship.freight_contracts)
 		if(REF(job) != params["id"] || !job.can_redirect(victim))
@@ -695,6 +695,8 @@
 			if(problem)
 				throw problem
 			return FALSE
+		var/pending_incident = job.incident
+		var/pending_roll = job.incident_roll_pending
 		job.fail("Груз перенаправлен с бортовой консоли при абордаже", FALSE)
 		job.payload_ref = null
 		if(job.shipment_name)
@@ -704,6 +706,13 @@
 		lot.accepting = FALSE
 		lot.deadline = INFINITY
 		lot.shipment_name = job.shipment_name
+		lot.flight_remaining = job.flight_remaining
+		lot.incident = pending_incident
+		lot.incident_roll_pending = pending_roll
+		lot.freight_waybill_number = job.freight_waybill_number
+		lot.freight_original_operation = job.freight_original_operation ? job.freight_original_operation : job.operation_id
+		lot.freight_seal_code = job.freight_seal_code
+		lot.freight_expected_fields = job.freight_expected_fields?.Copy()
 		lot.schedule_audit()
 		to_chat(user, span_notice("Перенос завершён. Партия [lot.operation_id] внесена в манифест [receiver.name]."))
 		ship.notify_freight_crew("В трюм поступил [lot.payload_name]. Выкуп на любом торговом узле — [lot.reward] кр.", dispatch = TRUE)
