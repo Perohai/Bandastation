@@ -670,7 +670,7 @@
 "ce" = (
 /obj/machinery/light/small/directional/south,
 /obj/structure/sign/departments/medbay/directional/east,
-/obj/machinery/computer/overmap_transponder/raven{
+/obj/machinery/computer/overmap_transponder/caravan{
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/blue/anticorner/contrasted,
