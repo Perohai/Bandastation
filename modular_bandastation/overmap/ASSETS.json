@@ -3,6 +3,38 @@
 	"scope": "Non-audio maps, imported icons and generated previews introduced or modified by space-overmap modules. Embedded code and existing referenced assets retain their original notices.",
 	"assets": [
 		{
+			"path": "modular_bandastation/overmap/icons/corsair_worn.dmi",
+			"sha256": "f59a2ea64ef8ac30eb0020a5e86ff144f9080519e06775c206bd63553a6dfa69",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Four-direction worn layers for the deployed and sealed suit, plus the visor overlay."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_items.dmi",
+			"sha256": "5b2e5d6c35348954b5e9958b28902f32c0a5289a061b1bb6837d8f737af4eb59",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors", "OpenAI ImageGen (folded control concept)"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Inventory icons for the control and the four suit parts, including an animated active control."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_lefthand.dmi",
+			"sha256": "fd3282f8020917b2f437bb5d1ab913690c93aeed44c1806e222651a9b06ef8ef",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Four-direction control unit sprites anchored to the left hand."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_righthand.dmi",
+			"sha256": "4af15b1f975322be0de90db73550f188429b78b310a2cde948d6dc57e1f5e2be",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Four-direction control unit sprites anchored to the right hand."
+		},
+		{
 			"path": "modular_bandastation/overmap/icons/trade_insignia.dmi",
 			"sha256": "7c87c4c358ccd217f9b9d8044c9407c78d496ea0c8ae74ade63e4b7578d30d69",
 			"license": "CC-BY-SA-3.0",
