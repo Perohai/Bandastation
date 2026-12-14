@@ -34,7 +34,7 @@
 
 /datum/overmap/ship/proc/freight_reputation_data()
 	var/list/result = list()
-	for(var/corporation in overmap_freight_corporations())
+	for(var/corporation in overmap_freight_catalog())
 		var/list/last_change = freight_last_change_by_corporation[corporation]
 		var/reputation = freight_reputation_for(corporation)
 		var/list/grade = overmap_freight_grade(reputation)
@@ -90,40 +90,53 @@
 	if(!board)
 		board = list("offers" = list(), "used" = 0, "refills" = list(), "remaining_titles" = list())
 		freight_offer_boards[corporation] = board
-	var/list/pool = board["offers"]
-	// Offers expire individually, reserving the board never rerolls the remaining slots.
-	for(var/index = length(pool); index >= 1; index--)
-		var/list/offer = pool[index]
-		if(offer["expires_at"] <= world.time && !(offer["id"] in freight_reservations))
-			pool.Cut(index, index + 1)
-	// Draw each service independently from live routes, with replacement across services.
-	// Keep a generated offer's ID and destination until expiry or consumption.
 	if(isnull(routes))
 		routes = freight_routes(corporation)
-	var/list/destinations = routes - corporation
-	if(!length(destinations))
-		return board
 	var/list/grade = overmap_freight_grade(freight_reputation_for(corporation))
-	var/list/services = grade["services"]
-	var/list/present = list()
-	for(var/list/offer as anything in pool)
-		if(offer["destination"] in destinations)
-			present[offer["service"]] = TRUE
-	var/list/missing = list()
-	for(var/service in services)
-		if(!present[service])
-			missing += service
-	if(!length(missing))
-		return board
-	var/list/distances = freight_distances(corporation)
+	fill_freight_slots(corporation, board, routes - corporation, grade["slots"], grade["services"])
+	return board
+
+/// Roll only vacant slots. Two offers of the same service have independent identities and refill timers.
+/datum/overmap/ship/proc/fill_freight_slots(corporation, list/board, list/destinations, slot_count, list/services)
+	var/list/pool = board["offers"]
+	var/list/refills = board["refills"]
+	var/list/occupied = list()
+	// Passenger handoff can re-enter the UI between consumption and commit or rollback.
+	for(var/id in freight_reservations)
+		var/list/reservation = freight_reservations[id]
+		if(reservation["source"] == corporation && reservation["slot"])
+			occupied[reservation["slot"]] = TRUE
+	var/list/available = services
+	if(("strategic" in services) && has_strategic_freight(corporation))
+		available = services - "strategic"
+	for(var/index = length(pool); index >= 1; index--)
+		var/list/offer = pool[index]
+		var/slot = offer["slot"]
+		if(!(offer["id"] in freight_reservations))
+			if(offer["expires_at"] <= world.time || !(offer["service"] in available) || text2num(slot) > slot_count)
+				pool.Cut(index, index + 1)
+				continue
+			if(length(destinations) && !(offer["destination"] in destinations))
+				pool.Cut(index, index + 1)
+				continue
+		occupied[slot] = TRUE
+		if(offer["service"] == "strategic")
+			available = available - "strategic"
+	if(!length(destinations))
+		return
+	var/list/distances
 	var/list/remaining_titles = board["remaining_titles"]
 	var/list/sender = overmap_freight_sender(corporation)
-	var/list/refills = board["refills"]
-	for(var/service in missing)
-		// A consumed slot stays empty until its refill delay passes; generating its
-		// replacement early would displace the last visible service from the budget.
-		if(islist(refills) && refills[service] > world.time)
+	var/next_slot = 1
+	while(next_slot <= slot_count && length(available))
+		var/slot = "[next_slot]"
+		if(occupied[slot] || refills[slot] > world.time)
+			next_slot++
 			continue
+		refills -= slot
+		if(!distances)
+			distances = freight_distances(corporation)
+		var/service = pick(available)
 		var/destination = pick(destinations)
 		var/list/terms = overmap_freight_service(service)
 		var/kind = terms["kind"]
@@ -138,15 +151,21 @@
 			if(!shipment)
 				shipment = freight_shipment(corporation, kind)
 		if(!shipment)
+			// Some senders omit a service. Retry the same slot without that service.
+			available = available - service
 			continue
+		next_slot++
 		var/express = terms["express"]
 		if(isnull(express))
 			express = prob(FREIGHT_EXPRESS_CHANCE)
 		var/paperwork
 		if(kind != FREIGHT_KIND_PASSENGER && service != "recovery" && (service == "specialist" || prob(30)))
 			paperwork = pick("records", "seal", "receipt")
+		if(service == "strategic")
+			available = available - "strategic"
 		freight_offer_serial++
 		pool += list(list(
+			"slot" = slot,
 			"id" = "[REF(src)]-freight-[freight_offer_serial]",
 			"destination" = destination,
 			"kind" = kind,
@@ -163,7 +182,6 @@
 			"reward" = freight_quote(kind, express, distance) + terms["delta"],
 			"expires_at" = world.time + rand(FREIGHT_OFFER_LIFETIME_MIN, FREIGHT_OFFER_LIFETIME_MAX),
 		))
-	return board
 
 /datum/overmap/ship/proc/freight_en_route(destination)
 	for(var/datum/overmap_freight_contract/trip as anything in freight_contracts)
@@ -198,51 +216,20 @@
 	var/service = offer["service"]
 	return offer["source"] == corporation && (service in grade["services"]) && (service != "strategic" || !has_strategic_freight(corporation))
 
-/// Project a stable board onto the presently usable routes. A crate is always included,
-/// even at zero standing. A pending reservation remains visible in the same stable slot.
+/// Keep the same ordering on the console and PDA, including after a partial refill.
 /datum/overmap/ship/proc/visible_freight_offers(corporation, list/routes)
 	var/list/result = list()
 	var/list/board = freight_board(corporation, routes)
 	if(!board)
 		return result
-	var/list/pool = board["offers"]
-	// Consuming one offer must not shrink the visible board: the next candidate fills only that slot.
 	var/list/grade = overmap_freight_grade(freight_reputation_for(corporation))
-	var/budget = grade["slots"]
-	// A consumed slot refills only after its delay, so taking an order never instantly replaces it.
-	var/list/refills = board["refills"]
-	if(islist(refills))
-		var/list/pending_refills = list()
-		for(var/service in refills)
-			var/refill_at = refills[service]
-			if(refill_at > world.time)
-				pending_refills[service] = refill_at
-		board["refills"] = pending_refills
-		budget = max(0, budget - length(pending_refills))
-	if(!budget)
-		return result
-	// Keep the stable generated offer for each service. Route bonuses never affect selection.
-	var/list/services = grade["services"]
-	var/strategic_pending = ("strategic" in services) && has_strategic_freight(corporation)
-	var/list/preferred = list()
-	var/list/eligible = list()
-	for(var/list/offer as anything in pool)
-		var/service = offer["service"]
-		var/destination = offer["destination"]
-		if(!(destination in routes) || !(service in services) || (strategic_pending && service == "strategic"))
-			continue
-		eligible += list(offer)
-		if(!preferred[service])
-			preferred[service] = offer
-	for(var/service in services)
-		if(length(result) >= budget)
-			break
-		if(preferred[service])
-			result += list(preferred[service])
-	for(var/list/offer as anything in eligible)
-		if(length(result) >= budget)
-			break
-		if(offer["service"] != "strategic" && !(offer in result))
+	var/list/by_slot = list()
+	for(var/list/offer as anything in board["offers"])
+		if((offer["destination"] in routes) && freight_service_available(corporation, offer))
+			by_slot[offer["slot"]] = offer
+	for(var/index in 1 to grade["slots"])
+		var/list/offer = by_slot["[index]"]
+		if(offer)
 			result += list(offer)
 	return result
 
@@ -283,7 +270,7 @@
 	if(kind == FREIGHT_KIND_PASSENGER && (freight_pending || world.time < freight_passenger_retry_at))
 		return FALSE
 	var/token = ++freight_reservation_serial
-	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind, "manual" = manual, "express" = !!offer["express"], "token" = token, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id, token), 2 MINUTES, TIMER_STOPPABLE))
+	freight_reservations[id] = list("source" = corporation, "slot" = offer["slot"], "tile" = tile, "kind" = kind, "manual" = manual, "express" = !!offer["express"], "token" = token, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id, token), 2 MINUTES, TIMER_STOPPABLE))
 	if(kind == FREIGHT_KIND_PASSENGER)
 		freight_pending = TRUE
 	ship_ui_changed("freight")
@@ -316,7 +303,7 @@
 	freight_reservations -= offer_id
 	ship_ui_changed("freight")
 
-/// Ordered services are both the access list and the board's display priority.
+/// Services are the eligible draws for each independent slot.
 /// Passenger reviews use a separate scale and never unlock corporate services.
 /proc/overmap_freight_grade(reputation)
 	var/static/list/grades = list(

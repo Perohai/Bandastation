@@ -192,13 +192,5 @@
 	var/list/catalog = overmap_freight_catalog()
 	return catalog[corporation]
 
-/proc/overmap_freight_corporations()
-	var/static/list/names
-	if(!names)
-		names = list()
-		for(var/name in overmap_freight_catalog())
-			names += name
-	return names
-
 /proc/overmap_freight_is_corporation(corporation)
 	return istext(corporation) && !!overmap_freight_sender(corporation)

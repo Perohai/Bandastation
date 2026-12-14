@@ -32,7 +32,7 @@ export function FreightContent({
       mounted = false;
     };
   }, []);
-  const dark = mode === 'dark';
+  const dark = mode !== 'light';
   const Content = ntos ? NtosWindow.Content : Window.Content;
   const toggleLabel = dark ? 'Светлая тема' : 'Тёмная тема';
   return (

@@ -573,8 +573,7 @@
 	var/declared_destination = destination_name
 	var/declared_seal = freight_seal_code
 	if(prob(50))
-		var/list/other_destinations = overmap_freight_corporations()
-		other_destinations = other_destinations.Copy()
+		var/list/other_destinations = assoc_to_keys(overmap_freight_catalog())
 		other_destinations -= list(destination_name, source_name)
 		declared_destination = pick(other_destinations)
 	else

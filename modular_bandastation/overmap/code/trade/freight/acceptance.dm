@@ -83,7 +83,7 @@
 			if(board)
 				if(!islist(board["refills"]))
 					board["refills"] = list()
-				board["refills"][offer["service"]] = world.time + (freight_charters[source_name] ? FREIGHT_BOARD_REFILL_MIN : rand(FREIGHT_BOARD_REFILL_MIN, FREIGHT_BOARD_REFILL_MAX))
+				board["refills"][offer["slot"]] = world.time + (freight_charters[source_name] ? FREIGHT_BOARD_REFILL_MIN : rand(FREIGHT_BOARD_REFILL_MIN, FREIGHT_BOARD_REFILL_MAX))
 		if(!QDELETED(contract))
 			contract.start_freight_tracking()
 			contract.check_validity()

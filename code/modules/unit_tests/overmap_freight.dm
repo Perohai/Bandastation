@@ -301,6 +301,13 @@
 	TEST_ASSERT(!contract.complete(), "A completed contract cannot complete twice.")
 	TEST_ASSERT_EQUAL(ship.overmap_ship.freight_reputation_for("Nanotrasen"), 60, "Completion rewards ten standing exactly once.")
 
+/// Supply a deterministic service pool for tests that need a particular physical payload.
+/datum/unit_test/overmap_docking/proc/seed_freight_slots(service, count)
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/list/board = entity.freight_board("Nanotrasen", list())
+	entity.fill_freight_slots("Nanotrasen", board, list("Donk Co."), count, list(service))
+	return board
+
 /// A single destination still supports the whole progression; downgrades hide cached offers.
 /datum/unit_test/overmap_docking/freight_grades/Run()
 	ship.freight_carrier = TRUE
@@ -311,14 +318,14 @@
 		list("crate", "recovery"),
 		list("crate", "heavy", "passenger"),
 		list("crate", "specialist", "passenger", "heavy"),
-		list("rare", "vip", "specialist", "crate", "passenger"),
-		list("strategic", "rare", "vip", "specialist", "crate"),
+		list("rare", "vip", "specialist", "crate", "passenger", "heavy"),
+		list("strategic", "rare", "vip", "specialist", "crate", "passenger", "heavy"),
 	)
 	for(var/standing in list(100, 99, 80, 79, 60, 59, 40, 39, 20, 19, 0))
 		entity.freight_reputation["Nanotrasen"] = standing
 		var/list/visible = entity.visible_freight_offers("Nanotrasen", routes)
 		var/list/services = expected[1 + round(standing / 20)]
-		TEST_ASSERT_EQUAL(length(visible), length(services), "Wrong board size at [standing].")
+		TEST_ASSERT_EQUAL(length(visible), min(5, 1 + round(standing / 20)), "Wrong board size at [standing].")
 		for(var/list/offer as anything in visible)
 			TEST_ASSERT(offer["service"] in services, "Wrong service at [standing].")
 			var/list/public_offer = entity.public_freight_offer(offer)
@@ -339,6 +346,7 @@
 	var/datum/overmap/ship/entity = ship.overmap_ship
 	var/turf/origin = get_step(ship, NORTH)
 	entity.freight_reputation["Nanotrasen"] = 100
+	seed_freight_slots("strategic", 1)
 	var/list/visible = entity.visible_freight_offers("Nanotrasen", list("Donk Co."))
 	var/list/offer = visible[1]
 	TEST_ASSERT(offer["service"] == "strategic" && offer["express"], "A strategic run is urgent.")
@@ -359,6 +367,7 @@
 	TEST_ASSERT(entity.freight_charters["Nanotrasen"] && !entity.freight_charters["Donk Co."], "Only the sender grants priority.")
 	TEST_ASSERT(!contract.complete(TRUE), "Cannot repeat charter payment.")
 	qdel(crate)
+	seed_freight_slots("crate", 5)
 	visible = entity.visible_freight_offers("Nanotrasen", list("Donk Co."))
 	offer = visible[1]
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "Reserve the next shipment.")
@@ -367,7 +376,7 @@
 	TEST_ASSERT(entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, reservation["token"], crate), "Priority refill follows acceptance.")
 	entity.release_freight_offer(offer["id"], TRUE, reservation["token"])
 	var/list/refills = entity.freight_offer_boards["Nanotrasen"]["refills"]
-	TEST_ASSERT_EQUAL(refills[offer["service"]], world.time + (1 MINUTES), "Chartered slots refill in one minute.")
+	TEST_ASSERT_EQUAL(refills[offer["slot"]], world.time + (1 MINUTES), "Chartered slots refill in one minute.")
 	qdel(crate)
 
 /// A consumed slot stays empty until its own refill passes instead of displacing the last visible service.
@@ -375,40 +384,43 @@
 	ship.freight_carrier = TRUE
 	var/datum/overmap/ship/entity = ship.overmap_ship
 	var/turf/origin = get_step(ship, NORTH)
-	entity.freight_reputation["Nanotrasen"] = 80
+	entity.freight_reputation["Nanotrasen"] = 60
+	seed_freight_slots("crate", 4)
 	var/list/routes = list("Donk Co.")
 	var/list/visible = entity.visible_freight_offers("Nanotrasen", routes)
 	TEST_ASSERT_EQUAL(length(visible), 4, "The full board is visible before booking.")
 	var/list/offer = visible[1]
-	var/taken_service = offer["service"]
+	var/taken_slot = offer["slot"]
 	var/taken_id = offer["id"]
 	var/list/original_ids = list()
 	for(var/list/candidate in visible)
-		original_ids[candidate["service"]] = candidate["id"]
+		TEST_ASSERT_EQUAL(candidate["kind"], "crate", "All four slots may carry the same kind.")
+		original_ids[candidate["slot"]] = candidate["id"]
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "Reserve the first offer.")
 	var/list/reservation = entity.freight_reservations[offer["id"]]
 	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
 	TEST_ASSERT(entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, reservation["token"], crate), "Commit the first offer.")
 	entity.release_freight_offer(offer["id"], TRUE, reservation["token"])
-	qdel(crate)
-	// The consumed service must not be regenerated before its refill delay passes,
+	// The consumed slot must not be regenerated before its refill delay passes,
 	// and every other visible offer must keep its identity.
 	entity.freight_board("Nanotrasen", routes)
 	for(var/list/candidate as anything in entity.freight_offer_boards["Nanotrasen"]["offers"])
-		TEST_ASSERT(candidate["service"] != taken_service, "The consumed slot stays empty during its refill delay.")
+		TEST_ASSERT(candidate["slot"] != taken_slot, "The consumed slot stays empty during its refill delay.")
 	visible = entity.visible_freight_offers("Nanotrasen", routes)
 	TEST_ASSERT_EQUAL(length(visible), 3, "Only the consumed slot is missing from the board.")
 	for(var/list/candidate in visible)
-		TEST_ASSERT_EQUAL(candidate["id"], original_ids[candidate["service"]], "Remaining offers keep their identities after a booking.")
-	// Once the refill has passed, exactly that service is generated again.
-	entity.freight_offer_boards["Nanotrasen"]["refills"][taken_service] = world.time - 1
+		TEST_ASSERT_EQUAL(candidate["id"], original_ids[candidate["slot"]], "Remaining offers keep their identities after a booking.")
+	// Once the refill has passed, exactly that slot is generated again.
+	entity.freight_offer_boards["Nanotrasen"]["refills"][taken_slot] = world.time - 1
 	entity.freight_board("Nanotrasen", routes)
 	var/refilled = FALSE
 	for(var/list/candidate as anything in entity.freight_offer_boards["Nanotrasen"]["offers"])
-		if(candidate["service"] == taken_service)
+		if(candidate["slot"] == taken_slot)
 			TEST_ASSERT(candidate["id"] != taken_id, "The refilled slot is a new offer.")
 			refilled = TRUE
-	TEST_ASSERT(refilled, "The consumed service refills after its delay.")
+	TEST_ASSERT(refilled, "The consumed slot refills after its delay.")
+	// Destroying a booked crate lowers reputation and removes a slot at the grade boundary.
+	qdel(crate)
 
 /// Per-corporation stable offers, route filtering, and independent reservation accounting.
 /datum/unit_test/overmap_docking/freight_offers/Run()
@@ -428,6 +440,7 @@
 	TEST_ASSERT_EQUAL(length(visible), 1, "A changed route does not require a new board.")
 	TEST_ASSERT(entity.freight_board("Nanotrasen") == first_board, "Route changes must preserve board identity.")
 	entity.freight_reputation["Nanotrasen"] = 100
+	seed_freight_slots("passenger", 1)
 	entity.freight_board("Nanotrasen", list("Donk Co."))
 	var/list/pool = first_board["offers"]
 	for(var/list/offer as anything in pool)
@@ -442,6 +455,9 @@
 	var/turf/other = get_step(origin, NORTH)
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", passenger_offer, origin), "Passenger polling reserves the tile and slot.")
 	TEST_ASSERT(entity.freight_pending, "Only one passenger poll may be pending.")
+	seed_freight_slots("crate", 2)
+	TEST_ASSERT_EQUAL(first_board["offers"][1], passenger_offer, "A pending passenger keeps the original slot.")
+	basic = first_board["offers"][2]
 	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", basic, origin), "A second operation cannot take a reserved tile.")
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", basic, other), "Ordinary freight at another tile remains independent.")
 	TEST_ASSERT_EQUAL(length(entity.freight_reservations), 2, "Both reservations count toward the ship limit.")
@@ -916,10 +932,10 @@
 	ship.freight_carrier = TRUE
 	var/datum/overmap/ship/entity = ship.overmap_ship
 	var/turf/origin = get_step(ship, NORTH)
-	var/list/board = entity.freight_board("Nanotrasen")
+	var/list/board = seed_freight_slots("crate", 1)
 	var/list/visible = entity.visible_freight_offers("Nanotrasen", list("Donk Co."))
 	var/list/offer = visible[1]
-	TEST_ASSERT_EQUAL(offer["kind"], "crate", "The guaranteed cargo offer must be available.")
+	TEST_ASSERT_EQUAL(offer["kind"], "crate", "The seeded cargo offer must be available.")
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "The production reservation must succeed.")
 	var/list/reservation = entity.freight_reservations[offer["id"]]
 	var/token = reservation["token"]
@@ -1037,7 +1053,7 @@
 	ship.freight_carrier = TRUE
 	var/datum/overmap/ship/entity = ship.overmap_ship
 	var/turf/origin = get_step(ship, NORTH)
-	var/list/board = entity.freight_board("Nanotrasen", list("Donk Co."))
+	var/list/board = seed_freight_slots("passenger", 1)
 	var/list/pool = board["offers"]
 	var/list/offer
 	for(var/list/candidate as anything in pool)
