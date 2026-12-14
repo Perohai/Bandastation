@@ -59,14 +59,14 @@ GLOBAL_DATUM_INIT(tanya_board_state, /datum/ui_state/default/tanya_board, new)
 	var/obj/machinery/computer/overmap_transponder/device = transponder()
 	.["board"] = list("jumps" = navigation.jump_data(), "transponder" = device ? device.ui_data(user) : null)
 
-/obj/machinery/computer/overmap_navigation/tanya_board/navigation_command(action, value)
+/obj/machinery/computer/overmap_navigation/tanya_board/navigation_command(action, value, revision, mob/living/initiator)
 	if(!(action in list("jump", "transponder")))
 		return ..()
 	var/datum/overmap/navigation/space/navigation = vessel?.get_navigation()
 	if(QDELETED(navigation) || panel_open || (machine_stat & (NOPOWER | BROKEN | MAINT)))
 		return FALSE
 	if(action == "jump")
-		return istext(value) && navigation.request_jump(value)
+		return initiator && istext(value) && navigation.request_jump(value, initiator)
 	var/obj/machinery/computer/overmap_transponder/device = transponder()
 	if(!device)
 		return FALSE

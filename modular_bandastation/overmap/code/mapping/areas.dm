@@ -13,9 +13,13 @@
 
 /// Recognize ship engineers on standard equipment and preserve access configured for special equipment.
 /obj/machinery/proc/has_ship_engineering_access(list/access_list, default_access)
-	return length(access_list) && ((ACCESS_EXPEDITION_ENGINEER in access_list) || (ACCESS_ENGINEERING in access_list)) \
-		&& istype(get_area(src), /area/shuttle/overmap_ship) \
-		&& length(req_access) == 1 && req_access[1] == default_access && !length(req_one_access)
+	if(!length(access_list) || length(req_access) != 1 || req_access[1] != default_access || length(req_one_access))
+		return FALSE
+	var/area/compartment = get_area(src)
+	if(!istype(compartment, /area/shuttle/overmap_ship))
+		return FALSE
+	return (ACCESS_EXPEDITION_ENGINEER in access_list) || (ACCESS_ENGINEERING in access_list) \
+		|| ((ACCESS_CARAVAN_ENGINEER in access_list) && istype(compartment, /area/shuttle/overmap_ship/caravan))
 
 /** Mapped expedition area: Открытый космос. */
 /area/space/overmap_flight

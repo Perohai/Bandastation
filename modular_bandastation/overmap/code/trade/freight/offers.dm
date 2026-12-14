@@ -1,0 +1,431 @@
+/datum/overmap/ship/proc/freight_reputation_for(corporation)
+	if(!overmap_freight_is_corporation(corporation))
+		return FREIGHT_REPUTATION_NEUTRAL
+	if(isnull(freight_reputation[corporation]))
+		freight_reputation[corporation] = FREIGHT_REPUTATION_NEUTRAL
+	return clamp(freight_reputation[corporation], 0, 100)
+
+/datum/overmap/ship/proc/adjust_freight_reputation(corporation, amount, reason, completed, count_outcome = TRUE)
+	if(!overmap_freight_is_corporation(corporation) || !amount)
+		return freight_reputation_for(corporation)
+	var/old_value = freight_reputation_for(corporation)
+	var/new_value = clamp(old_value + amount, 0, 100)
+	// A delivered passenger may give a negative rating without failing the contract.
+	if(count_outcome)
+		if(isnull(completed) ? amount > 0 : completed)
+			var/completed_count = freight_completed_by_corporation[corporation]
+			freight_completed_by_corporation[corporation] = (isnull(completed_count) ? 0 : completed_count) + 1
+		else
+			var/failed_count = freight_failed_by_corporation[corporation]
+			freight_failed_by_corporation[corporation] = (isnull(failed_count) ? 0 : failed_count) + 1
+	var/applied_delta = new_value - old_value
+	freight_last_change_by_corporation[corporation] = list(
+		"delta" = applied_delta,
+		"reason" = reason,
+		"time" = world.time,
+	)
+	ship_ui_changed("freight")
+	if(!applied_delta)
+		return new_value
+	freight_reputation[corporation] = new_value
+	var/hull_name = port ? port.name : "unknown hull"
+	log_game("Freight reputation for [corporation] on [hull_name] changed by [applied_delta] to [new_value]: [reason]")
+	return new_value
+
+/datum/overmap/ship/proc/freight_reputation_data()
+	var/list/result = list()
+	for(var/corporation in overmap_freight_corporations())
+		var/list/last_change = freight_last_change_by_corporation[corporation]
+		var/reputation = freight_reputation_for(corporation)
+		var/list/grade = overmap_freight_grade(reputation)
+		var/completed_count = freight_completed_by_corporation[corporation]
+		var/failed_count = freight_failed_by_corporation[corporation]
+		if(isnull(completed_count))
+			completed_count = 0
+		if(isnull(failed_count))
+			failed_count = 0
+		result += list(list(
+			"name" = corporation,
+			"value" = reputation,
+			"tier" = grade["name"],
+			"slots" = grade["slots"],
+			"nextTier" = grade["next"],
+			"benefit" = grade["benefit"],
+			"unlock" = grade["unlock"],
+			"charter" = !!freight_charters[corporation],
+			"trapChance" = max(0, FREIGHT_REPUTATION_NEUTRAL_MIN - reputation) * 100 / FREIGHT_REPUTATION_NEUTRAL_MIN,
+			"completed" = completed_count,
+			"failed" = failed_count,
+			"last_delta" = last_change?["delta"],
+			"last_reason" = last_change?["reason"],
+		))
+	result += list(freight_passenger_standing_data())
+	return result
+
+/// Quote the direct chart distance once per board. Detours and duplicate berths never increase pay.
+/datum/overmap/ship/proc/freight_distances(source_name)
+	var/list/nodes = list()
+	var/list/distances = list()
+	var/datum/overmap/sector/space/sector = navigation?.sector
+	for(var/site_id in sector?.sites)
+		var/datum/overmap/site/space/site = sector.sites[site_id]
+		if(QDELETED(site?.berth))
+			continue
+		var/corporation = sector.trade_outpost_names?["[site.berth.z]"]
+		if(corporation && !nodes[corporation])
+			nodes[corporation] = site
+	var/datum/overmap/site/space/origin = nodes[source_name]
+	if(origin)
+		for(var/destination in nodes)
+			var/datum/overmap/site/space/target = nodes[destination]
+			distances[destination] = round(sqrt((target.sector_x - origin.sector_x) ** 2 + (target.sector_y - origin.sector_y) ** 2))
+	return distances
+
+/datum/overmap/ship/proc/freight_board(corporation, list/routes)
+	if(!port?.freight_carrier)
+		return null
+	if(!overmap_freight_is_corporation(corporation))
+		return null
+	var/list/board = freight_offer_boards[corporation]
+	if(!board)
+		board = list("offers" = list(), "used" = 0, "refills" = list(), "remaining_titles" = list())
+		freight_offer_boards[corporation] = board
+	var/list/pool = board["offers"]
+	// Offers expire individually, reserving the board never rerolls the remaining slots.
+	for(var/index = length(pool); index >= 1; index--)
+		var/list/offer = pool[index]
+		if(offer["expires_at"] <= world.time && !(offer["id"] in freight_reservations))
+			pool.Cut(index, index + 1)
+	// Draw each service independently from live routes, with replacement across services.
+	// Keep a generated offer's ID and destination until expiry or consumption.
+	if(isnull(routes))
+		routes = freight_routes(corporation)
+	var/list/destinations = routes - corporation
+	if(!length(destinations))
+		return board
+	var/list/grade = overmap_freight_grade(freight_reputation_for(corporation))
+	var/list/services = grade["services"]
+	var/list/present = list()
+	for(var/list/offer as anything in pool)
+		if(offer["destination"] in destinations)
+			present[offer["service"]] = TRUE
+	var/list/missing = list()
+	for(var/service in services)
+		if(!present[service])
+			missing += service
+	if(!length(missing))
+		return board
+	var/list/distances = freight_distances(corporation)
+	var/list/remaining_titles = board["remaining_titles"]
+	var/list/sender = overmap_freight_sender(corporation)
+	for(var/service in missing)
+		var/destination = pick(destinations)
+		var/list/terms = overmap_freight_service(service)
+		var/kind = terms["kind"]
+		var/distance = distances[destination] || 0
+		var/list/profile
+		var/shipment
+		if(kind == FREIGHT_KIND_PASSENGER)
+			profile = service == "vip" ? sender["vip"] : freight_passenger_profile(corporation, remaining_titles = remaining_titles)
+			shipment = profile?["title"]
+		else
+			shipment = service == kind ? freight_shipment(corporation, kind) : sender[service]
+			if(!shipment)
+				shipment = freight_shipment(corporation, kind)
+		if(!shipment)
+			continue
+		var/express = terms["express"]
+		if(isnull(express))
+			express = prob(FREIGHT_EXPRESS_CHANCE)
+		var/paperwork
+		if(kind != FREIGHT_KIND_PASSENGER && service != "recovery" && (service == "specialist" || prob(30)))
+			paperwork = pick("records", "seal", "receipt")
+		freight_offer_serial++
+		pool += list(list(
+			"id" = "[REF(src)]-freight-[freight_offer_serial]",
+			"destination" = destination,
+			"kind" = kind,
+			"service" = service,
+			"source" = corporation,
+			"kindLabel" = overmap_freight_kind_label(kind),
+			"shipment" = shipment,
+			"brief" = profile?["brief"],
+			"specialty" = profile?["specialty"],
+			"express" = express,
+			"durationMinutes" = overmap_freight_contract_duration(kind, express) / (1 MINUTES),
+			"distance" = distance,
+			"paperwork" = paperwork,
+			"reward" = freight_quote(kind, express, distance) + terms["delta"],
+			"expires_at" = world.time + rand(FREIGHT_OFFER_LIFETIME_MIN, FREIGHT_OFFER_LIFETIME_MAX),
+		))
+	return board
+
+/datum/overmap/ship/proc/freight_en_route(destination)
+	for(var/datum/overmap_freight_contract/trip as anything in freight_contracts)
+		if(!trip.accepting && trip.status == FREIGHT_CONTRACT_ACTIVE && trip.destination_name == destination && trip.sector_ref?.resolve() == navigation?.sector)
+			return TRUE
+	return FALSE
+
+/// Both clients receive the same public terms. Never serialize private passenger instructions.
+/datum/overmap/ship/proc/public_freight_offer(list/offer)
+	var/list/result = list()
+	for(var/field in list("id", "destination", "kind", "kindLabel", "shipment", "express", "durationMinutes", "distance", "reward"))
+		result[field] = offer[field]
+	result["paperwork"] = offer["paperwork"] ? overmap_freight_paperwork_label(offer["paperwork"]) : null
+	var/list/terms = overmap_freight_service(offer["service"])
+	result["serviceLabel"] = terms["label"]
+	result["awardsCharter"] = terms["charter"] && !freight_charters[offer["source"]]
+	result["serviceDelta"] = terms["delta"]
+	result["distanceBonus"] = offer["reward"] - terms["delta"] - freight_quote(offer["kind"], offer["express"])
+	result["routeBonus"] = freight_en_route(offer["destination"]) ? FREIGHT_ROUTE_BONUS : 0
+	return result
+
+/// Only one strategic consignment per sender can be in transit at once.
+/datum/overmap/ship/proc/has_strategic_freight(corporation)
+	for(var/datum/overmap_freight_contract/trip as anything in freight_contracts)
+		if(trip.status == FREIGHT_CONTRACT_ACTIVE && trip.source_name == corporation && trip.service_terms?["charter"])
+			return TRUE
+	return FALSE
+
+/// Recheck eligibility after a ghost poll and immediately before committing the payload.
+/datum/overmap/ship/proc/freight_service_available(corporation, list/offer)
+	var/list/grade = overmap_freight_grade(freight_reputation_for(corporation))
+	var/service = offer["service"]
+	return offer["source"] == corporation && (service in grade["services"]) && (service != "strategic" || !has_strategic_freight(corporation))
+
+/// Project a stable board onto the presently usable routes. A crate is always included,
+/// even at zero standing. A pending reservation remains visible in the same stable slot.
+/datum/overmap/ship/proc/visible_freight_offers(corporation, list/routes)
+	var/list/result = list()
+	var/list/board = freight_board(corporation, routes)
+	if(!board)
+		return result
+	var/list/pool = board["offers"]
+	// Consuming one offer must not shrink the visible board: the next candidate fills only that slot.
+	var/list/grade = overmap_freight_grade(freight_reputation_for(corporation))
+	var/budget = grade["slots"]
+	// A consumed slot refills only after its delay, so taking an order never instantly replaces it.
+	var/list/refills = board["refills"]
+	if(islist(refills))
+		var/list/pending_refills = list()
+		for(var/refill_at in refills)
+			if(refill_at > world.time)
+				pending_refills += refill_at
+		board["refills"] = pending_refills
+		budget = max(0, budget - length(pending_refills))
+	if(!budget)
+		return result
+	// Keep the stable generated offer for each service. Route bonuses never affect selection.
+	var/list/services = grade["services"]
+	var/strategic_pending = ("strategic" in services) && has_strategic_freight(corporation)
+	var/list/preferred = list()
+	var/list/eligible = list()
+	for(var/list/offer as anything in pool)
+		var/service = offer["service"]
+		var/destination = offer["destination"]
+		if(!(destination in routes) || !(service in services) || (strategic_pending && service == "strategic"))
+			continue
+		eligible += list(offer)
+		if(!preferred[service])
+			preferred[service] = offer
+	for(var/service in services)
+		if(length(result) >= budget)
+			break
+		if(preferred[service])
+			result += list(preferred[service])
+	for(var/list/offer as anything in eligible)
+		if(length(result) >= budget)
+			break
+		if(offer["service"] != "strategic" && !(offer in result))
+			result += list(offer)
+	return result
+
+/datum/overmap/ship/proc/consume_freight_offer(corporation, offer_id)
+	var/list/board = freight_offer_boards[corporation]
+	var/list/pool = board?["offers"]
+	if(!length(pool))
+		return FALSE
+	for(var/index in 1 to length(pool))
+		var/list/offer = pool[index]
+		if(offer["id"] == offer_id)
+			pool.Cut(index, index + 1)
+			board["used"]++
+			ship_ui_changed("freight")
+			return TRUE
+	return FALSE
+
+/datum/overmap/ship/proc/freight_tile_reserved(turf/tile, kind, except_id)
+	if(!tile)
+		return TRUE
+	var/end_x = tile.x + (kind == FREIGHT_KIND_HEAVY ? 2 : 0)
+	for(var/id in freight_reservations)
+		if(id == except_id)
+			continue
+		var/list/reservation = freight_reservations[id]
+		var/turf/other = reservation["tile"]
+		if(other && other.z == tile.z && other.y == tile.y && other.x <= end_x && tile.x <= other.x + (reservation["kind"] == FREIGHT_KIND_HEAVY ? 2 : 0))
+			return TRUE
+	return FALSE
+
+/datum/overmap/ship/proc/reserve_freight_offer(corporation, list/offer, turf/tile, manual = FALSE)
+	if(!port?.freight_carrier)
+		return FALSE
+	var/id = offer["id"]
+	var/kind = offer["kind"]
+	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
+		return FALSE
+	if(kind == FREIGHT_KIND_PASSENGER && (freight_pending || world.time < freight_passenger_retry_at))
+		return FALSE
+	var/token = ++freight_reservation_serial
+	freight_reservations[id] = list("source" = corporation, "tile" = tile, "kind" = kind, "manual" = manual, "express" = !!offer["express"], "token" = token, "timer" = addtimer(CALLBACK(src, PROC_REF(expire_freight_reservation), id, token), 2 MINUTES, TIMER_STOPPABLE))
+	if(kind == FREIGHT_KIND_PASSENGER)
+		freight_pending = TRUE
+	ship_ui_changed("freight")
+	return TRUE
+
+/datum/overmap/ship/proc/expire_freight_reservation(offer_id, token)
+	var/list/reservation = freight_reservations[offer_id]
+	if(reservation && reservation["token"] == token)
+		reservation["timer"] = null
+		release_freight_offer(offer_id, FALSE, token)
+
+/datum/overmap/ship/proc/release_freight_offer(offer_id, success, token)
+	var/list/reservation = freight_reservations[offer_id]
+	if(!reservation || (!isnull(token) && reservation["token"] != token))
+		return
+	if(reservation["timer"])
+		deltimer(reservation["timer"])
+	if(reservation["kind"] == FREIGHT_KIND_PASSENGER)
+		freight_pending = FALSE
+		if(!success)
+			freight_passenger_retry_at = world.time + (1 MINUTES)
+			// Preserve the same offer through the retry window if its own lifetime elapsed during polling.
+			var/list/board = freight_offer_boards[reservation["source"]]
+			var/retry_expiry = freight_passenger_retry_at + FREIGHT_OFFER_REFRESH
+			if(board)
+				for(var/list/offer in board["offers"])
+					if(offer["id"] == offer_id)
+						offer["expires_at"] = max(offer["expires_at"], retry_expiry)
+						break
+	freight_reservations -= offer_id
+	ship_ui_changed("freight")
+
+/// Ordered services are both the access list and the board's display priority.
+/// Passenger reviews use a separate scale and never unlock corporate services.
+/proc/overmap_freight_grade(reputation)
+	var/static/list/grades = list(
+		list("name" = "Недоверие", "slots" = 1, "next" = 20,
+			"services" = list("recovery"),
+			"benefit" = "Недорогие ящики без экспресс-доставки.", "unlock" = "коммерческие заказы"),
+		list("name" = "Восстановление отношений", "slots" = 2, "next" = FREIGHT_REPUTATION_NEUTRAL_MIN,
+			"services" = list(FREIGHT_KIND_CRATE, "recovery"),
+			"benefit" = "Коммерческие и недорогие ящики.", "unlock" = "контейнеры и пассажиры"),
+		list("name" = "Стандартный перевозчик", "slots" = 3, "next" = 60,
+			"services" = list(FREIGHT_KIND_CRATE, FREIGHT_KIND_HEAVY, FREIGHT_KIND_PASSENGER),
+			"benefit" = "Ящики, контейнеры и пассажиры.", "unlock" = "специализированные контейнеры"),
+		list("name" = "Надёжный партнёр", "slots" = 4, "next" = 80,
+			"services" = list(FREIGHT_KIND_CRATE, "specialist", FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
+			"benefit" = "Спецконтейнеры с заданием на оформление.", "unlock" = "редкие грузы и VIP-рейсы"),
+		list("name" = "Приоритетный партнёр", "slots" = 5, "next" = 100,
+			"services" = list("rare", "vip", "specialist", FREIGHT_KIND_CRATE, FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
+			"benefit" = "Редкие грузы, VIP-рейсы и спецконтейнеры.", "unlock" = "стратегический рейс"),
+		list("name" = "Стратегический партнёр", "slots" = 5,
+			"services" = list("strategic", "rare", "vip", "specialist", FREIGHT_KIND_CRATE, FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
+			"benefit" = "Срочный корпоративный рейс открывает приоритетную выдачу заказов."),
+	)
+	for(var/list/grade as anything in grades)
+		if(isnull(grade["next"]) || reputation < grade["next"])
+			return grade
+
+/proc/overmap_freight_offer_count(reputation)
+	var/list/grade = overmap_freight_grade(reputation)
+	return grade["slots"]
+
+/// Service changes the quote, never the payload's physical kind or its handling rules.
+/proc/overmap_freight_service(service)
+	var/static/list/terms = list(
+		"recovery" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Базовый груз", "delta" = -140, "express" = FALSE),
+		FREIGHT_KIND_CRATE = list("kind" = FREIGHT_KIND_CRATE, "delta" = 0),
+		FREIGHT_KIND_HEAVY = list("kind" = FREIGHT_KIND_HEAVY, "delta" = 0),
+		FREIGHT_KIND_PASSENGER = list("kind" = FREIGHT_KIND_PASSENGER, "delta" = 0),
+		"specialist" = list("kind" = FREIGHT_KIND_HEAVY, "label" = "Спецзаказ", "delta" = 280),
+		"rare" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Редкий груз", "delta" = 350),
+		"vip" = list("kind" = FREIGHT_KIND_PASSENGER, "label" = "VIP", "delta" = 280, "express" = FALSE),
+		"strategic" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Стратегический рейс", "delta" = 525, "express" = TRUE, "charter" = TRUE),
+	)
+	return terms[service]
+
+/// Passenger service labels are independent of corporate contract grades.
+/proc/overmap_freight_reputation_tier(reputation)
+	if(reputation >= 80)
+		return "Приоритетный партнёр"
+	if(reputation >= 60)
+		return "Надёжный перевозчик"
+	if(reputation >= FREIGHT_REPUTATION_NEUTRAL_MIN)
+		return "Нейтральные отношения"
+	if(reputation >= 20)
+		return "Низкое доверие"
+	return "Нежелательный перевозчик"
+
+/// Immutable kind definitions; callers must not mutate the shared lists.
+/proc/overmap_freight_kinds()
+	var/static/list/kinds = list(
+		FREIGHT_KIND_CRATE = list("label" = "Ящик · 1 тайл", "reward" = 350, "standard_duration" = FREIGHT_STANDARD_DURATION, "express_duration" = FREIGHT_EXPRESS_DURATION, "manual" = TRUE, "payload_type" = /obj/structure/closet/crate/freight_contract, "cargo_incidents" = TRUE, "crate_incidents" = TRUE),
+		FREIGHT_KIND_HEAVY = list("label" = "Контейнер · 3×1 тайла", "reward" = 840, "standard_duration" = FREIGHT_STANDARD_DURATION, "express_duration" = FREIGHT_EXPRESS_DURATION, "manual" = FALSE, "payload_type" = /obj/structure/shipping_container/freight_contract, "cargo_incidents" = TRUE, "crate_incidents" = FALSE),
+		FREIGHT_KIND_PASSENGER = list("label" = "Пассажир", "reward" = 560, "standard_duration" = FREIGHT_PASSENGER_STANDARD_DURATION, "express_duration" = FREIGHT_PASSENGER_EXPRESS_DURATION, "manual" = TRUE, "payload_type" = /mob/living, "cargo_incidents" = FALSE, "crate_incidents" = FALSE),
+	)
+	return kinds
+
+/proc/overmap_freight_kind_data(kind)
+	var/list/kinds = overmap_freight_kinds()
+	return kinds[kind]
+
+/proc/overmap_freight_kind_label(kind)
+	var/list/definition = overmap_freight_kind_data(kind)
+	return definition?["label"]
+
+/proc/overmap_freight_reward(kind)
+	var/list/definition = overmap_freight_kind_data(kind)
+	return definition ? definition["reward"] : 0
+
+/// Time-sensitive cargo pays a premium for giving up half the delivery window.
+/proc/freight_quote(kind, express, distance = 0)
+	var/base_reward = overmap_freight_reward(kind)
+	var/steps = clamp(round(distance / FREIGHT_DISTANCE_STEP), 0, FREIGHT_DISTANCE_MAX_STEPS)
+	// Hand-carried consignments and escorted passengers require a second trip to the desk.
+	var/distance_rate = kind == FREIGHT_KIND_HEAVY ? 5 : 10
+	return round(base_reward * (100 + (express ? 50 : 0) + distance_rate * steps) / 100)
+
+/proc/freight_shipment(corporation, kind)
+	var/list/sender = overmap_freight_sender(corporation)
+	var/list/shipments = sender?["shipments"]
+	var/choices = shipments?[kind]
+	if(islist(choices))
+		return length(choices) ? pick(choices) : null
+	return choices
+
+/// A rating changes the independent passenger standing, independently of payment.
+/proc/overmap_freight_passenger_reputation(rating)
+	switch(rating)
+		if(1)
+			return -15
+		if(2)
+			return -5
+		if(4)
+			return 10
+		if(5)
+			return 15
+	// Three stars and an unrated trip have the same baseline.
+	return 5
+
+/// Mutually exclusive percentages for covert agents and rare violent criminals.
+/proc/overmap_freight_passenger_risk(standing)
+	if(standing >= 80)
+		return list(5, 1)
+	if(standing >= 60)
+		return list(10, 2)
+	if(standing >= 40)
+		return list(20, 3)
+	if(standing >= 20)
+		return list(30, 4)
+	return list(40, 5)

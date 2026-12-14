@@ -76,6 +76,8 @@
 		if(!QDELETED(navigation))
 			navigation.update_parallax()
 			navigation.refresh_engine_audio()
+			if(!QDELETED(navigation.vessel))
+				navigation.vessel.overmap_ship?.prune_freight_contracts()
 	navigation = null
 	site = null
 	claim = null

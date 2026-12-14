@@ -22,6 +22,8 @@
 			return active_ui.open()
 
 	for (var/datum/tgui/window as anything in open_uis)
+		// Reused windows must not inherit the previous app’s refresh policy.
+		window.set_autoupdate(TRUE)
 		if(active_program)
 			window.interface = active_program.tgui_id
 			window.title = active_program.filedesc

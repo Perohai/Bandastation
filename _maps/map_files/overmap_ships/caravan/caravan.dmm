@@ -1,0 +1,2163 @@
+//MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
+"aa" = (
+/obj/machinery/power/shuttle_engine/large/standard,
+/turf/open/floor/engine/airless,
+/area/shuttle/overmap_ship/caravan/exterior)
+"ab" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"ac" = (
+/obj/machinery/power/shuttle_engine/propulsion/standard,
+/turf/open/floor/engine/airless,
+/area/shuttle/overmap_ship/caravan/exterior)
+"ad" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ae" = (
+/obj/machinery/atmospherics/components/unary/ship_engine_heater,
+/obj/structure/window/reinforced/plasma/spawner/directional/north,
+/turf/open/floor/engine/airless,
+/area/shuttle/overmap_ship/caravan/exterior)
+"af" = (
+/obj/effect/turf_decal/stripes/full,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 5
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ag" = (
+/obj/effect/turf_decal/stripes/full,
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/turbine,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
+/obj/structure/cable/layer1,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ah" = (
+/obj/effect/turf_decal/stripes/full,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 9
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ai" = (
+/obj/structure/window/reinforced/plasma/spawner/directional/south,
+/obj/machinery/space_heater,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aj" = (
+/obj/structure/window/reinforced/plasma/spawner/directional/south,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ak" = (
+/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer2{
+	dir = 1
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"al" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"am" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 8
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"an" = (
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
+/obj/structure/cable/layer1,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ao" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	dir = 4;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/structure/cable/layer1,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ap" = (
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/obj/structure/cable/layer1,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aq" = (
+/obj/structure/cable/layer1,
+/obj/structure/reagent_dispensers/fueltank,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ar" = (
+/obj/structure/window/reinforced/plasma/spawner/directional/south,
+/obj/structure/cable/layer1,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"as" = (
+/obj/structure/window/reinforced/plasma/spawner/directional/south,
+/obj/structure/cable/layer1,
+/obj/machinery/power/terminal{
+	dir = 4;
+	cable_layer = 1
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"at" = (
+/obj/structure/window/reinforced/plasma/spawner/directional/south,
+/obj/machinery/power/smes/engineering,
+/obj/structure/cable,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"au" = (
+/obj/machinery/portable_atmospherics/canister/plasma{
+	filled = 1
+	},
+/obj/machinery/light/small/directional/west,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"av" = (
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aw" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer2,
+/obj/machinery/atmospherics/components/unary/portables_connector{
+	pipe_color = "#800080";
+	color = "#800080";
+	dir = 4
+	},
+/obj/machinery/portable_atmospherics/canister/plasma{
+	filled = 1
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ax" = (
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/obj/machinery/atmospherics/pipe/heat_exchanging/junction/layer2{
+	dir = 4;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ay" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 9
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	dir = 1;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"az" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 1
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	dir = 1;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aA" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 5
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 10
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aB" = (
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aC" = (
+/obj/machinery/overmap_ship_shield,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aD" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aE" = (
+/obj/machinery/atmospherics/components/binary/pump/on/layer4{
+	target_pressure = 506.625;
+	dir = 8
+	},
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aF" = (
+/obj/machinery/airalarm/directional/south,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/structure/chair/stool/directional/east{
+	dir = 1
+	},
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"aG" = (
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"aH" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aI" = (
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aJ" = (
+/obj/item/wrench,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aK" = (
+/obj/machinery/atmospherics/components/unary/portables_connector/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/portable_atmospherics/canister/nitrogen,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aL" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aM" = (
+/obj/machinery/telecomms/allinone/ship,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aN" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aO" = (
+/obj/machinery/overmap_bluespace_drive{
+	charges = 2
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aP" = (
+/obj/machinery/ship_engine/thruster/directional/west,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aQ" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aR" = (
+/obj/machinery/atmospherics/components/tank/air/layer2{
+	dir = 4;
+	starting_pressure_percent = 0;
+	name = "waste gas tank"
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aS" = (
+/obj/machinery/atmospherics/components/tank/air/layer4{
+	dir = 8
+	},
+/obj/structure/cable,
+/obj/machinery/light/small/directional/east,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aU" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"aV" = (
+/turf/open/floor/engine/airless,
+/area/shuttle/overmap_ship/caravan/exterior)
+"aX" = (
+/obj/machinery/cryopod/away_mission{
+	dir = 8
+	},
+/obj/machinery/ship_engine/thruster/directional/east,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"aZ" = (
+/obj/machinery/light/directional/north,
+/obj/structure/closet/toolcloset,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ba" = (
+/obj/structure/rack,
+/obj/item/storage/toolbox/electrical,
+/obj/machinery/airalarm/directional/north,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bb" = (
+/obj/structure/table/reinforced,
+/obj/machinery/power/apc/auto_name/directional/north,
+/obj/structure/cable,
+/obj/machinery/cell_charger,
+/obj/item/stock_parts/power_store/cell/high,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bc" = (
+/obj/structure/table/reinforced,
+/obj/structure/extinguisher_cabinet/directional/north,
+/obj/item/stack/sheet/plastitaniumglass{
+	amount = 20;
+	pixel_y = 4;
+	pixel_x = -4
+	},
+/obj/item/stack/sheet/glass{
+	amount = 20;
+	pixel_y = 4
+	},
+/obj/item/stack/sheet/iron/fifty{
+	pixel_y = 4;
+	pixel_x = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bd" = (
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"be" = (
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bf" = (
+/obj/machinery/firealarm/directional/north,
+/obj/structure/table/reinforced,
+/obj/item/stack/sheet/glass/fifty,
+/obj/item/stack/sheet/iron/fifty,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bg" = (
+/obj/machinery/autolathe,
+/obj/machinery/light/directional/north,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bi" = (
+/obj/item/reagent_containers/cup/bucket,
+/obj/item/mop,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bj" = (
+/obj/machinery/overmap_combat_power,
+/obj/machinery/computer/cryopod/directional/east,
+/obj/structure/reagent_dispensers/watertank,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bn" = (
+/obj/machinery/door/poddoor{
+	id = "trade_1"
+	},
+/obj/structure/fans/tiny,
+/obj/effect/turf_decal/delivery,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bo" = (
+/obj/machinery/door/airlock/engineering{
+	name = "Технический отсек";
+	req_access = list("caravan")
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bq" = (
+/obj/machinery/light/directional/south,
+/obj/effect/decal/cleanable/blood/oil,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"br" = (
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bs" = (
+/obj/structure/tank_dispenser/oxygen,
+/obj/effect/turf_decal/stripes/line{
+	dir = 9
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bt" = (
+/obj/machinery/suit_storage_unit/standard_unit,
+/obj/effect/turf_decal/stripes/line{
+	dir = 1
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bu" = (
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bv" = (
+/obj/structure/table/reinforced,
+/obj/item/stack/package_wrap{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/hand_labeler{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/structure/sign/departments/engineering/directional/south,
+/obj/effect/turf_decal/stripes/line{
+	dir = 5
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bw" = (
+/obj/machinery/computer/camera_advanced/freight_contract{
+	dir = 1
+	},
+/obj/machinery/light/warm/directional/south,
+/obj/structure/cable,
+/obj/machinery/camera/freight_contract,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bx" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"by" = (
+/obj/structure/table/reinforced,
+/obj/item/clipboard{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/pen{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/structure/sign/departments/engineering/directional/south,
+/obj/item/barcodescanner{
+	pixel_y = -6
+	},
+/obj/effect/turf_decal/stripes/line{
+	dir = 9
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bz" = (
+/obj/structure/rack,
+/obj/item/tank/jetpack{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/storage/backpack/duffelbag/engineering{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/effect/turf_decal/stripes/line{
+	dir = 1
+	},
+/obj/item/clothing/shoes/magboots{
+	pixel_x = 4;
+	pixel_y = -3
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bA" = (
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 8
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"bB" = (
+/obj/machinery/door/poddoor{
+	id = "trade_19"
+	},
+/obj/structure/fans/tiny,
+/obj/effect/turf_decal/delivery,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bE" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 8
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bF" = (
+/obj/effect/turf_decal/box/corners,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bG" = (
+/obj/effect/turf_decal/bot,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/spawner/random/structure/crate,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bH" = (
+/obj/effect/turf_decal/bot,
+/obj/structure/cable,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bJ" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/storage)
+"bK" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/storage)
+"bL" = (
+/obj/structure/table/reinforced,
+/obj/structure/desk_bell,
+/obj/machinery/door/window/right/directional/south{
+	req_one_access = list();
+	req_access = list("caravan")
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/storage)
+"bN" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 1
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bO" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/turf_decal/stripes/line{
+	dir = 8
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"bP" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 4
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bQ" = (
+/obj/effect/turf_decal/bot,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bR" = (
+/obj/structure/extinguisher_cabinet/directional/south,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bS" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/eva)
+"bV" = (
+/obj/structure/table/reinforced,
+/obj/structure/desk_bell,
+/obj/machinery/door/window/left/directional/south{
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/eva)
+"bW" = (
+/obj/machinery/door/airlock/overmap_docking/ship{
+	dir = 8;
+	name = "Левый торговый шлюз"
+	},
+/obj/structure/fans/tiny,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/storage)
+"bX" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 5
+	},
+/obj/machinery/portable_atmospherics/canister/oxygen,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"bY" = (
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 4
+	},
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/storage)
+"bZ" = (
+/obj/machinery/power/apc/auto_name/directional/east,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/storage)
+"ca" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 8
+	},
+/obj/machinery/light/directional/west,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"cb" = (
+/obj/effect/turf_decal/box/corners,
+/obj/machinery/light/directional/east,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"cc" = (
+/obj/machinery/power/apc/auto_name/directional/west,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/eva)
+"cd" = (
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 8
+	},
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/eva)
+"ce" = (
+/obj/machinery/light/small/directional/south,
+/obj/structure/sign/departments/medbay/directional/east,
+/obj/machinery/computer/overmap_transponder/raven{
+	dir = 8
+	},
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"cf" = (
+/obj/machinery/door/airlock/overmap_docking/ship{
+	dir = 4;
+	name = "Правый торговый шлюз"
+	},
+/obj/structure/fans/tiny,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/eva)
+"cg" = (
+/turf/open/floor/carpet/green,
+/area/shuttle/overmap_ship/caravan/storage)
+"ch" = (
+/obj/machinery/light/warm/directional/north,
+/obj/machinery/airalarm/directional/north,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 4
+	},
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/storage)
+"ci" = (
+/obj/machinery/vending/custom,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/storage)
+"cj" = (
+/obj/machinery/firealarm/directional/north,
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"ck" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/engineering)
+"cl" = (
+/obj/effect/turf_decal/bot,
+/obj/machinery/power/apc/auto_name/directional/north,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"cm" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 1
+	},
+/obj/machinery/airalarm/directional/north,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"cn" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 8
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"co" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/vending/custom,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/eva)
+"cp" = (
+/obj/machinery/light/warm/directional/north,
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 8
+	},
+/obj/machinery/airalarm/directional/north,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/eva)
+"cq" = (
+/turf/open/floor/carpet/green,
+/area/shuttle/overmap_ship/caravan/eva)
+"cr" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/eva)
+"cs" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/cargo)
+"cu" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/mess)
+"cv" = (
+/obj/structure/table/wood,
+/obj/machinery/ship_engine/thruster/directional/west,
+/obj/item/paper_bin,
+/obj/item/reagent_containers/cup/glass/coffee,
+/obj/item/food/donut/plain,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"cw" = (
+/obj/structure/chair/stool/directional/west,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"cy" = (
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 1
+	},
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"cB" = (
+/obj/structure/closet/crate/wooden,
+/obj/structure/extinguisher_cabinet/directional/south,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white{
+	dir = 10
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"cC" = (
+/obj/structure/sign/departments/cargo/directional/south,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white,
+/obj/structure/rack,
+/obj/effect/spawner/random/contraband,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"cD" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
+"cE" = (
+/obj/machinery/light/small/directional/south,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white,
+/obj/structure/rack,
+/obj/effect/spawner/random/contraband,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"cF" = (
+/obj/structure/closet/crate/internals,
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 1
+	},
+/obj/structure/sign/departments/security/directional/east,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white{
+	dir = 6
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"cH" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/armory)
+"cI" = (
+/obj/structure/table/reinforced,
+/obj/item/gun/energy/disabler{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/flashlight/seclite{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/machinery/airalarm/directional/south,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/machinery/recharger,
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted{
+	dir = 8
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"cJ" = (
+/obj/structure/chair/comfy/shuttle{
+	dir = 8
+	},
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"cK" = (
+/obj/machinery/light/directional/south,
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"cM" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/armory)
+"cN" = (
+/obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/mess)
+"cO" = (
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 4
+	},
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"cS" = (
+/obj/machinery/door/airlock/glass{
+	name = "Кают-компания"
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/mess)
+"cV" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"cY" = (
+/obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/armory)
+"cZ" = (
+/obj/structure/table/wood,
+/obj/machinery/coffeemaker,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"db" = (
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"dc" = (
+/obj/structure/cable,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"dd" = (
+/obj/machinery/airalarm/directional/west,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/obj/item/kirbyplants/random,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
+"de" = (
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
+"df" = (
+/obj/item/kirbyplants/random,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
+"dg" = (
+/obj/machinery/power/apc/auto_name/directional/west,
+/obj/structure/cable,
+/obj/structure/closet/secure_closet/caravan/guard,
+/obj/effect/turf_decal/tile/blue/half/contrasted{
+	dir = 8
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"dh" = (
+/obj/effect/turf_decal/bot,
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 8
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"di" = (
+/obj/machinery/door/window/left/directional/south{
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/holding)
+"dj" = (
+/obj/structure/table/wood,
+/obj/machinery/microwave,
+/obj/machinery/firealarm/directional/north,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"dk" = (
+/obj/structure/chair/stool/directional/east{
+	dir = 8
+	},
+/obj/machinery/light/warm/directional/north,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"dl" = (
+/obj/structure/bed/caravan_bunk,
+/obj/item/bedsheet/blue,
+/obj/machinery/airalarm/directional/north,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/structure/curtain/bounty,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"dn" = (
+/obj/structure/bed/caravan_bunk,
+/obj/item/bedsheet/grey,
+/obj/machinery/power/apc/auto_name/directional/east,
+/obj/structure/cable,
+/obj/structure/curtain/bounty,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"do" = (
+/obj/structure/rack,
+/obj/item/storage/medkit/emergency,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white{
+	dir = 9
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"dp" = (
+/obj/structure/rack,
+/obj/item/storage/box/survival,
+/obj/machinery/light/warm/directional/north,
+/obj/item/binoculars{
+	pixel_x = -1;
+	pixel_y = 1
+	},
+/obj/item/binoculars{
+	pixel_x = -1;
+	pixel_y = 1
+	},
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white{
+	dir = 1
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"dq" = (
+/obj/structure/rack,
+/obj/item/flashlight,
+/obj/item/stack/marker_beacon/ten{
+	pixel_x = 9
+	},
+/obj/structure/cable,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white{
+	dir = 1
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"dr" = (
+/obj/structure/rack,
+/obj/item/storage/toolbox/mechanical,
+/obj/structure/extinguisher_cabinet/directional/north,
+/obj/machinery/power/apc/auto_name/directional/east,
+/obj/structure/cable,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/effect/turf_decal/siding/white{
+	dir = 5
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/passage)
+"ds" = (
+/obj/structure/rack,
+/obj/machinery/light/directional/north,
+/obj/item/storage/box/handcuffs,
+/obj/item/clothing/suit/armor/vest{
+	pixel_y = 1
+	},
+/obj/item/clothing/head/helmet{
+	pixel_y = 7
+	},
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted{
+	dir = 1
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"du" = (
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"dv" = (
+/obj/structure/bed,
+/obj/machinery/light/small/directional/north,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/holding)
+"dx" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/mess)
+"dy" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/passage)
+"dz" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
+"dB" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/barracks)
+"dC" = (
+/obj/structure/table/wood,
+/obj/item/clipboard{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/pen{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/machinery/light/warm/directional/south,
+/obj/machinery/airalarm/directional/west,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/turf/open/floor/wood/cherry,
+/area/shuttle/overmap_ship/caravan/barracks)
+"dD" = (
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 1
+	},
+/turf/open/floor/wood/cherry,
+/area/shuttle/overmap_ship/caravan/barracks)
+"dE" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/barracks)
+"dG" = (
+/obj/machinery/light/small/directional/south,
+/obj/structure/closet/secure_closet/caravan/pilot,
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted{
+	dir = 8
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"dH" = (
+/obj/machinery/power/apc/auto_name/directional/south,
+/obj/structure/cable,
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"dI" = (
+/obj/machinery/overmap_cruise_controller/directional/south,
+/obj/structure/chair/stool/directional/east{
+	dir = 1
+	},
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"dJ" = (
+/obj/structure/cable,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"dM" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"dN" = (
+/turf/closed/wall/mineral/plastitanium/nodiagonal,
+/area/shuttle/overmap_ship/caravan/medbay)
+"dO" = (
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 1
+	},
+/turf/open/floor/iron/white/smooth_large,
+/area/shuttle/overmap_ship/caravan/medbay)
+"dP" = (
+/obj/machinery/sleeper,
+/obj/machinery/power/apc/auto_name/directional/south,
+/obj/machinery/airalarm/directional/east,
+/obj/effect/mapping_helpers/airalarm/all_access,
+/obj/structure/cable,
+/turf/open/floor/iron/white/smooth_large,
+/area/shuttle/overmap_ship/caravan/medbay)
+"dQ" = (
+/obj/structure/chair/comfy/shuttle,
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 4
+	},
+/obj/machinery/power/apc/auto_name/directional/west,
+/obj/structure/cable,
+/turf/open/floor/wood/cherry,
+/area/shuttle/overmap_ship/caravan/barracks)
+"dT" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"dU" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/bridge)
+"dW" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron/white/smooth_large,
+/area/shuttle/overmap_ship/caravan/medbay)
+"dX" = (
+/obj/structure/closet/wall/emergency/directional/east,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron/white/smooth_large,
+/area/shuttle/overmap_ship/caravan/medbay)
+"dY" = (
+/obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/barracks)
+"dZ" = (
+/obj/structure/bed,
+/obj/item/bedsheet/captain,
+/obj/machinery/ship_engine/thruster/directional/north,
+/turf/open/floor/wood/cherry,
+/area/shuttle/overmap_ship/caravan/barracks)
+"ea" = (
+/obj/structure/dresser,
+/turf/open/floor/wood/cherry,
+/area/shuttle/overmap_ship/caravan/barracks)
+"eb" = (
+/obj/effect/turf_decal/bot,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"ec" = (
+/obj/structure/chair/comfy/shuttle{
+	dir = 1
+	},
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"ed" = (
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"ef" = (
+/obj/effect/turf_decal/bot,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"eg" = (
+/obj/structure/chair/comfy/shuttle{
+	dir = 1
+	},
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"eh" = (
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"ei" = (
+/obj/structure/bed/medical/anchored,
+/obj/machinery/vending/wallmed/directional/north,
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/turf/open/floor/iron/white/smooth_large,
+/area/shuttle/overmap_ship/caravan/medbay)
+"ej" = (
+/obj/structure/table/reinforced,
+/obj/item/healthanalyzer{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/storage/medkit/advanced{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/machinery/light/directional/north,
+/obj/machinery/ship_engine/thruster/directional/north,
+/turf/open/floor/iron/white/smooth_large,
+/area/shuttle/overmap_ship/caravan/medbay)
+"ek" = (
+/obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/medbay)
+"el" = (
+/obj/machinery/computer/overmap_fusion_monitor,
+/obj/machinery/light/warm/directional/west,
+/obj/effect/turf_decal/bot,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"em" = (
+/obj/machinery/computer/monitor,
+/obj/effect/turf_decal/bot,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"en" = (
+/obj/machinery/computer/overmap_combat_power_console,
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"eo" = (
+/obj/machinery/computer/overmap_navigation,
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"ep" = (
+/obj/machinery/computer/overmap_engine_console,
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"er" = (
+/obj/machinery/computer/overmap_bluespace,
+/obj/machinery/light/warm/directional/east,
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"es" = (
+/obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/bridge)
+"et" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 4
+	},
+/obj/structure/closet/wall/directional/east,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"eu" = (
+/obj/effect/landmark/away_mission/caravan_engineer,
+/obj/structure/cable,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ev" = (
+/obj/effect/turf_decal/bot,
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
+	dir = 4
+	},
+/obj/effect/spawner/random/structure/crate,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"ew" = (
+/obj/structure/closet/secure_closet/caravan/engineer,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ex" = (
+/obj/machinery/door/airlock/engineering{
+	name = "Машинное отделение";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ey" = (
+/obj/machinery/door/airlock/engineering{
+	name = "Технический отсек";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/engineering)
+"ez" = (
+/obj/effect/landmark/away_mission/caravan_loader,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"eA" = (
+/obj/machinery/button/door/directional/north{
+	id = "trade_1";
+	name = "Левый грузовой затвор";
+	req_access = list("caravan")
+	},
+/obj/effect/turf_decal/stripes/line{
+	dir = 8
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"eD" = (
+/obj/machinery/button/door/directional/north{
+	id = "trade_19";
+	name = "Правый грузовой затвор";
+	req_access = list("caravan")
+	},
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"eE" = (
+/obj/machinery/door/airlock/glass{
+	name = "Служебный вход";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/storage)
+"eF" = (
+/obj/machinery/door/airlock/glass{
+	name = "Служебный вход";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/eva)
+"eG" = (
+/obj/machinery/door/airlock{
+	name = "Жилой отсек";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"eH" = (
+/obj/structure/closet/secure_closet/freezer{
+	locked = 0;
+	name = "fridge"
+	},
+/obj/item/storage/fancy/donut_box,
+/obj/item/food/cookie,
+/obj/item/food/cookie{
+	pixel_x = -6;
+	pixel_y = -6
+	},
+/obj/item/food/chocolatebar,
+/obj/machinery/light/directional/south,
+/obj/item/storage/box/donkpockets/donkpocketpizza,
+/obj/item/storage/box/donkpockets/donkpocketpizza,
+/obj/item/knife/kitchen,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"eI" = (
+/obj/machinery/ship_engine/thruster/directional/east,
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"eJ" = (
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"eK" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"eL" = (
+/obj/docking_port/mobile/overmap_ship/caravan{
+	combat_power_managed = 1
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
+"eM" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/machinery/door/airlock/command/glass{
+	name = "Комната охраны ";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/armory)
+"eN" = (
+/obj/effect/landmark/away_mission/caravan_security,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"eP" = (
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"eR" = (
+/obj/machinery/door/airlock/command/glass{
+	name = "Мостик";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/bridge)
+"eS" = (
+/obj/machinery/door/airlock/medical{
+	name = "Лазарет";
+	req_access = list("caravan")
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/medbay)
+"eT" = (
+/obj/effect/landmark/away_mission/caravan_captain,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/structure/safe/floor,
+/turf/open/floor/carpet/red,
+/area/shuttle/overmap_ship/caravan/barracks)
+"eU" = (
+/obj/machinery/door/airlock/command{
+	name = "Каюта капитана";
+	req_access = list("caravan");
+	req_one_access = list()
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/barracks)
+"eV" = (
+/obj/machinery/door/airlock/medical{
+	name = "Лазарет";
+	req_access = list("caravan")
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/medbay)
+"eW" = (
+/obj/structure/chair/comfy/shuttle/tactical{
+	dir = 1
+	},
+/obj/effect/landmark/away_mission/caravan_pilot,
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"eX" = (
+/obj/machinery/computer/overmap_planet_survey,
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"jX" = (
+/turf/template_noop,
+/area/template_noop)
+"ks" = (
+/obj/effect/decal/cleanable/blood/oil,
+/obj/effect/spawner/random/structure/crate,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"lN" = (
+/obj/machinery/holopad/ship,
+/obj/effect/turf_decal/tile/blue/half/contrasted,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"ma" = (
+/obj/structure/fireaxecabinet/directional/west{
+	locked = 0
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/bridge)
+"nb" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 8
+	},
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"nP" = (
+/obj/effect/turf_decal/bot,
+/obj/effect/spawner/random/structure/crate,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"vh" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 4
+	},
+/obj/effect/spawner/random/structure/crate,
+/obj/structure/closet/wall/directional/east,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"wr" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 1
+	},
+/obj/structure/closet/wall/directional/west,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"yZ" = (
+/obj/structure/filingcabinet/medical,
+/turf/open/floor/wood/oak,
+/area/shuttle/overmap_ship/caravan/mess)
+"zx" = (
+/obj/structure/closet/wall/directional/east,
+/obj/effect/turf_decal/tile/blue/half/contrasted{
+	dir = 4
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/armory)
+"AU" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 8
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"Go" = (
+/obj/machinery/light/directional/south,
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"Kg" = (
+/obj/structure/rack,
+/obj/item/tank/jetpack{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/item/storage/backpack/duffelbag/engineering{
+	pixel_x = 6;
+	pixel_y = 1
+	},
+/obj/effect/turf_decal/stripes/line{
+	dir = 1
+	},
+/obj/effect/decal/cleanable/dirt,
+/obj/item/clothing/shoes/magboots{
+	pixel_x = 4;
+	pixel_y = -3
+	},
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/caravan/cargo)
+"Kr" = (
+/obj/structure/table/reinforced,
+/obj/item/clothing/gloves/color/yellow,
+/obj/item/storage/belt/utility,
+/obj/item/holosign_creator/atmos,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
+"PD" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 4
+	},
+/obj/effect/decal/cleanable/dirt,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"PL" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/caravan/medbay)
+"Ta" = (
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/decal/cleanable/blood/oil,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"Xf" = (
+/obj/effect/turf_decal/box/corners{
+	dir = 1
+	},
+/obj/effect/decal/cleanable/dirt,
+/obj/structure/closet/wall/directional/west,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+"Zy" = (
+/obj/effect/turf_decal/box/corners,
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/decal/cleanable/blood/oil,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
+
+(1,1,1) = {"
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+bJ
+bJ
+bW
+bK
+bn
+bn
+aL
+ad
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+"}
+(2,1,1) = {"
+jX
+jX
+jX
+jX
+jX
+dx
+cN
+cN
+cN
+dx
+bJ
+cg
+cg
+bK
+eA
+cn
+aL
+ad
+ad
+ad
+jX
+jX
+jX
+jX
+jX
+"}
+(3,1,1) = {"
+jX
+dB
+dY
+dB
+dB
+dx
+dj
+cZ
+yZ
+cv
+bK
+ch
+bY
+bL
+eh
+bq
+aL
+Kr
+aP
+ad
+ad
+ad
+ad
+ad
+jX
+"}
+(4,1,1) = {"
+jX
+dB
+dZ
+dQ
+dC
+cu
+dk
+db
+cO
+cw
+bK
+ci
+bZ
+eE
+ab
+eh
+aL
+aZ
+av
+aC
+au
+ai
+ae
+ac
+jX
+"}
+(5,1,1) = {"
+jX
+dB
+ea
+eT
+dD
+cu
+dl
+db
+aU
+cy
+bK
+bK
+bK
+bK
+ab
+bs
+aL
+ba
+av
+av
+av
+aj
+ae
+ac
+jX
+"}
+(6,1,1) = {"
+dB
+dB
+dE
+eU
+dE
+cu
+dn
+dc
+eK
+eH
+cs
+Xf
+ca
+wr
+AU
+bt
+aL
+bb
+bu
+aJ
+av
+aj
+ae
+aV
+aa
+"}
+(7,1,1) = {"
+es
+el
+ma
+dT
+dG
+cu
+cu
+cu
+cS
+cu
+cs
+cj
+eh
+aG
+ab
+bz
+aL
+bc
+aQ
+aK
+aw
+ak
+ck
+aV
+aV
+"}
+(8,1,1) = {"
+es
+em
+ec
+dU
+dH
+dy
+do
+dd
+cD
+cB
+cs
+PD
+Zy
+bP
+bF
+bv
+aL
+bd
+eu
+aL
+ax
+al
+ck
+ck
+jX
+"}
+(9,1,1) = {"
+es
+en
+lN
+dU
+dI
+dy
+dp
+de
+cD
+cC
+cs
+bQ
+ev
+bQ
+bG
+ez
+ex
+aI
+aH
+aB
+ay
+am
+af
+ck
+jX
+"}
+(10,1,1) = {"
+es
+eo
+eW
+dU
+dJ
+eR
+cD
+dz
+eL
+cD
+eG
+bx
+bG
+eb
+bH
+bw
+aL
+aL
+aH
+bo
+az
+an
+ag
+ck
+jX
+"}
+(11,1,1) = {"
+es
+ep
+eJ
+dU
+aF
+dy
+dq
+de
+cD
+cE
+cs
+cl
+dh
+nP
+ef
+ab
+ey
+aN
+aN
+aB
+aA
+ao
+ah
+ck
+jX
+"}
+(12,1,1) = {"
+es
+eX
+eg
+dU
+eJ
+dy
+dr
+df
+cD
+cF
+cs
+cm
+nb
+bN
+bE
+by
+aL
+be
+aN
+aL
+aB
+ap
+ck
+ck
+jX
+"}
+(13,1,1) = {"
+es
+er
+ed
+dT
+ce
+cH
+cH
+cH
+eM
+cH
+cs
+br
+eh
+ks
+bx
+Kg
+aL
+bf
+bO
+aM
+aR
+aq
+ck
+aV
+aa
+"}
+(14,1,1) = {"
+PL
+PL
+dN
+eV
+dN
+cM
+ds
+dg
+cV
+cI
+cs
+vh
+cb
+et
+bF
+bt
+aL
+bg
+aN
+aN
+aD
+ar
+ae
+aV
+aV
+"}
+(15,1,1) = {"
+jX
+PL
+ei
+dW
+dO
+eS
+eP
+du
+eN
+cJ
+bS
+bS
+bS
+bS
+ab
+bX
+aL
+ew
+av
+av
+aE
+as
+ae
+ac
+jX
+"}
+(16,1,1) = {"
+jX
+PL
+ej
+dX
+dP
+cM
+cY
+cY
+bA
+cK
+bS
+co
+cc
+eF
+ab
+bR
+aL
+bi
+av
+aO
+aS
+at
+ae
+ac
+jX
+"}
+(17,1,1) = {"
+jX
+PL
+ek
+PL
+PL
+cM
+dv
+di
+zx
+eI
+cr
+cp
+cd
+bV
+Ta
+Go
+aL
+bj
+aX
+ad
+ad
+ad
+ad
+ad
+jX
+"}
+(18,1,1) = {"
+jX
+jX
+jX
+jX
+jX
+cM
+cY
+cM
+cM
+cM
+cr
+cq
+cq
+bS
+eD
+dM
+aL
+ad
+ad
+ad
+jX
+jX
+jX
+jX
+jX
+"}
+(19,1,1) = {"
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+cr
+cr
+cf
+bS
+bB
+bB
+aL
+ad
+jX
+jX
+jX
+jX
+jX
+jX
+jX
+"}

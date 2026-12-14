@@ -420,6 +420,17 @@
 	for(var/file_name in sort_list(flist(map_directory)))
 		if(copytext(file_name, -4) == ".dmm")
 			choices["Overmap — [copytext(file_name, 1, -4)]"] = "[map_directory][file_name]"
+			continue
+		// Ship templates may live in their own subfolder, e.g. caravan/caravan.dmm.
+		var/subdirectory = "[map_directory][file_name]"
+		if(copytext(subdirectory, -1) != "/")
+			subdirectory += "/"
+		var/list/sub_files = flist(subdirectory)
+		if(!islist(sub_files))
+			continue
+		for(var/sub_name in sort_list(sub_files))
+			if(copytext(sub_name, -4) == ".dmm")
+				choices["Overmap — [file_name][copytext(sub_name, 1, -4)]"] = "[subdirectory][sub_name]"
 	return choices
 
 /** Reuse a live template instance or load and attach it after sectors are ready. */

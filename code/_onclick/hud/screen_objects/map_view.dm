@@ -74,6 +74,8 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
  * * window - Optional. TGUI window which needs map view
  */
 /atom/movable/screen/map_view/proc/display_to(mob/show_to, datum/tgui_window/window)
+	if(!show_to?.client)
+		return
 	if(window && !window.visible)
 		RegisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE, PROC_REF(display_on_ui_visible))
 	else
@@ -85,23 +87,42 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 	UnregisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE)
 
 /atom/movable/screen/map_view/proc/display_to_client(client/show_to)
+	if(!show_to)
+		return
+	var/mob/showing_mob = show_to.mob
+	var/datum/hud/target_hud = showing_mob?.hud_used
+	if(!target_hud)
+		return
 	show_to.register_map_obj(src)
 	// We need to add planesmasters to the popup, otherwise
 	// blending fucks up massively. Any planesmaster on the main screen does
 	// NOT apply to map popups. If there's ever a way to make planesmasters
-	// omnipresent, then this wouldn't be needed.
+	// omnipresent, this wouldn't be needed.
 	// We lazy load this because there's no point creating all these if none's gonna see em
 
 	// Store this info in a client -> hud pattern, so ghosts closing the window nukes the right group
 	var/datum/weakref/client_ref = WEAKREF(show_to)
-
 	var/datum/weakref/hud_ref = viewers_to_huds[client_ref]
 	var/datum/hud/our_hud = hud_ref?.resolve()
-	if(our_hud)
+	if(our_hud && our_hud != target_hud)
+		hide_from_client(show_to)
+		showing_mob = show_to.mob
+		target_hud = showing_mob?.hud_used
+		if(!target_hud)
+			return
+		show_to.register_map_obj(src)
+	else if(our_hud)
 		return our_hud.get_plane_group(PLANE_GROUP_POPUP_WINDOW(src))
 
+	// Reuse a plane group that survived a lost viewer-to-HUD entry instead of attaching a duplicate.
+	var/group_key = PLANE_GROUP_POPUP_WINDOW(src)
+	var/datum/plane_master_group/existing_group = target_hud.master_groups[group_key]
+	if(existing_group && !QDELETED(existing_group))
+		viewers_to_huds[client_ref] = WEAKREF(target_hud)
+		return existing_group
+
 	// Generate a new plane group for this case
-	var/datum/plane_master_group/popup/pop_planes = new(PLANE_GROUP_POPUP_WINDOW(src), assigned_map)
+	var/datum/plane_master_group/popup/pop_planes = new(group_key, assigned_map)
 	var/atom/displaying_from = display_ref?.resolve()
 
 	if(displaying_from)
@@ -109,10 +130,9 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 		working_parallax.set_perspective(displaying_from)
 		pop_planes.set_perspective(displaying_from)
 
-	viewers_to_huds[client_ref] = WEAKREF(show_to.mob.hud_used)
-	pop_planes.attach_to(show_to.mob.hud_used)
+	viewers_to_huds[client_ref] = WEAKREF(target_hud)
+	pop_planes.attach_to(target_hud)
 	return pop_planes
-
 /atom/movable/screen/map_view/proc/hide_from(mob/hide_from)
 	hide_from_client(hide_from?.canon_client)
 
@@ -131,5 +151,5 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 	if(!clear_from)
 		return
 
-	var/datum/plane_master_group/popup/pop_planes = clear_from.get_plane_group(PLANE_GROUP_POPUP_WINDOW(src))
+	var/datum/plane_master_group/pop_planes = clear_from.get_plane_group(PLANE_GROUP_POPUP_WINDOW(src))
 	qdel(pop_planes)

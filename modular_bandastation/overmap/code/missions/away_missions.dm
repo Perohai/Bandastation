@@ -366,12 +366,14 @@
 	crew_mind.release_away_mission_seat()
 	LAZYOR(away_crew, WEAKREF(crew_mind))
 	crew_mind.away_mission_ship = WEAKREF(src)
+	overmap_ship?.invalidate_freight_crew_cache()
 
 /// Release this mind's own hull position even if they entered a cryopod elsewhere.
 /datum/mind/proc/release_away_mission_seat()
 	var/obj/docking_port/mobile/overmap_ship/vessel = away_mission_ship?.resolve()
 	if(vessel)
 		LAZYREMOVE(vessel.away_crew, WEAKREF(src))
+		vessel.overmap_ship?.invalidate_freight_crew_cache()
 	away_mission_ship = null
 
 /// An uncommitted roundstart seat goes back to its volunteer. Latejoin handles its own job counter on failure.
@@ -644,6 +646,10 @@
 
 /datum/job/away_mission/after_spawn(mob/living/spawned, client/player_client)
 	. = ..()
+	var/obj/docking_port/mobile/overmap_ship/hull = spawned.mind?.away_mission_ship?.resolve()
+	if(hull?.has_ship_bank() && overmap_freight_crew_member(spawned.mind, hull))
+		for(var/obj/item/modular_computer/pda/device in spawned.get_equipped_items(INCLUDE_POCKETS))
+			device.install_ship_bank(hull)
 	var/datum/roundstart_away_mission/mission = get_away_mission()
 	if(mission?.briefing_type)
 		var/datum/memory/briefing = spawned.add_mob_memory(mission.briefing_type)
@@ -658,7 +664,7 @@
 		Припасы оплачивает эсминец. На торговом узле выберите личные наличные и возьмите в активную руку голочип или купюры."
 	var/datum/job/job = memorizer_mind.assigned_role
 	if(istype(job, /datum/job/away_mission/nt_patrol_commander))
-		orders += " Вы распоряжаетесь бюджетом на содержание эсминца. Нанотрейзен перечисляет на счёт вашей ID-карты \
+		orders += " В приложении «Банк корабля» на борту можно пополнить общий счёт из личных средств. Вы распоряжаетесь бюджетом на содержание эсминца. Нанотрейзен перечисляет на счёт вашей ID-карты \
 			[STARTING_PAYCHECKS * job.paycheck] кредитов при вступлении в должность и по [job.paycheck] каждые [SSeconomy.wait / (1 MINUTES)] минут. \
 			Закупайте на эти средства боеприпасы, материалы для ремонта и другие корабельные припасы."
 	return list(orders)
@@ -819,6 +825,8 @@
 	name = "Командир патруля НТ"
 	jobtype = /datum/job/away_mission/nt_patrol_commander
 	id_trim = /datum/id_trim/nt_patrol/armory/commander
+	l_pocket = /obj/item/modular_computer/pda/crew/freight_command
+	pda_slot = ITEM_SLOT_LPOCKET
 	head = /obj/item/clothing/head/helmet/marine
 	suit = /obj/item/clothing/suit/armor/vest/marine
 	suit_store = /obj/item/gun/energy/e_gun/nuclear

@@ -1,3 +1,5 @@
+#define ACCESS_CARAVAN_ENGINEER "caravan_engineer"
+
 /// Astronomical units per sector unit, for crew-facing distances.
 #define OVERMAP_SPACE_AU_SCALE 0.001
 /// Refresh interval for the gunnery chart and maximum age of shared chart data.
@@ -125,3 +127,65 @@
 #define OVERMAP_THRUSTER_ACCEL 0.5
 /// Active electrical draw of a firing maneuvering thruster, in watts.
 #define OVERMAP_THRUSTER_POWER 400
+
+/// Contract states, reputation changes, offer cadence and shared booking limits.
+// Display-only cache lifetimes. Server-side effects must validate fresh state.
+#define FREIGHT_INFRASTRUCTURE_CACHE_TTL (2 SECONDS)
+#define FREIGHT_ROUTE_CACHE_TTL (2 SECONDS)
+#define FREIGHT_CAMERA_CACHE_TTL (2 SECONDS)
+#define FREIGHT_CAMERA_VIEW_CACHE_TTL (1 SECONDS)
+/// Ship data changed. Optional scope is "bank" or "freight", null refreshes both.
+#define COMSIG_OVERMAP_SHIP_UI_CHANGED "overmap_ship_ui_changed"
+#define FREIGHT_CREW_CACHE_TTL (5 SECONDS)
+
+#define ACCESS_FREIGHT_PASSENGER "freight_passenger"
+
+#define FREIGHT_KIND_CRATE "crate"
+#define FREIGHT_KIND_HEAVY "heavy"
+#define FREIGHT_KIND_PASSENGER "passenger"
+
+#define FREIGHT_CONTRACT_ACTIVE "active"
+#define FREIGHT_CONTRACT_FAILED "failed"
+#define FREIGHT_CONTRACT_COMPLETED "completed"
+#define FREIGHT_CONTRACT_NEUTRALIZED "neutralized"
+#define FREIGHT_CONTRACT_HISTORY (5 MINUTES)
+#define FREIGHT_REPUTATION_NEUTRAL 50
+#define FREIGHT_REPUTATION_NEUTRAL_MIN 40
+#define FREIGHT_REPUTATION_SUCCESS 10
+#define FREIGHT_REPUTATION_FAILURE 15
+#define FREIGHT_PASSENGER_REPUTATION_FAILURE 25
+#define FREIGHT_EXPRESS_CHANCE 25
+/// Express passenger bookings skip document checks, so covert agents volunteer more often.
+#define FREIGHT_EXPRESS_AGENT_CHANCE_BONUS 15
+#define FREIGHT_ROUTE_BONUS 50
+#define FREIGHT_DISTANCE_STEP 600
+#define FREIGHT_DISTANCE_MAX_STEPS 4
+#define FREIGHT_STANDARD_DURATION (20 MINUTES)
+#define FREIGHT_EXPRESS_DURATION (10 MINUTES)
+#define FREIGHT_OFFER_REFRESH (5 MINUTES)
+/// Lifetime of a single board offer; each slot expires and refills independently.
+#define FREIGHT_OFFER_LIFETIME_MIN (5 MINUTES)
+#define FREIGHT_OFFER_LIFETIME_MAX (15 MINUTES)
+/// Delay before a consumed board slot is refilled with the next candidate.
+#define FREIGHT_BOARD_REFILL_MIN (1 MINUTES)
+#define FREIGHT_BOARD_REFILL_MAX (5 MINUTES)
+/// Ship-wide cooldown between taking freight orders.
+#define FREIGHT_OFFER_ACCEPT_COOLDOWN (5 SECONDS)
+#define FREIGHT_AUDIT_INTERVAL (2 SECONDS)
+#define FREIGHT_MAX_ACTIVE_CONTRACTS 4
+
+/// Passenger contracts get more time for manual boarding and terminal handoff.
+#define FREIGHT_PASSENGER_STANDARD_DURATION (40 MINUTES)
+#define FREIGHT_PASSENGER_EXPRESS_DURATION (20 MINUTES)
+/// Event roll uses 1000 slots: 2% major, 20% minor, 1.5% positive telemetry.
+#define FREIGHT_INCIDENT_ROLL_RANGE 1000
+#define FREIGHT_INCIDENT_CHANCE 30
+#define FREIGHT_STOWAWAY_POLL_TIME (20 SECONDS)
+#define FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS 20
+#define FREIGHT_MINOR_INCIDENT_ROLL_SLOTS 200
+#define FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS 15
+/// Delay after takeoff, measured only while the payload is aboard and the ship is in free flight.
+#define FREIGHT_INCIDENT_DELAY_MIN (1 MINUTES)
+#define FREIGHT_INCIDENT_DELAY_MAX (3 MINUTES)
+/// Standing loss for failing one minor cargo minigame.
+#define FREIGHT_MINIGAME_REPUTATION_PENALTY 3

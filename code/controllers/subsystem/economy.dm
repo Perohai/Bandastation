@@ -102,6 +102,8 @@ SUBSYSTEM_DEF(economy)
 		if(!departmental_payouts())
 			return
 
+		// BANDASTATION ADDITION - ship payroll runs once before the resumable account pass.
+		process_freight_payroll()
 		processing_part = ECON_ACCOUNT_STEP
 		cached_processing = bank_accounts_by_id.Copy()
 		station_total = 0

@@ -3,6 +3,17 @@
 	if(SSmapping.current_map?.overmap?["station_id"] != "cyberiad")
 		return
 	var/list/templates = list()
+	var/mob/living/carbon/human/consistent/test_crew = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
+	test_crew.mind_initialize()
+	var/datum/weakref/crew_mind_ref = WEAKREF(test_crew.mind)
+	// WEAKREF() returns an existing weakref unchanged. Build a real outer layer manually.
+	var/datum/weakref/nested_crew_mind_ref = new /datum/weakref(crew_mind_ref)
+	crew_mind_ref.weak_reference = nested_crew_mind_ref
+	TEST_ASSERT_NOTEQUAL(nested_crew_mind_ref, crew_mind_ref, "The nested test must use a distinct outer weakref datum.")
+	TEST_ASSERT_EQUAL(overmap_mule_resolve_mind(crew_mind_ref), test_crew.mind, "Mule resolver accepts a single weakref.")
+	TEST_ASSERT_EQUAL(overmap_mule_resolve_mind(nested_crew_mind_ref), test_crew.mind, "Mule resolver follows a manually constructed nested weakref chain.")
+	TEST_ASSERT_EQUAL(overmap_mule_resolve_mind(test_crew.mind), test_crew.mind, "Mule resolver also accepts a direct mind reference.")
+	crew_mind_ref.weak_reference = null
 	var/list/original_names = SSovermap.replace_test_ship_names()
 	try
 		check_mule_launch(templates)
@@ -24,6 +35,8 @@
 	var/datum/pirate_crew_selection/selection = allocate(/datum/pirate_crew_selection, list())
 	var/obj/docking_port/mobile/overmap_ship/vessel = SSovermap.create_ship_from_template(mission.map_path, attach_to_sector = TRUE, place_ship = CALLBACK(selection, TYPE_PROC_REF(/datum/pirate_crew_selection, place_ship)), pending_templates = templates)
 	TEST_ASSERT_NOTNULL(vessel, "The actual event hull must load at a jump point.")
+	var/obj/item/modular_computer/pda/crew/mule/mule_pda = allocate(__IMPLIED_TYPE__, get_turf(vessel))
+	TEST_ASSERT(istype(mule_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Every Mule crew PDA includes the freight app by default.")
 	var/list/spawns = mission.find_crew_spawns(vessel)
 	for(var/job_type in mission.crew_jobs)
 		var/datum/job/away_mission/mule/job = SSjob.get_job_type(job_type)

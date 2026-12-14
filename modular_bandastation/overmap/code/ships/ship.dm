@@ -19,6 +19,8 @@
 	port.overmap_ship = src
 
 /datum/overmap/ship/Destroy()
+	for(var/id in freight_reservations.Copy())
+		release_freight_offer(id, TRUE)
 	QDEL_LIST_ASSOC_VAL(planet_surveys)
 	QDEL_NULL(berth_request)
 	if(port?.overmap_ship == src)
@@ -27,6 +29,7 @@
 	QDEL_NULL(signature)
 	QDEL_NULL(navigation)
 	QDEL_NULL(motion)
+	QDEL_NULL(freight_account)
 	port = null
 	return ..()
 

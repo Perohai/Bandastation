@@ -15,17 +15,19 @@
 		var/obj/item/circuitboard/computer/overmap_transponder/board = transponder.circuit
 		if(istype(board) && board.loc == transponder)
 			board.callsign = ship.away_ship_name
-	if(istype(src, /obj/docking_port/mobile/overmap_ship/mule))
+	if(istype(src, /obj/docking_port/mobile/overmap_ship/mule) || istype(src, /obj/docking_port/mobile/overmap_ship/caravan))
 		name = "Торговое судно «[ship.away_ship_name]»"
+		var/ship_word = istype(src, /obj/docking_port/mobile/overmap_ship/caravan) ? "Караван" : "Мул"
+		var/ship_word_genitive = istype(src, /obj/docking_port/mobile/overmap_ship/caravan) ? "Каравана" : "Мула"
 		var/list/renamed_areas = list()
 		for(var/turf/tile as anything in return_turfs())
 			var/area/compartment = get_area(tile)
 			if(!(compartment in renamed_areas))
 				renamed_areas += compartment
-				compartment.name = replacetext(compartment.name, "Мул", ship.away_ship_name)
+				compartment.name = replacetext(compartment.name, ship_word, ship.away_ship_name)
 			for(var/obj/machinery/machine in tile)
-				machine.name = replacetext(machine.name, "Мула", ship.away_ship_name)
-				machine.name = replacetext(machine.name, "Мул", ship.away_ship_name)
+				machine.name = replacetext(machine.name, ship_word_genitive, ship.away_ship_name)
+				machine.name = replacetext(machine.name, ship_word, ship.away_ship_name)
 
 
 /** Choose a round-unique callsign, falling back to a serial when the mission's names are taken. */

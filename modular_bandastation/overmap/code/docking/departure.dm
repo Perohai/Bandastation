@@ -80,6 +80,7 @@
 	navigation.advance()
 	claim?.release(navigation)
 	navigation.docked = null
+	navigation.vessel?.overmap_ship?.ship_ui_changed("freight")
 	navigation.update_parallax()
 	var/datum/overmap/site/space/selected = navigation.sites[navigation.selected_site_id]
 	var/left_selected_dock = selected == site || (selected && (selected == site.docking_target || selected == site.pad_parent))

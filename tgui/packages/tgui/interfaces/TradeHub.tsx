@@ -46,6 +46,11 @@ type Data = {
   balance: number;
   cargo_access: BooleanLike;
   cargo_purchase_requires_order?: BooleanLike;
+  ship_id?: string | null;
+  ship_reason?: string | null;
+  ship_account?: string | null;
+  ship_balance?: number | null;
+  personal_account?: string | null;
   cash_balance: number;
   cash_reason: string | null;
   status: string | null;
@@ -134,26 +139,32 @@ export function TradeHub() {
     department_orders = [],
     reward_market,
   } = data;
-  const [selectedPayment, setPayment] = useState<'cash' | 'cargo'>(
+  const [tab, setTab] = useState<Tab>('buy');
+  const [selectedShip, setSelectedShip] = useState<string | null>(null);
+  const [selectedPayment, setPayment] = useState<'cash' | 'cargo' | 'personal'>(
     data.cargo_access ? 'cargo' : 'cash',
   );
-  const payment = data.cargo_access ? selectedPayment : 'cash';
+  const ship = !!selectedShip;
+  const shipAvailable = !!data.ship_id && selectedShip === data.ship_id;
+  const personal = tab === 'sell' && selectedPayment === 'personal' && !ship;
+  const payment = ship ? 'ship' : personal ? 'personal' : data.cargo_access && selectedPayment === 'cargo' ? 'cargo' : 'cash';
   const cash = payment === 'cash';
-  const catalogOnly = !cash && !!data.cargo_purchase_requires_order;
-  const balance = cash ? data.cash_balance : data.balance;
+  const catalogOnly = payment === 'cargo' && !!data.cargo_purchase_requires_order;
+  const balance = ship
+    ? (shipAvailable ? data.ship_balance ?? 0 : 0)
+    : cash ? data.cash_balance : data.balance;
   const offers = (data.offers || []).filter(
-    (offer) => !cash || offer.cash_allowed,
+    (offer) => payment === 'cargo' || offer.cash_allowed,
   );
   const [dismissedSequence, setDismissedSequence] = useState<number>();
   const receipt =
     data.receipt?.sequence === dismissedSequence ? null : data.receipt;
-  const [tab, setTab] = useState<Tab>('buy');
   const [searchText, setSearchText] = useState('');
   const [group, setGroup] = useState('');
   const [requestSearch, setRequestSearch] = useState('');
   const [sellView, setSellView] = useState('requests');
   const hasRewards = !!reward_market?.quotes.length;
-  const hasContracts = !cash && contracts.length > 0;
+  const hasContracts = payment === 'cargo' && contracts.length > 0;
   const activeView =
     (sellView === 'rewards' && hasRewards) ||
     (sellView === 'contracts' && hasContracts)
@@ -174,7 +185,14 @@ export function TradeHub() {
       button,
       focused: document.activeElement === button,
     };
-    act(action, { id, payment, ...quote });
+    if (ship && action === 'buy' && !quote) {
+      const offer = offers.find((item) => item.id === id);
+      if (!shipAvailable || !offer) return;
+      act(action, { id, payment, ship_id: selectedShip, price: offer.price });
+      return;
+    }
+    if (ship && !shipAvailable) return;
+    act(action, { id, payment, ship_id: ship ? selectedShip : undefined, ...quote });
   };
   function selectTab(next: Tab) {
     if (next !== tab) lastAction.current = null;
@@ -217,7 +235,8 @@ export function TradeHub() {
           receipt.action === 'deliver_contract' &&
           contracts.some((contract) => contract.id === receipt.id)));
   const terminalReason =
-    (cash ? data.cash_reason : data.terminal_reason) ||
+    (ship && !shipAvailable && 'Счёт недоступен. Проверьте стыковку и выберите способ оплаты.') ||
+    (ship ? data.ship_reason : personal ? (!data.personal_account ? 'Личный счёт недоступен.' : data.cash_reason) : cash ? data.cash_reason : data.terminal_reason) ||
     (!data.connected ? 'Нет связи с узлом.' : null);
   const outputReason =
     data.output_reason ||
@@ -302,6 +321,13 @@ export function TradeHub() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            title="Поставьте груз или подведите пассажира вплотную к терминалу"
+            onClick={() => act('freight_handoff')}
+          >
+            Сдать перевозку
+          </button>
           <label className="TradeHub__payment">
             {tab === 'buy' ? 'Оплата' : 'Получатель'}
             <select
@@ -310,14 +336,29 @@ export function TradeHub() {
                 lastAction.current = null;
                 setDismissedSequence(data.receipt?.sequence);
                 setGroup('');
+                if (event.currentTarget.value === 'ship') {
+                  setSelectedShip(data.ship_id ?? null);
+                  return;
+                }
+                setSelectedShip(null);
                 setPayment(
-                  event.currentTarget.value === 'cargo' ? 'cargo' : 'cash',
+                  event.currentTarget.value === 'cargo' ? 'cargo' : event.currentTarget.value === 'personal' ? 'personal' : 'cash',
                 );
               }}
             >
               <option value="cash">
                 {tab === 'buy' ? 'Личные наличные' : 'Вы · голочип'}
               </option>
+              {tab === 'sell' && (data.personal_account || personal) && (
+                <option value="personal" disabled={!data.personal_account}>
+                  Личный банковский счёт
+                </option>
+              )}
+              {(data.ship_id || ship) && (
+                <option value="ship" disabled={!data.ship_id}>
+                  {ship && !shipAvailable ? 'Счёт недоступен' : `Счёт корабля · ${data.ship_account}`}
+                </option>
+              )}
               <option value="cargo" disabled={!data.cargo_access}>
                 Бюджет карго{data.cargo_access ? '' : ' · нужен доступ'}
               </option>
@@ -393,6 +434,7 @@ export function TradeHub() {
                         <>
                           {!sharedReason && <strong>Выдача свободна. </strong>}
                           Заказ появится на площадке выдачи.
+                          {ship && shipAvailable && ` Оплата со счёта «${data.ship_account}».`}
                           {cash &&
                             ' Возьмите купюры или голочип в активную руку. Сдачу с купюр получите голочипом.'}
                         </>
@@ -487,6 +529,10 @@ export function TradeHub() {
                         {!sharedReason && <strong>Приёмка готова. </strong>}
                         {cash
                           ? 'Вы получите голочип. Если руки заняты, чип упадёт у ваших ног.'
+                          : ship
+                            ? 'Начисление поступит на счёт корабля.'
+                            : personal
+                              ? 'Начисление поступит на личный банковский счёт.'
                           : activeView === 'contracts'
                             ? 'Награда поступит на экспедиционный счёт.'
                             : activeView === 'requests'
@@ -578,6 +624,7 @@ export function TradeHub() {
                                 key={request.id}
                                 request={request}
                                 cash={cash}
+                                recipient={ship ? 'ship' : personal ? 'personal' : cash ? 'cash' : 'cargo'}
                                 reason={sharedReason}
                                 submitTrade={submitTrade}
                                 receipt={
@@ -1053,10 +1100,11 @@ function requestPause(request: TradeRequest) {
 function RequestRow({
   request,
   cash,
+  recipient,
   reason,
   receipt,
   submitTrade,
-}: TradeListProps & { cash: boolean; request: TradeRequest }) {
+}: TradeListProps & { cash: boolean; recipient: 'ship' | 'personal' | 'cash' | 'cargo'; request: TradeRequest }) {
   const pause = requestPause(request);
   const statusId = useId();
   const { required, remaining, ready_quantity: quantity } = request;
@@ -1136,11 +1184,11 @@ function RequestRow({
               <strong className="TradeHub__number">
                 {formatMoney(quantity * request.unit_reward)} кр.
               </strong>
-              {!cash && <small>Бюджет снабжения</small>}
-              {!cash && !request.department_bonuses?.length && (
+              {!cash && <small>{recipient === 'ship' ? 'Счёт корабля' : recipient === 'personal' ? 'Личный счёт' : 'Бюджет снабжения'}</small>}
+              {recipient === 'cargo' && !request.department_bonuses?.length && (
                 <small>Надбавка 0 кр.</small>
               )}
-              {!cash &&
+              {recipient === 'cargo' &&
                 request.department_bonuses?.map((bonus) => (
                   <small key={bonus.name}>
                     {bonus.name} +{formatMoney(bonus.amount)} кр. ·{' '}
