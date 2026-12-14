@@ -9,6 +9,7 @@ import {
 } from 'tgui-core/components';
 import {
   FreightBooking,
+  FreightDeadline,
   FreightDetails,
   FreightReceipt,
   type FreightTerms,
@@ -308,39 +309,41 @@ export const NtosFreightManager = () => {
           </Box>
           {!activeNode.offers.length && <NoticeBox>Нет доступных предложений по текущим маршрутам.</NoticeBox>}
           {activeNode.offers.map((offer) => (
-            <Stack key={offer.id} align="center" mb={1}>
-              <Stack.Item grow>
-                <Box bold>{offer.destination}</Box>
-                <FreightDetails offer={offer} />
-                {activeNode.current && data.canAccept && offer.kind === 'heavy' && !!offer.placementIssue && (
-                  <Button icon="camera" onClick={() => setPage('camera')}>Выбрать место в трюме</Button>
-                )}
-                {(!offer.ready || !data.canAccept) && (
-                  <Box color="bad">
-                    {!activeNode.current
-                      ? 'Только просмотр: требуется стыковка с узлом-источником.'
-                      : !data.canAccept
-                        ? 'Нет разрешения на принятие заказов. Обратитесь к капитану.'
-                        : data.activeCount + data.reservedCount >= data.limit
-                        ? 'Достигнут лимит активных и зарезервированных контрактов.'
-                        : data.cooldown > 0
-                          ? 'Действует задержка между принятием заказов.'
-                          : offer.kind === 'passenger' && data.pending
-                            ? 'Ожидается ответ на пассажирскую перевозку.'
-                            : offer.kind === 'passenger' && data.passengerCooldown > 0
-                              ? 'Действует задержка повторного поиска пассажира.'
-                              : offer.kind === 'heavy' ? offer.placementIssue || 'Выберите левую клетку в камере.' : 'Место у терминала и безопасная атмосфера для пассажира проверяются при принятии.'}
-                  </Box>
-                )}
-              </Stack.Item>
-              <Stack.Item>
-                <FreightBooking
-                  offer={offer}
-                  disabled={!data.canAccept || !activeNode.current || !offer.ready || offer.kind === 'heavy' || data.cooldown > 0 || data.activeCount + data.reservedCount >= data.limit}
-                  accept={() => act('accept', { id: offer.id })}
-                />
-              </Stack.Item>
-            </Stack>
+            <Section key={offer.id} title={offer.destination}>
+              <Stack align="center">
+                <Stack.Item grow>
+                  <Box bold color="good">Новый заказ</Box>
+                  <FreightDetails offer={offer} />
+                  {!!activeNode.current && !!data.canAccept && offer.kind === 'heavy' && !!offer.placementIssue && (
+                    <Button icon="camera" onClick={() => setPage('camera')}>Выбрать место в трюме</Button>
+                  )}
+                  {(!offer.ready || !data.canAccept) && (
+                    <Box color="bad">
+                      {!activeNode.current
+                        ? 'Только просмотр: требуется стыковка с узлом-источником.'
+                        : !data.canAccept
+                          ? 'Нет разрешения на принятие заказов. Обратитесь к капитану.'
+                          : data.activeCount + data.reservedCount >= data.limit
+                          ? 'Достигнут лимит активных и зарезервированных контрактов.'
+                          : data.cooldown > 0
+                            ? 'Действует задержка между принятием заказов.'
+                            : offer.kind === 'passenger' && data.pending
+                              ? 'Ожидается ответ на пассажирскую перевозку.'
+                              : offer.kind === 'passenger' && data.passengerCooldown > 0
+                                ? 'Действует задержка повторного поиска пассажира.'
+                                : offer.kind === 'heavy' ? offer.placementIssue || 'Выберите левую клетку в камере.' : 'Место у терминала и безопасная атмосфера для пассажира проверяются при принятии.'}
+                    </Box>
+                  )}
+                </Stack.Item>
+                <Stack.Item>
+                  <FreightBooking
+                    offer={offer}
+                    disabled={!data.canAccept || !activeNode.current || !offer.ready || offer.kind === 'heavy' || data.cooldown > 0 || data.activeCount + data.reservedCount >= data.limit}
+                    accept={() => act('accept', { id: offer.id })}
+                  />
+                </Stack.Item>
+              </Stack>
+            </Section>
           ))}
         </Section>
       )}
@@ -368,7 +371,10 @@ export const NtosFreightManager = () => {
       {!data.contracts.length && <NoticeBox>Контрактов пока нет.</NoticeBox>}
       {data.contracts.map((contract) => (
         <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')}>
-          <Box>{contract.source} → {contract.destination}</Box>
+          <Box bold>{contract.source} → {contract.destination}</Box>
+          {!contract.seized && contract.status === 'active' && (
+            <FreightDeadline seconds={contract.seconds} />
+          )}
           <Box color="label">
             Контракт №{contract.number || '—'}{contract.waybill && ` · Накладная ${contract.waybill}`}
           </Box>
@@ -379,7 +385,7 @@ export const NtosFreightManager = () => {
                 : 'необязательно, Alt+ЛКМ по грузу'}
             </Box>
           )}
-          {contract.status === 'active' && contract.settling && (
+          {contract.status === 'active' && !!contract.settling && (
             <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
           )}
           {contract.status === 'active' && !contract.settling && !!contract.stage && (
@@ -390,12 +396,7 @@ export const NtosFreightManager = () => {
                     ) : contract.latePaid ? (
                       <Box color="label">Поздняя сдача оплачена: {contract.latePaid} кр.</Box>
                     ) : contract.seized ? <Box>Выкуп партии · 40% тарифа · {contract.reward} кр.</Box> : <FreightReceipt contract={contract} />}
-          <Box color="label">
-            {contract.kindLabel}
-            {!contract.seized && contract.status === 'active' && (
-              <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
-            )}
-          </Box>
+          <Box color="label">{contract.kindLabel}</Box>
           {contract.kind === 'passenger' && (contract.status === 'active' || contract.status === 'completed') && (
             <Box color="label">
               {contract.status === 'completed'

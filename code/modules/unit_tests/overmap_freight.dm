@@ -367,8 +367,48 @@
 	TEST_ASSERT(entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, reservation["token"], crate), "Priority refill follows acceptance.")
 	entity.release_freight_offer(offer["id"], TRUE, reservation["token"])
 	var/list/refills = entity.freight_offer_boards["Nanotrasen"]["refills"]
-	TEST_ASSERT_EQUAL(refills[length(refills)], world.time + (1 MINUTES), "Chartered slots refill in one minute.")
+	TEST_ASSERT_EQUAL(refills[offer["service"]], world.time + (1 MINUTES), "Chartered slots refill in one minute.")
 	qdel(crate)
+
+/// A consumed slot stays empty until its own refill passes instead of displacing the last visible service.
+/datum/unit_test/overmap_docking/freight_board_refill/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	entity.freight_reputation["Nanotrasen"] = 80
+	var/list/routes = list("Donk Co.")
+	var/list/visible = entity.visible_freight_offers("Nanotrasen", routes)
+	TEST_ASSERT_EQUAL(length(visible), 4, "The full board is visible before booking.")
+	var/list/offer = visible[1]
+	var/taken_service = offer["service"]
+	var/taken_id = offer["id"]
+	var/list/original_ids = list()
+	for(var/list/candidate in visible)
+		original_ids[candidate["service"]] = candidate["id"]
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", offer, origin), "Reserve the first offer.")
+	var/list/reservation = entity.freight_reservations[offer["id"]]
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, reservation["token"], crate), "Commit the first offer.")
+	entity.release_freight_offer(offer["id"], TRUE, reservation["token"])
+	qdel(crate)
+	// The consumed service must not be regenerated before its refill delay passes,
+	// and every other visible offer must keep its identity.
+	entity.freight_board("Nanotrasen", routes)
+	for(var/list/candidate as anything in entity.freight_offer_boards["Nanotrasen"]["offers"])
+		TEST_ASSERT(candidate["service"] != taken_service, "The consumed slot stays empty during its refill delay.")
+	visible = entity.visible_freight_offers("Nanotrasen", routes)
+	TEST_ASSERT_EQUAL(length(visible), 3, "Only the consumed slot is missing from the board.")
+	for(var/list/candidate in visible)
+		TEST_ASSERT_EQUAL(candidate["id"], original_ids[candidate["service"]], "Remaining offers keep their identities after a booking.")
+	// Once the refill has passed, exactly that service is generated again.
+	entity.freight_offer_boards["Nanotrasen"]["refills"][taken_service] = world.time - 1
+	entity.freight_board("Nanotrasen", routes)
+	var/refilled = FALSE
+	for(var/list/candidate as anything in entity.freight_offer_boards["Nanotrasen"]["offers"])
+		if(candidate["service"] == taken_service)
+			TEST_ASSERT(candidate["id"] != taken_id, "The refilled slot is a new offer.")
+			refilled = TRUE
+	TEST_ASSERT(refilled, "The consumed service refills after its delay.")
 
 /// Per-corporation stable offers, route filtering, and independent reservation accounting.
 /datum/unit_test/overmap_docking/freight_offers/Run()
@@ -586,7 +626,7 @@
 	host_ship.record_away_crew(logistician.mind)
 	TEST_ASSERT(entity.freight_is_captain(crew.mind), "The mission's declared commander receives ship captain authority.")
 	TEST_ASSERT_EQUAL(overmap_freight_purchase_ship(crew), entity, "The captain resolves their own ship for node purchases.")
-	TEST_ASSERT_NULL(overmap_freight_purchase_ship(logistician), "Ordinary crew cannot spend the ship account.")
+	TEST_ASSERT_EQUAL(overmap_freight_purchase_ship(logistician), entity, "Ordinary crew can spend the ship account by default.")
 	TEST_ASSERT_NULL(overmap_freight_purchase_ship(stranger), "A person without a ship cannot spend a ship account.")
 	var/original_shuttle_id = host_ship.shuttle_id
 	host_ship.shuttle_id = "overmap_cargo_s"
@@ -600,15 +640,16 @@
 	cargo_technician.mind_initialize()
 	cargo_technician.mind.set_assigned_role(SSjob.get_job_type(/datum/job/cargo_technician))
 	TEST_ASSERT(overmap_freight_crew_member(cargo_technician.mind, host_ship), "Cargo Technicians are part of the Cargo S crew.")
-	TEST_ASSERT(entity.freight_has_permission(cargo_technician.mind, "VIEW"), "Cargo Technicians receive read-only freight access by default.")
+	TEST_ASSERT(entity.freight_has_permission(cargo_technician.mind, "VIEW"), "Cargo Technicians receive freight access by default.")
 	TEST_ASSERT_NULL(overmap_freight_purchase_ship(cargo_technician), "Cargo S technicians cannot spend the ship account.")
 	TEST_ASSERT(!entity.freight_has_permission(quartermaster.mind, "ACCEPT") && !entity.freight_board("Nanotrasen"), "Cargo S cannot issue transport contracts.")
 	TEST_ASSERT(!entity.set_freight_access(quartermaster.mind, REF(cargo_technician.mind), list("VIEW", "ACCEPT")), "Cargo S cannot delegate booking to a technician.")
 	host_ship.shuttle_id = original_shuttle_id
 	host_ship.freight_carrier = TRUE
 	TEST_ASSERT(entity.freight_has_permission(crew.mind, "MANAGE_ACCESS"), "The captain always retains access administration.")
-	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW"), "Ordinary crew receive read-only freight access by default.")
-	TEST_ASSERT(!entity.freight_has_permission(logistician.mind, "ACCEPT") && !entity.freight_has_permission(logistician.mind, "DELIVER"), "Read-only crew cannot accept or deliver contracts.")
+	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW"), "Ordinary crew receive freight access by default.")
+	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "PURCHASE"), "Ordinary crew receive purchase rights by default.")
+	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "DELIVER"), "Ordinary crew can accept and deliver contracts by default.")
 	TEST_ASSERT(entity.set_freight_access(crew.mind, REF(logistician.mind), list("VIEW", "ACCEPT", "DELIVER")), "The captain can grant the logistics profile.")
 	TEST_ASSERT(entity.freight_has_permission(logistician.mind, "VIEW") && entity.freight_has_permission(logistician.mind, "ACCEPT") && entity.freight_has_permission(logistician.mind, "DELIVER"), "The logistics profile grants its three explicit permissions.")
 	var/datum/freight_operation_session/logistics_session = allocate(/datum/freight_operation_session, logistician, entity, lower_camera, TRUE)

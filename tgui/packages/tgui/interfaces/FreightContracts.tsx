@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Box, Button, NoticeBox, Section, Stack } from 'tgui-core/components';
 import {
   FreightBooking,
+  FreightDeadline,
   FreightDetails,
   FreightReceipt,
   type FreightTerms,
@@ -94,7 +95,7 @@ export const FreightContracts = () => {
               40% тарифа. Перенос аннулирует прежнюю накладную.
               В списке только грузы на борту без аварий и постороннего содержимого.
             </Box>
-            {cameraMode && (
+            {!!cameraMode && (
               <Box mb={1}>
                 Выберите свободное место в своём трюме клавишами движения или
                 Ctrl + ЛКМ. Контейнер занимает ещё две клетки справа.
@@ -163,7 +164,7 @@ export const FreightContracts = () => {
                   </Button>
                 </Stack.Item>
               </Stack>
-              {cameraMode && <Box mt={1}>Выбранная клетка: {tile || '—'}</Box>}
+              {!!cameraMode && <Box mt={1}>Выбранная клетка: {tile || '—'}</Box>}
               {!cameraMode && !cameraAvailable && (
                 <NoticeBox>
                   Грузовая камера недоступна.
@@ -196,44 +197,49 @@ export const FreightContracts = () => {
             </Section>
 
             {tab === 'offers' ? (
-              <Section title="Контракты корпорации">
+              <Section title="Предложения корпорации">
                 {!outpost && <NoticeBox>Для получения заказов пристыкуйтесь к торговому узлу.</NoticeBox>}
                 {!!outpost && !offers.length && (
                   <NoticeBox>Нет доступных предложений. Доска каждой корпорации обновляется раз в пять минут. Репутация определяет число доступных заказов.</NoticeBox>
                 )}
                 {offers.map((offer) => (
-                  <Stack key={offer.id} align="center" mb={1}>
-                    <Stack.Item grow>
-                      <Box>{offer.destination}</Box>
-                      <FreightDetails offer={offer} />
-                      {!canAccept ? (
-                        <Box color="bad">Нет разрешения на принятие заказов. Обратитесь к капитану.</Box>
-                      ) : !offer.ready && offer.kind === 'heavy' && !cameraMode ? (
-                        <Box color="bad">Откройте камеру. Для контейнера нужны три свободные клетки в ряд.</Box>
-                      ) : !offer.ready ? (
-                        <Box color="bad">{offer.kind === 'heavy'
-                          ? offer.placementIssue || 'Освободите выбранную клетку и две к востоку.'
-                          : offer.kind === 'passenger'
-                            ? 'Проверьте статус посадки, свободное место и атмосферу у терминала.'
-                            : 'Освободите место рядом с терминалом узла.'}</Box>
-                      ) : null}
-                    </Stack.Item>
-                    <Stack.Item>
-                      <FreightBooking
-                        offer={offer}
-                        disabled={!canAccept || blocked || !offer.ready || (offer.kind === 'heavy' && (!cameraMode || !tile)) || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
-                        accept={() => act('accept', { id: offer.id, tile })}
-                      />
-                    </Stack.Item>
-                  </Stack>
+                  <Section key={offer.id} title={offer.destination}>
+                    <Stack align="center">
+                      <Stack.Item grow>
+                        <Box bold color="good">Новый заказ</Box>
+                        <FreightDetails offer={offer} />
+                        {!canAccept ? (
+                          <Box color="bad">Нет разрешения на принятие заказов. Обратитесь к капитану.</Box>
+                        ) : !offer.ready && offer.kind === 'heavy' && !cameraMode ? (
+                          <Box color="bad">Откройте камеру. Для контейнера нужны три свободные клетки в ряд.</Box>
+                        ) : !offer.ready ? (
+                          <Box color="bad">{offer.kind === 'heavy'
+                            ? offer.placementIssue || 'Освободите выбранную клетку и две к востоку.'
+                            : offer.kind === 'passenger'
+                              ? 'Проверьте статус посадки, свободное место и атмосферу у терминала.'
+                              : 'Освободите место рядом с терминалом узла.'}</Box>
+                        ) : null}
+                      </Stack.Item>
+                      <Stack.Item>
+                        <FreightBooking
+                          offer={offer}
+                          disabled={!canAccept || blocked || !offer.ready || (offer.kind === 'heavy' && (!cameraMode || !tile)) || (offer.kind === 'passenger' && (!!pending || passenger_cooldown > 0))}
+                          accept={() => act('accept', { id: offer.id, tile })}
+                        />
+                      </Stack.Item>
+                    </Stack>
+                  </Section>
                 ))}
               </Section>
             ) : (
-              <Section title="Контракты корабля">
+              <Section title="Манифест корабля">
                 {!contracts.length && <NoticeBox>История перевозок пуста.</NoticeBox>}
                 {contracts.map((contract) => (
                   <Section key={contract.id} title={(contract.express ? 'Срочно · ' : '') + (contract.name || 'Транспортный контракт')}>
-                    <Box>{contract.source} → {contract.destination}</Box>
+                    <Box bold>{contract.source} → {contract.destination}</Box>
+                    {!contract.seized && contract.status === 'active' && (
+                      <FreightDeadline seconds={contract.seconds} />
+                    )}
                     <Box color="label">
                       Контракт №{contract.number || '—'}{contract.waybill && ` · Накладная ${contract.waybill}`}
                     </Box>
@@ -244,7 +250,7 @@ export const FreightContracts = () => {
                           : 'необязательно, Alt+ЛКМ по грузу'}
                       </Box>
                     )}
-                    {contract.status === 'active' && contract.settling && (
+                    {contract.status === 'active' && !!contract.settling && (
                       <NoticeBox>Сдача выполняется. Для пассажира может ожидаться подтверждение.</NoticeBox>
                     )}
                     {contract.status === 'active' && !contract.settling && !!contract.stage && (
@@ -255,12 +261,7 @@ export const FreightContracts = () => {
                     ) : contract.latePaid ? (
                       <Box color="label">Поздняя сдача оплачена: {contract.latePaid} кр.</Box>
                     ) : contract.seized ? <Box>Выкуп партии · 40% тарифа · {contract.reward} кр.</Box> : <FreightReceipt contract={contract} />}
-                    <Box color="label">
-                      {contract.kindLabel}
-                      {!contract.seized && contract.status === 'active' && (
-                        <> · Осталось {Math.floor(contract.seconds / 60)} мин {contract.seconds % 60} с</>
-                      )}
-                    </Box>
+                    <Box color="label">{contract.kindLabel}</Box>
                     {contract.kind === 'passenger' && (contract.status === 'active' || contract.status === 'completed') && (
                       <Box color="label">
                         {contract.status === 'completed'
@@ -302,7 +303,7 @@ export const FreightContracts = () => {
                             : (contract.kind === 'passenger' ? 'Пассажир рядом с консолью' : 'Груз рядом с консолью')}
                         </Box>
                         {!canDeliver && <Box color="bad">Нет разрешения на сдачу контрактов. Обратитесь к капитану.</Box>}
-                        {canDeliver && !contract.ready && !contract.settling && (
+                        {!!canDeliver && !contract.ready && !contract.settling && (
                           <Box color="average">Сдача пока недоступна: проверьте узел назначения, состояние груза или пассажира и наличие активного инцидента.</Box>
                         )}
                         <Button

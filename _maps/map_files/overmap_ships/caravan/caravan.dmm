@@ -407,7 +407,6 @@
 	name = "Технический отсек";
 	req_access = list("caravan")
 	},
-/obj/machinery/door/firedoor,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "bq" = (
@@ -563,10 +562,11 @@
 "bL" = (
 /obj/structure/table/reinforced,
 /obj/structure/desk_bell,
-/obj/machinery/door/window/right/directional/south{
-	req_one_access = list();
-	req_access = list("caravan")
+/obj/machinery/door/window/left/directional/south{
+	req_access = list("caravan");
+	req_one_access = list()
 	},
+/obj/machinery/door/firedoor,
 /turf/open/floor/wood/tile,
 /area/shuttle/overmap_ship/caravan/storage)
 "bN" = (
@@ -605,10 +605,11 @@
 "bV" = (
 /obj/structure/table/reinforced,
 /obj/structure/desk_bell,
-/obj/machinery/door/window/left/directional/south{
+/obj/machinery/door/window/right/directional/south{
 	req_access = list("caravan");
 	req_one_access = list()
 	},
+/obj/machinery/door/firedoor,
 /turf/open/floor/wood/tile,
 /area/shuttle/overmap_ship/caravan/eva)
 "bW" = (
@@ -778,12 +779,12 @@
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
 "cB" = (
-/obj/structure/closet/crate/wooden,
 /obj/structure/extinguisher_cabinet/directional/south,
 /obj/effect/turf_decal/tile/neutral/fourcorners,
 /obj/effect/turf_decal/siding/white{
 	dir = 10
 	},
+/obj/effect/spawner/random/structure/crate,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cC" = (
@@ -812,7 +813,6 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cF" = (
-/obj/structure/closet/crate/internals,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
 	dir = 1
 	},
@@ -821,6 +821,7 @@
 /obj/effect/turf_decal/siding/white{
 	dir = 6
 	},
+/obj/effect/spawner/random/structure/crate,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cH" = (
@@ -1545,7 +1546,9 @@
 /area/shuttle/overmap_ship/caravan/bridge)
 "ma" = (
 /obj/structure/fireaxecabinet/directional/west{
-	locked = 0
+	locked = 0;
+	req_access = list("caravan");
+	req_one_access = list()
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/caravan/bridge)
@@ -1597,6 +1600,12 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/cargo)
+"EK" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/obj/machinery/door/firedoor,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
 "Go" = (
 /obj/machinery/light/directional/south,
 /obj/effect/decal/cleanable/dirt,
@@ -1921,7 +1930,7 @@ bH
 bw
 aL
 aL
-aH
+EK
 bo
 az
 an

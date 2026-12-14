@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Box, Button } from 'tgui-core/components';
 
 type ServiceTerms = {
@@ -44,7 +45,7 @@ type Props = {
 };
 
 function requiresEscort({ kind, express }: { kind: string; express: boolean }) {
-  return kind === 'passenger' && express;
+  return kind === 'passenger' && !!express;
 }
 
 function EscortNotice() {
@@ -67,6 +68,7 @@ function ServicePrice({ serviceLabel, serviceDelta = 0 }: ServiceTerms) {
 }
 
 export function FreightDetails({ offer }: { offer: Offer }) {
+  const [showDistance, setShowDistance] = useState(false);
   return (
     <>
       <ServicePrice {...offer} />
@@ -84,11 +86,16 @@ export function FreightDetails({ offer }: { offer: Offer }) {
             : 'Забрать у терминала · выгрузить у терминала назначения'}
       </Box>
       {offer.distance > 0 && (
-        <Box color="label">
-          Путь {offer.distance} ед. · минимум {Math.ceil(offer.distance / offer.durationMinutes)} ед./мин по прямой
-          {' · без запаса на стыковку'}
-          {offer.distanceBonus > 0 && ` · Включено +${offer.distanceBonus} кр.`}
-        </Box>
+        <>
+          <Button onClick={() => setShowDistance((prev) => !prev)}>Справка</Button>
+          {showDistance && (
+            <Box color="label">
+              Путь {offer.distance} ед. · минимум {Math.ceil(offer.distance / offer.durationMinutes)} ед./мин по прямой
+              {' · без запаса на стыковку'}
+              {offer.distanceBonus > 0 && ` · Включено +${offer.distanceBonus} кр.`}
+            </Box>
+          )}
+        </>
       )}
       {offer.routeBonus > 0 && (
         <Box color="good">
@@ -173,6 +180,15 @@ export function FreightReceipt({
             ? `Начислено ${total} кр. · ожидается отзыв, сумма может измениться`
             : `Начислено кораблю · ${total} кр.`}
       </Box>
+    </Box>
+  );
+}
+
+export function FreightDeadline({ seconds }: { seconds: number }) {
+  const color = seconds <= 60 ? 'bad' : seconds <= 5 * 60 ? 'orange' : 'good';
+  return (
+    <Box bold color={color}>
+      Осталось {Math.floor(seconds / 60)} мин {seconds % 60} с
     </Box>
   );
 }

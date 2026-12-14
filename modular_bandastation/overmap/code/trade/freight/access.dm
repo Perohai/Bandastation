@@ -100,7 +100,7 @@
 		return mission?.commander_job == away_job.type
 	return FALSE
 
-/// Only the captain and designated buyers can spend from their own vessel's account.
+/// Crew may spend from their own vessel's account by default, so purchases work when no captain is aboard to delegate them; captains can revoke per member.
 /proc/overmap_freight_purchase_ship(mob/user)
 	if(!isliving(user) || !user?.mind || QDELETED(user.mind))
 		return null
@@ -129,7 +129,8 @@
 		return freight_delegable_permissions() + "MANAGE_ACCESS"
 	var/list/entry = freight_access[REF(mind)]
 	if(!entry)
-		return list("VIEW")
+		// Full order access by default so a captainless crew can still book, deliver and buy; captains can revoke per member.
+		return freight_delegable_permissions() - "FINANCE_VIEW"
 	var/datum/weakref/mind_ref = entry["mind_ref"]
 	if(!mind_ref || mind_ref.resolve() != mind)
 		return list()

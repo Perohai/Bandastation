@@ -118,7 +118,12 @@
 	var/list/distances = freight_distances(corporation)
 	var/list/remaining_titles = board["remaining_titles"]
 	var/list/sender = overmap_freight_sender(corporation)
+	var/list/refills = board["refills"]
 	for(var/service in missing)
+		// A consumed slot stays empty until its refill delay passes; generating its
+		// replacement early would displace the last visible service from the budget.
+		if(islist(refills) && refills[service] > world.time)
+			continue
 		var/destination = pick(destinations)
 		var/list/terms = overmap_freight_service(service)
 		var/kind = terms["kind"]
@@ -208,9 +213,10 @@
 	var/list/refills = board["refills"]
 	if(islist(refills))
 		var/list/pending_refills = list()
-		for(var/refill_at in refills)
+		for(var/service in refills)
+			var/refill_at = refills[service]
 			if(refill_at > world.time)
-				pending_refills += refill_at
+				pending_refills[service] = refill_at
 		board["refills"] = pending_refills
 		budget = max(0, budget - length(pending_refills))
 	if(!budget)
