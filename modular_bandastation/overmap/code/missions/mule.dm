@@ -216,8 +216,6 @@
 	name = "Mule captain"
 	uniform = /obj/item/clothing/under/costume/pirate
 	head = /obj/item/clothing/head/costume/pirate/armored
-	gloves = /obj/item/clothing/gloves/combat
-	suit = null
 	back = /obj/item/mod/control/pre_equipped/traitor/mule
 	box = null
 	glasses = /obj/item/clothing/glasses/sunglasses
@@ -296,9 +294,27 @@
 /datum/id_trim/chameleon/mule/crew
 	assignment = "Член экипажа «Мула»"
 
-/// The captain starts with the Syndicate MOD folded.
+/// Syndicate plating refitted for the captain of the Mule.
+/datum/mod_theme/syndicate/corsair
+	name = "Corsair"
+	desc = "A Syndicate combat suit refitted with armor salvaged by the crew of the Mule."
+	extended_desc = "An ivory skull visor and mismatched shoulder plates hide a Gorlex Marauders combat chassis."
+	default_skin = "corsair"
+
+/datum/mod_theme/syndicate/corsair/New()
+	var/list/syndicate_skin = variants["syndicate"]
+	var/list/corsair_skin = syndicate_skin.Copy()
+	corsair_skin[MOD_ICON_OVERRIDE] = 'modular_bandastation/overmap/icons/corsair_items.dmi'
+	corsair_skin[MOD_WORN_ICON_OVERRIDE] = 'modular_bandastation/overmap/icons/corsair_worn.dmi'
+	variants = list("corsair" = corsair_skin)
+	return ..()
+
+/// The captain starts with the Corsair suit folded.
 /obj/item/mod/control/pre_equipped/traitor/mule
 	activate_on_outfit_equip = FALSE
+	theme = /datum/mod_theme/syndicate/corsair
+	lefthand_file = 'modular_bandastation/overmap/icons/corsair_lefthand.dmi'
+	righthand_file = 'modular_bandastation/overmap/icons/corsair_righthand.dmi'
 
 /// Keep a plain equipment label when the crew's identity is imprinted or forged.
 /obj/item/modular_computer/pda/crew/mule/UpdateDisplay()
