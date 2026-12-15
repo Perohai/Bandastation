@@ -316,25 +316,37 @@
 	var/obj/item/card/id/card = computer.alt_stored_id
 	if(active_page != "access" || !ship.freight_is_captain(user.mind) || QDELETED(card) || card.loc != computer || REF(card) != card_id || !isnum(grant) || !(grant in list(TRUE, FALSE)))
 		return FALSE
-	// A cabin pass is independent of the ID trim and job wildcard slots.
-	if(grant)
-		card.access |= ACCESS_FREIGHT_PASSENGER
-	else
-		card.access -= ACCESS_FREIGHT_PASSENGER
+	// A cabin guest pass is dynamic and never edits the card's permanent permissions.
+	if(!card.set_freight_guest_pass(grant))
+		return FALSE
 	var/event = grant ? "Гостевой доступ выдан" : "Гостевой доступ отозван"
 	log_game("[key_name(user)] [event]: [card] ([REF(card)]) на [ship.port.name].")
 	to_chat(user, span_notice("[event]. Карта: [card]."))
 	return TRUE
 
 /obj/item/card/id
-	/// A full pass is valid only on its issuing hull. Permanent and guest access stay on the ID.
+	/// A full pass is valid only on its issuing hull. Permanent access stays on the ID.
 	var/datum/weakref/freight_pass_hull
+	/// Captain-issued cabin guest access, kept separate from permanent permissions.
+	var/freight_guest_pass = FALSE
 
 /// Resolve at use time so moving a wallet off the issuing hull cannot retain access.
 /obj/item/card/id/proc/active_freight_access()
+	var/list/grants = list()
 	var/obj/docking_port/mobile/overmap_ship/hull = freight_pass_hull?.resolve()
 	if(hull && freight_payload_on_hull(src, hull))
-		return hull.freight_pass_access()
+		var/list/pass_access = hull.freight_pass_access()
+		if(pass_access)
+			grants |= pass_access
+	if(freight_guest_pass)
+		grants |= ACCESS_FREIGHT_PASSENGER
+	return length(grants) ? grants : null
+
+/obj/item/card/id/proc/set_freight_guest_pass(grant)
+	if(!isnum(grant) || !(grant in list(TRUE, FALSE)))
+		return FALSE
+	freight_guest_pass = grant ? TRUE : FALSE
+	return TRUE
 
 /// The patrol map uses a generic mobile port. All three maps specify a distinct area type.
 /obj/docking_port/mobile/overmap_ship/proc/freight_pass_access()

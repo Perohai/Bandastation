@@ -811,7 +811,7 @@
 
 /obj/item/card/id/GetAccess()
 	var/list/total_access = access.Copy()
-	if(freight_pass_hull)
+	if(freight_pass_hull || freight_guest_pass)
 		total_access |= active_freight_access() || list()
 
 	// Add all RETA temporary access from all departments - code/modules/reta/reta_system.dm

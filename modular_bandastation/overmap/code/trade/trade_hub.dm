@@ -54,6 +54,21 @@
 	var/busy = FALSE
 	/// Latest automatic inventory update, shared by all operators.
 	var/status
+	/// Shared display snapshot of the input pad contents, rebuilt after movement or expiry.
+	var/list/trade_pad_snapshot
+	var/trade_pad_snapshot_until = 0
+	var/datum/weakref/trade_pad_snapshot_pad
+	var/list/trade_pad_snapshot_watchers = list()
+	var/static/list/trade_pad_snapshot_signals = list(
+		COMSIG_ATOM_ENTERED,
+		COMSIG_ATOM_EXITED,
+		COMSIG_ATOM_AFTER_SUCCESSFUL_INITIALIZED_ON,
+		COMSIG_QDELETING,
+	)
+	var/static/list/trade_pad_closet_signals = list(
+		COMSIG_CLOSET_POST_OPEN,
+		COMSIG_CLOSET_POST_CLOSE,
+	)
 
 /obj/machinery/trade_hub_core/Initialize(mapload)
 	. = ..()
@@ -71,6 +86,7 @@
 				break
 
 /obj/machinery/trade_hub_core/Destroy()
+	clear_trade_pad_snapshot()
 	QDEL_LIST_ASSOC_VAL(requests)
 	request_history.Cut()
 	input_pad = null
@@ -195,6 +211,56 @@
 		return FALSE
 	status = "Новый спрос: [next_request.name], квота [next_request.remaining] ед."
 	return TRUE
+
+/obj/machinery/trade_hub_core/proc/clear_trade_pad_snapshot()
+	if(islist(trade_pad_snapshot_watchers))
+		for(var/datum/weakref/watcher_ref as anything in trade_pad_snapshot_watchers)
+			var/atom/watched = watcher_ref?.resolve()
+			if(!watched)
+				continue
+			UnregisterSignal(watched, trade_pad_snapshot_signals)
+			if(istype(watched, /obj/structure/closet))
+				UnregisterSignal(watched, trade_pad_closet_signals)
+		trade_pad_snapshot_watchers.Cut()
+	trade_pad_snapshot = null
+	trade_pad_snapshot_until = 0
+	trade_pad_snapshot_pad = null
+
+/obj/machinery/trade_hub_core/proc/trade_pad_snapshot_changed(datum/source)
+	SIGNAL_HANDLER
+	clear_trade_pad_snapshot()
+
+/obj/machinery/trade_hub_core/proc/watch_trade_pad_atom(atom/tracked, list/seen)
+	if(QDELETED(tracked) || seen[tracked])
+		return
+	seen[tracked] = TRUE
+	RegisterSignals(tracked, trade_pad_snapshot_signals, PROC_REF(trade_pad_snapshot_changed))
+	if(istype(tracked, /obj/structure/closet))
+		RegisterSignals(tracked, trade_pad_closet_signals, PROC_REF(trade_pad_snapshot_changed))
+	trade_pad_snapshot_watchers += WEAKREF(tracked)
+
+/// Shared short-lived display projection of one input pad; sales re-read and clear it.
+/obj/machinery/trade_hub_core/proc/trade_pad_snapshot(obj/machinery/trade_hub_pad/pad)
+	var/turf/tile = get_turf(pad)
+	if(QDELETED(pad) || !tile)
+		clear_trade_pad_snapshot()
+		return null
+	if(trade_pad_snapshot && trade_pad_snapshot_until > world.time && trade_pad_snapshot_pad?.resolve() == pad && trade_pad_snapshot["tile"] == tile)
+		return trade_pad_snapshot
+	clear_trade_pad_snapshot()
+	var/list/snapshot = list(
+		"tile" = tile,
+		"candidates" = trade_hub_offered_goods(tile),
+		"quantities" = list(),
+		"protected" = list(),
+	)
+	var/list/seen = list()
+	for(var/atom/contained as anything in tile.get_all_contents())
+		watch_trade_pad_atom(contained, seen)
+	trade_pad_snapshot = snapshot
+	trade_pad_snapshot_pad = WEAKREF(pad)
+	trade_pad_snapshot_until = world.time + TRADE_HUB_PAD_CACHE_TTL
+	return trade_pad_snapshot
 
 /** Resolve a unique same-level pad and retain only a weak cache. */
 /obj/machinery/trade_hub_core/proc/find_pad(pad_type)
@@ -555,6 +621,8 @@
 	var/turf/input_tile = get_turf(pad)
 	var/list/bonus_units = (cash_terminal || payout_mode == "ship" || payout_mode == "personal") ? null : list()
 	var/accepted = request.process_goods(input_tile, trade_hub_offered_goods(input_tile), bonus_units, consume = TRUE)
+	if(accepted)
+		clear_trade_pad_snapshot()
 	var/message
 	if(accepted)
 		var/payment = accepted * unit_payment
@@ -618,9 +686,17 @@
 			candidates += item
 	return candidates
 
+/// Reuse a shared preview's recursive protection check; a null cache stays live.
+/proc/trade_hub_offered_protected(atom/offered, list/protected_cache)
+	if(!islist(protected_cache))
+		return overmap_freight_protected_passenger_inside(offered)
+	if(!(offered in protected_cache))
+		protected_cache[offered] = overmap_freight_protected_passenger_inside(offered)
+	return protected_cache[offered]
+
 /// Return the units one object can supply, checking its current location and container.
-/proc/trade_hub_offered_quantity(obj/offered, turf/input_tile)
-	if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || overmap_freight_protected_passenger_inside(offered))
+/proc/trade_hub_offered_quantity(obj/offered, turf/input_tile, list/protected_cache)
+	if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || trade_hub_offered_protected(offered, protected_cache))
 		return 0
 	if(istype(offered, /obj/structure/closet/crate))
 		var/obj/structure/closet/crate/crate = offered
@@ -646,7 +722,7 @@
 	return max(0, min(remaining, batch_size - delivered))
 
 /// Preview or consume eligible goods in pad order, tallying accepted units by bonus account.
-/datum/trade_hub_request/proc/process_goods(turf/input_tile, list/candidates, list/bonus_units, consume = FALSE, list/preview_quantities)
+/datum/trade_hub_request/proc/process_goods(turf/input_tile, list/candidates, list/bonus_units, consume = FALSE, list/preview_quantities, list/protected_cache)
 	var/limit = acceptance_limit()
 	var/accepted = 0
 	for(var/obj/offered as anything in candidates)
@@ -656,7 +732,7 @@
 			continue
 		var/quantity = consume ? null : preview_quantities?[offered]
 		if(isnull(quantity))
-			quantity = trade_hub_offered_quantity(offered, input_tile)
+			quantity = trade_hub_offered_quantity(offered, input_tile, protected_cache)
 			if(!consume && preview_quantities)
 				preview_quantities[offered] = quantity
 		var/amount = min(limit - accepted, quantity)
@@ -874,7 +950,9 @@
 	if(!catalogue_ready)
 		return data
 	var/obj/machinery/trade_hub_pad/input = input_reason ? null : core.find_pad(/obj/machinery/trade_hub_pad/input)
-	data["reward_market"] = core.reward_market_data(get_turf(input), reputation)
+	var/turf/input_tile = get_turf(input)
+	var/list/snapshot = input_tile ? core.trade_pad_snapshot(input) : null
+	data["reward_market"] = core.reward_market_data(input_tile, reputation, snapshot ? snapshot["protected"] : null)
 	var/list/personal_access = trade_hub_cash_access(user)
 	var/list/department_orders = command_tablet_purchase_data(user, core)
 	for(var/list/department_order as anything in department_orders)
@@ -896,16 +974,16 @@
 			"group" = core.groups[pack_type], "price" = core.purchase_price(pack.get_cost(), reputation),
 			"stock" = core.stock[pack_type], "capacity" = core.capacity, "cash_allowed" = cash_allowed,
 		))
-	var/turf/input_tile = get_turf(input)
-	var/list/candidates = input && !core.get_trade_reason() ? trade_hub_offered_goods(input_tile) : null
-	var/list/preview_quantities = list()
+	var/list/candidates = input_tile && snapshot && !core.get_trade_reason() ? snapshot["candidates"] : null
+	var/list/preview_quantities = snapshot ? snapshot["quantities"] : list()
+	var/list/protected_cache = snapshot ? snapshot["protected"] : null
 	for(var/request_type in core.requests)
 		var/datum/trade_hub_request/request = core.requests[request_type]
 		var/deadline = request.ready_at || request.renew_at
 		var/waiting_for_core = deadline && deadline <= world.time && !core.is_operational
 		var/unit_payment = core.sale_price(request.unit_reward, reputation)
 		var/list/bonus_units = cargo_access ? list() : null
-		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units, preview_quantities = preview_quantities)
+		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units, preview_quantities = preview_quantities, protected_cache = protected_cache)
 		var/list/bonuses = list()
 		for(var/department_id in bonus_units)
 			bonuses += list(list(

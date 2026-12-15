@@ -214,7 +214,7 @@
 	TEST_ASSERT(!reviewer.client, "The fixture represents a disconnected passenger.")
 	TEST_ASSERT(reviewed.manual_passenger_handoff_ready(), "A conscious disconnected passenger remains eligible for physical handoff.")
 	reviewed.hostile_passenger = TRUE
-	TEST_ASSERT(reviewed.public_handoff_ready() && !reviewed.manual_passenger_handoff_ready(), "Public readiness must not expose private settlement rules.")
+	TEST_ASSERT(reviewed.public_handoff_ready() && reviewed.manual_passenger_handoff_ready(), "Hidden hostile status must not change public handoff readiness.")
 	reviewed.hostile_passenger = FALSE
 	var/review_balance_before = entity.get_freight_account().account_balance
 	reviewed.settling = TRUE
@@ -1362,6 +1362,30 @@
 	replacement.death()
 	TEST_ASSERT(contract.objective_death_seen, "The new body's death must be recorded immediately.")
 
+/// A hidden hostile passenger without detention uses the same neutral public handoff as a civilian.
+/datum/unit_test/overmap_docking/freight_hidden_hostile_handoff/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	passenger.mind_initialize()
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	contract.manual_transport = TRUE
+	contract.hostile_passenger = TRUE
+	var/datum/antagonist/freight_agent/agent = allocate(__IMPLIED_TYPE__)
+	agent.owner = passenger.mind
+	agent.hostile = TRUE
+	agent.mission = new /datum/objective
+	agent.arrival = new /datum/objective
+	contract.passenger_agent = WEAKREF(agent)
+	TEST_ASSERT(contract.public_handoff_ready() && contract.manual_passenger_handoff_ready(), "A hidden hostile passenger shares the public handoff path.")
+	var/balance_before = entity.get_freight_account().account_balance
+	contract.settling = TRUE
+	TEST_ASSERT(entity.settle_unconsented_passenger(contract, passenger, "Пассажир не подтвердил прибытие"), "A disconnected hidden hostile passenger settles neutrally like a civilian.")
+	TEST_ASSERT_EQUAL(contract.status, "neutralized", "Neutral settlement closes the transport without revealing the role.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, balance_before + 800, "Neutral settlement pays the ordinary fare.")
+	TEST_ASSERT(!QDELETED(passenger), "Neutral closure must not remove the hidden passenger.")
+	TEST_ASSERT(!contract.detention_bonus_paid && !agent.arrival.completed, "The hidden role objective and detention reward stay server-side.")
+
 /datum/unit_test/overmap_docking/freight_ship_pass/Run()
 	var/obj/item/card/id/card = allocate(/obj/item/card/id, get_turf(ship))
 	card.access = list(ACCESS_CARGO, "freight_passenger")
@@ -1393,6 +1417,26 @@
 	qdel(other, force = TRUE)
 	TEST_ASSERT(!(ACCESS_SYNDICATE in wallet.GetAccess()), "Wallets must not cache temporary access.")
 	TEST_ASSERT(!(ACCESS_SYNDICATE in card.GetAccess()), "A Mule pass must not grant syndicate access outside the hull.")
+
+/// Guest cabin access is separate from permanent permissions on the ID card.
+/datum/unit_test/overmap_docking/freight_guest_pass/Run()
+	var/obj/item/card/id/advanced/freight_passenger/passenger_card = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	TEST_ASSERT("freight_passenger" in passenger_card.access, "The permanent passenger card owns its access.")
+	TEST_ASSERT(passenger_card.set_freight_guest_pass(TRUE), "A guest pass can be issued to the permanent passenger card.")
+	TEST_ASSERT(passenger_card.freight_guest_pass && ("freight_passenger" in passenger_card.GetAccess()), "Guest access is active while issued.")
+	TEST_ASSERT(passenger_card.set_freight_guest_pass(FALSE), "The guest pass can be revoked.")
+	TEST_ASSERT(!passenger_card.freight_guest_pass && ("freight_passenger" in passenger_card.access) && ("freight_passenger" in passenger_card.GetAccess()), "Revoking a guest pass preserves permanent card access.")
+	var/obj/item/card/id/card = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	card.access = list(ACCESS_CARGO)
+	TEST_ASSERT(!card.set_freight_guest_pass(2), "Invalid guest pass states are rejected.")
+	TEST_ASSERT(card.set_freight_guest_pass(TRUE), "A generic card can receive a guest pass.")
+	TEST_ASSERT(("freight_passenger" in card.GetAccess()) && (ACCESS_CARGO in card.GetAccess()), "Guest access is included dynamically.")
+	TEST_ASSERT(!("freight_passenger" in card.access) && (ACCESS_CARGO in card.access), "Guest access does not mutate permanent card permissions.")
+	var/obj/item/storage/wallet/wallet = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	card.forceMove(wallet)
+	TEST_ASSERT("freight_passenger" in wallet.GetAccess(), "Wallets include a card's active guest pass.")
+	TEST_ASSERT(card.set_freight_guest_pass(FALSE), "The guest pass can be revoked from a wallet.")
+	TEST_ASSERT(!("freight_passenger" in wallet.GetAccess()) && (ACCESS_CARGO in wallet.GetAccess()), "Wallet access follows guest revocation without touching permanent permissions.")
 
 /datum/unit_test/overmap_docking/freight_neutral_route/Run()
 	var/datum/overmap/ship/entity = ship.overmap_ship

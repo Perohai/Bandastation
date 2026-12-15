@@ -58,7 +58,7 @@
 	/// Registered before possession, but not settleable until acceptance commits.
 	var/accepting = FALSE
 	var/settling = FALSE
-	/// Bounded grace for a civilian handoff physically initiated before the original deadline.
+	/// Bounded grace for a passenger handoff physically initiated before the original deadline.
 	var/consent_started_at
 	var/consent_grace_until
 	var/handing_off = FALSE
@@ -218,7 +218,7 @@
 		fail("Пассажир погиб")
 
 /datum/overmap_freight_contract/proc/consent_grace_active()
-	return settling && kind == FREIGHT_KIND_PASSENGER && !hostile_passenger && !isnull(consent_started_at) && consent_started_at < deadline && world.time < consent_grace_until
+	return settling && kind == FREIGHT_KIND_PASSENGER && !isnull(consent_started_at) && consent_started_at < deadline && world.time < consent_grace_until
 
 /datum/overmap_freight_contract/proc/expire()
 	deadline_timer = null
@@ -491,7 +491,7 @@
 		if(manifest_status in list("missing", "damaged", "substituted", "detected"))
 			ship?.notify_freight_crew("Приёмка [payload_name]: оригинальные реквизиты не подтверждены; оформляется официальный дубликат. Ранее зафиксированный саботаж учитывается отдельно.", dispatch = TRUE)
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
-	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD)
+	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD && (!agent.hostile || agent.mission?.completed))
 		agent.arrival.completed = TRUE
 	resolved_at = world.time
 	if(ship)

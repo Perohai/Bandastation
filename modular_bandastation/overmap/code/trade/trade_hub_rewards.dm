@@ -32,12 +32,12 @@
 	reward_market_cycle = current_cycle
 
 /** Get the rates alone for a sector report, or add a live estimate for goods on an input pad. */
-/obj/machinery/trade_hub_core/proc/reward_market_data(turf/input_tile, reputation = 50)
+/obj/machinery/trade_hub_core/proc/reward_market_data(turf/input_tile, reputation = 50, list/protected_cache)
 	refresh_reward_market()
 	var/list/quotes = list()
 	for(var/id in reward_market_names)
 		var/rate = sale_price(reward_market_rates[id], reputation)
-		var/list/sale = input_tile ? get_reward_buyback(input_tile, id, rate) : null
+		var/list/sale = input_tile ? get_reward_buyback(input_tile, id, rate, protected_cache) : null
 		quotes += list(list(
 			"id" = id,
 			"name" = reward_market_names[id],
@@ -52,10 +52,10 @@
 	)
 
 /** Price only genuine goods placed directly on the input pad. */
-/obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate)
+/obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate, list/protected_cache)
 	var/list/sale = list()
 	for(var/obj/offered in input_tile)
-		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || overmap_freight_protected_passenger_inside(offered))
+		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || trade_hub_offered_protected(offered, protected_cache))
 			continue
 		var/base_price = 0
 		if(id == "bounty_cube" && istype(offered, /obj/item/bounty_cube))
@@ -137,6 +137,8 @@
 			net_payment += price
 		qdel(reward)
 		accepted++
+	if(accepted)
+		clear_trade_pad_snapshot()
 	net_payment += cube_report.total_value[reward_cube_export]
 	qdel(cube_report)
 	var/balance_before = account?.account_balance

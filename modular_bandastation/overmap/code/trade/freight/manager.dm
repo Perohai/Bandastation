@@ -328,7 +328,7 @@
 	var/list/access = can_manage_access && active_page == "access" ? ship.freight_access_data(living_user.mind) : null
 	if(access && active_page == "access" && computer.alt_stored_id)
 		var/obj/item/card/id/card = computer.alt_stored_id
-		access["guestCard"] = list("id" = REF(card), "name" = card.name, "granted" = (ACCESS_FREIGHT_PASSENGER in card.access), "full" = card.freight_pass_hull?.resolve() == ship.port)
+		access["guestCard"] = list("id" = REF(card), "name" = card.name, "granted" = !!card.freight_guest_pass, "full" = card.freight_pass_hull?.resolve() == ship.port)
 	return list(
 		"missing" = FALSE,
 		"page" = active_page,

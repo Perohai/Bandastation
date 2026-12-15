@@ -219,9 +219,8 @@
 		return FALSE
 	if(contract.hostile_passenger)
 		var/mob/living/passenger = contract.payload_ref?.resolve()
-		if(contract.hostile_mission_completed() && !contract.hostile_is_detained(passenger))
-			return contract.manual_passenger_handoff_ready() && manual_freight_at_terminal(contract, terminal, terminal_context) && contract.check_validity()
-		return manual_freight_hostile_surrender_valid(contract, terminal, console, terminal_context)
+		if(contract.hostile_is_detained(passenger))
+			return manual_freight_hostile_surrender_valid(contract, terminal, console, terminal_context)
 	if(!contract.manual_passenger_handoff_ready())
 		return FALSE
 	return manual_freight_at_terminal(contract, terminal, terminal_context) && contract.check_validity()
@@ -235,8 +234,8 @@
 		return FALSE
 	return (istype(passenger) && passenger.handcuffed) || (!passenger.buckled && (!passenger.client || !IS_UNCONSCIOUS_OR_CRIT(passenger)))
 
-/// A disconnected civilian can be settled neutrally, but never removed from the world.
-/// Hostile escape and detention retain their existing separate rules.
+/// A disconnected passenger can be settled neutrally, but never removed from the world.
+/// Hidden hostile status never changes public handoff readiness; role rules stay in settlement.
 /datum/overmap_freight_contract/proc/manual_passenger_handoff_ready()
 	if(kind != FREIGHT_KIND_PASSENGER)
 		return TRUE
@@ -244,13 +243,14 @@
 	if(QDELETED(passenger) || passenger.stat == DEAD || passenger.buckled)
 		return FALSE
 	if(!passenger.client)
-		return !hostile_passenger
+		return TRUE
 	return !IS_UNCONSCIOUS_OR_CRIT(passenger)
 
 /// Neutral payment is not a successful voluntary handoff. It closes only the
 /// transport obligation; the original passenger remains in the world, including on reconnect.
+/// Hidden hostile passengers use the same public closure while secret objectives stay server-side.
 /datum/overmap/ship/proc/settle_unconsented_passenger(datum/overmap_freight_contract/contract, mob/living/passenger, reason)
-	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != FREIGHT_KIND_PASSENGER || contract.hostile_passenger || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger)
+	if(QDELETED(contract) || QDELETED(passenger) || contract.kind != FREIGHT_KIND_PASSENGER || !contract.settling || contract.accepting || contract.reward_paid || contract.payload_ref?.resolve() != passenger)
 		return FALSE
 	// Unrated fare and no reputation change. The normal payment guard also prevents
 	// simultaneous or repeated settlement of the same operation.
@@ -264,7 +264,7 @@
 	contract.resolved_at = world.time
 	contract.reputation_delta = neutralize_passenger_standing(reason)
 	var/datum/antagonist/freight_agent/agent = contract.passenger_agent?.resolve()
-	if(agent?.owner?.current == passenger && agent.arrival)
+	if(agent?.owner?.current == passenger && agent.arrival && (!agent.hostile || agent.mission?.completed))
 		agent.arrival.completed = TRUE
 	contract.finish_tracking()
 	notify_freight_crew("[contract.payload_name]: [reason]. Перевозка закрыта без оценки, начислено [contract.reward] кр. (100% тарифа), репутация не изменена.", dispatch = TRUE)
@@ -325,16 +325,19 @@
 		return TRUE
 	if(!contract.manual_passenger_handoff_ready())
 		return FALSE
-	var/datum/mind/passenger_mind = passenger.mind
-	var/passenger_key = passenger.ckey
 	if(contract.hostile_mission_completed())
 		contract.settling = FALSE
-		return contract.escape_hostile_passenger(passenger)
+		if(contract.escape_hostile_passenger(passenger))
+			return TRUE
+		contract.settling = TRUE
+		return settle_unconsented_passenger(contract, passenger, "Пассажир не подтвердил прибытие")
+	var/datum/mind/passenger_mind = passenger.mind
+	var/passenger_key = passenger.ckey
 	if(!passenger.client)
 		return settle_unconsented_passenger(contract, passenger, "Пассажир не подтвердил прибытие")
 	// The physical handoff was validated above. Keep the original deadline intact;
 	// allow only the existing 20-second prompt plus a small callback scheduling margin.
-	if(!contract.hostile_passenger && world.time < contract.deadline)
+	if(world.time < contract.deadline)
 		contract.consent_started_at = world.time
 		contract.consent_grace_until = world.time + 25 SECONDS
 	var/from_console = !isnull(console)
@@ -366,7 +369,7 @@
 	if(consent == "Завершить роль" && !QDELETED(passenger))
 		reviewer = passenger.ghostize(FALSE, TRUE)
 		qdel(passenger)
-	if(!contract.hostile_passenger && !QDELETED(reviewer))
+	if(!QDELETED(reviewer))
 		INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, collect_trip_review_after_delivery), reviewer, passenger_key)
 	else
 		contract.trip_rating_locked = TRUE

@@ -149,7 +149,7 @@
 
 /// The trip has settled. The reviewer may stay at the hub or return to observing.
 /datum/overmap_freight_contract/proc/collect_trip_review_after_delivery(mob/reviewer, passenger_key)
-	if(!passenger_key || status != FREIGHT_CONTRACT_COMPLETED || hostile_passenger || trip_rating_locked)
+	if(!passenger_key || status != FREIGHT_CONTRACT_COMPLETED || trip_rating_locked)
 		return FALSE
 	var/reconnect_deadline = world.time + (2 MINUTES)
 	var/rating

@@ -134,6 +134,7 @@
 #define FREIGHT_ROUTE_CACHE_TTL (2 SECONDS)
 #define FREIGHT_CAMERA_CACHE_TTL (2 SECONDS)
 #define FREIGHT_CAMERA_VIEW_CACHE_TTL (1 SECONDS)
+#define TRADE_HUB_PAD_CACHE_TTL (1 SECONDS)
 /// Ship data changed. Optional scope is "bank" or "freight", null refreshes both.
 #define COMSIG_OVERMAP_SHIP_UI_CHANGED "overmap_ship_ui_changed"
 #define FREIGHT_CREW_CACHE_TTL (5 SECONDS)
