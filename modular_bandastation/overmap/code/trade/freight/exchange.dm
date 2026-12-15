@@ -32,34 +32,49 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	var/posted
 	var/status = "Свободен"
 
+/// Resolve the assigned carrier and discard weakrefs to destroyed or withdrawn hulls.
+/datum/delivery_order/proc/carrier_hull()
+	var/obj/docking_port/mobile/overmap_ship/hull = carrier?.resolve()
+	if(QDELETED(hull) || QDELETED(hull.overmap_ship) || !hull.overmap_ship.is_registered())
+		return null
+	return hull
+
+/datum/delivery_order/proc/clear_carrier()
+	carrier = null
+	contact = null
+	crew = null
+	status = "Свободен"
+
 /// Shared by the interface and the write path. A claim belongs to the whole ship.
 /datum/delivery_order/proc/options(datum/mind/viewer, obj/docking_port/mobile/overmap_ship/hull)
 	if(author == WEAKREF(viewer))
-		if(carrier)
+		if(carrier_hull())
 			return list("complete", "reopen", "cancel")
 		return list("cancel")
 	if(!hull)
 		return list()
-	if(!carrier)
+	var/obj/docking_port/mobile/overmap_ship/assigned = carrier_hull()
+	if(!assigned)
 		return list("take")
-	if(carrier != WEAKREF(hull))
+	if(assigned != hull)
 		return list()
 	if(status == "В пути")
 		return list("ready", "release")
 	return list("release")
 
 /datum/delivery_order/proc/row(datum/mind/viewer, obj/docking_port/mobile/overmap_ship/hull, archived)
+	var/obj/docking_port/mobile/overmap_ship/assigned = carrier_hull()
 	return list(
 		"id" = id,
 		"revision" = revision,
 		"customer" = customer,
-		"crew" = crew,
+		"crew" = assigned ? crew : null,
 		"details" = details,
 		"meeting" = meeting,
 		"price" = price,
 		"posted" = posted,
-		"status" = status,
-		"mine" = author == WEAKREF(viewer) || (hull && carrier == WEAKREF(hull)),
+		"status" = assigned ? status : "Свободен",
+		"mine" = author == WEAKREF(viewer) || (hull && assigned == hull),
 		"archived" = archived,
 		"actions" = archived ? list() : options(viewer, hull),
 	)
@@ -73,9 +88,41 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 			count++
 	return count
 
+/// Release claims held by destroyed hulls, expire orders whose author mind is gone,
+/// and keep the archive bounded before any board size or visibility decision.
+/datum/delivery_board/proc/prune_orders()
+	var/changed = FALSE
+	for(var/id in orders.Copy())
+		var/datum/delivery_order/order = orders[id]
+		if(!order.author || !order.author.resolve())
+			order.status = "Истёк"
+			orders -= id
+			archive.Insert(1, order)
+			changed = TRUE
+			continue
+		if(order.carrier && !order.carrier_hull())
+			order.clear_carrier()
+			order.revision++
+			changed = TRUE
+	if(trim_archive())
+		changed = TRUE
+	if(changed)
+		version++
+	return changed
+
+/datum/delivery_board/proc/trim_archive()
+	var/trimmed = FALSE
+	while(length(archive) > 15)
+		var/datum/delivery_order/old = archive[length(archive)]
+		archive.Cut(length(archive))
+		qdel(old)
+		trimmed = TRUE
+	return trimmed
+
 /datum/delivery_board/proc/post(mob/living/carbon/human/user, datum/record/crew/member, list/params)
 	if(!COOLDOWN_FINISHED(user.mind, delivery_post))
 		return "Публиковать можно раз в минуту."
+	prune_orders()
 	if(count_active(user.mind) >= 3)
 		return "У вас уже три активных заказа. Закройте один из них."
 	if(length(orders) >= 60)
@@ -117,6 +164,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	var/id = params["id"]
 	if(!istext(id))
 		return "Выберите заказ."
+	prune_orders()
 	var/datum/delivery_order/order = orders[id]
 	if(!order || order.revision != params["revision"] || !(action in order.options(user.mind, hull)))
 		return "Заказ изменился или недоступен. Проверьте список."
@@ -136,22 +184,18 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 			message = "Заказ принял экипаж [html_encode(order.crew)]."
 		if("ready")
 			order.status = "На месте"
+			order.contact = WEAKREF(user.mind)
+			order.crew = "[hull.name] — [user.real_name]"
 			message = "Перевозчик ждёт в месте встречи."
 		if("release", "reopen")
-			order.carrier = null
-			order.contact = null
-			order.crew = null
-			order.status = "Свободен"
+			order.clear_carrier()
 			message = "Заказ снова на бирже."
 		if("complete", "cancel")
 			order.status = action == "complete" ? "Получен" : "Отменён"
 			message = "Заказ закрыт. Статус — [order.status]."
 			orders -= id
 			archive.Insert(1, order)
-			if(length(archive) > 15)
-				var/datum/delivery_order/old = archive[length(archive)]
-				archive.Cut(length(archive))
-				qdel(old)
+	trim_archive()
 	version++
 	order.revision++
 	log_game("[key_name(user)] delivery #[id] [action] [hull?.name]")
@@ -205,6 +249,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 		return list("denied" = TRUE)
 	var/obj/docking_port/mobile/overmap_ship/hull = istype(account, /obj/docking_port/mobile/overmap_ship) ? account : null
 	var/datum/delivery_board/board = GLOB.delivery_board
+	board.prune_orders()
 	// Reuse display data only. Every action still checks live credentials and order state.
 	if(!rows || seen_version != board.version || viewer_ref?.resolve() != user.mind || account_ref?.resolve() != account)
 		viewer_ref = WEAKREF(user.mind)
@@ -213,7 +258,8 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 		rows = list()
 		for(var/id in board.orders)
 			var/datum/delivery_order/order = board.orders[id]
-			if(!order.carrier || order.author == viewer_ref || (hull && order.carrier == account_ref))
+			var/obj/docking_port/mobile/overmap_ship/assigned = order.carrier_hull()
+			if(!assigned || order.author == viewer_ref || (hull && assigned == hull))
 				rows += list(order.row(user.mind, hull, FALSE))
 		for(var/datum/delivery_order/order as anything in board.archive)
 			rows += list(order.row(user.mind, hull, TRUE))
