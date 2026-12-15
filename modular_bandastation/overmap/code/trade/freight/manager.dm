@@ -332,7 +332,7 @@
 	var/list/access = can_manage_access && active_page == "access" ? ship.freight_access_data(living_user.mind) : null
 	if(access && active_page == "access" && computer.alt_stored_id)
 		var/obj/item/card/id/card = computer.alt_stored_id
-		access["guestCard"] = list("id" = REF(card), "name" = card.name, "granted" = (ACCESS_FREIGHT_PASSENGER in card.access), "full" = !isnull(card.freight_pass_grants))
+		access["guestCard"] = list("id" = REF(card), "name" = card.name, "granted" = (ACCESS_FREIGHT_PASSENGER in card.access), "full" = card.freight_pass_hull?.resolve() == ship.port)
 	return list(
 		"missing" = FALSE,
 		"page" = active_page,
@@ -390,7 +390,7 @@
 		if("refresh_cameras")
 			if(active_page != "camera")
 				return FALSE
-			visible_decks = ship.get_freight_camera_decks("freight", TRUE)
+			visible_decks = ship.get_freight_camera_decks("freight")
 			return TRUE
 		if("activate_camera")
 			if(active_page != "camera")

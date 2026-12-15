@@ -246,10 +246,12 @@
 		ship?.notify_freight_crew("До сдачи осталось 5 минут. [payload_name] → [destination_name], тариф [reward] кр.", dispatch = TRUE)
 
 /datum/overmap_freight_contract/proc/stop_tracking()
-	var/mob/living/target_body = objective_body?.resolve()
-	if(target_body)
-		UnregisterSignal(target_body, COMSIG_LIVING_DEATH)
-	objective_body = null
+	var/datum/mind/target_mind = objective_mind?.resolve()
+	if(target_mind)
+		UnregisterSignal(target_mind, COMSIG_MIND_TRANSFERRED)
+		if(target_mind.current)
+			UnregisterSignal(target_mind.current, COMSIG_LIVING_DEATH)
+	objective_mind = null
 	QDEL_NULL(covert_action)
 	QDEL_NULL(ticket_action)
 	var/atom/movable/payload = payload_ref?.resolve()

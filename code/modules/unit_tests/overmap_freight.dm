@@ -198,6 +198,9 @@
 	TEST_ASSERT_EQUAL(reviewed.deadline - world.time, 20 MINUTES, "Express passenger contracts have twenty minutes.")
 	TEST_ASSERT(!reviewer.client, "The fixture represents a disconnected passenger.")
 	TEST_ASSERT(reviewed.manual_passenger_handoff_ready(), "A conscious disconnected passenger remains eligible for physical handoff.")
+	reviewed.hostile_passenger = TRUE
+	TEST_ASSERT(reviewed.public_handoff_ready() && !reviewed.manual_passenger_handoff_ready(), "Public readiness must not expose private settlement rules.")
+	reviewed.hostile_passenger = FALSE
 	var/review_balance_before = entity.get_freight_account().account_balance
 	reviewed.settling = TRUE
 	TEST_ASSERT(reviewed.complete(TRUE), "Passenger contract completes before the review prompt.")
@@ -1312,21 +1315,54 @@
 	TEST_ASSERT_EQUAL(personal.account_balance, 350, "Crew pay reaches the personal account.")
 	TEST_ASSERT(!entity.freight_board("Nanotrasen"), "Bank access does not enable freight.")
 
-/datum/unit_test/freight_ship_pass/Run()
-	var/obj/item/card/id/card = allocate(/obj/item/card/id)
+/datum/unit_test/overmap_docking/freight_objective_transfer/Run()
+	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/mob/living/carbon/human/consistent/replacement = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	crew.mind_initialize()
+	ship.record_away_crew(crew.mind)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	var/datum/antagonist/freight_agent/agent = allocate(__IMPLIED_TYPE__)
+	contract.passenger_agent = WEAKREF(agent)
+	contract.configure_hostile_agent(agent, passenger)
+	TEST_ASSERT_EQUAL(agent.operation, "murder", "The only eligible objective targets the crew member.")
+	crew.mind.transfer_to(replacement)
+	crew.death()
+	TEST_ASSERT(!contract.objective_death_seen, "The old body no longer counts.")
+	replacement.death()
+	TEST_ASSERT(contract.objective_death_seen, "The new body's death must be recorded immediately.")
+
+/datum/unit_test/overmap_docking/freight_ship_pass/Run()
+	var/obj/item/card/id/card = allocate(/obj/item/card/id, get_turf(ship))
 	card.access = list(ACCESS_CARGO, "freight_passenger")
-	TEST_ASSERT(!card.set_freight_pass("trade_caravan", FALSE), "A stale revoke must be rejected.")
-	TEST_ASSERT(ACCESS_CARGO in card.access, "A stale revoke must preserve job access.")
-	TEST_ASSERT(card.set_freight_pass("trade_caravan", TRUE), "A captain can grant caravan access.")
-	TEST_ASSERT("caravan_engineer" in card.access, "A full pass includes the engineering deck.")
+	TEST_ASSERT(!card.set_freight_pass(ship, FALSE), "A stale revoke must be rejected.")
+	TEST_ASSERT(!card.set_freight_pass(ship, TRUE), "An unknown hull grants nothing.")
+	ship.area_type = /area/shuttle/overmap_ship/caravan
+	var/original_id = ship.shuttle_id
+	ship.shuttle_id = "trade_caravan_2"
+	var/obj/docking_port/mobile/overmap_ship/other = allocate(/obj/docking_port/mobile/overmap_ship/unit_test_docking, get_turf(bay), list(get_area(bay)))
+	other.area_type = ship.area_type
+	TEST_ASSERT(card.set_freight_pass(ship, TRUE), "An additional caravan can issue a pass.")
+	TEST_ASSERT(!card.set_freight_pass(other, FALSE), "A different hull of the same type cannot revoke the pass.")
+	TEST_ASSERT("caravan_engineer" in card.GetAccess(), "A full pass includes the engineering deck.")
 	card.access -= "freight_passenger"
-	card.access |= ACCESS_MEDICAL
-	TEST_ASSERT(card.set_freight_pass("trade_caravan", FALSE), "The pass can be removed.")
-	TEST_ASSERT(!("freight_passenger" in card.access) && !("caravan_engineer" in card.access), "Neither revoked guest nor temporary ship access survives.")
-	TEST_ASSERT((ACCESS_MEDICAL in card.access) && (ACCESS_CARGO in card.access), "Independent changes must survive.")
-	TEST_ASSERT(!card.set_freight_pass("unknown", TRUE), "An unknown hull grants nothing.")
-	TEST_ASSERT(card.set_freight_pass("merchant_mule", TRUE) && (ACCESS_SYNDICATE in card.access), "Mule access is ship specific.")
-	TEST_ASSERT(!(ACCESS_CENT_SPECOPS in card.access), "The Mule cannot issue patrol access.")
+	card.access |= list(ACCESS_MEDICAL, "caravan")
+	TEST_ASSERT("freight_passenger" in card.GetAccess(), "The full pass still covers the cabin.")
+	TEST_ASSERT(card.set_freight_pass(ship, FALSE), "The issuer can remove the pass.")
+	TEST_ASSERT(!card.set_freight_pass(ship, FALSE), "Repeated revoke must fail.")
+	TEST_ASSERT(!("freight_passenger" in card.GetAccess()) && !("caravan_engineer" in card.GetAccess()), "Only temporary access expires.")
+	TEST_ASSERT((ACCESS_MEDICAL in card.access) && (ACCESS_CARGO in card.access) && ("caravan" in card.access), "Independent changes must survive.")
+	ship.area_type = /area/shuttle/overmap_ship/mule
+	TEST_ASSERT(card.set_freight_pass(ship, TRUE) && (ACCESS_SYNDICATE in card.GetAccess()), "Mule access is ship specific.")
+	TEST_ASSERT(!(ACCESS_CENT_SPECOPS in card.GetAccess()), "The Mule cannot issue patrol access.")
+	var/obj/item/storage/wallet/wallet = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	card.forceMove(wallet)
+	TEST_ASSERT(ACCESS_SYNDICATE in wallet.GetAccess(), "Wallets must include active passes.")
+	wallet.forceMove(get_turf(bay))
+	ship.shuttle_id = original_id
+	qdel(other, force = TRUE)
+	TEST_ASSERT(!(ACCESS_SYNDICATE in wallet.GetAccess()), "Wallets must not cache temporary access.")
+	TEST_ASSERT(!(ACCESS_SYNDICATE in card.GetAccess()), "A Mule pass must not grant syndicate access outside the hull.")
 
 /datum/unit_test/overmap_docking/freight_neutral_route/Run()
 	var/datum/overmap/ship/entity = ship.overmap_ship

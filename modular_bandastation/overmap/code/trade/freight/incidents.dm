@@ -305,7 +305,7 @@
 	var/first_step = secured_at
 	if(incident == "label" || incident == "sorting")
 		var/prompt = incident == "sorting" ? "Введите номер секции с мигающей лампой. Сверьте его на корпусе." : "Введите четыре цифры с уцелевшей части этикетки."
-		var/answer = tgui_input_text(user, prompt, "Сверка маркировки", max_length = 4, timeout = 20 SECONDS)
+		var/answer = tgui_input_text(user, prompt, "Сверка маркировки", max_length = 4, timeout = 20 SECONDS, force_tgui = TRUE)
 		if(QDELETED(src) || QDELETED(user) || QDELETED(payload) || incident != event_kind || !incident_deadline || payload_ref?.resolve() != payload || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
 			return
 		if(world.time >= incident_deadline)
@@ -320,17 +320,17 @@
 		to_chat(user, span_notice("Датчик прогревается. Осталось [ceil((secured_at + (10 SECONDS) - world.time) / (1 SECONDS))] с."))
 		return
 	if(incident == "cold")
-		var/choice = tgui_alert(user, "Полное охлаждение займёт 12 секунд. За 3 секунды можно изолировать тёплую секцию с потерей 15% тарифа. Бездействие обойдётся в 50%.", "Холодовая цепь", list("Охладить", "Изолировать", "Отмена"), timeout = 10 SECONDS)
+		var/choice = tgui_alert(user, "Полное охлаждение займёт 12 секунд. За 3 секунды можно изолировать тёплую секцию с потерей 15% тарифа. Бездействие обойдётся в 50%.", "Холодовая цепь", list("Охладить", "Изолировать", "Отмена"), timeout = 10 SECONDS, force_tgui = TRUE)
 		if(!(choice in list("Охладить", "Изолировать")))
 			return
 		emergency = choice == "Изолировать"
 	else if(incident == "battery")
-		var/choice = tgui_alert(user, "Переключить все секции за 16 секунд или сохранить основную партию за 3 секунды с удержанием 10%?", "Резервное питание", list("Все секции", "Основная партия", "Отмена"), timeout = 10 SECONDS)
+		var/choice = tgui_alert(user, "Переключить все секции за 16 секунд или сохранить основную партию за 3 секунды с удержанием 10%?", "Резервное питание", list("Все секции", "Основная партия", "Отмена"), timeout = 10 SECONDS, force_tgui = TRUE)
 		if(!(choice in list("Все секции", "Основная партия")))
 			return
 		emergency = choice == "Основная партия"
 	else if(incident == "pressure")
-		var/choice = tgui_alert(user, "Обычный сброс займёт 12 секунд. Аварийный займёт 3 секунды, но заказчик удержит четверть оплаты.", "Давление растёт", list("Обычный", "Аварийный", "Отмена"), timeout = 10 SECONDS)
+		var/choice = tgui_alert(user, "Обычный сброс займёт 12 секунд. Аварийный займёт 3 секунды, но заказчик удержит четверть оплаты.", "Давление растёт", list("Обычный", "Аварийный", "Отмена"), timeout = 10 SECONDS, force_tgui = TRUE)
 		if(!(choice in list("Обычный", "Аварийный")))
 			return
 		emergency = choice == "Аварийный"

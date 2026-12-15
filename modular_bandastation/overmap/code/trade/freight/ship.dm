@@ -111,7 +111,7 @@
 		if(active)
 			stage = contract.next_freight_step(source_name, on_hull, at_terminal, at_destination, selected)
 		var/display_reward = active ? contract.documented_freight_reward() : contract.reward
-		var/near_console = at_terminal && (contract.hostile_passenger || contract.manual_passenger_handoff_ready())
+		var/near_console = at_terminal && contract.public_handoff_ready()
 		var/ready = can_deliver && active && !contract.incident_deadline && !contract.settling && at_destination
 		// The desk advertises physical presence. Private objectives are evaluated only at settlement.
 		contracts += list(list(

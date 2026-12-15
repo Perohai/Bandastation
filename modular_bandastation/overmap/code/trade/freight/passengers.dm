@@ -107,7 +107,7 @@
 			to_chat(witness, span_notice("Рядом нет доступной партии. Для осмотра нужен груз без происшествий и ранее подписанного акта."))
 		return
 	var/datum/mind/original = witness.mind
-	var/choice = tgui_input_list(witness, "За рейс можно осмотреть одну партию. Акт компенсирует половину удержания за происшествие, но не полную потерю груза. Осмотр займёт 6 секунд.", "Акт независимого осмотра", options, timeout = 20 SECONDS)
+	var/choice = tgui_input_list(witness, "За рейс можно осмотреть одну партию. Акт компенсирует половину удержания за происшествие, но не полную потерю груза. Осмотр займёт 6 секунд.", "Акт независимого осмотра", options, timeout = 20 SECONDS, force_tgui = TRUE)
 	if(!choice)
 		return
 	var/datum/overmap_freight_contract/chosen = options[choice]
@@ -493,14 +493,6 @@
 	var/list/options = list("Очень плохо", "Плохо", "Удовлетворительно", "Хорошо", "Отлично")
 	var/title = "Оценка поездки"
 	var/message = "Как прошла поездка?"
-	if(!passenger.client.prefs.read_preference(/datum/preference/toggle/tgui_input))
-		var/list/native_options = list()
-		for(var/index in length(options) to 1 step -1)
-			native_options["[index] · [options[index]]"] = index
-		native_options["Без оценки"] = 0
-		var/choice = tgui_input_list(passenger, "[message] Ваша оценка повлияет на оплату перевозчика.", title, native_options)
-		return choice in native_options ? native_options[choice] : 0
-
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/datum/tgui_list_input/trip_rating/prompt = new(passenger, message, title, options, null, 20 SECONDS, GLOB.always_state)
 	prompt.source_name = source_name
@@ -516,7 +508,7 @@
 
 /// Optional plain-text feedback is rendered as text in TGUI, never as HTML or chat markup.
 /datum/overmap_freight_contract/proc/request_trip_review(mob/passenger)
-	var/review = tgui_input_text(passenger, "Оставьте отзыв о поездке. Экипаж сможет прочитать его в КПК. Отмена не влияет на оплату.", "Отзыв о поездке", max_length = 300, multiline = TRUE, encode = FALSE, timeout = 20 SECONDS)
+	var/review = tgui_input_text(passenger, "Оставьте отзыв о поездке. Экипаж сможет прочитать его в КПК. Отмена не влияет на оплату.", "Отзыв о поездке", max_length = 300, multiline = TRUE, encode = FALSE, timeout = 20 SECONDS, force_tgui = TRUE)
 	if(!istext(review))
 		return null
 	return trim(review)
@@ -552,15 +544,23 @@
 	if(agent.operation == "murder")
 		var/datum/mind/selected = pick(victims)
 		agent.victim_ref = WEAKREF(selected)
-		objective_body = WEAKREF(selected.current)
-		RegisterSignal(selected.current, COMSIG_LIVING_DEATH, PROC_REF(objective_body_died))
+		objective_mind = WEAKREF(selected)
+		RegisterSignal(selected, COMSIG_MIND_TRANSFERRED, PROC_REF(track_objective_body))
+		track_objective_body(selected)
 	else if(agent.operation == "rob")
 		var/datum/mind/selected = pick(captains)
 		agent.victim_ref = WEAKREF(selected)
 
 /datum/overmap_freight_contract
-	var/datum/weakref/objective_body
+	var/datum/weakref/objective_mind
 	var/objective_death_seen = FALSE
+
+/datum/overmap_freight_contract/proc/track_objective_body(datum/mind/victim, mob/living/previous)
+	SIGNAL_HANDLER
+	if(previous)
+		UnregisterSignal(previous, COMSIG_LIVING_DEATH)
+	if(!QDELETED(victim.current))
+		RegisterSignal(victim.current, COMSIG_LIVING_DEATH, PROC_REF(objective_body_died))
 
 /datum/overmap_freight_contract/proc/objective_body_died(mob/living/source)
 	SIGNAL_HANDLER

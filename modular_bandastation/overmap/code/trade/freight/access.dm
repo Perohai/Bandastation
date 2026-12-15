@@ -319,8 +319,6 @@
 	// A cabin pass is independent of the ID trim and job wildcard slots.
 	if(grant)
 		card.access |= ACCESS_FREIGHT_PASSENGER
-		if(islist(card.freight_pass_grants))
-			card.freight_pass_grants -= ACCESS_FREIGHT_PASSENGER
 	else
 		card.access -= ACCESS_FREIGHT_PASSENGER
 	var/event = grant ? "Гостевой доступ выдан" : "Гостевой доступ отозван"
@@ -329,37 +327,44 @@
 	return TRUE
 
 /obj/item/card/id
-	/// Only additions made by this pass may be removed on revoke.
-	var/list/freight_pass_grants
+	/// A full pass is valid only on its issuing hull. Permanent and guest access stay on the ID.
+	var/datum/weakref/freight_pass_hull
 
-/obj/item/card/id/proc/set_freight_pass(ship_id, grant)
-	if(!grant)
-		if(!islist(freight_pass_grants))
-			return FALSE
-		access -= freight_pass_grants
-		freight_pass_grants = null
-		return TRUE
-	if(islist(freight_pass_grants))
+/// Resolve at use time so moving a wallet off the issuing hull cannot retain access.
+/obj/item/card/id/proc/active_freight_access()
+	var/obj/docking_port/mobile/overmap_ship/hull = freight_pass_hull?.resolve()
+	if(hull && freight_payload_on_hull(src, hull))
+		return hull.freight_pass_access()
+
+/// The patrol map uses a generic mobile port. All three maps specify a distinct area type.
+/obj/docking_port/mobile/overmap_ship/proc/freight_pass_access()
+	switch(area_type)
+		if(/area/shuttle/overmap_ship/caravan)
+			return list(ACCESS_FREIGHT_PASSENGER, "caravan", "caravan_armory", ACCESS_CARAVAN_ENGINEER)
+		if(/area/shuttle/overmap_ship/mule)
+			return list(ACCESS_FREIGHT_PASSENGER, ACCESS_SYNDICATE)
+		if(/area/shuttle/overmap_ship/nt_patrol)
+			return list(ACCESS_FREIGHT_PASSENGER, ACCESS_NT_PATROL, "nt_patrol_armory", ACCESS_CENT_SPECOPS)
+
+/obj/item/card/id/proc/set_freight_pass(obj/docking_port/mobile/overmap_ship/hull, grant)
+	if(QDELETED(hull))
 		return FALSE
-	var/list/allowed = list(ACCESS_FREIGHT_PASSENGER)
-	switch(ship_id)
-		if("trade_caravan")
-			allowed |= list("caravan", "caravan_armory", ACCESS_CARAVAN_ENGINEER)
-		if("merchant_mule")
-			allowed |= ACCESS_SYNDICATE
-		if("nt_patrol_destroyer")
-			allowed |= list(ACCESS_NT_PATROL, "nt_patrol_armory", ACCESS_CENT_SPECOPS)
-		else
+	var/obj/docking_port/mobile/overmap_ship/issuer = freight_pass_hull?.resolve()
+	if(!grant)
+		if(issuer != hull)
 			return FALSE
-	freight_pass_grants = allowed - access
-	access |= freight_pass_grants
+		freight_pass_hull = null
+		return TRUE
+	if(issuer || !hull.freight_pass_access())
+		return FALSE
+	freight_pass_hull = WEAKREF(hull)
 	return TRUE
 
 /datum/computer_file/program/freight_manager/proc/change_ship_pass(mob/living/user, datum/overmap/ship/ship, card_id, grant)
 	var/obj/item/card/id/card = computer.alt_stored_id
 	if(active_page != "access" || !ship.freight_is_captain(user.mind) || QDELETED(card) || card.loc != computer || REF(card) != card_id || !isnum(grant) || !(grant in list(TRUE, FALSE)))
 		return FALSE
-	if(!card.set_freight_pass(ship.port.shuttle_id, grant))
+	if(!card.set_freight_pass(ship.port, grant))
 		return FALSE
 	var/event = grant ? "Полный корабельный доступ выдан" : "Полный корабельный доступ отозван"
 	log_game("[key_name(user)] [event]: [card] ([REF(card)]) на [ship.port.name].")

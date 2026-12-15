@@ -226,6 +226,15 @@
 		return FALSE
 	return manual_freight_at_terminal(contract, terminal, terminal_context) && contract.check_validity()
 
+/// Display only observable conditions. Cuffed passengers may be presented for surrender.
+/datum/overmap_freight_contract/proc/public_handoff_ready()
+	if(kind != FREIGHT_KIND_PASSENGER)
+		return TRUE
+	var/mob/living/carbon/passenger = payload_ref?.resolve()
+	if(QDELETED(passenger) || passenger.stat == DEAD)
+		return FALSE
+	return (istype(passenger) && passenger.handcuffed) || (!passenger.buckled && (!passenger.client || !IS_UNCONSCIOUS_OR_CRIT(passenger)))
+
 /// A disconnected civilian can be settled neutrally, but never removed from the world.
 /// Hostile escape and detention retain their existing separate rules.
 /datum/overmap_freight_contract/proc/manual_passenger_handoff_ready()
@@ -446,11 +455,11 @@
 		var/datum/overmap/ship/ship = hull.overmap_ship
 		if(!ship?.is_registered() || !ship.freight_has_permission(operator.mind, "DELIVER") || !ship.freight_has_permission(operator.mind, "VIEW"))
 			continue
-		var/list/terminal_context = ship.manual_freight_context(TRUE)
+		var/list/terminal_context = ship.manual_freight_context()
 		if(!terminal_context || terminal_context["terminal"] != src)
 			continue
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)
-			if(contract.accepting || contract.settling || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || (!contract.hostile_passenger && !contract.manual_passenger_handoff_ready()) || !ship.manual_freight_at_terminal(contract, src, terminal_context))
+			if(contract.accepting || contract.settling || contract.status != FREIGHT_CONTRACT_ACTIVE || contract.incident_deadline || !contract.public_handoff_ready() || !ship.manual_freight_at_terminal(contract, src, terminal_context))
 				continue
 			options["[hull.name]: [contract.payload_name] ([contract.operation_id])"] = contract
 	// Check only crates in the terminal's immediate neighbourhood, never a global scan.
@@ -458,13 +467,13 @@
 		var/list/claim = crate.freight_late_delivery
 		var/datum/weakref/owner_ref = claim?["ship"]
 		var/datum/overmap/ship/owner = owner_ref?.resolve()
-		if(!owner || !owner.late_freight_at_terminal(crate, operator, src, owner.manual_freight_context(TRUE)))
+		if(!owner || !owner.late_freight_at_terminal(crate, operator, src, owner.manual_freight_context()))
 			continue
 		options["[owner.port.name]: [crate.name] ([claim["number"]]) — Просрочен, [claim["amount"]] кр."] = crate
 	if(!length(options))
 		to_chat(operator, span_notice("Нет подходящих доставок. Подведите груз или пассажира к терминалу назначения. Требуется разрешение на сдачу контрактов."))
 		return CLICK_ACTION_SUCCESS
-	var/choice = tgui_input_list(operator, "Выберите физически доставленный груз или пассажира.", "Сдача транспортного контракта", options, timeout = 20 SECONDS)
+	var/choice = tgui_input_list(operator, "Выберите физически доставленный груз или пассажира.", "Сдача транспортного контракта", options, timeout = 20 SECONDS, force_tgui = TRUE)
 	if(!choice)
 		return CLICK_ACTION_SUCCESS
 	var/obj/structure/closet/crate/freight_contract/late_crate = options[choice]

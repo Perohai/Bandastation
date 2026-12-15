@@ -480,6 +480,7 @@
 
 /// A direct personal payout uses the character's registered account, not a borrowed ID.
 /proc/trade_hub_personal_account(mob/user)
+	RETURN_TYPE(/datum/bank_account)
 	var/mob/living/carbon/human/operator = user
 	if(!istype(operator) || !operator.account_id)
 		return null
@@ -547,10 +548,12 @@
 		account = SSeconomy.get_dep_account(ACCOUNT_CAR)
 		if(!account)
 			return trade_result(result, FALSE, "Счёт карго недоступен.")
+	var/unit_payment = sale_price(request.unit_reward, get_reputation(user))
+	if(!IS_FINITE(unit_payment) || unit_payment <= 0)
+		return trade_result(result, FALSE, "Узел не смог рассчитать стоимость товара.")
 	busy = TRUE
 	var/turf/input_tile = get_turf(pad)
 	var/list/bonus_units = (cash_terminal || payout_mode == "ship" || payout_mode == "personal") ? null : list()
-	var/unit_payment = sale_price(request.unit_reward, get_reputation(user))
 	var/accepted = request.process_goods(input_tile, trade_hub_offered_goods(input_tile), bonus_units, consume = TRUE)
 	var/message
 	if(accepted)
@@ -643,7 +646,7 @@
 	return max(0, min(remaining, batch_size - delivered))
 
 /// Preview or consume eligible goods in pad order, tallying accepted units by bonus account.
-/datum/trade_hub_request/proc/process_goods(turf/input_tile, list/candidates, list/bonus_units, consume = FALSE)
+/datum/trade_hub_request/proc/process_goods(turf/input_tile, list/candidates, list/bonus_units, consume = FALSE, list/preview_quantities)
 	var/limit = acceptance_limit()
 	var/accepted = 0
 	for(var/obj/offered as anything in candidates)
@@ -651,7 +654,12 @@
 			break
 		if(!istype(offered, item_type))
 			continue
-		var/amount = min(limit - accepted, trade_hub_offered_quantity(offered, input_tile))
+		var/quantity = consume ? null : preview_quantities?[offered]
+		if(isnull(quantity))
+			quantity = trade_hub_offered_quantity(offered, input_tile)
+			if(!consume && preview_quantities)
+				preview_quantities[offered] = quantity
+		var/amount = min(limit - accepted, quantity)
 		if(amount <= 0)
 			continue
 		var/department_id = bonus_units ? trade_hub_bonus_department(offered) : null
@@ -890,13 +898,14 @@
 		))
 	var/turf/input_tile = get_turf(input)
 	var/list/candidates = input && !core.get_trade_reason() ? trade_hub_offered_goods(input_tile) : null
+	var/list/preview_quantities = list()
 	for(var/request_type in core.requests)
 		var/datum/trade_hub_request/request = core.requests[request_type]
 		var/deadline = request.ready_at || request.renew_at
 		var/waiting_for_core = deadline && deadline <= world.time && !core.is_operational
 		var/unit_payment = core.sale_price(request.unit_reward, reputation)
 		var/list/bonus_units = cargo_access ? list() : null
-		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units)
+		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units, preview_quantities = preview_quantities)
 		var/list/bonuses = list()
 		for(var/department_id in bonus_units)
 			bonuses += list(list(

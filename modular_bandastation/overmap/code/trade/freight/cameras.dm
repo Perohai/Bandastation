@@ -39,29 +39,30 @@
 	return found
 
 /// Return only decks with exactly one active freight camera for this hull and cargo link.
-/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link, fresh = FALSE)
+/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
 	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
 		return list()
 
-	var/list/candidate_decks = list()
-	var/list/duplicate_decks = list()
+	var/list/by_deck = list()
 	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
 		if(camera.cargo_link != cargo_link || !camera.can_use() || !overmap_freight_camera_belongs_to_hull(camera, port))
 			continue
-		if(camera.z in candidate_decks)
-			duplicate_decks |= camera.z
-		else
-			candidate_decks += camera.z
+		var/cache_key = "[cargo_link]#[camera.z]"
+		// Keep ambiguous decks in the snapshot even if a third camera is found.
+		by_deck[cache_key] = (cache_key in by_deck) ? null : camera
 
 	var/list/available_decks = list()
-	for(var/deck_z in candidate_decks)
-		if(deck_z in duplicate_decks)
-			var/cache_key = "[cargo_link]#[deck_z]"
+	for(var/cache_key in by_deck)
+		var/obj/machinery/camera/freight_contract/camera = by_deck[cache_key]
+		if(!camera)
 			freight_camera_deck_refs -= cache_key
 			freight_camera_deck_cache_until -= cache_key
+			freight_camera_deck_scan_retry[cache_key] = world.time + FREIGHT_CAMERA_CACHE_TTL
 			continue
-		if(get_freight_camera_for_deck(cargo_link, deck_z, fresh))
-			available_decks += deck_z
+		freight_camera_deck_refs[cache_key] = WEAKREF(camera)
+		freight_camera_deck_cache_until[cache_key] = world.time + FREIGHT_CAMERA_CACHE_TTL
+		freight_camera_deck_scan_retry -= cache_key
+		available_decks += camera.z
 	return available_decks
 
 /// Resolve a single unambiguous deck for callers without a deck selector.
