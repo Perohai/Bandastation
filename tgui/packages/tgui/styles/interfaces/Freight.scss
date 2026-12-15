@@ -1,36 +1,24 @@
 .Freight {
-  --canvas: #f1f4f8;
-  --surface: #fff;
-  --line: #dde3ec;
-  --tint: #e7edff;
-  --accent: #2f50ca;
-  --action: #3458df;
-  --color-text: #162036;
-  --color-label: #55647c;
-  --color-good: #08765b;
-  --color-bad: #bb3445;
-  --color-average: #a15206;
-  --color-scrollbar-thumb: #b8c2d4;
+  --canvas: hsl(from var(--color-base) h s calc(l + 4));
+  --surface: hsl(from var(--color-base) h s calc(l + 10));
+  --line: hsl(from var(--color-base) h calc(s + 5) calc(l + 18));
+  --tint: color-mix(in srgb, var(--color-primary) 18%, var(--surface));
+  --accent: var(--color-primary);
+  --action: var(--color-primary);
+  --color-scrollbar-thumb: color-mix(in srgb, var(--color-label) 45%, transparent);
 
   &--dark {
-    --canvas: #111620;
-    --surface: #1d2533;
-    --line: #313e52;
-    --tint: #293959;
-    --accent: #a1bdff;
-    --action: #4465e3;
-    --color-text: #f2f5fc;
-    --color-label: #acbbd2;
-    --color-good: #6de0bb;
-    --color-bad: #ff959d;
-    --color-average: #ffc37a;
-    --color-scrollbar-thumb: #42516b;
+    --canvas: hsl(from var(--color-base) h s calc(l - 6));
+    --surface: hsl(from var(--color-base) h s calc(l - 1));
+    --line: hsl(from var(--color-base) h calc(s + 6) calc(l + 10));
+    --tint: color-mix(in srgb, var(--color-primary) 24%, var(--surface));
+    --color-scrollbar-thumb: color-mix(in srgb, var(--color-label) 35%, transparent);
   }
 
   --section-title-color: var(--color-text);
   --section-background: var(--surface);
   --button-height: 2.35em;
-  --button-border-radius: 8px;
+  --button-border-radius: 0.6667rem;
   --button-disabled-opacity: 1;
   --button-background-disabled: var(--canvas);
   --button-color: var(--color-text);
@@ -40,38 +28,54 @@
   --input-border-color: var(--line);
   --input-border-color-focus: var(--accent);
   --input-font-family: inherit;
-  --input-border-radius: 8px;
+  --input-border-radius: 0.6667rem;
   --number-input-background: var(--canvas);
   --number-input-border-color: var(--line);
   --number-input-border-color-active: var(--accent);
-  --number-input-border-radius: 6px;
+  --number-input-border-radius: 0.5rem;
   --progress-bar-background: var(--canvas);
   --progress-bar-fill: var(--tint);
-  --progress-bar-border-radius: 6px;
+  --progress-bar-border-radius: 0.5rem;
 
   background: var(--canvas);
-  padding: 0 14px 14px;
+  padding: 0 1.1667rem 1.1667rem;
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
   overflow-wrap: anywhere;
   scrollbar-color: var(--color-scrollbar-thumb) var(--canvas);
 
-  &, .NtosWindow__content &.Layout__content {
-    font: 14px/1.4 'Segoe UI', Tahoma, sans-serif;
+  &,
+  .NtosWindow__content &.Layout__content {
+    font: 1.1667rem/1.4 var(--font-family, 'Segoe UI'), Tahoma, sans-serif;
   }
 
-  .color-orange { color: var(--color-average) !important; }
-  .Input, .NumberInput { padding: 7px 10px; }
-  .Stack__item { min-width: 0; }
-  .ProgressBar { --progress-bar-color: var(--tint); }
+  .color-orange {
+    color: var(--color-average) !important;
+  }
 
-  .Section, .FreightTicket, .FreightStanding {
-    margin: 0 0 10px;
-    border-radius: 13px;
-    border: 1px solid var(--line);
+  .Input,
+  .NumberInput {
+    padding: 0.5833rem 0.8333rem;
+  }
+
+  .Stack__item {
+    min-width: 0;
+  }
+
+  .ProgressBar {
+    --progress-bar-color: var(--tint);
+  }
+
+  .Section,
+  .FreightTicket,
+  .FreightStanding {
+    margin: 0 0 0.8333rem;
+    border-radius: 1.0833rem;
+    border: var(--border-thickness-tiny) solid var(--line);
     background: var(--surface);
-    box-shadow: 0 2px 3px rgb(20 37 71 / 3%);
+    box-shadow: 0 0.1667rem 0.25rem
+      color-mix(in srgb, var(--color-black) 16%, transparent);
   }
 
   .Section__title {
@@ -79,117 +83,201 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 5px 12px;
-    padding: 13px 16px 0;
+    gap: 0.4167rem 1rem;
+    padding: 1.0833rem 1.3333rem 0;
     border-bottom: none;
   }
-  .Section__buttons { position: static; margin: 0; font-size: 13px; }
-  .Section__titleText { font-size: 16px; }
-  .Section__content { padding: 12px 16px; }
-  .Section .Section { margin: 8px 0 0; background: var(--canvas); }
+
+  .Section__buttons {
+    position: static;
+    margin: 0;
+    font-size: 1.0833rem;
+  }
+
+  .Section__titleText {
+    font-size: 1.3333rem;
+  }
+
+  .Section__content {
+    padding: 1rem 1.3333rem;
+  }
+
+  .Section .Section {
+    margin: 0.6667rem 0 0;
+    background: var(--canvas);
+  }
 
   .Button {
     white-space: normal;
     text-align: center;
     font-weight: 600;
-    padding-inline: 11px;
+    padding-inline: 0.9167rem;
     background: var(--tint);
     color: var(--accent);
-    &:hover { background: color-mix(in srgb, var(--accent) 12%, var(--tint)); }
-    &--selected, &.FreightPrimary, &.Button--color--danger {
-      color: white;
+
+    &:hover {
+      background: color-mix(in srgb, var(--accent) 12%, var(--tint));
+    }
+
+    &--selected,
+    &.FreightPrimary,
+    &.Button--color--danger {
+      color: var(--color-white);
       background: var(--action);
-      &:hover { background: #2546c1; }
+
+      &:hover {
+        background: color-mix(in srgb, var(--action) 84%, var(--color-black));
+      }
     }
-    &.Button--color--bad, &.Button--color--danger {
-      background: #b93647;
-      color: white;
-      &:hover { background: #992b38; }
+
+    &.Button--color--bad,
+    &.Button--color--danger {
+      background: var(--color-bad);
+      color: var(--color-white);
+
+      &:hover {
+        background: color-mix(in srgb, var(--color-bad) 84%, var(--color-black));
+      }
     }
-    &.Button--disabled { color: var(--color-label); box-shadow: inset 0 0 0 1px var(--line); }
+
+    &.Button--disabled {
+      color: var(--color-label);
+      box-shadow: inset 0 0 0 var(--border-thickness-tiny) var(--line);
+    }
   }
 
-  .Button:focus-visible, button:focus-visible, summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+  .Button:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: var(--border-thickness-small) solid var(--accent);
+    outline-offset: 0.0833rem;
   }
 
   .NoticeBox {
     --signal: var(--color-average);
     color: var(--signal);
     background: color-mix(in srgb, var(--signal) 9%, var(--surface));
-    border-radius: 9px;
-    padding: 9px 12px;
-    margin: 5px 0 9px;
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    margin: 0.4167rem 0 0.75rem;
     font-weight: 600;
     font-style: normal;
-    &--type--danger { --signal: var(--color-bad); }
-    &--type--success { --signal: var(--color-good); }
-    &--type--info { --signal: var(--accent); }
+
+    &--type--danger {
+      --signal: var(--color-bad);
+    }
+
+    &--type--success {
+      --signal: var(--color-good);
+    }
+
+    &--type--info {
+      --signal: var(--accent);
+    }
   }
 
-  .Tabs, .FreightNav {
+  .Tabs,
+  .FreightNav {
     position: sticky;
     top: 0;
     z-index: 3;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px 0 9px;
-    margin: 0 0 4px;
+    gap: 0.3333rem;
+    padding: 0.5rem 0 0.75rem;
+    margin: 0 0 0.3333rem;
     background: var(--canvas);
   }
 
-  .Tab, .FreightNav .Button {
+  .Tab,
+  .FreightNav .Button {
     flex: 1 0 auto;
     margin: 0;
-    padding: 1px 8px;
-    border-radius: 9px;
+    padding: 0.0833rem 0.6667rem;
+    border-radius: 0.75rem;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 1.0833rem;
     text-align: center;
     background: transparent;
     color: var(--color-label);
-    &:hover { background: var(--tint); color: var(--accent); }
+
+    &:hover {
+      background: var(--tint);
+      color: var(--accent);
+    }
   }
 
-  .Tabs .Tab--selected, .FreightNav .Button--selected {
+  .Tabs .Tab--selected,
+  .FreightNav .Button--selected {
     background: var(--surface);
-    box-shadow: 0 1px 4px rgb(17 33 58 / 12%), inset 0 0 0 1px var(--line);
+    box-shadow:
+      0 0.0833rem 0.3333rem color-mix(in srgb, var(--color-black) 24%, transparent),
+      inset 0 0 0 var(--border-thickness-tiny) var(--line);
     color: var(--accent);
   }
-  .Tab::before { display: none; }
+
+  .Tab::before {
+    display: none;
+  }
 }
 
 .FreightBrand {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 13px 0;
-  svg { flex: none; }
-  strong { font-size: 21px; letter-spacing: -0.7px; }
+  gap: 0.75rem;
+  padding: 1.0833rem 0;
+
+  strong {
+    font-size: 1.75rem;
+    letter-spacing: -0.0583rem;
+  }
+
   &__title {
-    border-left: 1px solid var(--line);
-    padding-left: 10px;
-    font-size: 15px;
+    border-left: var(--border-thickness-tiny) solid var(--line);
+    padding-left: 0.8333rem;
+    font-size: 1.25rem;
     font-weight: 600;
     color: var(--color-label);
   }
+
   &__context {
     margin-left: auto;
     text-align: right;
     font-weight: 600;
   }
+
   button {
     flex: none;
-    width: 33px;
-    height: 33px;
-    border: 1px solid var(--line);
+    width: 2.75rem;
+    height: 2.75rem;
+    border: var(--border-thickness-tiny) solid var(--line);
     border-radius: 50%;
     background: var(--surface);
     color: var(--color-label);
-    cursor: pointer;
-    &:hover { color: var(--accent); background: var(--tint); }
+    cursor: var(--cursor-pointer);
+
+    &:hover {
+      color: var(--accent);
+      background: var(--tint);
+    }
+  }
+}
+
+.FreightBrandLogo {
+  flex: none;
+  width: 2.6667rem;
+  height: 2.6667rem;
+
+  &__bg {
+    fill: var(--action);
+  }
+
+  &__mark {
+    fill: var(--color-white);
+  }
+
+  &__accent {
+    fill: color-mix(in srgb, var(--color-good) 70%, var(--color-white));
   }
 }
 
@@ -197,66 +285,161 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 0.5rem 1rem;
   justify-content: space-between;
 }
 
-.FreightMeta { font-size: 13px; color: var(--color-label); }
-.FreightRush { font-size: 13px; color: var(--color-average); font-weight: 600; }
-.FreightPrice { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; }
-.FreightKicker {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--tint);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  &[data-status='failed'] { background: var(--canvas); color: var(--color-bad); }
-  &[data-status='completed'] { background: var(--canvas); color: var(--color-good); }
+.FreightMeta {
+  font-size: 1.0833rem;
+  color: var(--color-label);
 }
 
-.FreightIcon, .FreightNodeIcon, .FreightLedger__icon {
+.FreightRush {
+  font-size: 1.0833rem;
+  color: var(--color-average);
+  font-weight: 600;
+}
+
+.FreightPrice {
+  font-size: 1.5833rem;
+  font-weight: 700;
+  letter-spacing: -0.0333rem;
+}
+
+.FreightKicker {
+  display: inline-block;
+  padding: 0.25rem 0.6667rem;
+  border-radius: 0.5rem;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
+
+  &[data-status='failed'] {
+    background: var(--canvas);
+    color: var(--color-bad);
+  }
+
+  &[data-status='completed'] {
+    background: var(--canvas);
+    color: var(--color-good);
+  }
+}
+
+.FreightIcon,
+.FreightNodeIcon,
+.FreightLedger__icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 3.6667rem;
+  height: 3.6667rem;
   flex: none;
   background: var(--canvas);
   color: var(--accent);
-  font-size: 19px;
-  border-radius: 11px;
+  font-size: 1.5833rem;
+  border-radius: 0.9167rem;
 }
-.FreightIcon--passenger, .FreightNodeIcon { background: var(--tint); }
+
+.FreightIcon--passenger,
+.FreightNodeIcon {
+  background: var(--tint);
+}
+
+.FreightIconArt {
+  width: 2.6667rem;
+  height: 2.6667rem;
+
+  &__heavy-top {
+    fill: color-mix(in srgb, var(--color-primary) 55%, var(--color-white));
+  }
+
+  &__heavy-side {
+    fill: color-mix(in srgb, var(--color-primary) 65%, var(--color-black));
+  }
+
+  &__heavy-front {
+    fill: var(--color-primary);
+  }
+
+  &__heavy-line {
+    stroke: color-mix(in srgb, var(--color-white) 70%, var(--color-primary));
+  }
+
+  &__crate-top {
+    fill: color-mix(in srgb, var(--color-average) 55%, var(--color-white));
+  }
+
+  &__crate-side {
+    fill: color-mix(in srgb, var(--color-average) 75%, var(--color-black));
+  }
+
+  &__crate-front {
+    fill: color-mix(in srgb, var(--color-average) 85%, var(--color-black));
+  }
+
+  &__crate-tape {
+    fill: color-mix(in srgb, var(--color-white) 80%, var(--color-average));
+  }
+
+  &__crate-label {
+    fill: color-mix(in srgb, var(--color-white) 95%, var(--color-average));
+  }
+}
 
 .FreightGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  column-gap: 12px;
-  margin-top: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 31.6667rem), 1fr));
+  column-gap: 1rem;
+  margin-top: 0.6667rem;
 }
 
 .FreightTicket {
   display: flex;
   flex-direction: column;
-  padding: 14px 16px;
-  &__route { flex: 1 1 125px; }
-  &__terms { text-align: right; }
-  &__name { font-size: 16px; font-weight: 650; line-height: 1.2; }
+  padding: 1.1667rem 1.3333rem;
+
+  &__route {
+    flex: 1 1 10.4167rem;
+  }
+
+  &__terms {
+    text-align: right;
+  }
+
+  &__name {
+    font-size: 1.3333rem;
+    font-weight: 650;
+    line-height: 1.2;
+  }
+
   &__body {
     flex: 1;
-    font-size: 13px;
+    font-size: 1.0833rem;
     line-height: 1.5;
-    > .Button { margin-top: 8px; }
+
+    > .Button {
+      margin-top: 0.6667rem;
+    }
   }
+
   &__foot {
-    margin-top: 10px;
+    margin-top: 0.8333rem;
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    > div:first-child:not(.Button) { flex: 1 1 120px; }
-    > .Button { min-width: 125px; margin: 0; }
-    > .Button:only-child { flex: 1; }
+    gap: 0.4167rem;
+
+    > div:first-child:not(.Button) {
+      flex: 1 1 10rem;
+    }
+
+    > .Button {
+      min-width: 10.4167rem;
+      margin: 0;
+    }
+
+    > .Button:only-child {
+      flex: 1;
+    }
   }
 }
 
@@ -264,159 +447,307 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16% minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 0.8333rem;
   background: var(--canvas);
-  border-radius: 9px;
-  margin: 11px 0 8px;
-  padding: 9px 12px;
+  border-radius: 0.75rem;
+  margin: 0.9167rem 0 0.6667rem;
+  padding: 0.75rem 1rem;
   font-weight: 600;
-  svg { color: var(--accent); width: 100%; }
-  span { display: block; color: var(--color-label); font-size: 12px; font-weight: 400; }
-  div:last-child { text-align: right; }
+
+  svg {
+    color: var(--accent);
+    width: 100%;
+    height: auto;
+  }
+
+  span {
+    display: block;
+    color: var(--color-label);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+
+  div:last-child {
+    text-align: right;
+  }
 }
 
 .FreightHelp {
-  margin: 5px 0 7px;
+  margin: 0.4167rem 0 0.5833rem;
   color: var(--color-label);
-  font-size: 13px;
+  font-size: 1.0833rem;
+
   summary {
     color: var(--accent);
-    cursor: pointer;
+    cursor: var(--cursor-pointer);
     width: fit-content;
     font-weight: 600;
-    &:hover { text-decoration: underline; }
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 }
 
 .FreightStage {
-  padding: 7px 0;
+  padding: 0.5833rem 0;
   color: var(--accent);
 }
 
-.FreightTracking, .FreightCapacity {
+.FreightTracking,
+.FreightCapacity {
   display: flex;
-  gap: 4px;
-  margin: 12px 0 4px;
+  gap: 0.3333rem;
+  margin: 1rem 0 0.3333rem;
+
   > * {
     flex: 1;
-    border-top: 4px solid var(--line);
-    padding-top: 4px;
-    font-size: 12px;
+    border-top: 0.3333rem solid var(--line);
+    padding-top: 0.3333rem;
+    font-size: 1rem;
     color: var(--color-label);
-    &.is-done, &.is-active { color: var(--accent); border-color: currentColor; }
-    &.is-reserved { border-color: var(--color-average); }
+
+    &.is-done,
+    &.is-active {
+      color: var(--accent);
+      border-color: currentColor;
+    }
+
+    &.is-reserved {
+      border-color: var(--color-average);
+    }
   }
 }
 
-.FreightDispatch, .FreightStats {
+.FreightDispatch,
+.FreightStats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  padding: 14px 16px;
-  gap: 14px;
-  border: 1px solid var(--line);
+  grid-template-columns: repeat(auto-fit, minmax(12.0833rem, 1fr));
+  padding: 1.1667rem 1.3333rem;
+  gap: 1.1667rem;
+  border: var(--border-thickness-tiny) solid var(--line);
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: 1rem;
   align-items: center;
-  strong { display: block; color: var(--color-text); font-size: 16px; }
+
+  strong {
+    display: block;
+    color: var(--color-text);
+    font-size: 1.3333rem;
+  }
 }
 
-.FreightDispatch strong { font-size: 22px; }
-.FreightStats { color: var(--color-label); font-size: 13px; margin: 9px 0; }
+.FreightDispatch strong {
+  font-size: 1.8333rem;
+}
+
+.FreightStats {
+  color: var(--color-label);
+  font-size: 1.0833rem;
+  margin: 0.75rem 0;
+}
+
 .FreightShortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
-  gap: 7px;
-  margin-bottom: 8px;
-  .Button { margin: 0; }
+  grid-template-columns: repeat(auto-fit, minmax(13.1667rem, 1fr));
+  gap: 0.5833rem;
+  margin-bottom: 0.6667rem;
+
+  .Button {
+    margin: 0;
+  }
 }
 
 .FreightNodes {
   button {
     display: grid;
     align-items: center;
-    grid-template-columns: 44px 1fr repeat(4, 12%) 16px;
-    gap: 8px;
+    grid-template-columns: 3.6667rem 1fr repeat(4, 12%) 1.3333rem;
+    gap: 0.6667rem;
     width: 100%;
     text-align: left;
     background: transparent;
     color: var(--color-text);
     font: inherit;
-    padding: 12px 6px;
-    cursor: pointer;
+    padding: 1rem 0.5rem;
+    cursor: var(--cursor-pointer);
     border: 0;
-    & + button { border-top: 1px solid var(--line); }
-    &:hover { background: var(--canvas); }
+
+    & + button {
+      border-top: var(--border-thickness-tiny) solid var(--line);
+    }
+
+    &:hover {
+      background: var(--canvas);
+    }
+
     > div:not(:first-of-type) {
       text-align: center;
-      span { display: block; color: var(--color-label); font-size: 12px; }
+
+      span {
+        display: block;
+        color: var(--color-label);
+        font-size: 1rem;
+      }
     }
-    > i { color: var(--accent); }
+
+    > i {
+      color: var(--accent);
+    }
   }
 }
 
-.FreightMember { text-align: left; line-height: 1.45; padding: 6px; }
-.Freight .Button--selected .FreightMember .color-label { color: white !important; }
+.FreightMember {
+  text-align: left;
+  line-height: 1.45;
+  padding: 0.5rem;
+}
+
+.Freight .Button--selected .FreightMember .color-label {
+  color: var(--color-white) !important;
+}
 
 .FreightSearch {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-bottom: 8px;
-  ~ .FreightTicket { margin-top: 9px; }
+  gap: 0.6667rem;
+  margin-bottom: 0.6667rem;
+
+  ~ .FreightTicket {
+    margin-top: 0.75rem;
+  }
 }
 
 .FreightBalance {
   position: relative;
-  border-radius: 14px;
-  padding: 16px 20px;
-  background: linear-gradient(110deg, #1b3177, #395dda);
-  color: white;
-  strong { font-size: 29px; letter-spacing: -0.5px; }
-  i { position: absolute; right: 21px; top: 26px; font-size: 32px; opacity: 0.8; }
+  border-radius: 1.1667rem;
+  padding: 1.3333rem 1.6667rem;
+  background: linear-gradient(110deg, var(--color-secondary), var(--color-primary));
+  color: var(--color-white);
+
+  strong {
+    font-size: 2.4167rem;
+    letter-spacing: -0.0417rem;
+  }
+
+  i {
+    position: absolute;
+    right: 1.75rem;
+    top: 2.1667rem;
+    font-size: 2.6667rem;
+    opacity: 0.8;
+  }
 }
 
 .FreightLedger {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  & + & { border-top: 1px solid var(--line); }
-  &__body { flex: 1; min-width: 0; }
-  &__amount { text-align: right; }
-  &__icon { border-radius: 50%; width: 36px; height: 36px; font-size: 15px; }
+  gap: 1rem;
+  padding: 0.8333rem 0;
+
+  & + & {
+    border-top: var(--border-thickness-tiny) solid var(--line);
+  }
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__amount {
+    text-align: right;
+  }
+
+  &__icon {
+    border-radius: 50%;
+    width: 3rem;
+    height: 3rem;
+    font-size: 1.25rem;
+  }
 }
 
 .FreightStanding {
-  padding: 14px;
-  &__name { flex: 1 1 120px; font-weight: bold; font-size: 16px; }
+  padding: 1.1667rem;
+
+  &__name {
+    flex: 1 1 10rem;
+    font-weight: bold;
+    font-size: 1.3333rem;
+  }
+
   &__track {
-    height: 6px;
+    height: 0.5rem;
     background: var(--line);
-    border-radius: 4px;
+    border-radius: 0.3333rem;
     overflow: hidden;
-    margin: 10px 0;
-    > div { height: 100%; background: currentColor; }
+    margin: 0.8333rem 0;
+
+    > div {
+      height: 100%;
+      background: currentColor;
+    }
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 45em) {
   .FreightNodes button {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    > div:first-of-type { grid-column: 1 / -1; }
-    > i, .FreightNodeIcon { display: none; }
+
+    > div:first-of-type {
+      grid-column: 1 / -1;
+    }
+
+    > i,
+    .FreightNodeIcon {
+      display: none;
+    }
   }
 }
 
-@media (max-width: 540px) {
-  .Freight { padding: 0 9px 9px; }
-  .Freight .Section__content, .Freight .FreightTicket { padding: 12px; }
-  .FreightShortcuts { grid-template-columns: 1fr 1fr; }
-  .FreightShortcuts .FreightPrimary { grid-column: 1 / -1; }
-  .FreightStats { grid-template-columns: 1fr 1fr; }
-  .FreightStats > div:last-child { grid-column: 1 / -1; }
-  .FreightLedger { gap: 6px; }
-  .FreightLedger__icon { display: none; }
-  .FreightBrand { gap: 6px; }
-  .FreightBrand__title { font-size: 13px; padding-left: 6px; }
-  .FreightBrand strong { font-size: 18px; }
+@media (max-width: 33.75em) {
+  .Freight {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .Freight .Section__content,
+  .Freight .FreightTicket {
+    padding: 1rem;
+  }
+
+  .FreightShortcuts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .FreightShortcuts .FreightPrimary {
+    grid-column: 1 / -1;
+  }
+
+  .FreightStats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .FreightStats > div:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .FreightLedger {
+    gap: 0.5rem;
+  }
+
+  .FreightLedger__icon {
+    display: none;
+  }
+
+  .FreightBrand {
+    gap: 0.5rem;
+  }
+
+  .FreightBrand__title {
+    font-size: 1.0833rem;
+    padding-left: 0.5rem;
+  }
+
+  .FreightBrand strong {
+    font-size: 1.5rem;
+  }
 }

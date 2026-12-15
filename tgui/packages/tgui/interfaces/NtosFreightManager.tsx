@@ -524,7 +524,7 @@ export const NtosFreightManager = () => {
         </Box>
         {guestCard ? (
           <Stack wrap align="center">
-            <Stack.Item grow basis="155px">
+            <Stack.Item grow basis="12.9167rem">
               <Box bold>{guestCard.name}</Box>
               {guestCard.granted ? 'Проход разрешён' : 'Нет гостевого доступа'}
               <Box color="label">

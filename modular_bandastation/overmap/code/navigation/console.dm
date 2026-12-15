@@ -442,7 +442,7 @@
 				var/old_target = inspected_site
 				var/datum/overmap/site/space/berth = map.docked
 				var/mob/pilot = ui.user
-				var/choice = tgui_alert(pilot, "Вне борта остались:\n[manifest]\nОтстыковка может сорвать перевозку.", "Проверка перед вылетом", list("Остаться", "Вылететь"), timeout = 15 SECONDS)
+				var/choice = tgui_alert(pilot, "Вне борта остались:\n[manifest]\nОтстыковка может сорвать перевозку.", "Проверка перед вылетом", list("Остаться", "Вылететь"), timeout = 15 SECONDS, force_tgui = TRUE)
 				if(choice != "Вылететь" || QDELETED(src) || QDELETED(ui) || QDELETED(pilot) || ui.user != pilot || !can_interact(pilot))
 					return FALSE
 				if(QDELETED(ship) || QDELETED(map) || vessel?.get_navigation() != map || map.docked != berth || map.control_revision != old_revision || inspected_site != old_target)

@@ -72,13 +72,7 @@
 	var/datum/freight_operation_session/manual_freight_session
 	var/list/visible_decks = list()
 
-/datum/computer_file/program/freight_manager/on_install(datum/computer_file/source, obj/item/modular_computer/computer_installing, mob/user)
-	. = ..()
-	ADD_TRAIT(computer_installing, TRAIT_MODPC_TWO_ID_SLOTS, REF(src))
-
 /datum/computer_file/program/freight_manager/Destroy()
-	if(computer)
-		REMOVE_TRAIT(computer, TRAIT_MODPC_TWO_ID_SLOTS, REF(src))
 	clear_mind_program_ref(viewer_ref?.resolve())
 	release_application_session()
 	return ..()
@@ -177,9 +171,11 @@
 		if(ui?.window)
 			ui.close()
 		return
-	// Bind only on first entry. Missing/deleted ships can be re-resolved explicitly.
-	// Ordinary TGUI updates must never rediscover a hull or touch a camera.
-	if(!viewer_ref?.resolve())
+	// Bind on a fresh window, after the previous viewer released the session, or when
+	// another holder opens the same PDA. Ordinary updates for an already bound viewer
+	// never rediscover a hull or touch a camera.
+	var/mob/current_viewer = viewer_ref?.resolve()
+	if(current_viewer != user && (!current_viewer || !ui?.initialized))
 		var/mob/living/living_user = user
 		bind_application_session(living_user)
 	ui?.watch_ship_updates(ship_ref?.resolve(), "freight", active_page == "manifest")
@@ -369,8 +365,6 @@
 		return FALSE
 	var/mob/living/living_user = ui.user
 	if(action == "refresh_connection")
-		if(viewer_ref?.resolve() && viewer_ref.resolve() != living_user)
-			return FALSE
 		bind_application_session(living_user)
 		return TRUE
 	if(!application_session_valid(living_user))
@@ -470,9 +464,14 @@
 /obj/item/modular_computer/pda/crew/freight_command
 	starting_programs = list(/datum/computer_file/program/freight_manager)
 
+/obj/item/modular_computer/pda/crew/freight_command/Initialize(mapload)
+	. = ..()
+	ADD_TRAIT(src, TRAIT_MODPC_TWO_ID_SLOTS, INNATE_TRAIT)
+
 /// Preserve the Mule's original PDA styling and inherited setup.
 /obj/item/modular_computer/pda/crew/mule/freight_command/Initialize(mapload)
 	. = ..()
+	ADD_TRAIT(src, TRAIT_MODPC_TWO_ID_SLOTS, INNATE_TRAIT)
 	if(!find_file_by_name("freight_manager"))
 		var/datum/computer_file/program/freight_manager/program = new
 		if(!store_file(program))

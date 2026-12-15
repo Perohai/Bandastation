@@ -30,6 +30,7 @@
 @include meta.load-css('./interfaces/Emojipedia.scss');
 @include meta.load-css('./interfaces/ExperimentConfigure.scss');
 @include meta.load-css('./interfaces/Fabricator.scss');
+@include meta.load-css('./interfaces/Freight.scss');
 @include meta.load-css('./interfaces/HellishRunes.scss');
 @include meta.load-css('./interfaces/HotKeysHelp.scss');
 @include meta.load-css('./interfaces/Hypertorus.scss');
@@ -64,6 +65,7 @@
 @include meta.load-css('./interfaces/StationTrafficControl.scss');
 @include meta.load-css('./interfaces/Techweb.scss');
 @include meta.load-css('./interfaces/TicketManager.scss'); // BANDASTATION
+@include meta.load-css('./interfaces/TripRating.scss');
 @include meta.load-css('./interfaces/Trophycase.scss');
 @include meta.load-css('./interfaces/Uplink.scss');
 @include meta.load-css('./interfaces/Who.scss'); // BANDASTATION

@@ -3,8 +3,6 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Icon } from 'tgui-core/components';
 import { NtosWindow, Window } from '../layouts';
 
-import '../styles/interfaces/Freight.scss';
-
 const themeKey = 'overmap-freight-theme';
 
 export function FreightContent({
@@ -43,10 +41,10 @@ export function FreightContent({
       className={dark ? 'Freight Freight--dark' : 'Freight'}
     >
       <header className="FreightBrand">
-        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-          <rect width="32" height="32" rx="9" fill="#365be6" />
-          <path fill="#fff" d="M4 9h7l5 10 5-10h7l-9 15h-6z" />
-          <path fill="#9ff0df" d="M13 9h6l-3 6z" />
+        <svg aria-hidden="true" className="FreightBrandLogo" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="9" className="FreightBrandLogo__bg" />
+          <path className="FreightBrandLogo__mark" d="M4 9h7l5 10 5-10h7l-9 15h-6z" />
+          <path className="FreightBrandLogo__accent" d="M13 9h6l-3 6z" />
         </svg>
         <strong>Вектор</strong>
         <span className="FreightBrand__title">{title}</span>
@@ -82,7 +80,7 @@ export function FreightRoute({
         <span>Откуда</span>
         {source}
       </div>
-      <svg aria-hidden="true" viewBox="0 0 70 20" width="70" height="20">
+      <svg aria-hidden="true" viewBox="0 0 70 20">
         <circle
           cx="5"
           cy="10"
@@ -123,25 +121,25 @@ export function FreightIcon({ kind }: { kind: string }) {
   }
   return (
     <div className="FreightIcon">
-      <svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32">
+      <svg aria-hidden="true" className="FreightIconArt" viewBox="0 0 32 32">
         {kind === 'heavy' ? (
           <>
-            <path fill="#7796c4" d="M1 9L23 6L31 10 10 14Z" />
-            <path fill="#334c7a" d="M1 9L10 14V27L1 22Z" />
-            <path fill="#5274a6" d="M10 14L31 10V23L10 27Z" />
+            <path className="FreightIconArt__heavy-top" d="M1 9L23 6L31 10 10 14Z" />
+            <path className="FreightIconArt__heavy-side" d="M1 9L10 14V27L1 22Z" />
+            <path className="FreightIconArt__heavy-front" d="M10 14L31 10V23L10 27Z" />
             <path
-              stroke="#b9d3f8"
+              className="FreightIconArt__heavy-line"
               strokeWidth="1.4"
               d="M13 16v8m4-9v8m4-9v8m4-9v8m3-9v8"
             />
           </>
         ) : (
           <>
-            <path fill="#ffd294" d="M2 9L16 2 30 9 16 16Z" />
-            <path fill="#e9a447" d="M2 9L16 16V31L2 23Z" />
-            <path fill="#b96b31" d="M16 16L30 9V23L16 31Z" />
-            <path fill="#fff1ce" d="M8 6L12 4 26 11V17L22 19V13Z" />
-            <path fill="#fff7e9" d="M5 16L11 19V23L5 20Z" />
+            <path className="FreightIconArt__crate-top" d="M2 9L16 2 30 9 16 16Z" />
+            <path className="FreightIconArt__crate-side" d="M2 9L16 16V31L2 23Z" />
+            <path className="FreightIconArt__crate-front" d="M16 16L30 9V23L16 31Z" />
+            <path className="FreightIconArt__crate-tape" d="M8 6L12 4 26 11V17L22 19V13Z" />
+            <path className="FreightIconArt__crate-label" d="M5 16L11 19V23L5 20Z" />
           </>
         )}
       </svg>

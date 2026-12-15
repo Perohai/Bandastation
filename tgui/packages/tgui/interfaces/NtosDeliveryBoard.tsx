@@ -134,7 +134,7 @@ function Board() {
           <Box mb={1}>Что доставить и в каком количестве?</Box>
           <TextArea
             fluid
-            height="90px"
+            height="7.5rem"
             maxLength={320}
             placeholder="Например, два ящика свежих фруктов для бара"
             value={details}

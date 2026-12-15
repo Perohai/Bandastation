@@ -177,7 +177,7 @@ export function NtosShipBank() {
                   {data.personal > 0 && (
                     <Stack.Item>
                       <NumberInput
-                        width="116px"
+                        width="9.6667rem"
                         value={deposit}
                         minValue={1}
                         maxValue={data.personal}
@@ -293,7 +293,7 @@ export function NtosShipBank() {
                 <Stack align="center" wrap mb={1}>
                   <Stack.Item>
                     <NumberInput
-                      width="85px"
+                      width="7.0833rem"
                       minValue={1}
                       maxValue={100}
                       step={1}
@@ -347,7 +347,7 @@ export function NtosShipBank() {
                     </Stack.Item>
                     <Stack.Item>
                       <NumberInput
-                        width="85px"
+                        width="7.0833rem"
                         value={member.share}
                         minValue={0}
                         maxValue={100 - allocated + member.share}
@@ -359,7 +359,7 @@ export function NtosShipBank() {
                       />
                     </Stack.Item>
                     <Stack.Item>
-                      <Box width="80px" textAlign="right">
+                      <Box width="6.6667rem" textAlign="right">
                         {salary(member)} кр.
                       </Box>
                     </Stack.Item>

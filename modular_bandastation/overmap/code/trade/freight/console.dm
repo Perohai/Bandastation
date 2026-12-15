@@ -1,5 +1,5 @@
 /obj/item/circuitboard/computer/freight_contract
-	name = "Freight contract console"
+	name = "freight contract console"
 	build_path = /obj/machinery/computer/camera_advanced/freight_contract
 
 /obj/machinery/computer/camera_advanced/freight_contract

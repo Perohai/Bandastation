@@ -810,7 +810,7 @@
 	suit = /obj/item/clothing/suit/armor/vest/marine/security
 	suit_store = /obj/item/gun/ballistic/automatic/laser
 	belt = /obj/item/storage/belt/military/assault/ert/full_red_security
-	l_pocket = /obj/item/modular_computer/pda/crew
+	l_pocket = /obj/item/modular_computer/pda/crew/patrol
 	pda_slot = ITEM_SLOT_LPOCKET
 	r_pocket = /obj/item/flashlight/seclite
 	backpack = /obj/item/storage/backpack/ert/security

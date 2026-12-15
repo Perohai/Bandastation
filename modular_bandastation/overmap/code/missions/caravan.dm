@@ -468,11 +468,14 @@
 	new /obj/item/clothing/under/rank/engineering/engineer(src)
 	new /obj/item/clothing/shoes/workboots(src)
 	new /obj/item/clothing/head/utility/hardhat/welding/up(src)
-	new /obj/item/clothing/gloves/color/yellow(src)
 	new /obj/item/clothing/glasses/meson(src)
 	new /obj/item/storage/belt/utility/full/engi(src)
 	new /obj/item/analyzer(src)
 	new /obj/item/t_scanner(src)
+
+/obj/structure/closet/secure_closet/caravan/engineer/populate_contents_immediate()
+	. = ..()
+	new /obj/item/clothing/gloves/color/yellow(src)
 
 /obj/item/clothing/head/caravan/pilot
 	name = "Кепка пилота «Каравана»"
@@ -490,11 +493,14 @@
 	new /obj/item/clothing/shoes/laceup(src)
 	new /obj/item/clothing/suit/jacket/bomber(src)
 	new /obj/item/clothing/gloves/fingerless(src)
-	new /obj/item/clothing/glasses/sunglasses(src)
 	new /obj/item/pinpointer/overmap_docking(src)
 	new /obj/item/binoculars(src)
 	new /obj/item/stack/marker_beacon/ten(src)
 	new /obj/item/flashlight(src)
+
+/obj/structure/closet/secure_closet/caravan/pilot/populate_contents_immediate()
+	. = ..()
+	new /obj/item/clothing/glasses/sunglasses(src)
 
 /// The two mattress centres in caravan_furniture.dmi are 12 pixels apart.
 #define CARAVAN_BUNK_OFFSET 12

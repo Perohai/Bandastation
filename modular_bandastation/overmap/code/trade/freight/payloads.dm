@@ -112,6 +112,12 @@
 	var/mob/living/passenger = candidate
 	return istype(passenger) && passenger.freight_contract_passenger
 
+/// Protected export atoms include contract cargo and its attached freight manifest.
+/proc/overmap_freight_protected_export(atom/candidate)
+	if(overmap_freight_protected_passenger(candidate) || overmap_freight_export_cargo(candidate))
+		return TRUE
+	return istype(candidate, /obj/item/paper/fluff/jobs/cargo/manifest/freight) && overmap_freight_export_cargo(candidate.loc)
+
 /// Check a root and its contents for protected passengers. A caller may pass its already-built contents list.
 /proc/overmap_freight_protected_passenger_inside(atom/candidate, list/precomputed_contents)
 	if(QDELETED(candidate))
@@ -127,6 +133,24 @@
 		return FALSE
 	for(var/mob/living/passenger as anything in candidate.get_all_contents_type(/mob/living))
 		if(passenger.freight_contract_passenger)
+			return TRUE
+	return FALSE
+
+/// Check a root and its contents for any protected freight export atom.
+/proc/overmap_freight_protected_export_inside(atom/candidate, list/precomputed_contents)
+	if(QDELETED(candidate))
+		return FALSE
+	if(overmap_freight_protected_export(candidate))
+		return TRUE
+	if(islist(precomputed_contents))
+		for(var/atom/movable/contained as anything in precomputed_contents)
+			if(overmap_freight_protected_export(contained))
+				return TRUE
+		return FALSE
+	if(!length(candidate.contents))
+		return FALSE
+	for(var/atom/movable/contained as anything in candidate.get_all_contents())
+		if(overmap_freight_protected_export(contained))
 			return TRUE
 	return FALSE
 
@@ -680,10 +704,10 @@
 	for(var/field in freight_expected_fields)
 		fields += field
 	document.ui_interact(user)
-	var/field = tgui_input_list(user, "Укажите реквизит, который отличается от официальной записи.", "Сообщить о несоответствии", fields, timeout = 25 SECONDS)
+	var/field = tgui_input_list(user, "Укажите реквизит, который отличается от официальной записи.", "Сообщить о несоответствии", fields, timeout = 25 SECONDS, force_tgui = TRUE)
 	if(QDELETED(src) || !field || !freight_manifest_operator_valid(user, payload) || attached_freight_manifest() != document)
 		return FALSE
-	var/answer = tgui_input_text(user, "Введите фактическое значение поля «[field]» с бумаги.", "Сверка накладной", max_length = 120, timeout = 25 SECONDS)
+	var/answer = tgui_input_text(user, "Введите фактическое значение поля «[field]» с бумаги.", "Сверка накладной", max_length = 120, timeout = 25 SECONDS, force_tgui = TRUE)
 	if(QDELETED(src) || isnull(answer) || !freight_manifest_operator_valid(user, payload) || attached_freight_manifest() != document || !document.freight_header_valid())
 		return FALSE
 	if(!freight_field_answer_matches(answer, document.freight_fields[field]) || document.freight_fields[field] == freight_expected_fields[field])
@@ -745,7 +769,7 @@
 	var/task_option = "Дополнительное оформление: [freight_paperwork_label()]"
 	if(freight_paperwork_task && !freight_paperwork_done)
 		options += task_option
-	var/choice = tgui_input_list(user, "Выберите действие с документами. Для чтения снимите накладную с груза и откройте её стандартным способом.", "Транспортная накладная", options, timeout = 20 SECONDS)
+	var/choice = tgui_input_list(user, "Выберите действие с документами. Для чтения снимите накладную с груза и откройте её стандартным способом.", "Транспортная накладная", options, timeout = 20 SECONDS, force_tgui = TRUE)
 	if(QDELETED(src) || !freight_manifest_operator_valid(user, payload))
 		return TRUE
 	switch(choice)

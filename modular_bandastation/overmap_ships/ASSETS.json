@@ -44,6 +44,16 @@
 			"authors": ["StationTrauma / BandaStation contributors"],
 			"source": null,
 			"changes": "Original mapper-only area icons for Raven compartments."
+		},
+		{
+			"path": "_maps/map_files/overmap_ships/caravan/caravan.dmm",
+			"sha256": "a47ea1e22ee1b1050dce5f24d48ef76a15a97557cc7ba046aef6a68c6d8baf8e",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {
+				"attribution": "modular_bandastation/overmap_ships/ATTRIBUTION.md#корабли"
+			},
+			"changes": "Original Caravan layout using existing repository assets; includes passenger-zone door access for freight passenger passes."
 		}
 	]
 }
