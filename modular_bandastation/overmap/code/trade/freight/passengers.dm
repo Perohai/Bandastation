@@ -653,10 +653,9 @@
 	return TRUE
 
 /// Native shuttle retirement only handles an uncarried, single-deck vessel.
-/// Cargo S is station infrastructure and is never a valid hostile passenger objective.
 /datum/overmap/ship/proc/freight_can_assign_hijack()
 	var/datum/overmap/sector/space/sector = navigation?.sector
-	if(!is_registered() || port.shuttle_id == "overmap_cargo_s" || length(port.owned_z_levels) > 1 || !navigation?.jump_drive() || !length(sector?.jump_points) || !length(sector?.jump_routes))
+	if(!is_registered() || length(port.owned_z_levels) > 1 || !navigation?.jump_drive() || !length(sector?.jump_points) || !length(sector?.jump_routes))
 		return FALSE
 	if(length(navigation.carrier_tree()) != 1 || navigation.carrier_host())
 		return FALSE
@@ -688,7 +687,7 @@
 	var/mob/living/passenger = payload_ref?.resolve()
 	if(!ship || !hijack_actor_valid(passenger, navigation))
 		return FALSE
-	return ship.port.shuttle_id != "overmap_cargo_s" && length(navigation.vessel.owned_z_levels) <= 1 && length(navigation.carrier_tree()) == 1 && !navigation.carrier_host()
+	return length(navigation.vessel.owned_z_levels) <= 1 && length(navigation.carrier_tree()) == 1 && !navigation.carrier_host()
 
 /// Called only by the native jump commit after validating its exact live order,
 /// drive, charted route and carrier tree. Never invoked directly by TGUI.

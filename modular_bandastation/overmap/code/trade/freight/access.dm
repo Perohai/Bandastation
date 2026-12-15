@@ -1,26 +1,20 @@
 /datum/overmap/ship
-	/// Shared crew/manifest snapshot. A short TTL is the fallback invalidation path for roster and manifest changes.
+	/// Shared crew roster cache. A short TTL is the fallback invalidation path for roster changes.
 	var/list/freight_roster_cache
 	var/freight_roster_until = 0
-	var/list/freight_crew_snapshot_cache
-	var/freight_crew_snapshot_until = 0
 
 /datum/overmap/ship/proc/invalidate_freight_crew_cache()
 	freight_roster_cache = null
 	freight_roster_until = 0
-	freight_crew_snapshot_cache = null
-	freight_crew_snapshot_until = 0
 	ship_ui_changed()
 
-/// Away-mission freight membership comes from the registered crew roster. Cargo S is the
-/// station-owned cargo vessel and separately serves its Cargo department, with the QM as captain.
+/// Away-mission freight membership comes from the registered crew roster.
 /proc/overmap_freight_crew_member(datum/mind/crew_mind, obj/docking_port/mobile/overmap_ship/hull)
 	if(!crew_mind || QDELETED(hull))
 		return FALSE
-	if(crew_mind.away_mission_ship)
-		return crew_mind.away_mission_ship.resolve() == hull && (WEAKREF(crew_mind) in hull.away_crew)
-	// Cargo S is the station's dedicated cargo vessel; its mapped freight console serves the Cargo department.
-	return hull.shuttle_id == "overmap_cargo_s" && istype(crew_mind.assigned_role) && (/datum/job_department/cargo in crew_mind.assigned_role.departments_list)
+	if(!crew_mind.away_mission_ship)
+		return FALSE
+	return crew_mind.away_mission_ship.resolve() == hull && (WEAKREF(crew_mind) in hull.away_crew)
 
 /// Opt in per hull type. Ordinary trade, ship accounts and salvage do not require a carrier licence.
 /obj/docking_port/mobile/overmap_ship
@@ -36,44 +30,12 @@
 				minds |= mind
 	return minds
 
-/// Build one linear snapshot: one pass over locked records and one over general records.
-/datum/overmap/ship/proc/freight_manifest_snapshot(fresh = FALSE)
-	if(!fresh && !isnull(freight_crew_snapshot_cache) && world.time < freight_crew_snapshot_until)
-		return freight_crew_snapshot_cache
-	var/list/locked_by_ref = list()
-	var/list/manifest_index = list()
-	var/list/minds = freight_away_minds()
-	if(!QDELETED(port) && (port.shuttle_id == "overmap_cargo_s" || length(minds)))
-		for(var/datum/record/locked/locked_record as anything in GLOB.manifest.locked)
-			var/datum/mind/mind = locked_record.mind_ref?.resolve()
-			if(mind && overmap_freight_crew_member(mind, port))
-				minds |= mind
-				locked_by_ref[REF(locked_record)] = locked_record
-		for(var/datum/record/crew/crew_record as anything in GLOB.manifest.general)
-			var/datum/record/locked/locked_record = locked_by_ref[crew_record.lock_ref]
-			var/datum/mind/mind = locked_record?.mind_ref?.resolve()
-			if(!mind)
-				continue
-			manifest_index[mind] = crew_record
-	freight_crew_snapshot_cache = list("index" = manifest_index, "minds" = minds)
-	freight_crew_snapshot_until = world.time + FREIGHT_CREW_CACHE_TTL
-	return freight_crew_snapshot_cache
-
 /// Resolve the crew roster from the cached snapshot.
 /datum/overmap/ship/proc/freight_crew_minds(fresh = FALSE)
-	if(port?.shuttle_id != "overmap_cargo_s")
-		if(fresh || !freight_roster_cache || world.time >= freight_roster_until)
-			freight_roster_cache = freight_away_minds()
-			freight_roster_until = world.time + FREIGHT_CREW_CACHE_TTL
-		return freight_roster_cache.Copy()
-	var/list/snapshot = freight_manifest_snapshot(fresh)
-	var/list/minds = snapshot["minds"]
-	return minds.Copy()
-
-/// Mind -> general crew record. Locked records are joined by lock_ref during the snapshot build.
-/datum/overmap/ship/proc/freight_manifest_index()
-	var/list/snapshot = freight_manifest_snapshot()
-	return snapshot["index"]
+	if(fresh || !freight_roster_cache || world.time >= freight_roster_until)
+		freight_roster_cache = freight_away_minds()
+		freight_roster_until = world.time + FREIGHT_CREW_CACHE_TTL
+	return freight_roster_cache.Copy()
 
 /datum/overmap/ship/proc/freight_resolve_crew_mind(member_id)
 	if(!istext(member_id))
@@ -90,9 +52,6 @@
 		return FALSE
 	var/datum/job/job = mind.assigned_role
 	if(is_captain_job(job))
-		return TRUE
-	// The Cargo S has no away-mission commander; its department head is the Quartermaster.
-	if(port?.shuttle_id == "overmap_cargo_s" && job?.type == /datum/job/quartermaster)
 		return TRUE
 	if(istype(job, /datum/job/away_mission))
 		var/datum/job/away_mission/away_job = job
@@ -146,17 +105,12 @@
 		return null
 	freight_share_total()
 	var/list/members = list()
-	var/list/snapshot = freight_manifest_snapshot()
-	var/list/manifest_index = snapshot["index"]
-	for(var/datum/mind/mind as anything in snapshot["minds"])
-		var/datum/record/crew/record = manifest_index[mind]
+	for(var/datum/mind/mind as anything in freight_crew_minds())
 		var/mob/current = mind.current
 		var/turf/current_turf = get_turf(current)
 		var/onboard = current_turf && port.contains_deck(current_turf.z) && port.shuttle_areas[get_area(current_turf)]
 		var/status = !current ? "Нет тела" : current.stat == DEAD ? "Мёртв" : onboard ? "На борту" : "Вне борта"
-		var/member_name = record?.name
-		if(!member_name)
-			member_name = current?.real_name
+		var/member_name = current?.real_name
 		if(!member_name)
 			member_name = "Неизвестный член экипажа"
 		var/member_role = mind.assigned_role?.title
@@ -226,15 +180,8 @@
 		"permissions" = permissions.Copy(),
 	)
 	var/event = !length(old_permissions) && length(permissions) ? "Выдан доступ" : length(old_permissions) && !length(permissions) ? "Доступ отозван" : "Права изменены"
-	var/list/manifest_index = freight_manifest_index()
-	var/datum/record/crew/actor_record = manifest_index[actor]
-	var/datum/record/crew/target_record = manifest_index[target]
-	var/actor_name = actor_record?.name
-	if(!actor_name)
-		actor_name = actor.current?.real_name
-	var/target_name = target_record?.name
-	if(!target_name)
-		target_name = target.current?.real_name
+	var/actor_name = actor.current?.real_name
+	var/target_name = target.current?.real_name
 	var/history_actor_name = actor_name ? actor_name : "Неизвестный капитан"
 	var/history_target_name = target_name ? target_name : "Неизвестный член экипажа"
 	var/notification_actor_name = actor_name ? actor_name : "Капитан"
@@ -287,8 +234,7 @@
 	for(var/datum/mind/crew_mind as anything in freight_crew_minds())
 		if(crew_mind == excluded_recipient)
 			continue
-		var/is_quartermaster = crew_mind.assigned_role?.type == /datum/job/quartermaster
-		if(!freight_is_captain(crew_mind) && !is_quartermaster)
+		if(!freight_is_captain(crew_mind))
 			if(!dispatch || !(freight_has_permission(crew_mind, "ACCEPT") || freight_has_permission(crew_mind, "DELIVER")))
 				continue
 		if(notify_freight_member(crew_mind, message, required_permission))

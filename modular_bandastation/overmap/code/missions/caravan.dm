@@ -68,6 +68,7 @@
 	name = "Караван"
 	shuttle_id = "trade_caravan"
 	freight_carrier = TRUE
+	freight_starting_balance = 2000
 	spawn_sector_x = 1200
 	spawn_sector_y = -900
 	ship_class = OVERMAP_SHIP_MEDIUM

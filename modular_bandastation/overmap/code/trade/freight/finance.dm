@@ -1,3 +1,7 @@
+/// Starting capital assigned to a newly created ship account. Only hulls that opt in receive it.
+/obj/docking_port/mobile/overmap_ship
+	var/freight_starting_balance = 0
+
 /// Lazily create an account that is deliberately excluded from the station's personal-account registry.
 /datum/overmap/ship/proc/get_freight_account()
 	RETURN_TYPE(/datum/bank_account/remote)
@@ -7,6 +11,8 @@
 		var/ship_name = port.name ? port.name : "Неизвестный корабль"
 		freight_account = new /datum/bank_account/remote/freight("Счёт корабля «[ship_name]»", null, 1, FALSE)
 		freight_account.pay_token = null
+		if(IS_FINITE(port.freight_starting_balance) && port.freight_starting_balance > 0)
+			freight_account.account_balance = round(port.freight_starting_balance)
 	return freight_account
 
 /// Outstanding passenger adjustments are paid before new income can be spent.

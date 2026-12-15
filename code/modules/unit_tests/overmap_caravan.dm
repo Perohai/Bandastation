@@ -39,6 +39,7 @@
 	sector.id = "unit_test_caravan"
 	sector.ready = TRUE
 	TEST_ASSERT(SSovermap.register_ship(vessel, sector), "The native overmap must accept the caravan hull")
+	TEST_ASSERT_EQUAL(vessel.overmap_ship.get_freight_account()?.account_balance, 2000, "The trade ship starts with its capital")
 	exterior = vessel.get_navigation().exterior
 	var/datum/id_trim/engineer = SSid_access.trim_singletons_by_path[/datum/id_trim/caravan/engineer]
 	var/datum/id_trim/loader = SSid_access.trim_singletons_by_path[/datum/id_trim/caravan/loader]

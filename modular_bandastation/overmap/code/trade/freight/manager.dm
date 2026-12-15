@@ -21,9 +21,9 @@
 	var/turf/user_turf = get_turf(user)
 	return user_turf && hull.overmap_ship?.is_registered() && hull.contains_deck(user_turf.z) && hull.shuttle_areas[get_area(user_turf)]
 
-/// Away crews resolve their assigned hull; station Cargo resolves only its dedicated ship.
+/// Away crews resolve their assigned hull.
 /// Location and carried ID cards are never evidence of crew membership.
-/proc/overmap_freight_hull_for_user(mob/living/user, force_resolve = FALSE)
+/proc/overmap_freight_hull_for_user(mob/living/user)
 	if(QDELETED(user) || QDELETED(user.mind))
 		return null
 	var/datum/mind/crew_mind = user.mind
@@ -38,12 +38,6 @@
 	if(!QDELETED(hull) && hull.overmap_ship?.is_registered() && overmap_freight_crew_member(crew_mind, hull))
 		return hull
 	crew_mind.freight_hull_ref = null
-	if(!force_resolve || !(/datum/job_department/cargo in crew_mind.assigned_role?.departments_list))
-		return null
-	for(var/obj/docking_port/mobile/overmap_ship/candidate in SSshuttle.mobile_docking_ports)
-		if(candidate.shuttle_id == "overmap_cargo_s" && candidate.overmap_ship?.is_registered() && overmap_freight_crew_member(crew_mind, candidate))
-			crew_mind.freight_hull_ref = WEAKREF(candidate)
-			return candidate
 	return null
 
 /// PDA application for the ship-owned freight service. The camera remains an interface adapter;
@@ -98,7 +92,7 @@
 /datum/computer_file/program/freight_manager/proc/bind_application_session(mob/living/user)
 	release_application_session()
 	viewer_ref = WEAKREF(user)
-	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user, TRUE)
+	var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(user)
 	var/datum/overmap/ship/ship = hull?.overmap_ship
 	if(!ship || !ship.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
