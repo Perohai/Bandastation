@@ -37,8 +37,11 @@
 	contract.detention_bonus_amount = detention_bonus_amount
 	contract.detention_bonus_paid = !!detention_bonus_amount
 	var/debt_collected = previous_debt - account.account_debt
+	var/balance_change = account.account_balance - previous_balance
+	var/single_entry = !detention_bonus_amount
 	var/base_debt_collected = min(amount, debt_collected)
-	var/base_balance = previous_balance + amount - base_debt_collected
+	var/base_posted_amount = amount - base_debt_collected
+	var/entry_debt_collected = single_entry ? debt_collected : base_debt_collected
 	record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
 		"type" = "income",
@@ -48,14 +51,15 @@
 		"amount" = contract.reward,
 		"rating" = contract.kind == FREIGHT_KIND_PASSENGER ? contract.trip_rating : null,
 		"fare" = contract.fare_before_rating,
-		"balance" = base_balance,
-		"posted_amount" = amount - base_debt_collected,
-		"debt_collected" = base_debt_collected,
-		"debt_change" = -base_debt_collected,
-		"debt" = previous_debt - base_debt_collected,
+		"balance" = single_entry ? account.account_balance : previous_balance + base_posted_amount,
+		"posted_amount" = single_entry ? balance_change : base_posted_amount,
+		"debt_collected" = entry_debt_collected,
+		"debt_change" = -entry_debt_collected,
+		"debt" = single_entry ? account.account_debt : previous_debt - base_debt_collected,
 		"id" = operation_id,
 	))
 	if(detention_bonus_amount)
+		var/bonus_debt_collected = debt_collected - base_debt_collected
 		record_freight_transaction(list(
 			"time" = round_timestamp("hh:mm"),
 			"type" = "detention_bonus",
@@ -64,9 +68,9 @@
 			"destination" = contract.destination_name,
 			"amount" = detention_bonus_amount,
 			"balance" = account.account_balance,
-			"posted_amount" = detention_bonus_amount - (debt_collected - base_debt_collected),
-			"debt_collected" = debt_collected - base_debt_collected,
-			"debt_change" = base_debt_collected - debt_collected,
+			"posted_amount" = balance_change - base_posted_amount,
+			"debt_collected" = bonus_debt_collected,
+			"debt_change" = -bonus_debt_collected,
 			"debt" = account.account_debt,
 			"id" = "[operation_id]-detention",
 		))

@@ -666,7 +666,8 @@
 /proc/trade_hub_budget_receipt(amount, balance_increase, recipient)
 	var/message = recipient ? "Начислено на счёт «[recipient]»: [amount] кр." : "Начислено в бюджет карго: [amount] кр."
 	if(balance_increase < amount)
-		message += " Удержано в счёт долга: [amount - balance_increase] кр. Изменение баланса: +[balance_increase] кр."
+		var/balance_label = balance_increase >= 0 ? "+[balance_increase]" : "[balance_increase]"
+		message += " Удержано в счёт долга: [amount - balance_increase] кр. Изменение баланса: [balance_label] кр."
 	return message
 
 /// Round down once per department after tallying its share of a transaction.
