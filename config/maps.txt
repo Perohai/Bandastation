@@ -60,6 +60,12 @@ map wawastation
 	votable
 endmap
 
+map celestis
+	minplayers 10
+	maxplayers 15
+	votable
+endmap
+
 # Debug-only maps.
 
 map space_overmap

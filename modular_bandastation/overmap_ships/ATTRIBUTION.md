@@ -24,6 +24,7 @@
 | --- | --- |
 | [_maps/map_files/overmap_ships/comet.dmm](../../_maps/map_files/overmap_ships/comet.dmm) | Оригинальная карта такси «Комета» для BandaStation. [Планировка и графика](#оформление-такси-комета) |
 | `_maps/map_files/overmap_ships/raven.dmm` | [_maps/shuttles/emergency/emergency_raven.dmm](https://github.com/SpaceStation220/Primera/blob/65a9bd040b816783f0b6c24ba1e84ee7aab48456/_maps/shuttles/emergency/emergency_raven.dmm); переработка: планировка Junkkky, тритиевая камера сгорания и оборудование овермапы |
+| `_maps/map_files/Celestis/Celestis.dmm` | [`nanotrasen_celestis.dmm`](https://github.com/CeladonSS13/Shiptest) (Shiptest Celadon); адаптация под BandaStation/TG Primera: `overmap_ships` |
 
 Несовместимые объекты, механизмы, обитатели и лут заменены местными типами.
 Изолированы area и управляющие ID. На кораблях добавлены навигация, транспондеры,

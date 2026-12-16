@@ -1,0 +1,317 @@
+{
+	"version": 1,
+	"map_name": "Celestis",
+	"map_path": "map_files/Celestis",
+	"map_file": "Celestis.dmm",
+	"fluff_name": "Целестис",
+	"main_floor": 1,
+	"minetype": "none",
+	"space_ruin_levels": 0,
+	"space_empty_levels": 0,
+	"wilderness_levels": 0,
+	"load_all_away_missions": false,
+	"height_autosetup": true,
+	"shuttles": {
+		"cargo": null,
+		"ferry": "ferry_fancy",
+		"whiteship": "whiteship_delta",
+		"emergency": "emergency_delta"
+	},
+	"traits": [
+		{}
+	],
+	"overmap": {},
+	"job_changes": {
+		"Captain": {
+			"spawn_positions": 1,
+			"total_positions": 1,
+			"no_charter": 1
+		},
+		"Head of Personnel": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Quartermaster": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Cargo Technician": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Shaft Miner": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Security Officer": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Lawyer": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Scientist": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Roboticist": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Medical Doctor": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Paramedic": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Cook": {
+			"spawn_positions": 1,
+			"total_positions": 1,
+			"additional_cqc_areas": [
+				"/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen"
+			]
+		},
+		"Station Engineer": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"Atmospheric Technician": {
+			"spawn_positions": 1,
+			"total_positions": 1
+		},
+		"AI": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Administrator": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Banker": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Barber": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Bartender": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Big Brother": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Bit Avatar": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Bitrunner": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Blueshield": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Botanist": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Bridge Assistant": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Cargo Gorilla": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Chaplain": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Chemist": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Chief Engineer": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Chief Medical Officer": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Clown": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Coroner": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Curator": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Cyborg": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Dealer": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Detective": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Elysium Dominion Representative": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Expedition Engineer": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Expedition Leader": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Expedition Medic": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Expedition Pilot": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Explorer": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Free Sectors Representative": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Geneticist": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Guard": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Head of Security": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Janitor": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Magistrate": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Migrant": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Mime": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Nanotrasen Navy Junior Officer": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Nanotrasen Representative": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Prisoner": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Psychologist": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Pun Pun": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Representative TSF": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Representative USSP": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Research Director": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Skrell Empire Representative": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Spacepod Pilot": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Spacepod Technician": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Tattoo Artist": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Tourist TSF": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Tourist USSP": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Veteran Security Advisor": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Waiter": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Warden": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		},
+		"Музыкант": {
+			"spawn_positions": 0,
+			"total_positions": 0
+		}
+	},
+	"ignored_unit_tests": [
+		"/datum/unit_test/cargo_dep_order_locations",
+		"/datum/unit_test/maptest_required_map_items",
+		"/datum/unit_test/explorers_outfits",
+		"/datum/unit_test/explorers_spawns",
+		"/datum/unit_test/explorers_availability",
+		"/datum/unit_test/cyberpsychosis_centcom_tolerance",
+		"/datum/unit_test/donor_crew_monitor",
+		"/datum/unit_test/prisoner_initial_record",
+		"/datum/unit_test/spacepod_job_engineering",
+		"/datum/unit_test/spacepod_job_equipment",
+		"/datum/unit_test/spacepod_job_spawn",
+		"/datum/unit_test/ninja_mission_scanners",
+		"/datum/unit_test/vox_job_life_support"
+	]
+}

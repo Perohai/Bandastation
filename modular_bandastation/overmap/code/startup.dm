@@ -242,29 +242,37 @@ SUBSYSTEM_DEF(overmap)
 	if(config)
 		station_id = config["station_id"]
 		var/list/fleet = config["ships"]
-		if(!istext(station_id) || !length(station_id) || !islist(fleet) || !length(fleet))
-			log_mapping("Overmap station requires a mapped station site ID and an expedition fleet")
-			return SS_INIT_FAILURE
-		// Atom initialization needs its native cleanup even when one mapped atom fails.
-		for(var/list/ship_config as anything in fleet)
-			if(!islist(ship_config))
-				log_mapping("Invalid expedition ship profile")
+		// A station fleet profile owns both fields; a mapped vessel may omit both.
+		if(!isnull(config["station_id"]) || !isnull(config["ships"]))
+			if(!istext(station_id) || !length(station_id) || !islist(fleet) || !length(fleet))
+				log_mapping("Overmap station requires a mapped station site ID and an expedition fleet")
 				return SS_INIT_FAILURE
-			var/map_path = ship_config["template"]
-			if(!istext(map_path) || !fexists(map_path))
-				log_mapping("Missing expedition ship template [map_path]")
-				return SS_INIT_FAILURE
-			var/obj/docking_port/mobile/overmap_ship/ship = create_ship_from_template(map_path, pending_templates = templates)
-			if(!ship)
-				log_mapping("Failed to load expedition ship [map_path]")
-				return SS_INIT_FAILURE
-			if(ship_config["starts_docked"])
-				ship.initial_docking_site_id = station_id
-				ship.spawn_sector_x = 1000
+			// Atom initialization needs its native cleanup even when one mapped atom fails.
+			for(var/list/ship_config as anything in fleet)
+				if(!islist(ship_config))
+					log_mapping("Invalid expedition ship profile")
+					return SS_INIT_FAILURE
+				var/map_path = ship_config["template"]
+				if(!istext(map_path) || !fexists(map_path))
+					log_mapping("Missing expedition ship template [map_path]")
+					return SS_INIT_FAILURE
+				var/obj/docking_port/mobile/overmap_ship/ship = create_ship_from_template(map_path, pending_templates = templates)
+				if(!ship)
+					log_mapping("Failed to load expedition ship [map_path]")
+					return SS_INIT_FAILURE
+				if(ship_config["starts_docked"])
+					ship.initial_docking_site_id = station_id
+					ship.spawn_sector_x = 1000
 	// Only startup scans the world: mapped hulls join SSshuttle.mobile_docking_ports in register(), which runs here.
 	// Navigation processing uses the sector registry.
 	for(var/obj/docking_port/mobile/overmap_ship/vessel in world)
 		if(!vessel.registered)
+			if(!length(vessel.shuttle_areas))
+				for(var/area/hull_area as anything in GLOB.areas)
+					if(hull_area.z == vessel.z && istype(hull_area, vessel.area_type))
+						vessel.shuttle_areas[hull_area] = TRUE
+				if(length(vessel.shuttle_areas))
+					vessel.calculate_docking_port_information()
 			vessel.register()
 			registered_ports += vessel
 		vessels += vessel
