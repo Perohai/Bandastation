@@ -527,6 +527,11 @@ GLOBAL_LIST_EMPTY(the_station_areas)
 			continue
 		if (is_station_level(station_area.z))
 			GLOB.the_station_areas += station_area.type
+	for(var/area/shuttle/overmap_ship/vessel_area in GLOB.areas)
+		if (!(vessel_area.area_flags_mapping & UNIQUE_AREA))
+			continue
+		if (is_station_level(vessel_area.z))
+			GLOB.the_station_areas += vessel_area.type
 
 	if(!GLOB.the_station_areas.len)
 		log_world("ERROR: Station areas list failed to generate!")

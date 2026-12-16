@@ -38,6 +38,24 @@
 			"byte_identical": false
 		},
 		{
+			"path": "_maps/map_files/Celestis/Celestis.dmm",
+			"sha256": "04204b2bbb18e8375b8353ae1b03767bfb94dff295ac71cb48d1d5acc8cd455e",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"Shiptest and Celadon contributors",
+				"BandaStation/overmap_ships adaptation"
+			],
+			"source": {
+				"repository": "CeladonSS13/Shiptest",
+				"path": "nanotrasen_celestis.dmm",
+				"url": "https://github.com/CeladonSS13/Shiptest",
+				"sha256": "c96ee27ed76dd6b4e839d3acf53217938af240146023bb2b51821e6fcc9150df",
+				"license_policy_url": "https://github.com/CeladonSS13/Shiptest/blob/beta-dev/LICENSE"
+			},
+			"changes": "Adapted Shiptest Celadon hull to TG/Primera overmap_ship areas and local types; replaced incompatible entities, equipment, atmos/cabling and power systems; added overmap consoles, docking hatch, latejoin landmarks and mapped mobile port.",
+			"byte_identical": false
+		},
+		{
 			"path": "modular_bandastation/overmap_ships/icons/raven_areas.dmi",
 			"sha256": "1a2bdb829c087a465ae6cbdfcb8a8a084dba7aea5fb2dabc9cba45111a154eca",
 			"license": "CC-BY-SA-3.0",
