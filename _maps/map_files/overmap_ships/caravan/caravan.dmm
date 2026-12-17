@@ -310,6 +310,18 @@
 /obj/machinery/light/small/directional/east,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
+"aT" = (
+/obj/machinery/door/airlock/glass{
+	name = "Служебный вход";
+	req_one_access = list("caravan")
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/storage)
 "aU" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
@@ -318,6 +330,18 @@
 "aV" = (
 /turf/open/floor/engine/airless,
 /area/shuttle/overmap_ship/caravan/exterior)
+"aW" = (
+/obj/machinery/door/airlock/glass{
+	name = "Служебный вход";
+	req_one_access = list("caravan")
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
+/turf/open/floor/wood/tile,
+/area/shuttle/overmap_ship/caravan/eva)
 "aX" = (
 /obj/machinery/cryopod/away_mission{
 	dir = 8
@@ -325,6 +349,18 @@
 /obj/machinery/ship_engine/thruster/directional/east,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
+"aY" = (
+/obj/machinery/door/airlock{
+	name = "Жилой отсек";
+	req_one_access = list("caravan")
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/cargo)
 "aZ" = (
 /obj/machinery/light/directional/north,
 /obj/structure/closet/toolcloset,
@@ -383,6 +419,18 @@
 /obj/machinery/light/directional/north,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
+"bh" = (
+/obj/machinery/door/airlock/glass{
+	name = "Кают-компания";
+	req_one_access = list("caravan")
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/caravan/mess)
 "bi" = (
 /obj/item/reagent_containers/cup/bucket,
 /obj/item/mop,
@@ -770,6 +818,7 @@
 /area/shuttle/overmap_ship/caravan/mess)
 "cw" = (
 /obj/structure/chair/stool/directional/west,
+/obj/structure/sign/poster/contraband/random/directional/south,
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
 "cy" = (
@@ -780,48 +829,48 @@
 /area/shuttle/overmap_ship/caravan/mess)
 "cB" = (
 /obj/structure/extinguisher_cabinet/directional/south,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white{
-	dir = 10
+/obj/structure/chair/sofa/bench/left{
+	dir = 1
 	},
-/obj/effect/spawner/random/structure/crate,
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted{
+	dir = 8
+	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cC" = (
 /obj/structure/sign/departments/cargo/directional/south,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white,
-/obj/structure/rack,
-/obj/effect/spawner/random/contraband,
+/obj/structure/chair/sofa/bench/right{
+	dir = 1
+	},
+/obj/effect/turf_decal/tile/blue/half/contrasted,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cD" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/effect/turf_decal/siding/white{
+	dir = 4
+	},
+/obj/effect/turf_decal/siding/white{
+	dir = 8
+	},
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/caravan/passage)
 "cE" = (
 /obj/machinery/light/small/directional/south,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white,
-/obj/structure/rack,
-/obj/effect/spawner/random/contraband,
+/obj/structure/chair/sofa/bench/left{
+	dir = 1
+	},
+/obj/effect/turf_decal/tile/blue/half/contrasted,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cF" = (
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+/obj/structure/sign/departments/security/directional/east,
+/obj/structure/chair/sofa/bench/right{
 	dir = 1
 	},
-/obj/structure/sign/departments/security/directional/east,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white{
-	dir = 6
-	},
-/obj/effect/spawner/random/structure/crate,
+/obj/effect/turf_decal/tile/blue/anticorner/contrasted,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
 "cH" = (
@@ -870,16 +919,6 @@
 	},
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
-"cS" = (
-/obj/machinery/door/airlock/glass{
-	name = "Кают-компания"
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/caravan/mess)
 "cV" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
@@ -907,13 +946,23 @@
 /obj/effect/mapping_helpers/airalarm/all_access,
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
 /obj/item/kirbyplants/random,
+/obj/effect/turf_decal/siding/white{
+	dir = 1
+	},
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/caravan/passage)
 "de" = (
+/obj/effect/turf_decal/siding/white{
+	dir = 1
+	},
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/caravan/passage)
 "df" = (
 /obj/item/kirbyplants/random,
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
+/obj/effect/turf_decal/siding/white{
+	dir = 1
+	},
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/caravan/passage)
 "dg" = (
@@ -948,10 +997,11 @@
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
 "dk" = (
-/obj/structure/chair/stool/directional/east{
-	dir = 8
-	},
 /obj/machinery/light/warm/directional/north,
+/obj/structure/closet/wall/janitor/directional/north,
+/obj/item/reagent_containers/cup/bucket,
+/obj/item/mop,
+/obj/item/reagent_containers/spray/cleaner,
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
 "dl" = (
@@ -968,14 +1018,14 @@
 /obj/machinery/power/apc/auto_name/directional/east,
 /obj/structure/cable,
 /obj/structure/curtain/bounty,
+/obj/structure/sign/poster/contraband/random/directional/north,
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
 "do" = (
 /obj/structure/rack,
 /obj/item/storage/medkit/emergency,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white{
-	dir = 9
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
@@ -991,9 +1041,8 @@
 	pixel_x = -1;
 	pixel_y = 1
 	},
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white{
-	dir = 1
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
@@ -1004,9 +1053,8 @@
 	pixel_x = 9
 	},
 /obj/structure/cable,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white{
-	dir = 1
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
@@ -1016,9 +1064,8 @@
 /obj/structure/extinguisher_cabinet/directional/north,
 /obj/machinery/power/apc/auto_name/directional/east,
 /obj/structure/cable,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/effect/turf_decal/siding/white{
-	dir = 5
+/obj/effect/turf_decal/bot_white{
+	color = "#52B4E9"
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/passage)
@@ -1057,6 +1104,12 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
+/obj/effect/turf_decal/siding/white/corner{
+	dir = 1
+	},
+/obj/effect/turf_decal/siding/white/corner{
+	dir = 4
+	},
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/caravan/passage)
 "dB" = (
@@ -1367,42 +1420,13 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/cargo)
-"eE" = (
-/obj/machinery/door/airlock/glass{
-	name = "Служебный вход";
-	req_access = list("caravan");
-	req_one_access = list()
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/turf/open/floor/wood/tile,
-/area/shuttle/overmap_ship/caravan/storage)
 "eF" = (
-/obj/machinery/door/airlock/glass{
-	name = "Служебный вход";
-	req_access = list("caravan");
-	req_one_access = list()
-	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
-/obj/machinery/door/firedoor,
-/turf/open/floor/wood/tile,
-/area/shuttle/overmap_ship/caravan/eva)
-"eG" = (
-/obj/machinery/door/airlock{
-	name = "Жилой отсек";
-	req_access = list("caravan");
-	req_one_access = list()
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/caravan/cargo)
+/obj/effect/turf_decal/siding/white,
+/turf/open/floor/carpet/blue,
+/area/shuttle/overmap_ship/caravan/passage)
 "eH" = (
 /obj/structure/closet/secure_closet/freezer{
 	locked = 0;
@@ -1419,6 +1443,7 @@
 /obj/item/storage/box/donkpockets/donkpocketpizza,
 /obj/item/storage/box/donkpockets/donkpocketpizza,
 /obj/item/knife/kitchen,
+/obj/structure/sign/poster/contraband/random/directional/south,
 /turf/open/floor/wood/oak,
 /area/shuttle/overmap_ship/caravan/mess)
 "eI" = (
@@ -1443,6 +1468,10 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
+/obj/effect/turf_decal/siding/white/corner,
+/obj/effect/turf_decal/siding/white/corner{
+	dir = 8
+	},
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/caravan/passage)
 "eM" = (
@@ -1667,54 +1696,6 @@
 /obj/effect/decal/cleanable/blood/oil,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/cargo)
-"aT" = (
-/obj/machinery/door/airlock/glass{
-	name = "Служебный вход";
-	req_one_access = list("caravan")
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
-/turf/open/floor/wood/tile,
-/area/shuttle/overmap_ship/caravan/storage)
-"aW" = (
-/obj/machinery/door/airlock/glass{
-	name = "Служебный вход";
-	req_one_access = list("caravan")
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
-/turf/open/floor/wood/tile,
-/area/shuttle/overmap_ship/caravan/eva)
-"aY" = (
-/obj/machinery/door/airlock{
-	name = "Жилой отсек";
-	req_one_access = list("caravan")
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/caravan/cargo)
-"bh" = (
-/obj/machinery/door/airlock/glass{
-	name = "Кают-компания";
-	req_one_access = list("caravan")
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/access/any/away/freight_passenger,
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/caravan/mess)
 
 (1,1,1) = {"
 jX
@@ -1914,7 +1895,7 @@ dH
 dy
 do
 dd
-cD
+eF
 cB
 cs
 PD
@@ -1941,7 +1922,7 @@ dI
 dy
 dp
 de
-cD
+eF
 cC
 cs
 bQ
@@ -1995,7 +1976,7 @@ aF
 dy
 dq
 de
-cD
+eF
 cE
 cs
 cl
@@ -2022,7 +2003,7 @@ eJ
 dy
 dr
 df
-cD
+eF
 cF
 cs
 cm
