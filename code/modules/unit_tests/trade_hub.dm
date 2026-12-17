@@ -1127,9 +1127,17 @@
 /datum/unit_test/trade_hub/manifest_stacks/Run()
 	var/datum/supply_pack/pack = allocate(/datum/supply_pack)
 	pack.contains = list(/obj/item/stack/sheet/plastic/fifty = 2, /obj/item/stack/sheet/plastic/five)
-	var/list/manifest = pack.trade_manifest()
+	var/list/demand = list("plastic" = /obj/item/stack/sheet/plastic, "iron" = /obj/item/stack/sheet/iron)
+	var/list/matches = list()
+	var/list/manifest = pack.trade_manifest(demand, matches)
 	TEST_ASSERT_EQUAL(length(manifest), 1, "Different stack sizes of plastic should share a manifest line.")
 	TEST_ASSERT_EQUAL(manifest[1]["amount"], 105, "The manifest should count sheets.")
+	TEST_ASSERT_EQUAL(matches["plastic"], 105, "Both stack subtypes must count towards demand.")
+	TEST_ASSERT_NULL(matches["iron"], "Unrelated sheet types cannot meet this request.")
+	pack.contains += /obj/effect/spawner
+	matches = list()
+	pack.trade_manifest(demand, matches)
+	TEST_ASSERT_EQUAL(length(matches), 0, "An uncertain shipment must not appear as a guaranteed supplier.")
 
 /// The commander's issued account funds compatible ammunition at the security terminal.
 /datum/unit_test/trade_hub/patrol_resupply/Run()

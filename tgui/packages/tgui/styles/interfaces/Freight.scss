@@ -3,8 +3,10 @@
   --surface: hsl(from var(--color-base) h s calc(l + 10));
   --line: hsl(from var(--color-base) h calc(s + 5) calc(l + 18));
   --tint: color-mix(in srgb, var(--color-primary) 18%, var(--surface));
-  --accent: var(--color-primary);
-  --action: var(--color-primary);
+  --accent: color-mix(in srgb, var(--color-primary) 30%, var(--color-text));
+  --action: hsl(from var(--color-primary) h max(50, s) 36);
+  --control: color-mix(in srgb, var(--action) 48%, var(--surface));
+  --control-border: color-mix(in srgb, var(--action) 65%, var(--color-text));
   --color-scrollbar-thumb: color-mix(in srgb, var(--color-label) 45%, transparent);
 
   &--dark {
@@ -112,11 +114,13 @@
     text-align: center;
     font-weight: 600;
     padding-inline: 0.9167rem;
-    background: var(--tint);
-    color: var(--accent);
+    background: var(--control);
+    color: var(--color-text);
+    box-shadow: inset 0 0 0 var(--border-thickness-tiny) var(--control-border);
 
     &:hover {
-      background: color-mix(in srgb, var(--accent) 12%, var(--tint));
+      background: var(--action);
+      color: var(--color-white);
     }
 
     &--selected,
@@ -124,6 +128,7 @@
     &.Button--color--danger {
       color: var(--color-white);
       background: var(--action);
+      box-shadow: none;
 
       &:hover {
         background: color-mix(in srgb, var(--action) 84%, var(--color-black));
@@ -134,6 +139,7 @@
     &.Button--color--danger {
       background: var(--color-bad);
       color: var(--color-white);
+      box-shadow: none;
 
       &:hover {
         background: color-mix(in srgb, var(--color-bad) 84%, var(--color-black));
@@ -198,22 +204,21 @@
     font-weight: 600;
     font-size: 1.0833rem;
     text-align: center;
-    background: transparent;
-    color: var(--color-label);
+    background: var(--tint);
+    color: var(--color-text);
+    box-shadow: inset 0 0 0 var(--border-thickness-tiny) var(--control-border);
 
     &:hover {
-      background: var(--tint);
-      color: var(--accent);
+      background: var(--control);
+      color: var(--color-text);
     }
   }
 
   .Tabs .Tab--selected,
   .FreightNav .Button--selected {
-    background: var(--surface);
-    box-shadow:
-      0 0.0833rem 0.3333rem color-mix(in srgb, var(--color-black) 24%, transparent),
-      inset 0 0 0 var(--border-thickness-tiny) var(--line);
-    color: var(--accent);
+    background: var(--action);
+    box-shadow: inset 0 -0.2rem var(--accent);
+    color: var(--color-white);
   }
 
   .Tab::before {
@@ -250,10 +255,10 @@
     flex: none;
     width: 2.75rem;
     height: 2.75rem;
-    border: var(--border-thickness-tiny) solid var(--line);
+    border: var(--border-thickness-tiny) solid var(--control-border);
     border-radius: 50%;
-    background: var(--surface);
-    color: var(--color-label);
+    background: var(--control);
+    color: var(--color-text);
     cursor: var(--cursor-pointer);
 
     &:hover {

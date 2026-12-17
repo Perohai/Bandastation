@@ -45,7 +45,7 @@
         "requests": [
           {
             "id": "request_preview_donk",
-            "name": "Сырьё для производства",
+            "name": "Стеклянные листы",
             "status": "open",
             "quantity": 25,
             "unit_reward": 48,
@@ -62,6 +62,24 @@
         "output_problem": null,
         "offers": [
           {
+            "id": "offer_preview_glass",
+            "name": "Стройматериалы",
+            "group": "Сырьё",
+            "stock": 3,
+            "price": 850,
+            "contents": [{ "name": "Стекло", "amount": 50 }],
+            "matches": { "request_preview_donk": 50 }
+          },
+          {
+            "id": "offer_preview_repair",
+            "name": "Комплект для ремонта",
+            "group": "Инструменты",
+            "stock": 2,
+            "price": 300,
+            "contents": [{ "name": "Стекло", "amount": 10 }],
+            "matches": { "request_preview_donk": 10 }
+          },
+          {
             "id": "offer_preview_nt",
             "name": "Серверная стойка",
             "group": "Оборудование",
@@ -72,6 +90,14 @@
           }
         ],
         "requests": [
+          {
+            "id": "request_preview_food",
+            "name": "Томаты",
+            "status": "open",
+            "quantity": 18,
+            "unit_reward": 45,
+            "high_demand": true
+          },
           {
             "id": "request_preview_nt",
             "name": "Архив кадровой службы",

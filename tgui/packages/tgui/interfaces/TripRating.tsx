@@ -85,7 +85,7 @@ export function TripRating() {
               onMouseEnter={() => setHover(index + 1)}
               onClick={() => setRating(index + 1)}
             >
-              <Icon name="star" />
+              <Icon name={index < shown ? 'star' : 'star-o'} />
             </button>
           ))}
         </div>

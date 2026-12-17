@@ -92,7 +92,7 @@
 
     button {
       padding: 0.4167rem 0.5833rem;
-      color: var(--color-label);
+      color: color-mix(in srgb, var(--gold) 75%, var(--color-base));
       font-size: 3rem;
       transition:
         color 100ms,
@@ -129,7 +129,8 @@
     button {
       flex: 1;
       height: 3.3333rem;
-      background: var(--color-secondary);
+      background: var(--color-primary);
+      color: var(--color-white);
       font-weight: bold;
 
       &:last-child {
@@ -139,7 +140,8 @@
       }
 
       &:disabled {
-        opacity: 0.45;
+        background: var(--color-secondary);
+        color: var(--color-label);
         cursor: default;
       }
 

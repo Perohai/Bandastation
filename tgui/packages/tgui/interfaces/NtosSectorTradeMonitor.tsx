@@ -17,7 +17,10 @@ export function NtosSectorTradeMonitor() {
             </p>
           </main>
         ) : (
-          <SectorTradeReport unavailableMessage="Нет связи с сектором корабля. Проверьте навигацию и повторите позже." />
+          <SectorTradeReport
+            defaultSort="demand"
+            unavailableMessage="Нет связи с сектором корабля. Проверьте навигацию и повторите позже."
+          />
         )}
       </NtosWindow.Content>
     </NtosWindow>

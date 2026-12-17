@@ -8,7 +8,7 @@
 	var/trade_report_at
 
 /// Fixed items in one shipment. For generated assortments the supplier description is the manifest.
-/datum/supply_pack/proc/trade_manifest()
+/datum/supply_pack/proc/trade_manifest(list/demand, list/matches)
 	var/static/list/variable_packs = typecacheof(list(
 		/datum/supply_pack/costumes_toys/randomised,
 		/datum/supply_pack/costumes_toys/costume,
@@ -21,6 +21,7 @@
 	if(is_type_in_typecache(src, variable_packs))
 		return manifest
 	var/list/quantities = list()
+	var/list/matched_units = list()
 	for(var/atom/movable/item_type as anything in contains)
 		// Spawners resolve at delivery, and livestock packs can replace or add animals in generate().
 		if(ispath(item_type, /obj/effect/spawner) || ispath(item_type, /mob))
@@ -32,6 +33,13 @@
 		var/item_name = format_text(initial(item_type.name))
 		var/display_name = declent_ru_initial(item_name, override_backup = item_name)
 		quantities[display_name] += amount
+		// Match the pad's subtype check before names are translated and merged.
+		for(var/request_id, accepted_type in demand)
+			if(ispath(item_type, accepted_type))
+				matched_units[request_id] += amount
+	// A later spawner can invalidate the entire manifest.
+	if(length(matched_units))
+		matches += matched_units
 	for(var/item_name, amount in quantities)
 		manifest += list(list(
 			"name" = item_name,
@@ -46,6 +54,7 @@
 
 	var/list/hubs = list()
 	var/list/manifests = list()
+	var/list/demand = list()
 	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
 		if(QDELETED(core))
 			continue
@@ -59,15 +68,17 @@
 			for(var/pack_id in core.stock)
 				var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_id]
 				if(pack)
-					manifests[pack_id] ||= pack.trade_manifest()
+					manifests[pack_id] ||= list()
 					offers[pack_id] = list(
 						"stock" = core.stock[pack_id], "price" = pack.get_cost(),
-						"contents" = manifests[pack_id],
+						"manifest" = manifests[pack_id],
 					)
 
 		var/list/requests = list()
 		for(var/request_type in core.requests)
 			var/datum/trade_hub_request/request = core.requests[request_type]
+			if(request.high_demand)
+				demand["[request_type]"] = request.item_type
 			var/status = "open"
 			if(request.renew_at || (!isnull(request.remaining) && request.remaining <= 0))
 				status = "renewing"
@@ -99,6 +110,13 @@
 			"offers" = offers,
 			"requests" = requests,
 		))
+	// All buyers are known now. Resolve each pack once, even if several hubs sell it.
+	for(var/pack_id in manifests)
+		var/list/manifest = manifests[pack_id]
+		var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_id]
+		var/list/matches = list()
+		manifest["contents"] = pack.trade_manifest(demand, matches)
+		manifest["matches"] = matches
 	trade_report = hubs
 	trade_report_at = world.time
 	return TRUE
@@ -131,10 +149,12 @@
 			if(!(pack_id in core.stock) || !core.can_trade_pack(pack, access, reputation))
 				continue
 			var/list/offer = stock[pack_id]
+			var/list/manifest = offer["manifest"]
 			offers += list(list(
 				"id" = "[pack_id]", "name" = pack.name, "group" = core.groups[pack_id],
 				"stock" = offer["stock"], "price" = core.purchase_price(offer["price"], reputation),
-				"description" = pack.desc, "contents" = offer["contents"],
+				"description" = pack.desc, "contents" = manifest["contents"],
+				"matches" = manifest["matches"],
 			))
 		var/list/requests = list()
 		for(var/list/request as anything in snapshot["requests"])

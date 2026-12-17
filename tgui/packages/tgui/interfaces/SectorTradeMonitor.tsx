@@ -7,6 +7,8 @@ import { Window } from '../layouts';
 import {
   reportGroups,
   type SortOrder,
+  type Supplier,
+  suppliersByRequest,
   type TradeHub,
   type TradeOffer,
   type TradeReport,
@@ -37,7 +39,7 @@ function Source({ hub, problem }: { hub: TradeHub; problem: string | null }) {
   return (
     <>
       <small className="SectorTradeMonitor__source" title={hub.specialization}>
-        {hub.name} · Репутация {hub.reputation}/100
+        <b>{hub.name}</b> · Репутация {hub.reputation}/100
       </small>
       {problem && <Problem message={problem} />}
     </>
@@ -112,61 +114,125 @@ function OfferRow({
   );
 }
 
+function unitPrice({ offer, units }: Supplier) {
+  return (offer.price / units).toLocaleString('ru', {
+    maximumFractionDigits: 2,
+  });
+}
+
+function Suppliers({ entries }: { entries: Supplier[] }) {
+  const best = entries[0];
+  if (!best) return <small>В доступных поставках товара нет</small>;
+  return (
+    <details className="SectorTradeMonitor__suppliers">
+      <summary>
+        Где купить · {best.hub.name} · {unitPrice(best)} кр./ед.
+        {entries.length > 1 && ` · ещё ${entries.length - 1}`}
+      </summary>
+      <ul>
+        {entries.map((entry) => {
+          const { hub, offer, units } = entry;
+          return (
+            <li key={`${hub.id}:${offer.id}`}>
+              <div>
+                <b>{hub.name}</b> · {offer.name}
+                <small>Поставок в наличии · {offer.stock}</small>
+              </div>
+              <div>
+                {units} ед. за {formatMoney(offer.price)} кр.
+                <small>{unitPrice(entry)} кр./ед.</small>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
 function RequestRow({
   request,
   hub,
   showHub,
   age,
+  showPremium,
+  suppliers,
 }: {
   request: TradeRequest;
   hub: TradeHub;
   showHub: boolean;
   age: number;
+  showPremium: boolean;
+  suppliers?: Supplier[];
 }) {
   const rate = request.rate_percent;
   const expired = rate != null && age >= (request.rate_seconds_left ?? 0);
   const unavailable = hub.input_problem || expired || request.status !== 'open';
   return (
-    <tr className={unavailable ? 'SectorTradeMonitor__unavailable' : undefined}>
-      <th scope="row">
-        {request.name}
-        {!!request.high_demand && (
-          <small className="SectorTradeMonitor__premium">Высокий спрос</small>
-        )}
-        {showHub && <Source hub={hub} problem={hub.input_problem} />}
-      </th>
-      <td>{acceptance(request, !!hub.input_problem)}</td>
-      <td>
-        {rate == null ? (
-          request.unit_reward == null ? (
-            '—'
+    <>
+      <tr
+        className={unavailable ? 'SectorTradeMonitor__unavailable' : undefined}
+      >
+        <th scope="row">
+          <b>{request.name}</b>
+          {showPremium && !!request.high_demand && (
+            <small className="SectorTradeMonitor__premium">Высокий спрос</small>
+          )}
+          {showHub && <Source hub={hub} problem={hub.input_problem} />}
+        </th>
+        <td>{acceptance(request, !!hub.input_problem)}</td>
+        <td>
+          {rate == null ? (
+            request.unit_reward == null ? (
+              '—'
+            ) : (
+              `${formatMoney(request.unit_reward)} кр./ед.`
+            )
           ) : (
-            `${formatMoney(request.unit_reward)} кр./ед.`
-          )
-        ) : (
-          <>
-            {rate}%<small>от экспорта</small>
-            {expired && (
-              <small className="SectorTradeMonitor__warning">Курс истёк</small>
-            )}
-          </>
-        )}
-      </td>
-    </tr>
+            <>
+              {rate}%<small>от экспорта</small>
+              {expired && (
+                <small className="SectorTradeMonitor__warning">
+                  Курс истёк
+                </small>
+              )}
+            </>
+          )}
+        </td>
+      </tr>
+      {!!request.high_demand && (
+        <tr className="SectorTradeMonitor__supply">
+          <td colSpan={3}>
+            <Suppliers entries={suppliers ?? []} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
 export function SectorTradeReport({
+  defaultSort = 'hub',
   unavailableMessage = 'Нет связи с сектором станции. Проверьте консоль позже.',
 }: {
+  defaultSort?: SortOrder;
   unavailableMessage?: string;
 }) {
   const { act, data } = useBackend<TradeReport>();
   const { sector, hubs, can_refresh, age_seconds, refresh_seconds } = data;
   const [query, setQuery] = useState('');
   const [hubId, setHubId] = useState('');
-  const [sort, setSort] = useState<SortOrder>('hub');
-  const [showOffers, setShowOffers] = useState(false);
+  const [requestSort, setRequestSort] = useState<SortOrder>(defaultSort);
+  const [offerSort, setOfferSort] = useState<SortOrder>('hub');
+  const [view, setView] = useState<'requests' | 'premium' | 'offers'>(
+    'requests',
+  );
+  const showOffers = view === 'offers';
+  const highOnly = view === 'premium';
+  const sort = showOffers ? offerSort : requestSort;
+  const setSort = showOffers ? setOfferSort : setRequestSort;
+  // Filtering the buyer must not hide suppliers at other hubs.
+  const suppliers = useMemo(() => suppliersByRequest(hubs ?? []), [hubs]);
   const searchInput = useRef<HTMLInputElement>(null);
   const reportBody = useRef<HTMLElement>(null);
   const selectedHub = hubs?.find((hub) => hub.id === hubId);
@@ -177,8 +243,9 @@ export function SectorTradeReport({
         showOffers,
         query,
         sort,
+        highOnly,
       ),
-    [selectedHub, hubs, showOffers, query, sort],
+    [selectedHub, hubs, showOffers, query, sort, highOnly],
   );
 
   function rewindReport() {
@@ -252,7 +319,7 @@ export function SectorTradeReport({
               ))}
             </select>
             <select
-              aria-label="Сортировка по цене"
+              aria-label="Сортировка"
               value={sort}
               onChange={(event) => {
                 setSort(event.currentTarget.value as SortOrder);
@@ -260,6 +327,7 @@ export function SectorTradeReport({
               }}
             >
               <option value="hub">По узлам</option>
+              {!showOffers && <option value="demand">По спросу</option>}
               <option value="asc">
                 {showOffers ? 'Сначала дешевле' : 'Выплата ниже'}
               </option>
@@ -277,9 +345,9 @@ export function SectorTradeReport({
         >
           <button
             type="button"
-            aria-pressed={!showOffers}
+            aria-pressed={view === 'requests'}
             onClick={() => {
-              setShowOffers(false);
+              setView('requests');
               rewindReport();
             }}
           >
@@ -288,9 +356,19 @@ export function SectorTradeReport({
           </button>
           <button
             type="button"
+            aria-pressed={highOnly}
+            onClick={() => {
+              setView('premium');
+              rewindReport();
+            }}
+          >
+            <Icon aria-hidden="true" name="fire" /> Высокий спрос
+          </button>
+          <button
+            type="button"
             aria-pressed={showOffers}
             onClick={() => {
-              setShowOffers(true);
+              setView('offers');
               rewindReport();
             }}
           >
@@ -315,7 +393,9 @@ export function SectorTradeReport({
             <p>
               {query.trim()
                 ? 'По этому запросу ничего не найдено.'
-                : 'Доступных позиций нет.'}
+                : highOnly
+                  ? 'В сводке нет заявок с высоким спросом.'
+                  : 'Доступных позиций нет.'}
             </p>
             {(query.trim() || selectedHub) && (
               <button
@@ -339,7 +419,7 @@ export function SectorTradeReport({
                 <th
                   scope="col"
                   aria-sort={
-                    sort === 'hub'
+                    sort === 'hub' || sort === 'demand'
                       ? undefined
                       : sort === 'asc'
                         ? 'ascending'
@@ -363,7 +443,16 @@ export function SectorTradeReport({
                           className="SectorTradeMonitor__hubName"
                           title={hub?.specialization}
                         >
-                          <strong>{hub?.name ?? heading}</strong>
+                          <strong>
+                            {key === 'premium' && (
+                              <Icon
+                                name="fire"
+                                aria-hidden="true"
+                                className="SectorTradeMonitor__premium"
+                              />
+                            )}{' '}
+                            {hub?.name ?? heading}
+                          </strong>
                           {hub && (
                             <span>
                               Ваша репутация <b>{hub.reputation}</b>/100
@@ -390,6 +479,8 @@ export function SectorTradeReport({
                         hub={source}
                         showHub={!hub}
                         age={age_seconds}
+                        showPremium={sort !== 'demand' && !highOnly}
+                        suppliers={suppliers.get(item.id)}
                       />
                     );
                   })}
