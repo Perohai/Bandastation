@@ -72,6 +72,9 @@
 "al" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
 /obj/effect/spawner/structure/window/reinforced/plasma,
+/obj/machinery/door/poddoor/shutters/radiation/preopen{
+	id = "trade_core_shutters"
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "am" = (
@@ -110,6 +113,9 @@
 "ap" = (
 /obj/effect/spawner/structure/window/reinforced/plasma,
 /obj/structure/cable/layer1,
+/obj/machinery/door/poddoor/shutters/radiation/preopen{
+	id = "trade_core_shutters"
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "aq" = (
@@ -171,6 +177,9 @@
 	color = "#00FFFF"
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
+/obj/machinery/door/poddoor/shutters/radiation/preopen{
+	id = "trade_core_shutters"
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "ay" = (
@@ -208,6 +217,9 @@
 /area/shuttle/overmap_ship/caravan/engineering)
 "aB" = (
 /obj/effect/spawner/structure/window/reinforced/plasma,
+/obj/machinery/door/poddoor/shutters/radiation/preopen{
+	id = "trade_core_shutters"
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "aC" = (
@@ -454,6 +466,9 @@
 /obj/machinery/door/airlock/engineering{
 	name = "Технический отсек";
 	req_access = list("caravan")
+	},
+/obj/machinery/door/poddoor/shutters/radiation/preopen{
+	id = "trade_core_shutters"
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
@@ -1356,6 +1371,7 @@
 "eu" = (
 /obj/effect/landmark/away_mission/caravan_engineer,
 /obj/structure/cable,
+/obj/structure/sign/warning/cold_temp/directional/south,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "ev" = (
@@ -1568,6 +1584,13 @@
 /obj/effect/spawner/random/structure/crate,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/caravan/cargo)
+"lp" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/structure/sign/warning/cold_temp/directional/south,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/caravan/engineering)
 "lN" = (
 /obj/machinery/holopad/ship,
 /obj/effect/turf_decal/tile/blue/half/contrasted,
@@ -1632,7 +1655,11 @@
 "EK" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
-/obj/machinery/door/firedoor,
+/obj/machinery/button/door/directional/north{
+	id = "trade_core_shutters";
+	name = "Core Shutters";
+	pixel_y = 39
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/caravan/engineering)
 "Go" = (
@@ -2013,7 +2040,7 @@ bE
 by
 aL
 be
-aN
+lp
 aL
 aB
 ap
