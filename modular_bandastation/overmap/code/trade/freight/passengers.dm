@@ -67,8 +67,8 @@
 	var/inspecting = FALSE
 	name = "Билет и личные заметки"
 	desc = "Уточнить место высадки. Рядом с грузом можно составить акт осмотра."
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "camera_jump"
+	button_icon = 'modular_bandastation/overmap/icons/freight_actions.dmi'
+	button_icon_state = "ticket"
 	can_be_shared = FALSE
 
 /datum/action/innate/freight_ticket/Activate()
@@ -124,20 +124,48 @@
 	to_chat(witness, span_notice("Вы подписали акт осмотра [witnessed_shipment]. Сообщите об этом экипажу."))
 	ship.notify_freight_crew("Партия [witnessed_shipment] · [witness.real_name] подтвердил исправность упаковки. При частичной потере оплаты страховка покроет половину удержания за происшествие.", dispatch = TRUE)
 
-/datum/overmap_freight_contract/proc/show_ticket(mob/passenger)
+/datum/overmap_freight_contract/proc/ticket_markup(mob/passenger)
 	if(!passenger || payload_ref?.resolve() != passenger || status != FREIGHT_CONTRACT_ACTIVE)
-		return
-	to_chat(passenger, span_boldnotice("[passenger_title] · [source_name] → [destination_name]. До высадки [max(0, ceil((deadline - world.time) / (1 MINUTES)))] мин."))
-	to_chat(passenger, span_notice("Личные заметки. [passenger_brief]"))
+		return null
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/minutes = max(0, ceil((deadline - world.time) / (1 MINUTES)))
+	var/list/rows = list(
+		"<h2>[passenger_title]</h2>",
+		"[span_info("[source_name] → [destination_name]")] · До высадки [minutes] мин.",
+		"<hr/>",
+		"<b>Личные заметки</b><br>[span_notice(passenger_brief)]",
+		"<hr/>",
+	)
+	var/list/steps = list()
 	if(ship?.freight_current_outpost() == destination_name)
-		to_chat(passenger, span_notice("Вы прибыли. Встаньте рядом с торговым терминалом узла и попросите экипаж оформить высадку. Вы сами решаете, остаться на узле или завершить роль."))
-	else if(ship && !freight_payload_on_hull(passenger, ship.port))
-		to_chat(passenger, span_notice("До вылета поднимитесь на борт [ship.port.name]. Попросите экипаж показать пассажирскую зону."))
-	if(witnessed_shipment)
-		to_chat(passenger, span_notice("Подписан акт осмотра [witnessed_shipment]."))
+		steps += "Вы прибыли. Встаньте рядом с торговым терминалом узла и попросите экипаж оформить высадку. Вы сами решаете, остаться на узле или завершить роль."
 	else
-		to_chat(passenger, span_notice("По желанию согласуйте с экипажем осмотр одной партии. Встаньте рядом с исправным грузом в трюме и снова откройте билет."))
+		var/on_hull = ship && freight_payload_on_hull(passenger, ship.port)
+		if(ship && !on_hull)
+			var/boarding_target = ship.port.name
+			if(ship.away_ship_name)
+				boarding_target = "судна «[ship.away_ship_name]»"
+			steps += "До вылета поднимитесь на борт [boarding_target]. Попросите экипаж показать пассажирскую зону."
+			steps += "Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."
+		else if(ship)
+			steps += "Оставайтесь на борту до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."
+		else
+			steps += "Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."
+	steps += "Ваша именная карта открывает двери пассажирских зон."
+	if(witnessed_shipment)
+		steps += "Подписан акт осмотра [witnessed_shipment]."
+	else
+		steps += "По желанию согласуйте с экипажем осмотр одной партии. Встаньте рядом с исправным грузом в трюме и снова откройте билет."
+	rows += "<b>Памятка пассажира</b>"
+	for(var/step in steps)
+		rows += "&bull; [step]"
+	return custom_boxed_message("blue_box", jointext(rows, "<br>"))
+
+/datum/overmap_freight_contract/proc/show_ticket(mob/passenger)
+	var/markup = ticket_markup(passenger)
+	if(!markup)
+		return
+	to_chat(passenger, markup)
 
 /datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE)
 	if(QDELETED(src) || QDELETED(passenger) || !passenger.mind || status != FREIGHT_CONTRACT_ACTIVE)
@@ -148,8 +176,6 @@
 	ticket_action = new(src)
 	ticket_action.Grant(passenger)
 	show_ticket(passenger)
-	to_chat(passenger, span_notice("Ваша именная карта открывает двери пассажирских зон."))
-	to_chat(passenger, span_notice("Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."))
 	if(!undercover)
 		var/mob/living/carbon/human/civilian = passenger
 		if(istype(civilian) && civilian.back)
@@ -341,8 +367,8 @@
 /datum/action/innate/freight_covert
 	name = "Тайное поручение"
 	desc = "Уточнить ход интервью или выполнить поручение у цели."
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "camera_jump"
+	button_icon = 'modular_bandastation/overmap/icons/freight_actions.dmi'
+	button_icon_state = "covert"
 	check_flags = AB_CHECK_INCAPACITATED|AB_CHECK_HANDS_BLOCKED|AB_CHECK_CONSCIOUS
 	can_be_shared = FALSE
 	var/busy = FALSE

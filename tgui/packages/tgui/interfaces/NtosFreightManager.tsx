@@ -12,6 +12,7 @@ import { FreightContent } from '../bandastation/FreightArt';
 import { FreightTicket, type Offer } from '../bandastation/FreightBooking';
 import {
   FreightStandings,
+  type FreightProgression,
   type Standing,
 } from '../bandastation/FreightStandings';
 import { type Contract, ManifestEntry } from '../bandastation/ManifestEntry';
@@ -102,6 +103,7 @@ type Data = {
   contracts: Contract[];
   reviews: PassengerReview[];
   reputation: Standing[];
+  progress?: FreightProgression | null;
   access?: {
     guestCard?: { id: string; name: string; granted: boolean; full?: boolean };
     members: CrewMember[];
@@ -512,7 +514,10 @@ export const NtosFreightManager = () => {
   );
 
   const renderReputation = () => (
-    <FreightStandings reputation={data.reputation} />
+    <FreightStandings
+      reputation={data.reputation}
+      progress={data.progress}
+    />
   );
 
   const renderAccess = () => (

@@ -298,4 +298,5 @@ float32 сведена в моно PCM16; частота 48 кГц и длите
 - `icons/caravan_caps.dmi` — головные уборы экипажа «Каравана» в инвентаре и на персонаже;
 - `icons/caravan_furniture.dmi` — двухъярусные койки, лестница и шкафы «Каравана»;
 - `icons/freight_containers.dmi` и `icons/freight_crates.dmi` — грузовые контейнеры и опломбированные ящики контрактов;
+- `icons/freight_actions.dmi` — оригинальные иконки действий грузовой камеры, билета пассажира и тайного поручения (BandaStation contributors, CC BY-SA 3.0);
 - `icons/ship_guard.dmi` и `icons/ship_guard_worn.dmi` — форма, бронекуртка, берет и рюкзак корабельной охраны.

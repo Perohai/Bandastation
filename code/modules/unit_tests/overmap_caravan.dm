@@ -53,6 +53,12 @@
 		var/datum/job/away_mission/job = SSjob.get_job_type(job_type)
 		TEST_ASSERT_EQUAL(length(spawns[job_type]), job.spawn_positions, "The mapped spawn positions must fit [job.title]")
 	TEST_ASSERT_NOTNULL(mission.find_latejoin_spawn(vessel), "The caravan must provide a walkable cryopod arrival tile")
+	var/checked_lockers = 0
+	for(var/turf/tile as anything in vessel.return_turfs())
+		for(var/obj/structure/closet/secure_closet/caravan/locker in tile)
+			TEST_ASSERT(!findtext(locker.name, "Караван"), "Caravan lockers must keep neutral names without the fixed ship name.")
+			checked_lockers++
+	TEST_ASSERT(checked_lockers >= 3, "The caravan map must contain the mapped crew lockers.")
 
 /// Map cleanup yields, so finish it before the unit-test datum's synchronous Destroy.
 /datum/unit_test/overmap_caravan_spawn/proc/discard_hull()

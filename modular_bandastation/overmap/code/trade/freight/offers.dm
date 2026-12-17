@@ -5,6 +5,18 @@
 		freight_reputation[corporation] = FREIGHT_REPUTATION_NEUTRAL
 	return clamp(freight_reputation[corporation], 0, 100)
 
+/// Progression curve shared by the reputation UI and capacity checks.
+/proc/overmap_freight_capacity_limit(total_reputation, scale_count)
+	if(!isnum(total_reputation) || !isnum(scale_count) || scale_count <= 0)
+		return FREIGHT_BASE_ACTIVE_CONTRACTS
+	var/limit = FREIGHT_BASE_ACTIVE_CONTRACTS
+	for(var/extra in 1 to FREIGHT_MAX_ACTIVE_CONTRACTS - FREIGHT_BASE_ACTIVE_CONTRACTS)
+		var/threshold = FREIGHT_CAPACITY_THRESHOLD_FIRST + (extra - 1) * FREIGHT_CAPACITY_THRESHOLD_STEP
+		if(threshold > FREIGHT_CAPACITY_THRESHOLD_LAST || total_reputation < threshold * scale_count)
+			break
+		limit++
+	return min(limit, FREIGHT_MAX_ACTIVE_CONTRACTS)
+
 /datum/overmap/ship/proc/adjust_freight_reputation(corporation, amount, reason, completed, count_outcome = TRUE)
 	if(!overmap_freight_is_corporation(corporation) || !amount)
 		return freight_reputation_for(corporation)
@@ -24,15 +36,18 @@
 		"reason" = reason,
 		"time" = world.time,
 	)
+	if(applied_delta)
+		freight_reputation[corporation] = new_value
+	freight_total_reputation()
 	ship_ui_changed("freight")
 	if(!applied_delta)
 		return new_value
-	freight_reputation[corporation] = new_value
 	var/hull_name = port ? port.name : "unknown hull"
 	log_game("Freight reputation for [corporation] on [hull_name] changed by [applied_delta] to [new_value]: [reason]")
 	return new_value
 
 /datum/overmap/ship/proc/freight_reputation_data()
+	freight_total_reputation()
 	var/list/result = list()
 	for(var/corporation in overmap_freight_catalog())
 		var/list/last_change = freight_last_change_by_corporation[corporation]
@@ -61,6 +76,36 @@
 		))
 	result += list(freight_passenger_standing_data())
 	return result
+
+/// Summary for the reputation screen: combined total, average and simultaneous contract limit.
+/datum/overmap/ship/proc/freight_reputation_progress_data()
+	var/total = freight_total_reputation()
+	var/scales = max(1, freight_reputation_scale_count())
+	var/limit = overmap_freight_capacity_limit(total, scales)
+	var/progress = 100
+	var/next_average
+	var/next_total
+	if(limit < FREIGHT_MAX_ACTIVE_CONTRACTS)
+		var/extra = limit - FREIGHT_BASE_ACTIVE_CONTRACTS + 1
+		next_average = FREIGHT_CAPACITY_THRESHOLD_FIRST + (extra - 1) * FREIGHT_CAPACITY_THRESHOLD_STEP
+		next_total = next_average * scales
+		var/previous_total = FREIGHT_REPUTATION_NEUTRAL * scales
+		if(limit > FREIGHT_BASE_ACTIVE_CONTRACTS)
+			previous_total = (next_average - FREIGHT_CAPACITY_THRESHOLD_STEP) * scales
+		progress = clamp(round(100 * (total - previous_total) / max(1, next_total - previous_total)), 0, 100)
+	return list(
+		"total" = total,
+		"average" = round(total / scales),
+		"scales" = scales,
+		"maximumTotal" = scales * 100,
+		"limit" = limit,
+		"base" = FREIGHT_BASE_ACTIVE_CONTRACTS,
+		"maximum" = FREIGHT_MAX_ACTIVE_CONTRACTS,
+		"nextLimit" = next_average ? limit + 1 : null,
+		"nextAverage" = next_average,
+		"nextTotal" = next_total,
+		"progress" = progress,
+	)
 
 /// Quote the direct chart distance once per board. Detours and duplicate berths never increase pay.
 /datum/overmap/ship/proc/freight_distances(source_name)
@@ -265,7 +310,7 @@
 		return FALSE
 	var/id = offer["id"]
 	var/kind = offer["kind"]
-	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
+	if(freight_reservations[id] || freight_tile_reserved(tile, kind) || active_freight_contract_count() + length(freight_reservations) >= freight_active_contract_limit())
 		return FALSE
 	if(kind == FREIGHT_KIND_PASSENGER && (freight_pending || world.time < freight_passenger_retry_at))
 		return FALSE

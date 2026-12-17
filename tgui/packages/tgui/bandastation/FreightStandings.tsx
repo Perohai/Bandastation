@@ -18,17 +18,67 @@ export type Standing = {
   last_reason?: string;
 };
 
+export type FreightProgression = {
+  total: number;
+  average: number;
+  scales: number;
+  maximumTotal: number;
+  limit: number;
+  base: number;
+  maximum: number;
+  nextLimit?: number | null;
+  nextAverage?: number | null;
+  nextTotal?: number | null;
+  progress: number;
+};
+
 export function FreightStandings({
   reputation = [],
+  progress,
 }: {
   reputation: Standing[];
+  progress?: FreightProgression | null;
 }) {
   return (
     <Section title="Репутация перевозчика">
       <Box color="label" mb={1}>
         Каждый отправитель оценивает корабль отдельно. Отзывы пассажиров меняют
-        только пассажирский рейтинг.
+        только пассажирский рейтинг. Общая репутация всех направлений открывает
+        больше одновременных заказов.
       </Box>
+      {!!progress && (
+        <Box mb={1}>
+          <div className="FreightDispatch">
+            <div>
+              <div className="FreightMeta">Общая репутация</div>
+              <strong>
+                {progress.total} / {progress.maximumTotal}
+              </strong>
+            </div>
+            <div>
+              <div className="FreightMeta">Средняя оценка</div>
+              <strong>{progress.average} / 100</strong>
+            </div>
+            <div>
+              <div className="FreightMeta">Заказов одновременно</div>
+              <strong>
+                {progress.limit} из {progress.maximum}
+              </strong>
+            </div>
+          </div>
+          <Box
+            className="FreightStanding__track"
+            color={progress.limit >= progress.maximum ? 'good' : 'orange'}
+          >
+            <div style={{ width: `${progress.progress}%` }} />
+          </Box>
+          <Box color="label">
+            {progress.nextLimit
+              ? `До ${progress.nextLimit} заказов сразу: средняя репутация ${progress.nextAverage} (ещё ${Math.max(0, (progress.nextTotal || 0) - progress.total)} очк. общей репутации)`
+              : `Достигнут максимум: ${progress.maximum} заказов одновременно.`}
+          </Box>
+        </Box>
+      )}
       {!reputation.length && (
         <Box color="label">Данных об отправителях пока нет.</Box>
       )}

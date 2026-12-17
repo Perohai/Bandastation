@@ -1783,6 +1783,14 @@
 			"authors": ["Perohai", "BandaStation contributors"],
 			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-караван"},
 			"changes": "Worn icons for the ship guard uniform, vest, beret and backpack."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/freight_actions.dmi",
+			"sha256": "0a3c3c6b2076ed5d6ee80f923cc2fb7f81300ceb1257d616e3b5b9176f37c9d5",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-караван"},
+			"changes": "Original 32x32 action icons for freight contracts, camera handoff, corporate reputation, passenger ticket and covert tasks."
 		}
 	]
 }

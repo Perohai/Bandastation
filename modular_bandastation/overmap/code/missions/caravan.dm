@@ -411,7 +411,7 @@
 
 /// Spare duty kits share only the ship's radio and a first aid dressing.
 /obj/structure/closet/secure_closet/caravan
-	name = "Шкаф вахтенной службы «Каравана»"
+	name = "Шкаф вахтенной службы"
 	desc = "Запасная форма и снаряжение для корабельной вахты."
 	icon = 'modular_bandastation/overmap/icons/caravan_furniture.dmi'
 	icon_state = "pilot"
@@ -436,7 +436,7 @@
 	worn_icon_state = "guard_worn"
 
 /obj/structure/closet/secure_closet/caravan/guard
-	name = "Шкаф охраны «Каравана»"
+	name = "Шкаф охраны"
 	icon_state = "guard"
 	req_access = list(ACCESS_CARAVAN_ARMORY)
 
@@ -459,7 +459,7 @@
 	worn_icon_state = "engineer_worn"
 
 /obj/structure/closet/secure_closet/caravan/engineer
-	name = "Шкаф бортинженера «Каравана»"
+	name = "Шкаф бортинженера"
 	icon_state = "engineer"
 	req_access = list(ACCESS_CARAVAN_ENGINEER)
 
@@ -484,7 +484,7 @@
 	worn_icon_state = "pilot_worn"
 
 /obj/structure/closet/secure_closet/caravan/pilot
-	name = "Шкаф пилота «Каравана»"
+	name = "Шкаф пилота"
 	icon_state = "pilot"
 
 /obj/structure/closet/secure_closet/caravan/pilot/PopulateContents()

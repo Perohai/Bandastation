@@ -259,12 +259,13 @@
 	if(freight_manager_tick != world.time || !freight_manager_views)
 		freight_manager_views = list()
 		freight_manager_tick = world.time
-	var/key = "[include_offers]#[include_offers && can_accept]#[source_name]#[active_count]#[length(freight_reservations)]"
+	var/limit = freight_active_contract_limit()
+	var/key = "[include_offers]#[include_offers && can_accept]#[source_name]#[active_count]#[length(freight_reservations)]#[limit]"
 	if(freight_manager_views[key])
 		return freight_manager_views[key]
 	var/list/nodes = freight_trade_nodes(port, include_offers)
 	if(include_offers)
-		var/has_capacity = active_count + length(freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
+		var/has_capacity = active_count + length(freight_reservations) < limit
 		for(var/list/node as anything in nodes)
 			var/list/node_offers = node["offers"]
 			for(var/list/offer as anything in node_offers)
@@ -303,6 +304,7 @@
 	var/show_nodes = active_page == "overview" || active_page == "offers"
 	var/source_name = (show_nodes || active_page == "manifest") ? ship.freight_current_outpost() : null
 	var/active_count = ship.active_freight_contract_count()
+	var/active_limit = ship.freight_active_contract_limit()
 	var/list/nodes = show_nodes ? ship.freight_manager_nodes(active_page == "offers", can_accept, source_name, active_count) : list()
 	var/list/contracts = active_page == "manifest" ? ship.freight_manifest(null, source_name, can_deliver, FALSE) : list()
 	var/manifest_count = 0
@@ -338,7 +340,7 @@
 		"canManageAccess" = can_manage_access,
 		"activeCount" = active_count,
 		"reservedCount" = length(ship.freight_reservations),
-		"limit" = FREIGHT_MAX_ACTIVE_CONTRACTS,
+		"limit" = active_limit,
 		"pending" = !!ship.freight_pending,
 		"cooldown" = max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))),
 		"passengerCooldown" = max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))),
@@ -348,6 +350,7 @@
 		"ashore" = active_page == "overview" ? ship.freight_ashore() : list(),
 		"reviews" = active_page == "reviews" ? ship.freight_review_data(living_user.mind) : list(),
 		"reputation" = active_page == "reputation" ? ship.freight_reputation_data() : list(),
+		"progress" = active_page == "reputation" ? ship.freight_reputation_progress_data() : null,
 		"access" = access,
 	)
 

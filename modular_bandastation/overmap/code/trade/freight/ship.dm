@@ -19,6 +19,8 @@
 	var/list/freight_finance_history = list()
 	var/list/freight_passenger_reviews = list()
 	var/freight_passenger_standing = 50
+	/// Sum of all corporate and passenger standings; refreshed on every change and capacity check.
+	var/freight_combined_reputation = 0
 	var/freight_passenger_completed = 0
 	var/freight_passenger_failed = 0
 	var/freight_passenger_neutralized = 0
@@ -42,6 +44,20 @@
 		if(contract.status == FREIGHT_CONTRACT_ACTIVE)
 			active_count++
 	return active_count
+
+/datum/overmap/ship/proc/freight_reputation_scale_count()
+	return length(overmap_freight_catalog()) + 1
+
+/// Recompute the combined progress value from the live reputation scales.
+/datum/overmap/ship/proc/freight_total_reputation()
+	var/total = clamp(freight_passenger_standing, 0, 100)
+	for(var/corporation in overmap_freight_catalog())
+		total += freight_reputation_for(corporation)
+	freight_combined_reputation = total
+	return total
+
+/datum/overmap/ship/proc/freight_active_contract_limit()
+	return overmap_freight_capacity_limit(freight_total_reputation(), freight_reputation_scale_count())
 
 /datum/overmap/ship/proc/prune_freight_contracts()
 	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts.Copy())
@@ -226,6 +242,8 @@
 			freight_passenger_failed++
 	freight_passenger_last_delta = freight_passenger_standing - old_value
 	freight_passenger_last_reason = reason
+	freight_total_reputation()
+	ship_ui_changed("freight")
 	return freight_passenger_last_delta
 
 /datum/overmap/ship/proc/neutralize_passenger_standing(reason, amount = 0)
@@ -234,6 +252,8 @@
 	freight_passenger_neutralized++
 	freight_passenger_last_delta = freight_passenger_standing - old_value
 	freight_passenger_last_reason = reason
+	freight_total_reputation()
+	ship_ui_changed("freight")
 	return freight_passenger_last_delta
 
 /// Show this ninth, independent scale in both existing reputation interfaces.

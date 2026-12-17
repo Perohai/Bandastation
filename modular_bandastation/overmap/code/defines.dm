@@ -173,7 +173,13 @@
 /// Ship-wide cooldown between taking freight orders.
 #define FREIGHT_OFFER_ACCEPT_COOLDOWN (5 SECONDS)
 #define FREIGHT_AUDIT_INTERVAL (2 SECONDS)
-#define FREIGHT_MAX_ACTIVE_CONTRACTS 4
+/// Starting number of simultaneous contracts (including reservations) and the progression ceiling.
+#define FREIGHT_BASE_ACTIVE_CONTRACTS 4
+#define FREIGHT_MAX_ACTIVE_CONTRACTS 10
+/// Average standing across all corporate and passenger scales unlocks one extra contract slot per step.
+#define FREIGHT_CAPACITY_THRESHOLD_FIRST 55
+#define FREIGHT_CAPACITY_THRESHOLD_STEP 5
+#define FREIGHT_CAPACITY_THRESHOLD_LAST 80
 
 /// Passenger contracts get more time for manual boarding and terminal handoff.
 #define FREIGHT_PASSENGER_STANDARD_DURATION (40 MINUTES)

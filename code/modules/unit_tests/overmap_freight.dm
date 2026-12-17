@@ -41,6 +41,9 @@
 	TEST_ASSERT_EQUAL(overmap_freight_reward("heavy"), 840, "Heavy freight reward.")
 	TEST_ASSERT_EQUAL(overmap_freight_reward("passenger"), 560, "Passenger reward.")
 	TEST_ASSERT_EQUAL(overmap_freight_reward("invalid"), 0, "Unknown contract kinds must not grant money.")
+	var/list/action_states = icon_states('modular_bandastation/overmap/icons/freight_actions.dmi')
+	for(var/action_state in list("contracts", "deliver", "reputation", "ticket", "covert"))
+		TEST_ASSERT(action_state in action_states, "Freight action icon state [action_state] must exist.")
 	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("passenger", FALSE), 40 MINUTES, "Standard passenger contracts must allow forty minutes.")
 	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("passenger", TRUE), 20 MINUTES, "Express passenger contracts must allow twenty minutes.")
 	TEST_ASSERT_EQUAL(overmap_freight_contract_duration("crate", FALSE), 20 MINUTES, "Standard cargo deadlines remain unchanged.")
@@ -1629,3 +1632,110 @@
 	TEST_ASSERT(!attacker.freight_has_permission(observer.mind, "DELIVER"), "VIEW alone does not grant the redirect permission.")
 	TEST_ASSERT(attacker.set_freight_access(captain.mind, REF(observer.mind), list("VIEW", "DELIVER")), "The captain can add delivery access.")
 	TEST_ASSERT(attacker.freight_has_permission(observer.mind, "DELIVER"), "An operator with DELIVER can redirect captured cargo.")
+
+/// Combined reputation opens extra simultaneous contracts from the starting four up to ten.
+/datum/unit_test/overmap_docking/freight_capacity_progression/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/list/corporations = overmap_freight_catalog()
+	var/scale_count = length(corporations) + 1
+	var/base_limit = 4
+	var/max_limit = 10
+	var/first_threshold = 55
+	var/threshold_step = 5
+	var/neutral = 50
+	TEST_ASSERT_EQUAL(entity.freight_reputation_scale_count(), scale_count, "All corporate and passenger scales count toward progression.")
+	TEST_ASSERT_EQUAL(entity.freight_total_reputation(), neutral * scale_count, "Combined reputation starts neutral.")
+	TEST_ASSERT_EQUAL(entity.freight_combined_reputation, neutral * scale_count, "The aggregate variable stores the initial sum.")
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit, "Neutral reputation keeps the starting four slots.")
+	for(var/index in 1 to max_limit - base_limit)
+		var/value = first_threshold + (index - 1) * threshold_step
+		for(var/corporation in corporations)
+			entity.freight_reputation[corporation] = value
+		entity.freight_passenger_standing = value
+		var/total = entity.freight_total_reputation()
+		TEST_ASSERT_EQUAL(total, value * scale_count, "Combined reputation sums every scale at [value].")
+		TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit + index, "Threshold [value] unlocks the next simultaneous slot.")
+		var/list/progress = entity.freight_reputation_progress_data()
+		TEST_ASSERT_EQUAL(progress["total"], total, "The UI summary reports the combined total.")
+		TEST_ASSERT_EQUAL(progress["average"], value, "The UI summary reports the average scale.")
+		TEST_ASSERT_EQUAL(progress["limit"], base_limit + index, "The UI summary reports the active limit.")
+		if(base_limit + index < max_limit)
+			TEST_ASSERT_EQUAL(progress["nextLimit"], base_limit + index + 1, "The next slot is previewed.")
+			TEST_ASSERT_EQUAL(progress["nextAverage"], value + threshold_step, "The next threshold is previewed.")
+		else
+			TEST_ASSERT_NULL(progress["nextLimit"], "The maximum limit has no next tier.")
+			TEST_ASSERT_EQUAL(progress["progress"], 100, "The progress bar is full at the ceiling.")
+	for(var/corporation in corporations)
+		entity.freight_reputation[corporation] = first_threshold
+	entity.freight_passenger_standing = first_threshold
+	entity.freight_reputation["Nanotrasen"] = first_threshold - 1
+	TEST_ASSERT_EQUAL(entity.freight_total_reputation(), first_threshold * scale_count - 1, "Loss on one scale lowers the combined total.")
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit, "Falling below a threshold removes the bonus slot.")
+	entity.adjust_freight_reputation("Nanotrasen", 1, "Unit test: restore capacity threshold", FALSE, FALSE)
+	TEST_ASSERT_EQUAL(entity.freight_total_reputation(), first_threshold * scale_count, "Regaining reputation updates the aggregate.")
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit + 1, "Crossing the threshold restores the slot.")
+	entity.adjust_freight_reputation("Nanotrasen", -1, "Unit test: lose capacity threshold", FALSE, FALSE)
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit, "Losing reputation lowers the limit again.")
+	entity.adjust_passenger_standing(1, "Unit test: passenger standing threshold", FALSE, FALSE)
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit + 1, "Passenger standing also contributes to progression.")
+	entity.adjust_passenger_standing(-1, "Unit test: passenger standing threshold", FALSE, FALSE)
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit, "Passenger standing loss lowers the limit.")
+	for(var/corporation in corporations)
+		entity.freight_reputation[corporation] = 100
+	entity.freight_passenger_standing = 100
+	TEST_ASSERT_EQUAL(entity.freight_total_reputation(), scale_count * 100, "Perfect standing sums to the maximum total.")
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), max_limit, "The cap is ten simultaneous contracts.")
+	for(var/corporation in corporations)
+		entity.freight_reputation[corporation] = neutral
+	entity.freight_passenger_standing = neutral
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit, "Resetting to neutral restores the base limit.")
+	var/turf/base_tile = space.bottom_left_turfs[reservation_decks]
+	var/list/reservation_tiles = list()
+	var/list/reservation_offers = list()
+	for(var/index in 1 to max_limit)
+		reservation_tiles += locate(base_tile.x + index, base_tile.y, base_tile.z)
+		reservation_offers += list(list("id" = "capacity_[index]_[REF(src)]", "kind" = "crate", "slot" = "[index]", "express" = FALSE))
+	for(var/index in 1 to base_limit)
+		TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", reservation_offers[index], reservation_tiles[index]), "Reservation [index] fits the base limit.")
+	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", reservation_offers[base_limit + 1], reservation_tiles[base_limit + 1]), "The fifth simultaneous contract is blocked at neutral standing.")
+	for(var/corporation in corporations)
+		entity.adjust_freight_reputation(corporation, first_threshold - neutral, "Unit test: reach first capacity threshold", null, FALSE)
+	entity.adjust_passenger_standing(first_threshold - neutral, "Unit test: reach first capacity threshold", null, FALSE)
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit + 1, "Average 55 unlocks the fifth slot.")
+	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", reservation_offers[base_limit + 1], reservation_tiles[base_limit + 1]), "The unlocked fifth reservation succeeds.")
+	entity.adjust_passenger_standing(-5, "Unit test: capacity downgrade", null, FALSE)
+	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), base_limit, "Downgrade lowers the limit immediately.")
+	TEST_ASSERT_EQUAL(length(entity.freight_reservations), base_limit + 1, "Existing reservations survive a downgrade.")
+	for(var/list/offer as anything in reservation_offers)
+		entity.release_freight_offer(offer["id"], FALSE)
+
+/// Passenger role messages are rendered as a structured ticket card.
+/datum/unit_test/overmap_docking/freight_passenger_ticket/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/outside = space.bottom_left_turfs[reservation_decks]
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, outside)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 560, passenger)
+	contract.passenger_title = "Архивист"
+	contract.passenger_brief = "В каталоге есть только название корабля."
+	contract.deadline = world.time + 40 MINUTES
+	var/markup = contract.ticket_markup(passenger)
+	TEST_ASSERT_NOTNULL(markup, "An active passenger contract renders a ticket.")
+	TEST_ASSERT(findtext(markup, "boxed_message blue_box"), "The ticket is rendered as a styled card.")
+	TEST_ASSERT(findtext(markup, "<h2>Архивист</h2>"), "The passenger role is the card heading.")
+	TEST_ASSERT(findtext(markup, "Nanotrasen → Donk Co."), "The route is shown on the card.")
+	TEST_ASSERT(!findtext(markup, "Donk Co.."), "The route does not double the destination period.")
+	TEST_ASSERT(findtext(markup, "Личные заметки"), "The card separates personal notes.")
+	TEST_ASSERT(findtext(markup, "Памятка пассажира"), "The card includes a passenger checklist.")
+	TEST_ASSERT(findtext(markup, "До вылета поднимитесь на борт"), "An ashore passenger sees the boarding step.")
+	TEST_ASSERT(findtext(markup, "Ваша именная карта открывает двери пассажирских зон."), "The card explains passenger access.")
+	TEST_ASSERT(findtext(markup, "По желанию согласуйте с экипажем осмотр одной партии"), "The card explains the optional inspection.")
+	passenger.forceMove(get_turf(ship))
+	markup = contract.ticket_markup(passenger)
+	TEST_ASSERT(findtext(markup, "Оставайтесь на борту до отстыковки."), "An aboard passenger sees the remaining boarding instruction.")
+	TEST_ASSERT(!findtext(markup, "До вылета поднимитесь на борт"), "An aboard passenger is not told to board again.")
+	contract.witnessed_shipment = "freight-42"
+	markup = contract.ticket_markup(passenger)
+	TEST_ASSERT(findtext(markup, "Подписан акт осмотра freight-42."), "A signed inspection replaces the invitation.")
+	TEST_ASSERT(!findtext(markup, "По желанию согласуйте с экипажем осмотр одной партии"), "The inspection invitation disappears after signing.")

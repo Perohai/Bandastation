@@ -312,8 +312,8 @@
 
 /datum/action/innate/freight_contract_offer
 	name = "Транспортные контракты"
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "slime_down"
+	button_icon = 'modular_bandastation/overmap/icons/freight_actions.dmi'
+	button_icon_state = "contracts"
 
 /datum/action/innate/freight_contract_offer/Activate()
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
@@ -322,8 +322,8 @@
 
 /datum/action/innate/freight_contract_delivery
 	name = "Сдать контейнер под камерой"
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "slime_up"
+	button_icon = 'modular_bandastation/overmap/icons/freight_actions.dmi'
+	button_icon_state = "deliver"
 
 /datum/action/innate/freight_contract_delivery/Activate()
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
@@ -332,8 +332,8 @@
 
 /datum/action/innate/freight_reputation
 	name = "Репутация корпораций"
-	button_icon = 'icons/mob/actions/actions_silicon.dmi'
-	button_icon_state = "camera_jump"
+	button_icon = 'modular_bandastation/overmap/icons/freight_actions.dmi'
+	button_icon_state = "reputation"
 
 /datum/action/innate/freight_reputation/Activate()
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = target
@@ -402,6 +402,7 @@
 	var/list/offers = list()
 	var/list/contracts = list()
 	var/active_count = 0
+	var/active_limit = ship ? ship.freight_active_contract_limit() : FREIGHT_BASE_ACTIVE_CONTRACTS
 	var/list/permissions = ship && base_session_valid(user) ? ship.freight_permissions_for(user.mind) : list()
 	var/can_view = ("VIEW" in permissions)
 	var/can_accept = can_view && ("ACCEPT" in permissions)
@@ -416,7 +417,7 @@
 				var/clear_heavy
 				var/manual_ready
 				var/passenger_ready
-				var/available = can_accept && world.time >= ship.freight_next_offer && active_count + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
+				var/available = can_accept && world.time >= ship.freight_next_offer && active_count + length(ship.freight_reservations) < active_limit
 				for(var/list/offer as anything in board_offers)
 					var/kind = offer["kind"]
 					if(available && kind == FREIGHT_KIND_HEAVY && camera_active && isnull(clear_heavy))
@@ -445,7 +446,7 @@
 		"tile" = camera_active && tile ? "[tile.x], [tile.y]" : null,
 		"pending" = can_view && !!ship?.freight_pending,
 		"cooldown" = can_view ? max(0, ceil((ship.freight_next_offer - world.time) / (1 SECONDS))) : 0,
-		"limit" = FREIGHT_MAX_ACTIVE_CONTRACTS,
+		"limit" = active_limit,
 		"active_count" = active_count,
 		"reserved_count" = can_view ? length(ship.freight_reservations) : 0,
 		"passenger_cooldown" = can_view ? max(0, ceil((ship.freight_passenger_retry_at - world.time) / (1 SECONDS))) : 0,
@@ -491,7 +492,8 @@
 	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
 	if(!console || !console.ui_session_valid(user) || !hull.overmap_ship.freight_has_permission(user.mind, "VIEW"))
 		return list("reputation" = list())
-	return list("reputation" = hull.overmap_ship.freight_reputation_data())
+	var/datum/overmap/ship/ship = hull.overmap_ship
+	return list("reputation" = ship.freight_reputation_data(), "progress" = ship.freight_reputation_progress_data())
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/open_reputation(mob/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull()
@@ -657,7 +659,7 @@
 	var/datum/overmap/ship/ship = receiver.overmap_ship
 	var/list/items = list()
 	var/list/space = list()
-	var/capacity = receiver.has_ship_bank() && ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
+	var/capacity = receiver.has_ship_bank() && ship.active_freight_contract_count() + length(ship.freight_reservations) < ship.freight_active_contract_limit()
 	var/can_redirect = ship.freight_has_permission(user?.mind, "DELIVER")
 	for(var/datum/overmap_freight_contract/job as anything in victim.overmap_ship.freight_contracts)
 		if(!job.can_redirect(victim))
@@ -674,7 +676,7 @@
 	var/datum/overmap/ship_docking/boarding/link = boarding_ref?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/receiver = boarding_receiver(victim, link)
 	var/datum/overmap/ship/ship = receiver?.overmap_ship
-	if(!ship || !ship.get_freight_account() || !boarding_access(user, victim, link, "DELIVER") || ship.active_freight_contract_count() + length(ship.freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
+	if(!ship || !ship.get_freight_account() || !boarding_access(user, victim, link, "DELIVER") || ship.active_freight_contract_count() + length(ship.freight_reservations) >= ship.freight_active_contract_limit())
 		return FALSE
 	for(var/datum/overmap_freight_contract/job as anything in victim.overmap_ship.freight_contracts)
 		if(REF(job) != params["id"] || !job.can_redirect(victim))
