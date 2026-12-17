@@ -216,4 +216,67 @@
 	var/datum/overmap/sector/space/sector = resolve_station_sector()
 	return sector?.refresh_trade_report()
 
+/// Shipboard PDA version of the trade report, issued only to the Caravan trade crew.
+/datum/computer_file/program/trader_trade_monitor
+	filename = "trader_monitor"
+	filedesc = "Торговая сводка"
+	extended_desc = "Спрос, закупочные и отпускные цены торговых узлов текущего сектора."
+	program_flags = NONE
+	can_run_on_flags = PROGRAM_PDA
+	size = 1
+	tgui_id = "NtosSectorTradeMonitor"
+	program_icon = "chart-line"
+
+/// Only a registered Caravan crew member may use this shipboard app.
+/datum/computer_file/program/trader_trade_monitor/proc/caravan_ship(mob/user)
+	if(!isliving(user) || QDELETED(user) || QDELETED(user.mind) || user.mind.current != user || user.stat == DEAD)
+		return null
+	var/obj/docking_port/mobile/overmap_ship/hull = user.mind.away_mission_ship?.resolve()
+	if(!istype(hull, /obj/docking_port/mobile/overmap_ship/caravan) || !overmap_freight_crew_member(user.mind, hull))
+		return null
+	var/datum/overmap/ship/ship = hull.overmap_ship
+	if(QDELETED(ship) || !ship.is_registered() || ship.navigation?.vessel != hull)
+		return null
+	return ship
+
+/datum/computer_file/program/trader_trade_monitor/proc/active_trade_sector(mob/user)
+	if(QDELETED(computer) || !computer.enabled || computer.active_program != src || !isliving(user) || !user.contains(computer))
+		return null
+	var/datum/overmap/ship/ship = caravan_ship(user)
+	var/datum/overmap/sector/space/sector = ship?.navigation?.sector
+	return istype(sector) ? sector : null
+
+/datum/computer_file/program/trader_trade_monitor/can_run(mob/user, loud = FALSE, access_to_check, downloading = FALSE, list/access)
+	if(downloading || !caravan_ship(user))
+		if(loud && user)
+			to_chat(user, span_warning("Торговая сводка доступна только экипажу торгового судна «Караван»."))
+		return FALSE
+	return ..()
+
+/datum/computer_file/program/trader_trade_monitor/ui_data(mob/user)
+	var/datum/overmap/sector/space/sector = active_trade_sector(user)
+	if(!sector)
+		return list("denied" = TRUE)
+	var/report_at = sector.trade_report_at
+	return list(
+		"denied" = FALSE,
+		"sector" = sector.name,
+		"hubs" = sector.trade_report_for(user),
+		"can_refresh" = TRUE,
+		"age_seconds" = isnull(report_at) ? null : floor((world.time - report_at) / (1 SECONDS)),
+		"refresh_seconds" = isnull(report_at) ? 0 : max(0, ceil((report_at + SECTOR_TRADE_REPORT_INTERVAL - world.time) / (1 SECONDS))),
+	)
+
+/datum/computer_file/program/trader_trade_monitor/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
+	. = ..()
+	if(.)
+		return
+	if(action != "refresh")
+		return FALSE
+	var/datum/overmap/sector/space/sector = active_trade_sector(ui?.user)
+	if(!sector)
+		return FALSE
+	sector.refresh_trade_report()
+	return TRUE
+
 #undef SECTOR_TRADE_REPORT_INTERVAL

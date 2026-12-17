@@ -204,10 +204,24 @@
 	access = list(ACCESS_CARAVAN, ACCESS_CARAVAN_ARMORY)
 
 /obj/item/modular_computer/pda/crew/caravan
-	starting_programs = list(/datum/computer_file/program/freight_manager)
+	starting_programs = list(
+		/datum/computer_file/program/freight_manager,
+		/datum/computer_file/program/trader_trade_monitor,
+	)
 
 /obj/item/modular_computer/pda/crew/caravan/UpdateDisplay()
 	name = initial(name)
+
+/// Caravan command PDA keeps the second ID slot and the trader monitor app.
+/obj/item/modular_computer/pda/crew/caravan/command
+	starting_programs = list(
+		/datum/computer_file/program/freight_manager,
+		/datum/computer_file/program/trader_trade_monitor,
+	)
+
+/obj/item/modular_computer/pda/crew/caravan/command/Initialize(mapload)
+	. = ..()
+	ADD_TRAIT(src, TRAIT_MODPC_TWO_ID_SLOTS, INNATE_TRAIT)
 
 /// Shared trade-crew clothing and credentials; role outfits override their duty gear.
 /datum/outfit/job/caravan
@@ -243,7 +257,7 @@
 	name = "Капитан «Каравана»"
 	jobtype = /datum/job/away_mission/caravan/captain
 	id_trim = /datum/id_trim/caravan/captain
-	belt = /obj/item/modular_computer/pda/crew/freight_command
+	belt = /obj/item/modular_computer/pda/crew/caravan/command
 	uniform = /obj/item/clothing/under/rank/cargo/qm
 	suit = /obj/item/clothing/suit/toggle/jacket/trenchcoat
 	head = /obj/item/clothing/head/hats/caphat
