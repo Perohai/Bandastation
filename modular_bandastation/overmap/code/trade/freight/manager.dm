@@ -454,6 +454,9 @@
 	if(refresh_needed)
 		SStgui.update_uis(computer)
 
+/// Patrol crew use a dedicated non-carrier preset; the ship bank is installed on assignment when the hull enables it.
+/obj/item/modular_computer/pda/crew/patrol
+
 /// Standard command PDA for away-mission captains; access remains attached to their mind.
 /obj/item/modular_computer/pda/crew/freight_command
 	starting_programs = list(/datum/computer_file/program/freight_manager)

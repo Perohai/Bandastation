@@ -2,7 +2,7 @@
 
 Changes relative to PrimEra codex/space-overmap:
 
-- **role_tablet_presets.dm**: restored to baseline. Station cargo PDAs are not changed; only the ship, patrol and command presets declare Freight Manager explicitly. Native default and role-specific programs remain intact.
+- **role_tablet_presets.dm**: restored to baseline. Station cargo PDAs are not changed; only the ship and carrier command presets declare Freight Manager explicitly. Native default and role-specific programs remain intact.
 - **click.dm**: retain the narrow Freight Manager type check added by P2-032. The click control is otherwise discarded before ClickOn; native interceptors do not incur conversion.
 - **exports.dm**: retain the root-level transaction guard from P2-033. COMSIG_ITEM_PRE_EXPORT is dispatched per sellable atom, not for the entire root before dry-run or deletion; moving protection solely there would permit partial export or deletion.
 - **map_view.dm**: retain general null/HUD lifetime checks, HUD migration and reuse of an existing popup plane group. They are generic view ownership behavior, not a freight-only policy; reverting them without a HUD lifecycle test is unsafe.
