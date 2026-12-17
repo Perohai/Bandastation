@@ -430,10 +430,10 @@
 		. += contract.freight_examine_notes()
 
 /datum/overmap_freight_contract/proc/freight_examine_notes()
-	if(seized)
-		return list(span_notice("Перенаправленная партия. Выкуп на любом торговом узле за [reward] кр."))
 	var/list/notes = list()
-	if(status == FREIGHT_CONTRACT_ACTIVE && freight_tag_ref?.resolve())
+	if(seized)
+		notes += span_notice("Перенаправленная партия. Выкуп на любом торговом узле за [reward] кр.")
+	else if(status == FREIGHT_CONTRACT_ACTIVE && freight_tag_ref?.resolve())
 		notes += span_warning("Под краем накладной видна тонкая серебристая полоска без заводского клейма. Её можно снять через меню груза.")
 	if(incident_deadline)
 		notes += span_warning(incident_description())
@@ -443,7 +443,7 @@
 			notes += span_notice("Секции слева направо: [first_number], [first_number + 1], [first_number + 2]. Мигает [lamp] лампа.")
 		if(incident == "label")
 			notes += span_notice("На уцелевшем краю этикетки виден номер [label_code].")
-	if(freight_waybill_number)
+	if(!seized && freight_waybill_number)
 		notes += span_notice("Контрольный код пломбы: [freight_seal_code]. Накладную можно снять, прочитать и прикрепить обратно.")
 		if(!attached_freight_manifest())
 			notes += span_warning("Транспортная накладная отсутствует.")
@@ -582,7 +582,7 @@
 	return TRUE
 
 /datum/overmap_freight_contract/proc/can_forge_freight_manifest()
-	return kind != FREIGHT_KIND_PASSENGER && !accepting && !settling && status == FREIGHT_CONTRACT_ACTIVE && freight_waybill_number && !freight_invoice_sabotaged && freight_manifest_matches(attached_freight_manifest())
+	return kind != FREIGHT_KIND_PASSENGER && !seized && !accepting && !settling && status == FREIGHT_CONTRACT_ACTIVE && freight_waybill_number && !freight_invoice_sabotaged && freight_manifest_matches(attached_freight_manifest())
 
 /datum/overmap_freight_contract/proc/forge_freight_manifest(mob/living/user, datum/antagonist/freight_agent/agent)
 	var/datum/overmap/ship/ship = ship_ref?.resolve()

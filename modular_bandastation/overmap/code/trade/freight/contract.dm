@@ -420,11 +420,11 @@
 		return reward
 	return max(1, round(reward * (100 + 5 * freight_paperwork_result) / 100))
 
-/datum/overmap_freight_contract/proc/pay_route_fare(datum/overmap/ship/ship)
+/datum/overmap_freight_contract/proc/pay_route_fare(datum/overmap/ship/ship, detention_bonus_amount = 0)
 	if(route_bonus_pending)
 		route_bonus = FREIGHT_ROUTE_BONUS
 		reward += route_bonus
-	if(!ship?.pay_freight_contract(src))
+	if(!ship?.pay_freight_contract(src, detention_bonus_amount))
 		reward -= route_bonus
 		route_bonus = 0
 		return FALSE
@@ -541,7 +541,7 @@
 		var/bonus_amount = round(full_fare * reward_fraction)
 		var/was_settling = settling
 		settling = TRUE
-		if(!ship.pay_freight_contract(src, bonus_amount))
+		if(!pay_route_fare(ship, bonus_amount))
 			reward = full_fare
 			fare_before_rating = null
 			settling = was_settling

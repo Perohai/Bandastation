@@ -190,3 +190,7 @@
 #define FREIGHT_INCIDENT_DELAY_MAX (3 MINUTES)
 /// Standing loss for failing one minor cargo minigame.
 #define FREIGHT_MINIGAME_REPUTATION_PENALTY 3
+
+/// A free delivery-board notice leaves the board unless its author extends it.
+#define DELIVERY_ORDER_LIFETIME (30 MINUTES)
+#define DELIVERY_ORDER_EXTENSION (30 MINUTES)

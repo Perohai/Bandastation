@@ -388,7 +388,10 @@ export function NtosShipBank() {
                     {[100, 250, 500].map((amount) => (
                       <Stack.Item key={amount}>
                         <Button.Confirm
-                          disabled={(data.finance?.balance ?? 0) < amount}
+                          disabled={
+                            !member.payable ||
+                            (data.finance?.balance ?? 0) < amount
+                          }
                           confirmContent={`${member.name} · ${amount} кр.?`}
                           onClick={() =>
                             act('pay_bonus', {

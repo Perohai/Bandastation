@@ -208,7 +208,7 @@
 		},
 		{
 			"path": "icons/obj/fluff/map_previews.dmi",
-			"sha256": "05761b63a1c4063ba55f2f2613ddec6882e7f4a6f3bfa71145f738c8330b757d",
+			"sha256": "e0a2047728aa30a390554bfc8b674c244c765181114d976cbff8a3d02c5b6015",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["TG, BandaStation and Primera contributors"],
 			"source": {
@@ -1762,7 +1762,7 @@
 		},
 		{
 			"path": "modular_bandastation/overmap/icons/freight_crates.dmi",
-			"sha256": "330204f52d089b730b7f0349e4458685957995004366f7a04af93997eae164b",
+			"sha256": "330204f52d089b730b7fc0349e4458685957995004366f7a04af93997eae164b",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["Perohai", "BandaStation contributors"],
 			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-караван"},

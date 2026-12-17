@@ -429,7 +429,7 @@
 	if(!ship || agent.first_recorded || agent.invoice_target_ref)
 		return null
 	for(var/datum/overmap_freight_contract/shipment as anything in ship.freight_contracts)
-		if(shipment == src || shipment.kind == FREIGHT_KIND_PASSENGER || shipment.status != FREIGHT_CONTRACT_ACTIVE || shipment.accepting || shipment.settling || !shipment.freight_waybill_number)
+		if(shipment == src || shipment.seized || shipment.kind == FREIGHT_KIND_PASSENGER || shipment.status != FREIGHT_CONTRACT_ACTIVE || shipment.accepting || shipment.settling || !shipment.freight_waybill_number)
 			continue
 		var/atom/movable/cargo = shipment.payload_ref?.resolve()
 		if(QDELETED(cargo) || (focus && cargo != focus))
@@ -688,6 +688,23 @@
 	if(!ship || !hijack_actor_valid(passenger, navigation))
 		return FALSE
 	return length(navigation.vessel.owned_z_levels) <= 1 && length(navigation.carrier_tree()) == 1 && !navigation.carrier_host()
+
+/// Native retirement only stows living occupants of the actual vessel area.
+/obj/docking_port/mobile/overmap_ship/intoTheSunset()
+	for(var/turf/tile as anything in return_turfs())
+		if(!shuttle_areas[get_area(tile)])
+			continue
+		for(var/mob/living/occupant in tile.get_all_contents())
+			if(!freight_payload_on_hull(occupant, src))
+				continue
+			if(occupant.mind && !istype(get_area(occupant), /area/shuttle/escape/brig))
+				occupant.mind.force_escaped = TRUE
+			ADD_TRAIT(occupant, TRAIT_NO_TRANSFORM, REF(src))
+			occupant.ghostize(FALSE)
+			if(QDELETED(occupant) || !freight_payload_on_hull(occupant, src))
+				continue
+			occupant.moveToNullspace()
+	jumpToNullSpace()
 
 /// Called only by the native jump commit after validating its exact live order,
 /// drive, charted route and carrier tree. Never invoked directly by TGUI.

@@ -30,6 +30,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	var/meeting
 	var/price
 	var/posted
+	var/expires_at
 	var/status = "Свободен"
 
 /// Resolve the assigned carrier and discard weakrefs to destroyed or withdrawn hulls.
@@ -43,6 +44,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	carrier = null
 	contact = null
 	crew = null
+	expires_at = world.time + DELIVERY_ORDER_LIFETIME
 	status = "Свободен"
 
 /// Shared by the interface and the write path. A claim belongs to the whole ship.
@@ -50,7 +52,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	if(author == WEAKREF(viewer))
 		if(carrier_hull())
 			return list("complete", "reopen", "cancel")
-		return list("cancel")
+		return list("extend", "cancel")
 	if(!hull)
 		return list()
 	var/obj/docking_port/mobile/overmap_ship/assigned = carrier_hull()
@@ -73,7 +75,8 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 		"meeting" = meeting,
 		"price" = price,
 		"posted" = posted,
-		"status" = assigned ? status : "Свободен",
+		"expiresIn" = !archived && !assigned && expires_at ? max(0, ceil((expires_at - world.time) / (1 SECONDS))) : null,
+		"status" = archived ? status : (assigned ? status : "Свободен"),
 		"mine" = author == WEAKREF(viewer) || (hull && assigned == hull),
 		"archived" = archived,
 		"actions" = archived ? list() : options(viewer, hull),
@@ -104,6 +107,12 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 			order.clear_carrier()
 			order.revision++
 			changed = TRUE
+		if(!order.carrier && order.expires_at && world.time >= order.expires_at)
+			order.status = "Истёк"
+			orders -= id
+			archive.Insert(1, order)
+			changed = TRUE
+			continue
 	if(trim_archive())
 		changed = TRUE
 	if(changed)
@@ -144,6 +153,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	order.meeting = html_decode(meeting)
 	order.price = price
 	order.posted = round_timestamp("hh:mm")
+	order.expires_at = world.time + DELIVERY_ORDER_LIFETIME
 	orders[order.id] = order
 	COOLDOWN_START(user.mind, delivery_post, 1 MINUTES)
 	log_game("[key_name(user)] posted delivery #[order.id] for [price]: [details] / [meeting]")
@@ -187,6 +197,9 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 			order.contact = WEAKREF(user.mind)
 			order.crew = "[hull.name] — [user.real_name]"
 			message = "Перевозчик ждёт в месте встречи."
+		if("extend")
+			order.expires_at = world.time + DELIVERY_ORDER_EXTENSION
+			message = "Срок заявки продлён."
 		if("release", "reopen")
 			order.clear_carrier()
 			message = "Заказ снова на бирже."
@@ -263,6 +276,12 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 				rows += list(order.row(user.mind, hull, FALSE))
 		for(var/datum/delivery_order/order as anything in board.archive)
 			rows += list(order.row(user.mind, hull, TRUE))
+	for(var/list/row as anything in rows)
+		if(row["archived"])
+			continue
+		var/datum/delivery_order/order = board.orders[row["id"]]
+		if(order)
+			row["expiresIn"] = !order.carrier_hull() && order.expires_at ? max(0, ceil((order.expires_at - world.time) / (1 SECONDS))) : null
 	return list(
 		"rows" = rows,
 		"ship" = hull?.name,

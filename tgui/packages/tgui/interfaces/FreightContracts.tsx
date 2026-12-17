@@ -10,6 +10,7 @@ type Data = {
   boarding?: string;
   generation?: number;
   capacity?: boolean;
+  canRedirect?: boolean;
   items?: Array<{
     id: string;
     number: string;
@@ -87,6 +88,11 @@ export const FreightContracts = () => {
           {!data.capacity && (
             <NoticeBox>Нет свободных мест в манифесте.</NoticeBox>
           )}
+          {data.canRedirect === false && (
+            <NoticeBox danger>
+              Нет разрешения на перенаправление груза. Обратитесь к капитану.
+            </NoticeBox>
+          )}
           {!data.items?.length && (
             <NoticeBox>Нет доступных партий на борту.</NoticeBox>
           )}
@@ -108,7 +114,7 @@ export const FreightContracts = () => {
               </div>
               <div className="FreightTicket__foot">
                 <Button.Confirm
-                  disabled={!item.ready}
+                  disabled={data.canRedirect === false || !item.ready}
                   confirmContent="Подтвердить перенос?"
                   onClick={() =>
                     act('redirect', {

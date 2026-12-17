@@ -312,17 +312,20 @@
 		return finish_manual_passenger_delivery(user, contract, terminal, console, payload, terminal_context)
 	return finish_freight_cargo_delivery(user, contract, payload)
 
+/datum/overmap/ship/proc/finish_hostile_prisoner_handoff(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, mob/living/passenger, list/terminal_context)
+	if(!complete_manual_hostile_surrender(contract, terminal, console, terminal_context))
+		to_chat(user, span_warning("Для сдачи опасного пассажира доставьте его к терминалу живым и в наручниках."))
+		return FALSE
+	if(!QDELETED(passenger))
+		passenger.ghostize(FALSE, TRUE)
+		qdel(passenger)
+	to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
+	return TRUE
+
 /// Consent and post-yield revalidation remain in one passenger-specific transaction.
 /datum/overmap/ship/proc/finish_manual_passenger_delivery(mob/living/user, datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, mob/living/passenger, list/terminal_context)
 	if(contract.hostile_passenger && contract.hostile_is_detained(passenger))
-		if(!complete_manual_hostile_surrender(contract, terminal, console, terminal_context))
-			to_chat(user, span_warning("Для сдачи опасного пассажира доставьте его к терминалу живым и в наручниках."))
-			return FALSE
-		if(!QDELETED(passenger))
-			passenger.ghostize(FALSE, TRUE)
-			qdel(passenger)
-		to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
-		return TRUE
+		return finish_hostile_prisoner_handoff(user, contract, terminal, console, passenger, terminal_context)
 	if(!contract.manual_passenger_handoff_ready())
 		return FALSE
 	if(contract.hostile_mission_completed())
@@ -357,6 +360,8 @@
 		if(user?.client)
 			to_chat(user, span_warning("Условия сдачи изменились. Подведите пассажира к терминалу и повторите запрос."))
 		return FALSE
+	if(contract.hostile_passenger && contract.hostile_is_detained(passenger))
+		return finish_hostile_prisoner_handoff(user, contract, terminal, console, passenger, terminal_context)
 	if(!passenger.client || passenger.ckey != passenger_key)
 		return settle_unconsented_passenger(contract, passenger, "Подтверждение высадки не получено")
 	if(consent != "Завершить роль" && consent != "Остаться и оценить")

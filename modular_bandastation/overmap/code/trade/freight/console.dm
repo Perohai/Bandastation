@@ -395,7 +395,7 @@
 	if(boarding_ref)
 		if(!base_session_valid(user))
 			return list()
-		return boarding_manifest(hull, camera, tile)
+		return boarding_manifest(hull, camera, tile, user)
 	var/list/context = ship?.manual_freight_context()
 	var/source_name = context?["outpost"]
 	var/obj/machinery/computer/trade_hub/terminal = context?["terminal"]
@@ -433,7 +433,8 @@
 						public_offer["placementIssue"] = placement_issue
 					public_offer["ready"] = !!(kind == FREIGHT_KIND_HEAVY ? clear_heavy : (kind == FREIGHT_KIND_PASSENGER ? passenger_ready : manual_ready))
 					offers += list(public_offer)
-		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver)
+		var/manual_console_available = !QDELETED(user) && user.Adjacent(src) && user.can_perform_action(src)
+		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver, manual_console_available)
 	return list(
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
@@ -645,36 +646,42 @@
 		return null
 	return link.first.vessel
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/boarding_access(mob/living/user, obj/docking_port/mobile/overmap_ship/victim, datum/overmap/ship_docking/boarding/link)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/boarding_access(mob/living/user, obj/docking_port/mobile/overmap_ship/victim, datum/overmap/ship_docking/boarding/link, required_permission = "VIEW")
 	var/obj/docking_port/mobile/overmap_ship/receiver = boarding_receiver(victim, link)
-	return receiver && is_operational && hull_contains(user, victim) && operator_access(user, receiver) && receiver.overmap_ship.freight_has_permission(user.mind, "VIEW")
+	return receiver && is_operational && hull_contains(user, victim) && operator_access(user, receiver) \
+		&& receiver.overmap_ship.freight_has_permission(user.mind, "VIEW") \
+		&& receiver.overmap_ship.freight_has_permission(user.mind, required_permission)
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/boarding_manifest(obj/docking_port/mobile/overmap_ship/victim, obj/machinery/camera/freight_contract/camera, turf/tile)
+/obj/machinery/computer/camera_advanced/freight_contract/proc/boarding_manifest(obj/docking_port/mobile/overmap_ship/victim, obj/machinery/camera/freight_contract/camera, turf/tile, mob/living/user)
 	var/obj/docking_port/mobile/overmap_ship/receiver = boarding_receiver(victim)
 	var/datum/overmap/ship/ship = receiver.overmap_ship
 	var/list/items = list()
 	var/list/space = list()
 	var/capacity = receiver.has_ship_bank() && ship.active_freight_contract_count() + length(ship.freight_reservations) < FREIGHT_MAX_ACTIVE_CONTRACTS
+	var/can_redirect = ship.freight_has_permission(user?.mind, "DELIVER")
 	for(var/datum/overmap_freight_contract/job as anything in victim.overmap_ship.freight_contracts)
 		if(!job.can_redirect(victim))
 			continue
 		if(isnull(space[job.kind]))
 			space[job.kind] = capacity && tile && !ship.freight_tile_reserved(tile, job.kind) && overmap_freight_placement_clear(tile, job.kind, receiver, camera)
 		items += list(list("id" = REF(job), "number" = job.operation_id, "name" = job.payload_name, "kind" = job.kind, "price" = job.resale_price(), "ready" = !!space[job.kind]))
-	return list("boarding" = receiver.name, "items" = items, "capacity" = capacity, "cameraMode" = !!tile, "cameraAvailable" = !!camera, "tile" = tile ? "[tile.x], [tile.y], [tile.z]" : null, "generation" = session_generation)
+	return list("boarding" = receiver.name, "items" = items, "capacity" = capacity, "canRedirect" = can_redirect, "cameraMode" = !!tile, "cameraAvailable" = !!camera, "tile" = tile ? "[tile.x], [tile.y], [tile.z]" : null, "generation" = session_generation)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/redirect_shipment(mob/living/user, obj/docking_port/mobile/overmap_ship/victim, list/params)
 	var/turf/tile = get_turf(eyeobj)
 	if(!tile || params["generation"] != session_generation || params["tile"] != "[tile.x], [tile.y], [tile.z]" || !operator_valid(user, tile, fresh = TRUE))
 		return FALSE
-	var/obj/docking_port/mobile/overmap_ship/receiver = boarding_receiver(victim)
+	var/datum/overmap/ship_docking/boarding/link = boarding_ref?.resolve()
+	var/obj/docking_port/mobile/overmap_ship/receiver = boarding_receiver(victim, link)
 	var/datum/overmap/ship/ship = receiver?.overmap_ship
-	if(!ship || !ship.get_freight_account() || ship.active_freight_contract_count() + length(ship.freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
+	if(!ship || !ship.get_freight_account() || !boarding_access(user, victim, link, "DELIVER") || ship.active_freight_contract_count() + length(ship.freight_reservations) >= FREIGHT_MAX_ACTIVE_CONTRACTS)
 		return FALSE
 	for(var/datum/overmap_freight_contract/job as anything in victim.overmap_ship.freight_contracts)
 		if(REF(job) != params["id"] || !job.can_redirect(victim))
 			continue
 		if(ship.freight_tile_reserved(tile, job.kind) || !overmap_freight_placement_clear(tile, job.kind, receiver, get_cargo_camera(victim), TRUE) || !job.check_validity())
+			return FALSE
+		if(!boarding_access(user, victim, link, "DELIVER"))
 			return FALSE
 		var/atom/movable/payload = job.payload_ref.resolve()
 		var/turf/origin = get_turf(payload)
@@ -687,7 +694,7 @@
 			problem = error
 		job.handing_off = FALSE
 		job.settling = FALSE
-		if(problem || QDELETED(payload) || payload.loc != tile || !freight_payload_on_hull(payload, receiver) || !base_session_valid(user) || job.status != FREIGHT_CONTRACT_ACTIVE)
+		if(problem || QDELETED(payload) || payload.loc != tile || !freight_payload_on_hull(payload, receiver) || !boarding_access(user, victim, link, "DELIVER") || job.status != FREIGHT_CONTRACT_ACTIVE)
 			if(!QDELETED(payload) && payload.loc == tile)
 				payload.forceMove(origin)
 			if(!QDELETED(job))

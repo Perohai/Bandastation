@@ -342,7 +342,7 @@
 	if(!overmap_freight_crew_member(member, port) || amount <= 0)
 		return FALSE
 	var/mob/living/carbon/human/recipient = member?.current
-	if(!istype(recipient) || recipient.mind != member)
+	if(!istype(recipient) || recipient.mind != member || recipient.stat == DEAD)
 		return FALSE
 	var/datum/bank_account/remote/account = get_freight_account()
 	if(QDELETED(account) || !account.has_money(amount))

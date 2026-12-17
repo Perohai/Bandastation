@@ -1,0 +1,47 @@
+{
+  "config": {
+    "interface": {
+      "name": "FreightContracts"
+    },
+    "title": "Перенаправление груза",
+    "window": {
+      "size": [
+        520,
+        560
+      ]
+    }
+  },
+  "data": {
+    "boarding": "Караван",
+    "generation": 4,
+    "capacity": true,
+    "canRedirect": false,
+    "items": [
+      {
+        "id": "freight-12",
+        "number": "freight-12",
+        "kind": "crate",
+        "name": "Медицинские припасы",
+        "price": 560,
+        "ready": true
+      }
+    ],
+    "outpost": null,
+    "tile": null,
+    "cameraMode": false,
+    "cameraAvailable": true,
+    "pending": false,
+    "cooldown": 0,
+    "limit": 4,
+    "active_count": 0,
+    "reserved_count": 0,
+    "passenger_cooldown": 0,
+    "offers": [],
+    "contracts": [],
+    "canAccept": false,
+    "canDeliver": false,
+    "carrier": true
+  },
+  "static_data": {},
+  "shared": {}
+}

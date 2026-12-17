@@ -1176,10 +1176,23 @@
 	TEST_ASSERT(!QDELETED(ship) && !agent.mission.completed, "A failed hijack leaves the physical ship and objective intact.")
 	TEST_ASSERT_EQUAL(drive.charges, 2, "A rejected hijack must not spend a charge.")
 	TEST_ASSERT(navigation.request_jump(destination.id, passenger), "The released hijacker may attempt another jump.")
+	var/turf/outside_tile
+	for(var/turf/candidate as anything in ship.return_turfs())
+		if(candidate == get_turf(ship))
+			continue
+		outside_tile = candidate
+		break
+	TEST_ASSERT_NOTNULL(outside_tile, "The hull rectangle needs another tile beside the anchor.")
+	outside_tile.change_area(get_area(outside_tile), navigation.exterior)
+	var/mob/living/carbon/human/consistent/outsider = allocate(/mob/living/carbon/human/consistent, outside_tile)
+	outsider.mind_initialize()
 	var/ship_id = ship.shuttle_id
 	TEST_ASSERT(navigation.jump.finish(), "Completing the native jump retires the hijacked vessel.")
 	TEST_ASSERT(agent.mission.completed && agent.arrival.completed, "Successful retirement completes both objectives.")
 	TEST_ASSERT(QDELETED(ship), "The native physical hull must be retired.")
+	TEST_ASSERT(!QDELETED(outsider) && get_turf(outsider) == outside_tile && outsider.mind?.current == outsider, "A living mob outside the hull area must not be retired with the vessel.")
+	TEST_ASSERT(!outsider.mind?.force_escaped, "An exterior bystander must not be marked as escaped.")
+	TEST_ASSERT_NULL(get_turf(passenger), "A real hull occupant is stowed with the retired vessel.")
 	TEST_ASSERT_NULL(origin.get_ship_navigation(ship_id), "The retired hull disappears from the departure map.")
 	TEST_ASSERT_NULL(destination.get_ship_navigation(ship_id), "The retired hull must not appear in another playable system.")
 
@@ -1257,7 +1270,9 @@
 	TEST_ASSERT(contract.hostile_is_detained(passenger), "A cuffed prisoner remains detained after being carried to the trade node.")
 	TEST_ASSERT(contract.check_validity(), "The prisoner is not failed by the ordinary delivery deadline.")
 	TEST_ASSERT(entity.manual_freight_hostile_surrender_valid(contract, terminal), "A live cuffed prisoner at the destination terminal is eligible for surrender.")
-	TEST_ASSERT(entity.complete_manual_hostile_surrender(contract, terminal), "The trade terminal accepts the cuffed prisoner.")
+	var/mob/living/carbon/human/consistent/operator = allocate(/mob/living/carbon/human/consistent, get_turf(ship))
+	TEST_ASSERT(entity.finish_hostile_prisoner_handoff(operator, contract, terminal, null, passenger, entity.manual_freight_context(TRUE)), "The trade terminal accepts the cuffed prisoner.")
+	TEST_ASSERT(QDELETED(passenger), "A surrendered prisoner is removed only after the paid handoff succeeds.")
 	TEST_ASSERT_EQUAL(contract.status, "neutralized", "Surrender neutralizes the hostile contract.")
 	TEST_ASSERT(contract.reward_paid, "Arresting and surrendering the hostile passenger pays the full fare.")
 	TEST_ASSERT(contract.detention_bonus_paid, "The detention bonus is recorded separately.")
@@ -1315,6 +1330,10 @@
 	TEST_ASSERT(entity.pay_freight_bonus(captain.mind, REF(captain.mind), 100), "Patrol can pay bonuses.")
 	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, 150, "Salary and bonus debit the funded ship.")
 	TEST_ASSERT_EQUAL(personal.account_balance, 350, "Crew pay reaches the personal account.")
+	var/balance_before_dead_bonus = entity.get_freight_account().account_balance
+	member.death()
+	TEST_ASSERT(!entity.pay_freight_bonus(captain.mind, REF(member.mind), 100), "A dead crew member cannot receive a ship bonus.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, balance_before_dead_bonus, "A rejected bonus does not debit the ship.")
 	TEST_ASSERT(!entity.freight_board("Nanotrasen"), "Bank access does not enable freight.")
 
 /datum/unit_test/overmap_docking/freight_objective_transfer/Run()
@@ -1436,3 +1455,177 @@
 	var/datum/export_report/report = export_item_and_contents(crate, delete_unsold = TRUE)
 	allocated += report
 	TEST_ASSERT(!QDELETED(crate) && !QDELETED(document) && document.loc == crate, "Export preserves the crate and its waybill.")
+
+/// Companion fares and detention bonuses must compose in either settlement order.
+/datum/unit_test/overmap_docking/freight_detention_route_bonus/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_step(ship, NORTH)
+	var/mob/living/carbon/human/consistent/first = allocate(/mob/living/carbon/human/consistent, origin)
+	var/mob/living/carbon/human/consistent/second = allocate(/mob/living/carbon/human/consistent, origin)
+	var/datum/overmap_freight_contract/lead = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 500, first)
+	var/datum/overmap_freight_contract/detained = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, second)
+	detained.hostile_passenger = TRUE
+	var/opening_balance = entity.get_freight_account().account_balance
+	lead.settling = TRUE
+	TEST_ASSERT(entity.settle_unconsented_passenger(lead, first, "No response"), "The first companion journey settles.")
+	TEST_ASSERT(detained.route_bonus_pending, "Delivering cargo first grants the later detention fare its companion bonus.")
+	detained.settling = TRUE
+	TEST_ASSERT(detained.neutralize_hostile("Detained", 0.5), "The detained passenger still receives the arrest payout.")
+	TEST_ASSERT_EQUAL(detained.route_bonus, 50, "The companion supplement is recorded on the detention trip.")
+	TEST_ASSERT_EQUAL(detained.reward, 850, "The ordinary detention payout includes the companion supplement.")
+	TEST_ASSERT_EQUAL(detained.detention_bonus_amount, 400, "The arrest bonus stays half of the base fare, separate from the companion supplement.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, opening_balance + 1750, "The pairing pays the fare, route supplement and detention bonus once.")
+	var/after_first_pair = entity.get_freight_account().account_balance
+	var/mob/living/carbon/human/consistent/third = allocate(/mob/living/carbon/human/consistent, origin)
+	var/mob/living/carbon/human/consistent/fourth = allocate(/mob/living/carbon/human/consistent, origin)
+	var/datum/overmap_freight_contract/next_normal = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 500, third)
+	var/datum/overmap_freight_contract/next_hostile = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, fourth)
+	next_hostile.hostile_passenger = TRUE
+	next_hostile.settling = TRUE
+	TEST_ASSERT(next_hostile.neutralize_hostile("Detained first", 0.5), "The arrested passenger can settle before the companion trip.")
+	TEST_ASSERT(next_normal.route_bonus_pending, "A detention payout unlocks the next active trip to the same node.")
+	next_normal.settling = TRUE
+	TEST_ASSERT(entity.settle_unconsented_passenger(next_normal, third, "Stayed"), "The following companion trip settles.")
+	TEST_ASSERT_EQUAL(next_normal.route_bonus, 50, "Settling the detention trip first still pays the following companion bonus.")
+	TEST_ASSERT_EQUAL(next_normal.reward, 550, "The companion payout retains the supplement on the next trip.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, after_first_pair + 1750, "Both settlement orders yield the same total payout.")
+
+/// Seized cargo still exposes actionable label and sorting hints after being redirected.
+/datum/unit_test/overmap_docking/freight_seized_incident_examine/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	contract.seized = TRUE
+	contract.deadline = INFINITY
+	contract.incident = "label"
+	contract.label_code = 4387
+	contract.incident_deadline = world.time + (60 SECONDS)
+	var/label_notes = jointext(contract.freight_examine_notes(), "\n")
+	TEST_ASSERT(findtext(label_notes, "4387"), "A seized label incident must retain its four-digit hint.")
+	TEST_ASSERT(findtext(label_notes, "Перенаправленная партия"), "The resale note remains visible alongside the incident hint.")
+	contract.incident = "sorting"
+	contract.label_code = 4310
+	contract.sorting_lamp = 2
+	var/sorting_notes = jointext(contract.freight_examine_notes(), "\n")
+	TEST_ASSERT(findtext(sorting_notes, "Секции слева направо: 4309, 4310, 4311"), "A seized sorting incident must retain its section numbers.")
+	TEST_ASSERT(findtext(sorting_notes, "средняя"), "A seized sorting incident must identify the blinking lamp.")
+
+/// Covert freight missions cannot target redirected cargo whose resale skips their completion.
+/datum/unit_test/overmap_docking/freight_seized_not_agent_target/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/obj/structure/closet/crate/freight_contract/seized_crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/seized = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, seized_crate)
+	seized.shipment_name = "Seized shipment"
+	TEST_ASSERT(seized.create_freight_manifest(), "The seized lot carries its original waybill.")
+	seized.seized = TRUE
+	var/mob/living/carbon/human/consistent/passenger = allocate(/mob/living/carbon/human/consistent, get_turf(ship))
+	var/datum/overmap_freight_contract/trip = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 500, passenger)
+	var/datum/antagonist/freight_agent/agent = allocate(/datum/antagonist/freight_agent)
+	agent.operation = "tag"
+	TEST_ASSERT(!seized.can_forge_freight_manifest(), "Seized cargo cannot be selected for invoice sabotage.")
+	TEST_ASSERT_NULL(trip.covert_shipment(null, agent), "A tag objective cannot target seized cargo.")
+	agent.operation = "invoice"
+	TEST_ASSERT_NULL(trip.covert_shipment(null, agent), "An invoice objective cannot target seized cargo.")
+	var/obj/structure/closet/crate/freight_contract/normal_crate = allocate(__IMPLIED_TYPE__, get_step(ship, EAST))
+	var/datum/overmap_freight_contract/normal = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, normal_crate)
+	normal.shipment_name = "Normal shipment"
+	TEST_ASSERT(normal.create_freight_manifest(), "A regular shipment retains its waybill.")
+	TEST_ASSERT(normal.can_forge_freight_manifest(), "Regular cargo remains forgeable.")
+	agent.operation = "tag"
+	TEST_ASSERT_EQUAL(trip.covert_shipment(null, agent), normal, "Tag objectives still resolve to regular cargo.")
+	agent.operation = "invoice"
+	TEST_ASSERT_EQUAL(trip.covert_shipment(null, agent), normal, "Invoice objectives still resolve to regular cargo.")
+
+/// Free exchange notices expire unless extended, while archive entries retain their final status.
+/datum/unit_test/freight_delivery_order_lifecycle/Run()
+	var/datum/delivery_board/board = allocate(__IMPLIED_TYPE__)
+	var/mob/living/carbon/human/consistent/author = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	author.mind_initialize()
+	var/datum/record/crew/member = allocate(__IMPLIED_TYPE__)
+	member.name = author.real_name
+	TEST_ASSERT_NULL(board.post(author, member, list("details" = "Доставить два ящика", "meeting" = "У бара", "price" = 100)), "A valid delivery notice is posted.")
+	var/datum/delivery_order/order = board.orders["1"]
+	TEST_ASSERT_NOTNULL(order, "Posting adds the notice to the board.")
+	TEST_ASSERT_EQUAL(order.expires_at - world.time, 30 MINUTES, "A free notice gets the full lifetime.")
+	var/list/live_row = order.row(author.mind, null, FALSE)
+	TEST_ASSERT(live_row["expiresIn"] > 0, "A free notice exposes its remaining lifetime.")
+	TEST_ASSERT("extend" in order.options(author.mind, null), "The author can extend a free notice.")
+	order.expires_at = world.time + (1 SECONDS)
+	var/revision = order.revision
+	TEST_ASSERT_NULL(board.change(author, null, "extend", list("id" = order.id, "revision" = revision)), "Extending a live free notice succeeds.")
+	TEST_ASSERT_EQUAL(order.revision, revision + 1, "Extension advances the optimistic revision.")
+	TEST_ASSERT(order.expires_at >= world.time + (30 MINUTES), "Extension resets the notice lifetime.")
+	order.expires_at = world.time
+	TEST_ASSERT(board.prune_orders(), "An expired free notice is pruned.")
+	TEST_ASSERT_NULL(board.orders[order.id], "The expired notice leaves the active board.")
+	TEST_ASSERT(order in board.archive, "The expired notice is archived ([length(board.archive)] entries).")
+	TEST_ASSERT_EQUAL(order.status, "Истёк", "The expired notice keeps the expired status, got [order.status].")
+	TEST_ASSERT_EQUAL(order.row(author.mind, null, TRUE)["status"], "Истёк", "The archive keeps the stored final status instead of presenting the notice as free.")
+
+/// Remote PDA views must not advertise console handoff when the operator is not at that console.
+/datum/unit_test/overmap_docking/freight_remote_handoff_ui/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	contract.manual_transport = TRUE
+	TEST_ASSERT(navigation.set_engines_running(TRUE), "The fixture requires propulsion.")
+	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The ship must dock at the destination.")
+	var/datum/overmap/sector/space/sector = navigation.sector
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/turf/counter = space.bottom_left_turfs[reservation_decks]
+	var/obj/machinery/trade_hub_core/core = allocate(__IMPLIED_TYPE__, counter)
+	core.hub_id = "freight_remote_ready_[REF(src)]"
+	var/obj/machinery/computer/trade_hub/terminal = allocate(__IMPLIED_TYPE__, get_step(counter, EAST))
+	terminal.hub_id = core.hub_id
+	core.power_change()
+	terminal.power_change()
+	core.set_is_operational(TRUE)
+	terminal.set_is_operational(TRUE)
+	var/turf/drop_tile = get_step(counter, NORTH)
+	drop_tile = drop_tile.ChangeTurf(/turf/open/floor/plating, drop_tile.baseturfs, CHANGETURF_NO_AREA_CHANGE)
+	crate.forceMove(drop_tile)
+	var/list/remote_row
+	for(var/list/row as anything in entity.freight_manifest(null, "Donk Co.", TRUE, FALSE))
+		if(row["id"] == REF(contract))
+			remote_row = row
+			break
+	TEST_ASSERT_NOTNULL(remote_row, "The manifest includes the delivered crate.")
+	TEST_ASSERT(!remote_row["nearConsole"] && !remote_row["ready"], "A remote view hides the console-only handoff action.")
+	var/list/local_row
+	for(var/list/row as anything in entity.freight_manifest(null, "Donk Co.", TRUE, TRUE))
+		if(row["id"] == REF(contract))
+			local_row = row
+			break
+	TEST_ASSERT_NOTNULL(local_row, "The local manifest includes the delivered crate.")
+	TEST_ASSERT(local_row["nearConsole"] && local_row["ready"], "A local console still exposes the valid handoff action.")
+
+/// Boarding view access does not grant the delivery permission required to redirect cargo.
+/datum/unit_test/overmap_docking/freight_boarding_permission
+	parent_type = /datum/unit_test/overmap_docking/ship_pair
+
+/datum/unit_test/overmap_docking/freight_boarding_permission/Run()
+	var/obj/docking_port/mobile/overmap_ship/attacker_hull = ship
+	var/datum/overmap/ship/attacker = ship.overmap_ship
+	var/obj/docking_port/mobile/overmap_ship/victim = host_ship
+	var/turf/console_tile = get_turf(victim)
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = allocate(/obj/machinery/computer/camera_advanced/freight_contract, console_tile)
+	console.set_is_operational(TRUE)
+	var/mob/living/carbon/human/consistent/captain = allocate(/mob/living/carbon/human/consistent, get_turf(attacker_hull))
+	captain.mind_initialize()
+	captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/caravan/captain))
+	attacker_hull.record_away_crew(captain.mind)
+	var/mob/living/carbon/human/consistent/observer = allocate(/mob/living/carbon/human/consistent, get_step(console_tile, NORTH))
+	observer.mind_initialize()
+	observer.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/caravan/loader))
+	attacker_hull.record_away_crew(observer.mind)
+	TEST_ASSERT(attacker.set_freight_access(captain.mind, REF(observer.mind), list("VIEW")), "The captain can assign the observer profile.")
+	var/datum/overmap/ship_docking/boarding/link = allocate(/datum/overmap/ship_docking/boarding, navigation, host_navigation)
+	link.flush = TRUE
+	link.collar = new /datum/overmap/dock_gangway/ship_to_ship()
+	TEST_ASSERT_EQUAL(console.boarding_receiver(victim, link), attacker_hull, "The paired attacker hull resolves as the redirect destination.")
+	TEST_ASSERT(attacker.freight_has_permission(observer.mind, "VIEW"), "The observer keeps the inspection permission.")
+	TEST_ASSERT(!attacker.freight_has_permission(observer.mind, "DELIVER"), "VIEW alone does not grant the redirect permission.")
+	TEST_ASSERT(attacker.set_freight_access(captain.mind, REF(observer.mind), list("VIEW", "DELIVER")), "The captain can add delivery access.")
+	TEST_ASSERT(attacker.freight_has_permission(observer.mind, "DELIVER"), "An operator with DELIVER can redirect captured cargo.")

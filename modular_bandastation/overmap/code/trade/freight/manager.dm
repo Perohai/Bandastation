@@ -304,7 +304,7 @@
 	var/source_name = (show_nodes || active_page == "manifest") ? ship.freight_current_outpost() : null
 	var/active_count = ship.active_freight_contract_count()
 	var/list/nodes = show_nodes ? ship.freight_manager_nodes(active_page == "offers", can_accept, source_name, active_count) : list()
-	var/list/contracts = active_page == "manifest" ? ship.freight_manifest(null, source_name, can_deliver) : list()
+	var/list/contracts = active_page == "manifest" ? ship.freight_manifest(null, source_name, can_deliver, FALSE) : list()
 	var/manifest_count = 0
 	if(active_page == "overview")
 		for(var/datum/overmap_freight_contract/contract as anything in ship.freight_contracts)

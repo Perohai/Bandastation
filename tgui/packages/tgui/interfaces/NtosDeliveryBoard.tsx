@@ -20,6 +20,7 @@ const labels = {
   complete: 'Подтвердить получение',
   reopen: 'Вернуть на биржу',
   cancel: 'Снять заказ',
+  extend: 'Продлить',
 };
 
 type Order = {
@@ -30,6 +31,7 @@ type Order = {
   details: string;
   meeting: string;
   posted: string;
+  expiresIn: number | null;
   price: number;
   status: string;
   mine: boolean;
@@ -240,6 +242,17 @@ function Board() {
                 <Icon name="location-dot" color="label" /> Встреча ·{' '}
                 {order.meeting}
               </Box>
+              {!order.archived &&
+                !order.crew &&
+                order.expiresIn !== null && (
+                  <Box
+                    mt={0.5}
+                    color={order.expiresIn <= 300 ? 'average' : 'label'}
+                  >
+                    <Icon name="hourglass-half" /> До истечения ·{' '}
+                    {Math.max(1, Math.ceil(order.expiresIn / 60))} мин.
+                  </Box>
+                )}
               {!!order.crew && !order.archived && (
                 <div className="FreightTracking">
                   <span className="is-done">Принят</span>
