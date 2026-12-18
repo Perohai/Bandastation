@@ -204,6 +204,34 @@
 /obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer4
 	piping_layer = 4
 
+/** Layer-five supermatter gas filter. */
+/obj/machinery/atmospherics/components/trinary/filter/critical/layer5
+	piping_layer = 5
+	on = TRUE
+
+/** Layer-five freezer for the supermatter coolant loop. */
+/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer5
+	piping_layer = 5
+
+/** Layer-five vent used by the Celestis supermatter chamber. */
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer5
+	piping_layer = 5
+	external_pressure_bound = 5 * ONE_ATMOSPHERE
+
+/** Layer-five scrubber used by the Celestis supermatter chamber. */
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer5
+	piping_layer = 5
+	scrubbing = ATMOS_DIRECTION_SIPHONING
+	widenet = TRUE
+
+/** Layer-five pump used by the Celestis engine gas loop. */
+/obj/machinery/atmospherics/components/binary/pump/layer5
+	piping_layer = 5
+
+/** Layer-five canister connector used by the Celestis engine gas loop. */
+/obj/machinery/atmospherics/components/unary/portables_connector/layer5
+	piping_layer = 5
+
 /** Supermatter operating note left at the Celestis engine controls. */
 /obj/item/paper/fluff/ship/celestis/sm
 	name = "supermatter note"

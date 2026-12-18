@@ -1,0 +1,10 @@
+#include "_starter_equipment.dm"
+
+#include "code\starter_equipment.dm"
+#include "code\profiles_command.dm"
+#include "code\profiles_security.dm"
+#include "code\profiles_engineering.dm"
+#include "code\profiles_medical.dm"
+#include "code\profiles_science_cargo_service.dm"
+#include "code\profiles_expedition.dm"
+#include "code\vendors.dm"
