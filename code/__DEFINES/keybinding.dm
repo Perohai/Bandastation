@@ -5,6 +5,15 @@
 #define COMSIG_KB_EMOTE "keybinding_emote_down"
 #define UNBOUND_KEY "Unbound"
 
+/// Side mouse buttons in keybindings: "back" and "forward"
+#define MOUSE_SIDE_BUTTON_BACK "Mouse4"
+#define MOUSE_SIDE_BUTTON_FORWARD "Mouse5"
+
+/// Modifier bitflags passed when forwarding side mouse presses from TGUI or map mouse events to keyDown()
+#define KEYBIND_MOD_ALT (1<<0)
+#define KEYBIND_MOD_CTRL (1<<1)
+#define KEYBIND_MOD_SHIFT (1<<2)
+
 ///Signal sent when a keybind is deactivated
 #define DEACTIVATE_KEYBIND(A) "[A]_DEACTIVATED"
 
@@ -44,6 +53,7 @@
 #define COMSIG_KB_CLIENT_PRAY_DOWN "keybinding_client_pray_down"
 
 //Human
+#define COMSIG_KB_HUMAN_KATANA_PARRY "keybinding_human_katana_parry"
 #define COMSIG_KB_HUMAN_QUICKEQUIP_DOWN "keybinding_human_quickequip_down"
 #define COMSIG_KB_HUMAN_QUICKEQUIPBELT_DOWN "keybinding_human_quickequipbelt_down"
 #define COMSIG_KB_HUMAN_BAGEQUIP_DOWN "keybinding_human_bagequip_down"

@@ -29,6 +29,8 @@
 	var/opened_at
 	/// Stops further updates when close() was called.
 	var/closing = FALSE
+	/// Whether this window is currently capturing side mouse button keybinds.
+	var/capturing_keybind = FALSE
 	/// The status/visibility of the UI.
 	var/status = UI_INTERACTIVE
 	/// Timed refreshing state
@@ -65,7 +67,7 @@
 	src.interface = interface
 	if(title)
 		src.title = title
-	src.state = src_object.ui_state(user)
+	src.state = ipc_remote_panel_state(user, src_object) || src_object.ui_state(user)
 	// Deprecated
 	if(ui_x && ui_y)
 		src.window_size = list(ui_x, ui_y)
@@ -134,6 +136,7 @@
 	if(closing)
 		return
 	closing = TRUE
+	capturing_keybind = FALSE
 	// If we don't have window_id, open proc did not have the opportunity
 	// to finish, therefore it's safe to skip this whole block.
 	if(window)
@@ -376,6 +379,10 @@
 			LAZYINITLIST(src_object.tgui_shared_states)
 			src_object.tgui_shared_states[href_list["key"]] = href_list["value"]
 			SStgui.update_uis(src_object)
+		if("keybind/capturing")
+			if(status != UI_INTERACTIVE || !islist(payload))
+				return
+			capturing_keybind = !!payload["capturing"]
 		if(TGUI_MANAGED_BYONDUI_TYPE_RENDER)
 			var/byond_ui_id = payload[TGUI_MANAGED_BYONDUI_PAYLOAD_ID]
 			if(!byond_ui_id || LAZYLEN(open_byondui_elements) > TGUI_MANAGED_BYONDUI_LIMIT)
@@ -391,7 +398,26 @@
 
 /// Wrapper for behavior to potentially wait until the next tick if the server is overloaded
 /datum/tgui/proc/on_act_message(act_type, payload, state)
+	SHOULD_CALL_PARENT(TRUE)
 	if(QDELETED(src) || QDELETED(src_object))
 		return
-	if(src_object.ui_act(act_type, payload, src, state))
-		SStgui.update_uis(src_object)
+	var/datum/action_source = src_object
+	var/list/completions
+	if(state == GLOB.ipc_remote_state || src.state == GLOB.ipc_remote_state)
+		// The action can be queued across a change of state, restrictions or connection.
+		if(state != src.state || ipc_remote_panel_state(user, action_source) != state)
+			return
+		process_status()
+		if(status != UI_INTERACTIVE)
+			return
+		completions = list()
+		var/list/action_context = list("interactive" = TRUE, "completions" = completions)
+		if(SEND_SIGNAL(action_source, COMSIG_TGUI_ACTION_REQUEST, user, act_type, payload, action_context) & COMPONENT_CANCEL_TGUI_ACTION)
+			return
+	var/succeeded = action_source.ui_act(act_type, payload, src, state)
+	// Native actions may close their own UI or delete their source before returning.
+	for(var/datum/callback/completion as anything in completions)
+		completion.Invoke(succeeded)
+	completions?.Cut()
+	if(succeeded && !QDELETED(action_source))
+		SStgui.update_uis(action_source)

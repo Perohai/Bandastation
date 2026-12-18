@@ -307,6 +307,8 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 /// This object innately spawns with fantasy variables already applied (the magical component is given to it on initialize), and thus we never want to give it the component again.
 #define TRAIT_INNATELY_FANTASTICAL_ITEM "innately_fantastical_item"
 #define TRAIT_NOCRITDAMAGE "no_crit"
+/// The Guardian Jaws own the participant's heartbeat channel while the clamp is active.
+#define TRAIT_IPC_JAWS_HEARTBEAT "ipc_jaws_heartbeat"
 /// Prevents shovies and some strong blows such as unarmed punches and (unreliably) tackles the owner down
 #define TRAIT_BRAWLING_KNOCKDOWN_BLOCKED "brawling_knockdown_blocked"
 /// Applies tackling defense bonus to any mob that has it
@@ -1016,6 +1018,8 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define TRAIT_UNCOMPOSTABLE "uncompostable"
 /// Items with this trait will not have their worn icon overlayed.
 #define TRAIT_NO_WORN_ICON "no_worn_icon"
+/// The glove or boot sprite extends up the limb and uses the same height filters as the body.
+#define TRAIT_WORN_FULL_BODY_HEIGHT "worn_full_body_height"
 /// Items with this trait will not appear when examined.
 #define TRAIT_EXAMINE_SKIP "examine_skip"
 /// Objects with this trait cannot be repaired with duct tape
@@ -1798,5 +1802,8 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 
 /// Mobs with this trait will appear as human to medical scanners even if they are not human
 #define TRAIT_HUMAN_DISGUISE "human_disguise"
+
+/// A temporary control handoff must not mark or forcibly put the body to sleep as SSD.
+#define TRAIT_SSD_SUPPRESSED "ssd_suppressed"
 
 // END TRAIT DEFINES

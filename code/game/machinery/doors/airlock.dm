@@ -266,6 +266,7 @@
 /obj/machinery/door/airlock/proc/set_bolt(should_bolt)
 	if(locked == should_bolt)
 		return
+	bolt_revision++
 	SEND_SIGNAL(src, COMSIG_AIRLOCK_SET_BOLT, should_bolt)
 	. = locked
 	locked = should_bolt
@@ -911,9 +912,10 @@
 	return ..()
 
 /obj/machinery/door/airlock/proc/electrified_loop()
+	var/loop_revision = shock_revision
 	while (secondsElectrified > MACHINE_NOT_ELECTRIFIED)
 		sleep(1 SECONDS)
-		if(QDELETED(src))
+		if(QDELETED(src) || loop_revision != shock_revision)
 			return
 
 		if(secondsElectrified <= MACHINE_NOT_ELECTRIFIED) //make sure they weren't unelectrified during the sleep.
@@ -1407,7 +1409,8 @@
 	// If we got here, shit's fucked, hope parent can help us out here
 	return ..()
 
-/obj/machinery/door/airlock/close(forced = DEFAULT_DOOR_CHECKS, force_crush = FALSE)
+/** Close the airlock. Docking release can ignore doorway contents so they stay in place without holding the door open. */
+/obj/machinery/door/airlock/close(forced = DEFAULT_DOOR_CHECKS, force_crush = FALSE, ignore_obstructions = FALSE)
 	if(operating || welded || locked || seal)
 		return FALSE
 	if(density)
@@ -1417,7 +1420,7 @@
 			return FALSE
 
 	var/dangerous_close = !safe || force_crush
-	if(!dangerous_close)
+	if(!dangerous_close && !ignore_obstructions)
 		for(var/turf/checked_turf in locs)
 			for(var/atom/movable/blocking in checked_turf)
 				var/sigreturn = SEND_SIGNAL(blocking, COMSIG_MOVABLE_BLOCKING_AIRLOCK, src, forced, force_crush)
@@ -1433,7 +1436,7 @@
 		return FALSE
 
 	var/obj/structure/window/killthis = (locate(/obj/structure/window) in get_turf(src))
-	if(killthis)
+	if(killthis && !ignore_obstructions)
 		SSexplosions.med_mov_atom += killthis
 	SEND_SIGNAL(src, COMSIG_AIRLOCK_CLOSE, forced)
 	set_airlock_state(AIRLOCK_CLOSING, animated = TRUE, force_type = forced)
@@ -1464,7 +1467,7 @@
 	sleep(close_delay)
 	set_airlock_state(AIRLOCK_CLOSED, animated = FALSE)
 	delayed_close_requested = FALSE
-	if(!dangerous_close)
+	if(!dangerous_close && !ignore_obstructions)
 		CheckForMobs()
 	return TRUE
 
@@ -1620,6 +1623,8 @@
 		LAZYADD(shockedby, "\[[server_timestamp()]\]EM Pulse")
 
 /obj/machinery/door/airlock/proc/set_electrified(seconds, mob/user)
+	if(user || secondsElectrified != seconds)
+		shock_revision++
 	secondsElectrified = seconds
 	diag_hud_set_electrified()
 	if(secondsElectrified > MACHINE_NOT_ELECTRIFIED)
@@ -1943,7 +1948,7 @@
 	SIGNAL_HANDLER
 	if(locked)
 		unbolt()
-		say("Link broken, unbolting.")
+		say("Связь разорвана, разблокировка болтов.")
 	cycle_pump = null
 
 // Station Airlocks Regular
@@ -2560,7 +2565,7 @@
 	greyscale_config = /datum/greyscale_config/material_airlock
 	assemblytype = /obj/structure/door_assembly/door_assembly_material
 
-/obj/machinery/door/airlock/material/close(forced, force_crush)
+/obj/machinery/door/airlock/material/close(forced, force_crush, ignore_obstructions)
 	. = ..()
 	if(!.)
 		return

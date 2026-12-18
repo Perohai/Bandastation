@@ -115,7 +115,7 @@
 
 /obj/item/gun/ballistic/automatic/smartgun/fire_sounds()
 	var/picked_fire_sound = pick(firing_sound_list)
-	playsound(src, picked_fire_sound, fire_sound_volume, vary_fire_sound)
+	playsound(src, picked_fire_sound, fire_sound_volume, vary_fire_sound, audible_description = "выстрел")
 
 /obj/item/gun/ballistic/automatic/mini_uzi
 	name = "\improper Type U3 Uzi"
@@ -330,6 +330,7 @@
 	accepted_magazine_type = /obj/item/ammo_box/magazine/recharge
 	empty_indicator = TRUE
 	bolt_type = BOLT_TYPE_OPEN
+	show_bolt_icon = FALSE
 	fire_delay = 2 DECISECONDS
 	can_suppress = FALSE
 	burst_size = 0

@@ -48,6 +48,17 @@
 #include "emote_panel/_emote_panel.dme"
 #include "ert/_ert.dme"
 #include "examine_panel/_examine_panel.dme"
+#include "overmap/_overmap.dme"
+#include "space_combat/_space_combat.dme"
+#include "expedition_science/_expedition_science.dme"
+#include "explorers/_explorers.dme"
+#include "expedition_planets/_expedition_planets.dme"
+#include "xenoarchaeology/_xenoarchaeology.dme"
+#include "anomaly_fields/_anomaly_fields.dme"
+#include "planetary_anomalies/_planetary_anomalies.dme"
+#include "expedition_contracts/_expedition_contracts.dme"
+#include "overmap_ships/_overmap_ships.dme"
+#include "overmap_ruins/_overmap_ruins.dme"
 #include "food_and_drinks/_food_and_drinks.dme"
 #include "galactic_map/_galactic_map.dme"
 #include "gunhud/_gunhud.dme"
@@ -55,6 +66,7 @@
 #include "hydroponics/_hydroponics.dme"
 #include "id_stickers/_id_stickers.dme"
 #include "implants/_implants.dme"
+#include "interaction_panel/_interaction_panel.dme"
 #include "job_restrictions/_job_restrictions.dme"
 #include "job_slots_preferences/_job_slots_preferences.dme"
 #include "jobs/_jobs.dme"
@@ -84,6 +96,7 @@
 #include "quirks/_quirks.dme"
 #include "redspace/_redspace.dme"
 #include "revolution_overhaul/_revolution_overhaul.dme"
+#include "roundstart_roster/_roundstart_roster.dme"
 #include "ru_jobs/_ru_jobs.dme"
 #include "security_levels/_security_levels.dme"
 #include "shadow_demon/_shadow_demon.dme"
@@ -113,6 +126,7 @@
 // BANDASTATION EDIT
 #include "xeno_rework/_xeno_rework.dme"
 // --- MODULES END --- //
+#include "cyberpsychosis/_cyberpsychosis.dme"
 
 // --- PRIME --- //
 // #define DISABLE_PRIME_MODPACKS

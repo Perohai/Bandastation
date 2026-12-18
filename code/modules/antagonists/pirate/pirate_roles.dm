@@ -21,6 +21,8 @@
 	var/is_leader = FALSE
 	///Path of the structure we spawn after creating a pirate.
 	var/fluff_spawn = /obj/structure/showcase/machinery/oldpod/used
+	/// An event-specific crew; null preserves legacy automatic team selection.
+	var/datum/team/pirate/pirate_team
 
 	//obviously, these pirate name vars are only used if you don't override `generate_pirate_name()`
 	///json key to pirate names, the first part ("Comet" in "Cometfish")
@@ -28,10 +30,15 @@
 	///json key to pirate names, the last part ("fish" in "Cometfish")
 	var/name_endings = "generic_endings"
 
+/obj/effect/mob_spawn/ghost_role/human/pirate/Destroy()
+	pirate_team = null
+	return ..()
+
+/// Give the pirate their generated name and the crew selected by this event.
 /obj/effect/mob_spawn/ghost_role/human/pirate/special(mob/living/spawned_mob, mob/mob_possessor, apply_prefs)
 	. = ..()
 	spawned_mob.fully_replace_character_name(spawned_mob.real_name, generate_pirate_name(spawned_mob.gender))
-	spawned_mob.mind.add_antag_datum(/datum/antagonist/pirate)
+	spawned_mob.mind.add_antag_datum(/datum/antagonist/pirate, pirate_team)
 
 /obj/effect/mob_spawn/ghost_role/human/pirate/proc/generate_pirate_name(spawn_gender)
 	var/beggings = strings(PIRATE_NAMES_FILE, name_beginnings)
@@ -239,7 +246,7 @@
 	name = /obj/machinery/experimental_cloner::name
 	desc = /obj/machinery/experimental_cloner::desc
 	deletes_on_zero_uses_left = FALSE
-	mob_species = /datum/species/human/cerulean
+	mob_species = /datum/species/human
 	allow_custom_character = NONE
 	icon = 'icons/obj/machines/cloning.dmi'
 	icon_state = "pod_1"
@@ -287,11 +294,14 @@
 	load_features(spawned_mob)
 	load_identity(spawned_mob)
 
+/// Sirens have fish organs, but their pearl necklace supplies the tail only while wet.
 /obj/effect/mob_spawn/ghost_role/human/pirate/siren/proc/load_features(mob/living/carbon/human/siren)
 	siren.dna.species.mutantheart = /obj/item/organ/heart/carp
 	siren.dna.species.mutantlungs = /obj/item/organ/lungs/fish/amphibious
+	siren.dna.species.mutanttongue = /obj/item/organ/tongue/fish
+	siren.dna.species.mutantliver = /obj/item/organ/liver/fish
+	siren.dna.species.mutantstomach = /obj/item/organ/stomach/fish
 	siren.dna.species.mutant_organs = list(
-		/obj/item/organ/tail/fish/cerulean/abyss = /datum/sprite_accessory/tails/fish/cerulean::name,
 		/obj/item/organ/horns = /datum/sprite_accessory/horns/angler::name,
 		/obj/item/organ/frills = /datum/sprite_accessory/frills/aquatic::name,
 	)
@@ -305,7 +315,9 @@
 	for(var/obj/item/organ/special_organ as anything in list(
 		/obj/item/organ/heart/carp,
 		/obj/item/organ/lungs/fish/amphibious,
-		/obj/item/organ/tail/fish/cerulean/abyss,
+		/obj/item/organ/tongue/fish,
+		/obj/item/organ/liver/fish,
+		/obj/item/organ/stomach/fish,
 		/obj/item/organ/horns,
 		/obj/item/organ/frills,
 	))

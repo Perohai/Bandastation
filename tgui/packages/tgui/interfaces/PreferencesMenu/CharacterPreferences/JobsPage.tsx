@@ -34,6 +34,7 @@ type PriorityButtonProps = {
   name: string;
   position: number;
   modifier?: string;
+  accessibleName?: string;
   selected: boolean;
   onClick: () => void;
 };
@@ -43,6 +44,11 @@ function PriorityButton(props: PriorityButtonProps) {
   const positionVariable = {
     '--button-position': props.position,
   } as CSSProperties;
+  const accessibility = {
+    role: 'button',
+    'aria-label': props.accessibleName,
+    'aria-pressed': props.selected,
+  };
 
   return (
     <Button
@@ -52,6 +58,7 @@ function PriorityButton(props: PriorityButtonProps) {
         props.selected && 'selected',
       ])}
       style={positionVariable}
+      {...accessibility}
       onClick={props.onClick}
     >
       {props.name}
@@ -95,12 +102,15 @@ function createCreateSetPriorityFromName(jobName: string): CreateSetPriority {
 
 type PriorityButtonsProps = {
   createSetPriority: CreateSetPriority;
-  isOverflow: boolean;
+  isOverflow?: boolean;
+  jobTitle?: string;
   priority: JobPriority | null;
 };
 
-function PriorityButtons(props: PriorityButtonsProps) {
-  const { createSetPriority, isOverflow, priority } = props;
+export function PriorityButtons(props: PriorityButtonsProps) {
+  const { createSetPriority, isOverflow, jobTitle, priority } = props;
+  const priorityName = (level: string) =>
+    jobTitle ? `${jobTitle} — ${level}` : undefined;
 
   return (
     <Stack className="PreferencesMenu__Priority">
@@ -128,6 +138,7 @@ function PriorityButtons(props: PriorityButtonsProps) {
             name="Откл."
             modifier="off"
             position={3}
+            accessibleName={priorityName('Отключено')}
             selected={!priority}
             onClick={createSetPriority(null)}
           />
@@ -136,6 +147,7 @@ function PriorityButtons(props: PriorityButtonsProps) {
             name="Низк."
             modifier="low"
             position={2}
+            accessibleName={priorityName('Низкий приоритет')}
             selected={priority === JobPriority.Low}
             onClick={createSetPriority(JobPriority.Low)}
           />
@@ -144,6 +156,7 @@ function PriorityButtons(props: PriorityButtonsProps) {
             name="Сред."
             modifier="mid"
             position={1}
+            accessibleName={priorityName('Средний приоритет')}
             selected={priority === JobPriority.Medium}
             onClick={createSetPriority(JobPriority.Medium)}
           />
@@ -152,6 +165,7 @@ function PriorityButtons(props: PriorityButtonsProps) {
             name="Выс."
             modifier="high"
             position={0}
+            accessibleName={priorityName('Высокий приоритет')}
             selected={priority === JobPriority.High}
             onClick={createSetPriority(JobPriority.High)}
           />
@@ -171,6 +185,8 @@ function JobRow(props: JobRowProps) {
   const { act, data } = useBackend<PreferencesMenuData>();
   const { className, job, name } = props;
   const publicTitle = data.donor_job_titles?.[name] || JOBS_RU[name] || name;
+  const chosenTitle = data.alt_job_titles?.[name];
+  const standardTitle = `Стандартное (${JOBS_RU[name] || name})`;
 
   const jobPreference = data.job_preferences.find((pref) => pref.job === name);
   const priority = jobPreference?.priority ?? null;
@@ -179,6 +195,7 @@ function JobRow(props: JobRowProps) {
 
   let rightSide: ReactNode;
   const donorTier = data.locked_donor_jobs?.[name];
+  const ageRestriction = data.job_age_restrictions?.[name];
   const experienceNeeded = data.job_required_experience?.[name];
   const daysLeft = data.job_days_left ? data.job_days_left[name] : 0;
 
@@ -209,15 +226,47 @@ function JobRow(props: JobRowProps) {
     );
   } else if (data.job_bans && data.job_bans.indexOf(name) !== -1) {
     rightSide = <Stack.Item className="restricted ban">Забанен</Stack.Item>;
+  } else if (ageRestriction) {
+    rightSide = (
+      <>
+        <JobSlotDropdown name={name} />
+        <Tooltip content={ageRestriction.reason}>
+          <Stack.Item className="restricted">
+            <b>{ageRestriction.minimum}+</b>
+          </Stack.Item>
+        </Tooltip>
+        {priority && <Button onClick={createSetPriority(null)}>Откл.</Button>}
+      </>
+    );
   } else {
     rightSide = (
       <>
-        <PriorityButtons
-          createSetPriority={createSetPriority}
-          isOverflow={isOverflow}
-          priority={priority}
-        />
-        <JobSlotDropdown name={name} />
+        {!!job.alt_titles?.length && (
+          <Tooltip
+            content={`Название для активного персонажа: ${chosenTitle || standardTitle}`}
+          >
+            <div>
+              <Dropdown
+                noChevron
+                iconOnly
+                icon="id-badge"
+                width="auto"
+                menuWidth="auto"
+                selected={chosenTitle || standardTitle}
+                options={[
+                  { value: name, displayText: standardTitle },
+                  ...job.alt_titles.map((title) => ({
+                    value: title,
+                    displayText: title,
+                  })),
+                ]}
+                onSelected={(title) =>
+                  act('set_alt_job_title', { job: name, title })
+                }
+              />
+            </div>
+          </Tooltip>
+        )}
         {!!job.variant_titles && job.variant_titles.length > 1 && (
           <Dropdown
             iconOnly
@@ -231,6 +280,12 @@ function JobRow(props: JobRowProps) {
             }
           />
         )}
+        <JobSlotDropdown name={name} />
+        <PriorityButtons
+          createSetPriority={createSetPriority}
+          isOverflow={isOverflow}
+          priority={priority}
+        />
       </>
     );
   }
@@ -238,7 +293,14 @@ function JobRow(props: JobRowProps) {
   return (
     <Stack.Item className={className}>
       <Stack fill align="center">
-        <Tooltip content={job.description} position="bottom-start">
+        <Tooltip
+          content={
+            ageRestriction
+              ? `${ageRestriction.reason} ${job.description}`
+              : job.description
+          }
+          position="bottom-start"
+        >
           <Stack.Item grow className="job-name">
             {!!job.job_icon && (
               <img
@@ -254,6 +316,11 @@ function JobRow(props: JobRowProps) {
               />
             )}
             {publicTitle}
+            {chosenTitle && (
+              <Box fontSize="0.85em" opacity={0.8}>
+                {chosenTitle}
+              </Box>
+            )}
           </Stack.Item>
         </Tooltip>
         <Stack.Item className="options">{rightSide}</Stack.Item>
@@ -386,6 +453,7 @@ export function JobsPage() {
                 <Department department="Security" />
                 <Department department="Justice" />
                 <Department department="Medical" />
+                <Department department="Expeditionary Corps" />
               </Stack>
             </Stack.Item>
           </Stack>

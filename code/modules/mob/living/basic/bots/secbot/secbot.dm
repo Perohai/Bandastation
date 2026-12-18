@@ -183,6 +183,8 @@
 	update_bot_mode(new_mode = BOT_PREP_ARREST)
 
 /mob/living/basic/bot/secbot/explode()
+	var/datum/ipc_cyberlink_pilot/neural_pilot = ipc_neural_pilot?.resolve()
+	neural_pilot?.destroyed(src)
 	var/atom/drop_location = drop_location()
 	retrieve_secbot_drops(drop_location)
 	new /obj/effect/decal/cleanable/blood/oil(loc)
@@ -198,6 +200,8 @@
 
 /mob/living/basic/bot/secbot/proc/on_entered(datum/source, atom/movable/to_be_tripped)
 	SIGNAL_HANDLER
+	if(ipc_neural_pilot?.resolve())
+		return
 	var/mob/living/possible_target = ai_controller.blackboard[BB_CURRENT_TARGET]
 	if(!has_gravity() || !ismob(to_be_tripped) || !possible_target)
 		return
@@ -214,18 +218,18 @@
 		return FALSE
 	var/obj/item/card/id/target_id = human_target.get_idcard()
 	if(!target_id)
-		say("Unable to pay fine: No ID card found.")
+		say("Невозможно оплатить штраф: ID-карта не найдена.")
 		return TRUE
 	var/datum/bank_account/insurance = target_id.registered_account
 	if(!insurance)
-		say("Unable to pay fine: No bank account found.")
+		say("Невозможно оплатить штраф: банковский счёт не найден.")
 		return TRUE
 	if(!insurance.adjust_money(-fair_market_price, "Securitron fine"))
-		say("Unable to pay fine: Not enough funds in account.")
+		say("Невозможно оплатить штраф: недостаточно средств на счёте.")
 		return TRUE
 
 	SSeconomy.get_dep_account(payment_department)?.adjust_money(fair_market_price)
-	say("Fine paid: Thank you for your compliance. Your account been charged [fair_market_price] [MONEY_NAME].")
+	say("Штраф оплачен: благодарим за сотрудничество. С вашего счёта списано [fair_market_price] [MONEY_NAME].")
 	return FALSE
 
 /mob/living/basic/bot/secbot/generate_speak_list()

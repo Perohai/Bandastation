@@ -7,8 +7,10 @@
 	var/tempfreq = FREQ_COMMON
 	/// Illegal frequencies that can't be listened to by telecommunication servers.
 	var/list/banned_frequencies = list(
+		FREQ_SPIDER_CLAN,
 		FREQ_SYNDICATE,
 		FREQ_CENTCOM,
+		FREQ_NT_PATROL,
 		FREQ_CTF_RED,
 		FREQ_CTF_YELLOW,
 		FREQ_CTF_GREEN,
@@ -78,9 +80,9 @@
 	if(.)
 		return
 
-	var/mob/living/current_user = usr
+	var/mob/living/current_user = ui.user
 	if(!HAS_SILICON_ACCESS(current_user))
-		if(!istype(current_user.get_active_held_item(), /obj/item/multitool))
+		if(!get_multitool(current_user))
 			return
 
 	var/obj/item/multitool/heldmultitool = get_multitool(current_user)
@@ -118,6 +120,7 @@
 		if("tempfreq")
 			if(params["value"])
 				tempfreq = text2num(params["value"]) * 10
+				. = TRUE
 		if("freq")
 			if(tempfreq in banned_frequencies)
 				to_chat(current_user, span_warning("Error: Interference preventing filtering frequency: \"[tempfreq / 10] kHz\""))
@@ -128,9 +131,9 @@
 					current_user.log_message("added frequency [tempfreq] for [src].", LOG_GAME)
 					. = TRUE
 		if("delete")
-			freq_listening.Remove(params["value"])
-			current_user.log_message("removed frequency [params["value"]] for [src].", LOG_GAME)
-			. = TRUE
+			if(freq_listening.Remove(params["value"]))
+				current_user.log_message("removed frequency [params["value"]] for [src].", LOG_GAME)
+				. = TRUE
 		if("unlink")
 			var/obj/machinery/telecomms/machine_to_unlink = links[text2num(params["value"])]
 			if(machine_to_unlink)
@@ -146,8 +149,9 @@
 			heldmultitool.set_buffer(null)
 			. = TRUE
 
-	add_act(action, params)
-	. = TRUE
+	// A handled refresh is not a successful remote transaction.
+	var/handled = add_act(action, params)
+	return state != GLOB.ipc_remote_state || . || handled
 
 /// Adds new_connection to src's links list AND vice versa. Also updates `links_by_telecomms_type`.
 /obj/machinery/telecomms/proc/add_new_link(obj/machinery/telecomms/new_connection, mob/user)
@@ -292,15 +296,14 @@
 			if(newfreq)
 				if(newfreq < 10000)
 					change_frequency = newfreq
-					. = TRUE
 				else
 					change_frequency = 0
+				. = TRUE
 
 /obj/machinery/telecomms/server/add_act(action, params)
 	switch(action)
 		if("delete")
-			frequency_infos.Remove(num2text(params["value"]))
-			. = TRUE
+			. = frequency_infos.Remove(num2text(params["value"]))
 		if("modify_freq_info")
 			var/freq = params["freq"]
 			var/info = frequency_infos[freq]
@@ -346,6 +349,11 @@
 
 /// Returns a multitool from a user depending on their mobtype.
 /obj/machinery/telecomms/proc/get_multitool(mob/user)
+	if(ishuman(user))
+		var/mob/living/carbon/human/body = user
+		var/datum/ipc_os_program/cyberlink/program = body.get_ipc_os()?.programs["cyberlink"]
+		if(program?.multitool_enabled && program.neural_multitool && (src in program.remote_panels) && program.can_use_neural_tool(user, src))
+			return program.neural_multitool
 	. = null
 	if(isAI(user))
 		var/mob/living/silicon/ai/U = user

@@ -63,6 +63,8 @@
 	var/sound_volume = 50
 	/// Distance adjustment from the default sound range.
 	var/sound_extra_range = 0
+	/// Description used by systems that capture this emote's audible sound.
+	var/audible_description
 	/// Does this emote's sound ignore walls?
 	var/sound_wall_ignore = FALSE
 	/// If this emote's sound is affected by TTS pitch
@@ -147,9 +149,9 @@
 		else if(vary)
 			frequency = rand(MIN_EMOTE_PITCH, MAX_EMOTE_PITCH)
 		if(use_sound_tokens && sound_wall_ignore)
-			playsoundtoken(source = user, soundin = tmp_sound, range = SOUND_RANGE + sound_extra_range, volume = sound_volume)
+			playsoundtoken(source = user, soundin = tmp_sound, range = SOUND_RANGE + sound_extra_range, volume = sound_volume, audible_description = audible_description)
 		else
-			playsound(source = user, soundin = tmp_sound, vol = sound_volume, vary = vary, extrarange = sound_extra_range, ignore_walls = sound_wall_ignore, frequency = frequency) // BANDASTATION EDIT - vary is optional
+			playsound(source = user, soundin = tmp_sound, vol = sound_volume, vary = vary, extrarange = sound_extra_range, ignore_walls = sound_wall_ignore, frequency = frequency, audible_description = audible_description) // BANDASTATION EDIT - vary is optional
 
 
 	var/is_important = running_emote_type & EMOTE_IMPORTANT
@@ -385,10 +387,12 @@
  * Returns a bool about whether or not the user can run the emote.
  */
 /datum/emote/proc/can_run_emote(mob/user, status_check = TRUE, intentional = FALSE, params)
+	if(QDELETED(user))
+		return FALSE
 	// BANDASTATION ADDITION START - IPC emote anatomy also filters panels and keybindings.
 	if(ishuman(user))
 		var/mob/living/carbon/human/human = user
-		var/datum/species/ipc/chassis = human.dna.species
+		var/datum/species/ipc/chassis = human.dna?.species
 		if(istype(chassis) && !chassis.can_use_emote(human, src))
 			return FALSE
 	// BANDASTATION ADDITION END

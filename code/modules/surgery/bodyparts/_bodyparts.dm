@@ -454,9 +454,14 @@
 		check_list += "\t[surgery_check]"
 
 	for(var/obj/item/embedded_thing as anything in embedded_objects)
-		if(embedded_thing.get_embed().stealthy_embed)
+		var/datum/embedding/embed = embedded_thing.get_embed()
+		if(embed.stealthy_embed)
 			continue
-		var/harmless = embedded_thing.get_embed().is_harmless()
+		var/custom_text = embed.get_examine_text(examiner)
+		if(custom_text)
+			check_list += custom_text
+			continue
+		var/harmless = embed.is_harmless()
 		var/stuck_wordage = harmless ? "застрял" : "прилип"
 		var/embed_text = "\t<a href='byond://?src=[REF(examiner)];embedded_object=[REF(embedded_thing)];embedded_limb=[REF(src)]'>There is [icon2html(embedded_thing, examiner)] \a [embedded_thing] [stuck_wordage == "застрял" ? "в" : "к"] вашей [ru_plaintext_zone[DATIVE] || plaintext_zone]!</a>"
 		if (harmless)
@@ -723,6 +728,16 @@
 	var/dmg_multi = CONFIG_GET(number/damage_multiplier) * hit_percent
 	brute = round(max(brute * dmg_multi * brute_modifier, 0), DAMAGE_PRECISION)
 	burn = round(max(burn * dmg_multi * burn_modifier, 0), DAMAGE_PRECISION)
+	var/mob/living/carbon/human/ipc_owner = owner
+	var/datum/ipc_manufacturer/manufacturer = istype(ipc_owner) ? ipc_owner.get_ipc_manufacturer() : null
+	if(manufacturer)
+		brute *= manufacturer.brute_multiplier
+		burn *= manufacturer.burn_multiplier
+		if(body_zone == BODY_ZONE_L_LEG || body_zone == BODY_ZONE_R_LEG)
+			brute *= manufacturer.leg_multiplier
+			burn *= manufacturer.leg_multiplier
+	if(istype(ipc_owner) && ipc_owner.is_ipc_generation("IV"))
+		brute *= 1.1
 
 	if(!brute && !burn)
 		return FALSE
@@ -1258,7 +1273,7 @@
 	// Ensures marking overlays are updated accordingly as well
 	for(var/datum/bodypart_overlay/simple/body_marking/marking in bodypart_overlays)
 		var/marking_color = marking.dna_color_feature_key ? human_owner.dna.features[marking.dna_color_feature_key] : species_color /// BANDASTATION ADDITION - Species
-		marking.set_appearance(human_owner.dna.features[marking.dna_feature_key], marking_color) /// BANDASTATION EDIT - Species
+		marking.set_appearance(human_owner.dna.features[marking.dna_feature_key] || human_owner.dna.species.body_markings[marking.type], marking_color)
 
 	return TRUE
 

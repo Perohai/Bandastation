@@ -76,7 +76,6 @@
 
 	var/list/required_tiers = list(
 		SPECIES_FELINE = DONATOR_TIER_5,
-		SPECIES_CERULEAN = DONATOR_TIER_5,
 		SPECIES_RESOMI = DONATOR_TIER_4,
 		SPECIES_DRASK = DONATOR_TIER_2,
 	)
@@ -118,7 +117,7 @@
 
 /datum/unit_test/donor_job_assigned_profile/Run()
 	var/datum/preferences/preferences = make_preferences()
-	var/datum/job/donor/waiter/job = allocate(/datum/job/donor/waiter)
+	var/datum/job/donor/barber/job = allocate(/datum/job/donor/barber)
 	var/datum/preference/age = GLOB.preference_entries[/datum/preference/numeric/age]
 	var/datum/preference/title = GLOB.preference_entries[/datum/preference/donor_job_titles]
 	var/datum/preference/use_current_slot = GLOB.preference_entries[/datum/preference/toggle/late_join_always_current_slot]
@@ -128,7 +127,7 @@
 	preferences.save_character()
 	preferences.switch_to_slot(assigned_slot)
 	preferences.write_preference(age, 23)
-	preferences.write_preference(title, list(job.title = "Хост сервиса"))
+	preferences.write_preference(title, list(job.title = "Стилист"))
 	preferences.save_character()
 	preferences.switch_to_slot(first_slot)
 	preferences.job_assigned_profiles = list(job.title = assigned_slot)
@@ -139,7 +138,7 @@
 	TEST_ASSERT_EQUAL(preferences.default_slot, first_slot, "Checking a job changed the selected profile.")
 	TEST_ASSERT_EQUAL(selection.slot, assigned_slot, "Latejoin ignored the job's assigned profile.")
 	TEST_ASSERT_EQUAL(selection.get_eligibility(job), JOB_UNAVAILABLE_AGE, "The active profile's age bypassed the assigned profile's restriction.")
-	TEST_ASSERT_EQUAL(preferences.get_donor_job_title(job, selection.slot), "Хост сервиса", "The role variant was read from the wrong slot.")
+	TEST_ASSERT_EQUAL(preferences.get_donor_job_title(job, selection.slot), "Стилист", "The role variant was read from the wrong slot.")
 	qdel(selection)
 
 	preferences.write_preference(use_current_slot, TRUE)
@@ -148,16 +147,94 @@
 	TEST_ASSERT_EQUAL(selection.get_eligibility(job), JOB_AVAILABLE, "Latejoin checked a different profile while using the current slot.")
 	qdel(selection)
 
-/datum/unit_test/donor_job_legacy_kssp_titles
+/// An assigned profile must meet the head age floor even when the editor shows an older character.
+/datum/unit_test/head_job_age
 	parent_type = /datum/unit_test/sierra_background_fixture
 
-/datum/unit_test/donor_job_legacy_kssp_titles/Run()
+/datum/unit_test/head_job_age/Run()
+	var/datum/client_interface/mock = allocate(/datum/client_interface)
+	var/datum/preferences/preferences = make_preferences(mock)
+	mock.prefs = preferences
+	var/datum/preference_middleware/jobs/jobs = locate() in preferences.middleware
+	var/mob/dead/new_player/player = allocate(/mob/dead/new_player)
+	var/datum/job/captain = SSjob.get_job_type(/datum/job/captain)
+	var/datum/preference/age = GLOB.preference_entries[/datum/preference/numeric/age]
+	var/editor_slot = preferences.default_slot
+	var/young_slot = editor_slot == 1 ? 2 : 1
+	preferences.write_preference(age, 30)
+	preferences.save_character()
+	preferences.switch_to_slot(young_slot)
+	preferences.write_preference(age, 29)
+	preferences.save_character()
+	preferences.switch_to_slot(editor_slot)
+	preferences.write_preference(GLOB.preference_entries[/datum/preference/toggle/late_join_always_current_slot], FALSE)
+
+	var/list/high_priority = list("job" = captain.title, "level" = JP_HIGH)
+	TEST_ASSERT(jobs.set_job_preference(high_priority, player), "A 30-year-old character could not select captain.")
+	TEST_ASSERT(jobs.set_job_to_profile(list("job" = captain.title, "profile" = young_slot), player), "Could not assign the second profile.")
+	var/list/menu = jobs.get_ui_data(player)
+	var/list/lock = menu["job_age_restrictions"][captain.title]
+	TEST_ASSERT_EQUAL(lock?["minimum"], 30, "The job menu did not lock captain for the 29-year-old profile.")
+	TEST_ASSERT(!jobs.set_job_preference(high_priority, player), "The server accepted a locked priority.")
+	TEST_ASSERT(jobs.set_job_preference(list("job" = captain.title, "level" = null), player), "The player could not clear an old priority.")
+	var/datum/job_character_selection/selection = preferences.select_job_character(captain, latejoin = TRUE)
+	var/availability = selection.get_eligibility(captain)
+	TEST_ASSERT_EQUAL(availability, JOB_UNAVAILABLE_AGE, "Latejoin let the younger character become captain.")
+	var/list/row = GLOB.latejoin_menu.get_job_row(mock, captain, availability)
+	TEST_ASSERT(findtext(row["unavailable_reason"], "29"), "The latejoin explanation omitted the assigned character's age.")
+	TEST_ASSERT_EQUAL(selection.get_eligibility(SSjob.get_job_type(/datum/job/assistant)), JOB_AVAILABLE, "The age limit affected a non-head.")
+	qdel(selection)
+	TEST_ASSERT_EQUAL(preferences.default_slot, editor_slot, "Checking the age switched profiles.")
+
+/// Use a minimum above the ordinary random range so both generation paths fail deterministically if they ignore it.
+/datum/unit_test/head_job_random_age
+	parent_type = /datum/unit_test/sierra_background_fixture
+
+/datum/unit_test/head_job_random_age/Run()
+	var/datum/client_interface/mock = allocate(/datum/client_interface)
+	var/datum/preferences/preferences = make_preferences(mock)
+	mock.prefs = preferences
+	mock.ban_cache = list()
+	var/mob/living/carbon/human/human = allocate(/mob/living/carbon/human/consistent)
+	mock.mob = human
+	var/datum/job/captain/captain = allocate(/datum/job/captain)
+	captain.required_character_age = 20
+	TEST_ASSERT(!captain.is_character_age_allowed(29), "A lower configured minimum waived the head age floor.")
+	captain.required_character_age = 55
+	preferences.write_preference(GLOB.preference_entries[/datum/preference/numeric/age], 25)
+	preferences.pref_job_slots = list(captain.title = -1)
+	TEST_ASSERT(human.apply_prefs_job(mock, captain), "Random character generation failed.")
+	TEST_ASSERT(human.age >= 55, "Full randomization ignored the job's minimum age.")
+	TEST_ASSERT_EQUAL(preferences.read_preference(/datum/preference/numeric/age), 25, "Full randomization changed the saved age.")
+
+	preferences.pref_job_slots = list()
+	preferences.write_preference(GLOB.preference_entries[/datum/preference/choiced/random_body], RANDOM_ENABLED)
+	preferences.randomise = list("age" = RANDOM_ANTAG_ONLY)
+	var/datum/job_character_selection/selection = preferences.select_job_character(captain)
+	TEST_ASSERT_EQUAL(selection.get_eligibility(captain), JOB_UNAVAILABLE_AGE, "Conditional randomization waived the age limit for a normal crew member.")
+	qdel(selection)
+	preferences.randomise["age"] = RANDOM_ENABLED
+	selection = preferences.select_job_character(captain)
+	TEST_ASSERT_EQUAL(selection.get_eligibility(captain), JOB_AVAILABLE, "An explicitly randomized age was treated as a fixed age.")
+	qdel(selection)
+	TEST_ASSERT(human.apply_prefs_job(mock, captain), "Per-field randomization failed.")
+	TEST_ASSERT(human.age >= 55, "Individual age randomization ignored the job's minimum age.")
+
+/datum/unit_test/donor_job_legacy_titles
+	parent_type = /datum/unit_test/sierra_background_fixture
+
+/datum/unit_test/donor_job_legacy_titles/Run()
 	var/datum/preferences/preferences = make_preferences()
 	var/datum/preference/title = GLOB.preference_entries[/datum/preference/donor_job_titles]
-	var/list/save_data = list(title.savefile_key = list("Representative USSP" = "Дипломат СССП", "Tourist USSP" = "Посетитель СССП"))
+	var/list/save_data = list(title.savefile_key = list(
+		"Representative USSP" = "Дипломат СССП",
+		"Tourist USSP" = "Посетитель СССП",
+		"Free Sectors Representative" = "Посол Вольников",
+	))
 	var/list/titles = title.read(save_data, preferences)
 	TEST_ASSERT_EQUAL(titles["Representative USSP"], "Дипломат КССП", "The saved diplomat title did not carry over to the renamed faction.")
 	TEST_ASSERT_EQUAL(titles["Tourist USSP"], "Посетитель КССП", "The saved visitor title did not carry over to the renamed faction.")
+	TEST_ASSERT_EQUAL(titles["Free Sectors Representative"], "Посол Вольных Секторов", "The saved ambassador title did not carry over after renaming.")
 
 /// Every native species needs four valid defaults without inheriting human-only lore.
 /datum/unit_test/sierra_background_defaults
@@ -166,7 +243,7 @@
 /datum/unit_test/sierra_background_defaults/Run()
 	var/datum/preferences/preferences = make_preferences()
 	var/list/preference_types = background_types()
-	var/list/species_types = list(/datum/species/human, /datum/species/human/felinid, /datum/species/human/cerulean, /datum/species/skrell, /datum/species/lizard, /datum/species/tajaran, /datum/species/vulpkanin, /datum/species/moth, /datum/species/plasmaman, /datum/species/ethereal)
+	var/list/species_types = list(/datum/species/human, /datum/species/human/felinid, /datum/species/skrell, /datum/species/lizard, /datum/species/tajaran, /datum/species/vulpkanin, /datum/species/moth, /datum/species/plasmaman, /datum/species/ethereal)
 	for(var/species_id in GLOB.species_list)
 		species_types |= GLOB.species_list[species_id]
 	var/list/native_cultures = list(
@@ -179,7 +256,6 @@
 		"plasmaman" = "plasmaman_technocrat",
 		"moth" = "nian_caravan",
 		"ethereal" = "ethereal_sprout",
-		"cerulean" = "other",
 	)
 	var/list/native_worlds = list(
 		"human" = "Earth",

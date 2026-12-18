@@ -119,7 +119,7 @@
 	var/design_delta = length(cached_designs) - previous_design_count
 
 	if(design_delta > 0)
-		say("Received [design_delta] new design[design_delta == 1 ? "" : "s"].")
+		say("Получено новых чертежей: [design_delta].")
 		playsound(src, 'sound/machines/beep/twobeep_high.ogg', 50, TRUE)
 
 	update_static_data_for_all_viewers()
@@ -241,7 +241,7 @@
 	for(var/datum/design/design in cached_designs)
 		var/list/cost = list()
 
-		var/coefficient = build_efficiency(design)
+		var/coefficient = ipc_calibrated_cost(design, build_efficiency(design))
 		for(var/_material, amount in design.materials)
 			var/datum/material/material = _material
 			cost[material.name] = OPTIMAL_COST(amount * coefficient)
@@ -290,7 +290,7 @@
 
 			//we use initial(active_power_usage) because higher tier parts will have higher active usage but we have no benifit from it
 			if(!directly_use_energy(ROUND_UP((amount / MAX_STACK_SIZE) * 0.4 * initial(active_power_usage))))
-				say("No power to dispense sheets")
+				say("Нет питания для выдачи листов.")
 				return
 
 			materials.eject_sheets(material_ref = material, eject_amount = amount, user_data = ID_DATA(usr))
@@ -298,7 +298,7 @@
 
 		if("build")
 			if(busy)
-				say("Warning: fabricator is busy!")
+				say("Внимание: фабрикатор занят!")
 				return
 
 			//validate design
@@ -314,10 +314,10 @@
 				return FALSE
 
 			if(!(isnull(allowed_department_flags) || (design.departmental_flags & allowed_department_flags)))
-				say("This fabricator does not have the necessary keys to decrypt this design.")
+				say("У этого фабрикатора нет необходимых ключей для расшифровки этого чертежа.")
 				return FALSE
 			if(design.build_type && !(design.build_type & allowed_buildtypes))
-				say("This fabricator does not have the necessary manipulation systems for this design.")
+				say("У этого фабрикатора нет необходимых систем манипуляции для этого чертежа.")
 				return FALSE
 
 			//validate print quantity
@@ -332,8 +332,8 @@
 			//check for materials
 			if(!materials.can_use_resource(user_data = ID_DATA(usr)))
 				return
-			if(!materials.mat_container.has_materials(design.materials, coefficient, print_quantity))
-				say("Not enough materials to complete prototype[print_quantity > 1 ? "s" : ""].")
+			if(!materials.mat_container.has_materials(design.materials, ipc_calibrated_cost(design, coefficient), print_quantity))
+				say("Недостаточно материалов для создания прототип[print_quantity > 1 ? "ов" : "а"].")
 				return FALSE
 
 			//compute power & time to print 1 item
@@ -352,7 +352,7 @@
 					target_location = get_turf(src)
 			else
 				target_location = get_turf(src)
-			addtimer(CALLBACK(src, PROC_REF(do_make_item), design, print_quantity, build_time_per_item, coefficient, charge_per_item, target_location, ID_DATA(usr)), build_time_per_item)
+			addtimer(CALLBACK(src, PROC_REF(do_make_item), design, print_quantity, build_time_per_item, coefficient, charge_per_item, target_location, ID_DATA(usr)), ipc_calibrated_time(build_time_per_item))
 
 			return TRUE
 
@@ -384,7 +384,7 @@
 		return
 
 	if(!is_operational)
-		say("Unable to continue production, power failure.")
+		say("Невозможно продолжить производство, сбой питания.")
 		finalize_build()
 		return
 
@@ -394,11 +394,11 @@
 		if(!QDELETED(my_apc))
 			var/charging_wait = my_apc.time_to_charge(charge_per_item)
 			if(!isnull(charging_wait))
-				say("Unable to continue production, APC overload. Wait [DisplayTimeText(charging_wait, round_seconds_to = 1)] and try again.")
+				say("Невозможно продолжить производство, перегрузка ЛКП. Подождите [DisplayTimeText(charging_wait, round_seconds_to = 1)] и повторите попытку.")
 			else
-				say("Unable to continue production, power grid overload.")
+				say("Невозможно продолжить производство, перегрузка электросети.")
 		else
-			say("Unable to continue production, no APC in area.")
+			say("Невозможно продолжить производство, в помещении нет ЛКП.")
 		finalize_build()
 		return
 
@@ -408,11 +408,12 @@
 
 	var/is_stack = ispath(design.build_path, /obj/item/stack)
 
-	if(!materials.mat_container.has_materials(design.materials, material_cost_coefficient, is_stack ? items_remaining : 1))
-		say("Unable to continue production, missing materials.")
+	var/calibrated_cost = ipc_calibrated_cost(design, material_cost_coefficient)
+	if(!materials.mat_container.has_materials(design.materials, calibrated_cost, is_stack ? items_remaining : 1))
+		say("Невозможно продолжить производство, не хватает материалов.")
 		finalize_build()
 		return
-	materials.use_materials(design.materials, material_cost_coefficient, is_stack ? items_remaining : 1, "processed", "[design.name]", user_data = user_data)
+	materials.use_materials(design.materials, calibrated_cost, is_stack ? items_remaining : 1, "processed", "[design.name]", user_data = user_data)
 
 	var/atom/movable/created
 	var/number_to_make = 1
@@ -429,7 +430,7 @@
 
 	created = design.create_result(target, design.materials, amount = number_to_make)
 	if(!is_stack && design.inherit_materials != DESIGN_DONT_INHERIT_MATS)
-		design.transfer_materials(design.materials, material_cost_coefficient, created)
+		design.transfer_materials(design.materials, calibrated_cost, created)
 
 	if(isitem(created))
 		created.pixel_x = created.base_pixel_x + rand(-6, 6)
@@ -444,7 +445,7 @@
 	if(!items_remaining)
 		finalize_build()
 		return
-	addtimer(CALLBACK(src, PROC_REF(do_make_item), design, items_remaining, build_time_per_item, material_cost_coefficient, charge_per_item, target, user_data), build_time_per_item)
+	addtimer(CALLBACK(src, PROC_REF(do_make_item), design, items_remaining, build_time_per_item, material_cost_coefficient, charge_per_item, target, user_data), ipc_calibrated_time(build_time_per_item))
 
 /// Resets the busy flag
 /// Called at the end of do_make_item's timer loop

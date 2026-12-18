@@ -1,7 +1,7 @@
 // The fork's role defines are loaded after the base unit-test includes.
 #define LIAR_TEST_OFFICER_ROLE "centcom_role_officer"
-#define LIAR_TEST_TIME_TO_50_PERCENT (67.5 SECONDS)
-#define LIAR_TEST_TIME_TO_FULL_BOND (157.5 SECONDS)
+#define LIAR_TEST_TIME_TO_50_PERCENT (22.5 SECONDS)
+#define LIAR_TEST_TIME_TO_FULL_BOND (45 SECONDS)
 
 /datum/unit_test/legendary_sword_liar_registry/Run()
 	var/obj/item/dualsaber/legendary_saber/liar/sword = EASY_ALLOCATE()

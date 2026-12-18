@@ -374,13 +374,13 @@
 		start = get_step(landing, SOUTHWEST)
 		stance = get_step(start, SOUTHWEST)
 	else
-		// A five-tile throw plus two characters needs the entire seven-tile test room.
+		// Extend the lane through both walls while keeping the test room sealed against spacewind.
 		if(!istype(stance, /turf/closed/indestructible) || !istype(landing, /turf/closed/indestructible))
 			TEST_FAIL("Expected the test room's indestructible walls at either end of the punch lane")
 			return
 		opened_walls = list(stance, landing)
 		for(var/turf/wall as anything in opened_walls)
-			wall.ChangeTurf(/turf/open/indestructible)
+			wall.ChangeTurf(/turf/open/indestructible/binary)
 
 	var/mob/living/carbon/human/wearer = allocate(/mob/living/carbon/human/consistent, stance)
 	wearer.equipOutfit(outfit)
@@ -401,7 +401,8 @@
 	if(victim.throwing || victim.loc != landing || wearer.loc != stance)
 		TEST_FAIL("Punch landed at [victim.x],[victim.y] instead of [landing.x],[landing.y], or moved the wearer")
 
-/datum/unit_test/normandy_power_punch/Destroy()
+// Restore the walls before the test harness refills the room's open turfs with air.
+/datum/unit_test/normandy_power_punch/restore_atmos()
 	for(var/turf/tile as anything in opened_walls)
 		tile.ChangeTurf(/turf/closed/indestructible)
 	opened_walls = null

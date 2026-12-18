@@ -17,3 +17,7 @@
 		/obj/item/mod/module/jump_jet,
 	)
 
+/// Keep the officer's dress uniform on at spawn while using the ERT commander's full kit.
+/obj/item/mod/control/pre_equipped/responsory/commander/junior_officer
+	activate_on_outfit_equip = FALSE
+

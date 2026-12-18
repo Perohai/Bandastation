@@ -50,6 +50,8 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	 * If a job is absent from the list, it is considered to be "JP_NEVER"
 	 */
 	var/list/job_preferences = list()
+	/// Display titles keyed by the original job title, saved per character.
+	var/list/alt_job_titles = list()
 	/**
 	 * Lazylist of job titles to character slot numbers
 	 * When rolling for a job, if that job is present in this list, we load that slot instead of the active slot
@@ -461,7 +463,7 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	for(var/quirk_name in all_quirks)
 		var/quirk_path = SSquirks.quirks[quirk_name]
 		var/datum/quirk/quirk_prototype = SSquirks.quirk_prototypes[quirk_path]
-		if(!quirk_prototype.is_species_appropriate(species_type))
+		if(!can_select_generation_quirk(quirk_prototype, species_type))
 			all_quirks -= quirk_name
 			LAZYADD(quirks_removed, quirk_name)
 	var/list/feedback
@@ -525,8 +527,8 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	return preferences.chat_toggles
 
 /// Sanitizes the preferences, applies the randomization prefs, and then applies the preference to the human mob.
-/datum/preferences/proc/safe_transfer_prefs_to(mob/living/carbon/human/character, icon_updates = TRUE, is_antag = FALSE, list/do_not_apply) // BANDASTATION MOD - Do not apply body mods on roles
-	apply_character_randomization_prefs(is_antag)
+/datum/preferences/proc/safe_transfer_prefs_to(mob/living/carbon/human/character, icon_updates = TRUE, is_antag = FALSE, list/do_not_apply, datum/job/spawn_job)
+	apply_character_randomization_prefs(is_antag, spawn_job)
 	if(is_antag) // BANDASTATION MOD - Do not apply body mods on roles
 		do_not_apply = do_not_apply ? (do_not_apply | list(/datum/preference/body_modifications)) : list(/datum/preference/body_modifications)
 	apply_prefs_to(character, icon_updates, do_not_apply) // BANDASTATION MOD - Do not apply body mods on roles

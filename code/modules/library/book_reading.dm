@@ -18,10 +18,9 @@
 
 /// Split the server's plain page text into short utterances, preferably at a sentence or word boundary.
 /obj/item/book/proc/page_reading_phrases(list/page)
-	var/static/regex/block_markup = regex(@"^[ \t]*(?:#{1,6}|[-*+]|\d+[.)])[ \t]+", "gm")
-	var/static/regex/emphasis = regex(@"(\*{1,3}|_{1,3})(\S(?:[^\n]*?\S)?)\1", "g")
-	var/body = block_markup.Replace(page["text"], "")
-	body = emphasis.Replace(body, "$2")
+	var/body = page["text"]
+	for(var/regex/pattern as anything in reading_replacements)
+		body = pattern.Replace(body, reading_replacements[pattern])
 	var/text = htmlrendertext("[body] [page["caption"]]")
 	var/list/phrases = list()
 	while(length(text))

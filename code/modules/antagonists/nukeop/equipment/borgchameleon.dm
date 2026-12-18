@@ -13,8 +13,13 @@
 	w_class = WEIGHT_CLASS_SMALL
 	var/friendlyName
 	var/savedName
+	var/saved_icon_state
+	var/saved_light_key
 	var/active = FALSE
-	var/disguise = "engineer"
+	var/obj/item/robot_model/disguise_model = /obj/item/robot_model/engineering
+	/// initial() on a model type cannot retrieve its list of directional hat offsets.
+	var/list/disguise_hat_offset = /obj/item/robot_model/engineering::hat_offset
+	var/disguise
 	var/mob/listeningTo
 	var/static/list/signalCache = list( // list here all signals that should break the camouflage
 			COMSIG_ATOM_ATTACKBY,
@@ -31,6 +36,7 @@
 /obj/item/borg_chameleon/Initialize(mapload)
 	. = ..()
 	friendlyName = pick(GLOB.ai_names)
+	disguise = initial(disguise_model.cyborg_base_icon)
 
 /obj/item/borg_chameleon/Destroy()
 	listeningTo = null
@@ -68,7 +74,7 @@
 		apply_wibbly_filters(user)
 		if (do_after(user, 5 SECONDS, target = user, cog_icon = null) && user.cell.use(ACTIVATION_COST))
 			playsound(src, 'sound/effects/bamf.ogg', 100, TRUE, -6)
-			to_chat(user, span_notice("You are now disguised as the Nanotrasen engineering borg \"[friendlyName]\"."))
+			to_chat(user, span_notice("You are now disguised as the Nanotrasen [LOWER_TEXT(initial(disguise_model.name))] borg \"[friendlyName]\"."))
 			activate(user)
 		else
 			to_chat(user, span_warning("The chameleon field fizzles."))
@@ -87,9 +93,10 @@
 	START_PROCESSING(SSobj, src)
 	src.user = user
 	savedName = user.name
+	saved_icon_state = user.model.cyborg_base_icon
+	saved_light_key = user.model.special_light_key
 	user.name = friendlyName
-	user.model.cyborg_base_icon = disguise
-	user.model.name = capitalize(disguise)
+	apply_disguise_model(user)
 	user.bubble_icon = "robot"
 	active = TRUE
 	user.update_icons()
@@ -101,6 +108,13 @@
 	RegisterSignals(user, signalCache, PROC_REF(disrupt))
 	listeningTo = user
 
+/obj/item/borg_chameleon/proc/apply_disguise_model(mob/living/silicon/robot/user)
+	user.icon = /mob/living/silicon/robot::icon
+	user.hat_offset = disguise_hat_offset
+	user.model.cyborg_base_icon = disguise
+	user.model.special_light_key = initial(disguise_model.special_light_key)
+	user.model.name = initial(disguise_model.name)
+
 /obj/item/borg_chameleon/proc/deactivate(mob/living/silicon/robot/user)
 	STOP_PROCESSING(SSobj, src)
 	if(listeningTo)
@@ -108,7 +122,10 @@
 		listeningTo = null
 	do_sparks(5, FALSE, user)
 	user.name = savedName
-	user.model.cyborg_base_icon = initial(user.model.cyborg_base_icon)
+	user.icon = user.model.cyborg_icon || initial(user.icon)
+	user.hat_offset = user.model.hat_offset
+	user.model.cyborg_base_icon = saved_icon_state
+	user.model.special_light_key = saved_light_key
 	user.model.name = initial(user.model.name)
 	user.bubble_icon = "syndibot"
 	active = FALSE

@@ -36,9 +36,13 @@ The supplied recordings listed below are by **konu_shi**. Permission to use thes
 
 ## Light Sister
 
-The three action icons and the `sister_*` sprites in `icons/melee/` adapt Light Sister's Normandy blade (`norm_dualsabernormandy1`) and its in-hand sprites. The gauntlet grip, blade glint, dome, embedded blade and Dawn aura were drawn for these abilities. The artwork follows the repository's CC BY-SA 3.0 asset license.
+The Dome, Silver Sting and Dawn action icons and effects in `icons/melee/` adapt Light Sister's Normandy blade (`norm_dualsabernormandy1`) and its in-hand sprites. The gauntlet grip, blade glint and embedded blade were drawn for these abilities. The new shell and shatter animation in `sister_dome.dmi`, flight, impact and recall effects in `sister_sting.dmi`, and sunburst and blade highlights in `sister_dawn.dmi` and `sister_dawn_blade.dmi` build on these sprites and Silver Blizzard's white petals. The artwork follows the repository's CC BY-SA 3.0 asset license.
 
-The dome and Silver Sting sound effects use the original Normandy ignition, power-down and impact recordings (`norm_saberon.ogg`, `norm_saberoff.ogg` and `norm_saberhit.ogg`). **mnvrse** is the author of the additional recording mixed into `sister_dome_open.ogg` and the three recordings used for `sister_dawn.ogg` (`saberon_savage.mp3`, `saberoff_savage.mp3` and `saberbodyhit3.mp3`).
+`icons/melee/sister_petals_action.dmi` contains the original Silver Blizzard action icon. The rising swords in `icons/melee/sister_petals_blades.dmi` use the north-facing `flight` sprite from `icons/melee/sister_sting.dmi` and dissolve into white petals. The target marker and three waves of the vortex are in `icons/melee/sister_petals.dmi`. All three files use the same CC BY-SA 3.0 asset license.
+
+The five Silver Blizzard cues in `sound/melee/` use Light Sister's ignition, power-down, impact and the original Silver Sting throw (`norm_saberon.ogg`, `norm_saberoff.ogg`, `norm_saberhit.ogg` and the version of `sister_sting_throw.ogg` in commit `8bb348d8da5`). The rise and flight lead into three separate cuts (`sister_petals_wave.ogg`, `sister_petals_wave2.ogg` and `sister_petals_finale.ogg`). The steel accents, air movement and petal rustle are layered edits of the repository's `sound/items/unsheath.ogg`, `sound/items/weapons/parry.ogg`, `sound/items/weapons/thudswoosh.ogg` and `sound/effects/rustle/rustle3.ogg`.
+
+The Dome (`sister_dome_open.ogg`, `sister_dome_break.ogg`), Silver Sting (`sister_sting_throw.ogg`, `sister_sting_hit.ogg`, `sister_sting_pull.ogg`, `sister_sting_recall.ogg`) and Dawn (`sister_dawn.ogg`, `sister_dawn_hit.ogg`) use new mixes of the same three Normandy blade recordings and the steel, movement and rustle samples above. Silver Sting's impact and catch also use the repository's `sound/items/sheath.ogg`. The shield resonance and Dawn's ringing harmonics are filtered delays of the blade samples.
 
 ## Dark Star
 
@@ -82,3 +86,17 @@ The six Liar ability cues in `sound/melee/` were assembled from Fullonibus's Lia
 # Legacy display revolvers
 
 The `anaconda` and `rsh12` sprites in `icons/ranged/ballistic.dmi`, and the added revolver states in `icons/ranged/inhands/ballistic/{lefthand,righthand}.dmi`, were imported from [BandaStation #2756](https://github.com/ss220club/BandaStation/pull/2756), commit `f1089abd748be433a1ebc8cb826673c86f4a29e9` by Ingakem. The source PR is the asset provenance; these resources follow BandaStation's CC BY-SA 3.0 asset license.
+
+# Exploreverse Mk.III
+
+The `laser_gate_mk3`, `laser_gate_mk3_charge1`…`_charge4`, `laser_gate_mk3_empty` and `laser_gate_mk3_nomag` states in `icons/ranged/energy.dmi` are cut from the laser carbine sprites (`laser`, `laser0`…`laser100`) of [SierraBay/SierraBay12 `icons/obj/guns/laser_carbine.dmi`](https://github.com/SierraBay/SierraBay12/blob/c5ad038ddf56f54c7e7f3bfc11883cd28e6e2037/icons/obj/guns/laser_carbine.dmi), commit `c5ad038ddf56f54c7e7f3bfc11883cd28e6e2037`: the base is the empty-charge frame, the charge and empty overlays are the indicator pixels of each level, and the no-magazine body has the indicator strip removed; no other pixel or timing changes. Authorship belongs to the SierraBay/Baystation contributors; CC BY-SA 3.0.
+
+The `exploreverse_battery` and `exploreverse_battery_charge1`…`_charge3` states were drawn for this repository in the carbine's palette.
+
+`sound/ranged/exploreverse_mk3_fire.ogg` is [prifle_flash0_by_OnlyTheGhosts.wav](https://freesound.org/people/onlytheghosts/sounds/251430/) by **OnlyTheGhosts** on Freesound, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted from WAV to Ogg Vorbis without other changes.
+
+# Junior officer's presentation rapier
+
+The `junior_officer_rapier` item and in-hand sprites recolour the hilt of `centcom_sabre` from [BandaStation #842](https://github.com/ss220club/BandaStation/pull/842), contributed by konushi.
+
+The `junior_officer_sheath` and `junior_officer_sheath-full` sprites adapt `centcom_sheath` from the same contribution. The scabbard uses the rapier grip's navy palette and its fittings use the guard's silver tones.

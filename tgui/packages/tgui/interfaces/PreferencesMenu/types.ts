@@ -94,6 +94,7 @@ export type Job = {
   donor_tier?: number;
   job_icon?: string;
   variant_titles?: string[];
+  alt_titles?: string[] | null;
 };
 
 export type Quirk = {
@@ -170,6 +171,7 @@ export type CharacterPreferencesData = {
   misc: {
     gender: Gender;
     joblessrole: JoblessRole;
+    away_mission_role?: Record<string, JobPriority>;
     species: string;
     loadout_list: LoadoutList;
     job_clothes: BooleanLike;
@@ -190,7 +192,9 @@ export type PreferencesMenuData = {
 
   job_bans?: string[];
   locked_donor_jobs?: Record<string, number>;
+  job_age_restrictions?: Record<string, { minimum: number; reason: string }>;
   donor_job_titles?: Record<string, string>;
+  alt_job_titles: Record<string, string>;
   job_days_left?: Record<string, number>;
   job_required_experience?: Record<
     string,
@@ -200,6 +204,16 @@ export type PreferencesMenuData = {
     }
   >;
   job_preferences: JobPreference[];
+  away_missions?: {
+    name: string;
+    color: string;
+    roles: {
+      title: string;
+      display_title?: string | null;
+      description: string;
+      slots: number;
+    }[];
+  }[];
 
   keybindings: Record<string, string[]>;
   overflow_role: string;

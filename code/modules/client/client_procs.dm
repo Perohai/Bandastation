@@ -299,9 +299,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	//preferences datum - also holds some persistent data for the client (because we may as well keep these datums to a minimum)
 	prefs = GLOB.preferences_datums[ckey]
 	if(prefs)
-		prefs.parent = src
-		prefs.load_savefile() // just to make sure we have the latest data
-		prefs.apply_all_client_preferences()
+		prefs.on_reconnect(src)
 	else
 		prefs = new /datum/preferences(src)
 		GLOB.preferences_datums[ckey] = prefs
@@ -891,6 +889,8 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	create_message("note", key, system_ckey, message, null, null, 0, 0, null, 0, 0)
 
 /client/Click(atom/object, atom/location, control, params)
+	if(mouse_event_side_button_key(params))
+		return
 	if(click_intercept_time)
 		if(click_intercept_time >= world.time)
 			click_intercept_time = 0 //Reset and return. Next click should work, but not this one.
@@ -968,6 +968,11 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	SEND_SIGNAL(src, COMSIG_CLIENT_CLICK, object, location, control, params, usr)
 
 	..()
+
+/client/DblClick(object, location, control, params)
+	if(mouse_event_side_button_key(params))
+		return
+	return ..()
 
 /client/proc/add_verbs_from_config()
 	if (interviewee)
@@ -1082,12 +1087,16 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 				if("South")
 					movement_keys[key] = SOUTH
 				if(ADMIN_CHANNEL)
+					if(keybind_is_mouse_button(key))
+						continue
 					if(check_rights_for(src, R_ADMIN))
 						var/asay = tgui_say_create_open_command(ADMIN_CHANNEL)
 						winset(src, "default-[REF(key)]", "parent=default;name=[key];command=[asay]")
 					else
 						winset(src, "default-[REF(key)]", "parent=default;name=[key];command=")
 				if(MENTOR_CHANNEL)
+					if(keybind_is_mouse_button(key))
+						continue
 					if(check_rights_for(src, R_MENTOR))
 						var/msay = tgui_say_create_open_command(MENTOR_CHANNEL)
 						winset(src, "default-[REF(key)]", "parent=default;name=[key];command=[msay]")
@@ -1279,6 +1288,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 GAME_VERB_DESC(/client, stop_client_sounds, "Stop Sounds", "Stop Current Sounds", "OOC")
 	SEND_SOUND(usr, sound(null))
 	tgui_panel?.stop_music()
+	tgui_panel?.stop_instrument_music()
 	SSblackbox.record_feedback("nested tally", "preferences_verb", 1, list("Stop Self Sounds"))
 
 GAME_VERB(/client, toggle_fullscreen, "Toggle Fullscreen", "OOC")
@@ -1293,6 +1303,7 @@ GAME_VERB(/client, toggle_fullscreen, "Toggle Fullscreen", "OOC")
 
 /// Clears the client's screen, aside from ones that opt out
 /client/proc/clear_screen()
+	tooltips?.hide()
 	for (var/object in screen)
 		if (istype(object, /atom/movable/screen))
 			var/atom/movable/screen/screen_object = object

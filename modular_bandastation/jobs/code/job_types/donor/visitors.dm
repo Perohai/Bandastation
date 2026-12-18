@@ -131,7 +131,7 @@
 /datum/job/donor/representative_tsf
 	parent_type = /datum/job/donor/representative
 	title = "Representative TSF"
-	alternate_titles = list("Представитель ТСФ", "Дипломат ТСФ", "Публицист ТСФ")
+	alternate_titles = list("Представитель ТСФ", "Дипломат ТСФ")
 	description = "Представляйте интересы ТСФ в переговорах с командованием станции и оформляйте достигнутые договорённости."
 	config_tag = "REPRESENTATIVE_TSF"
 	display_order = JOB_DISPLAY_ORDER_DONOR_REPRESENTATIVE_TSF
@@ -254,7 +254,7 @@
 /datum/job/donor/representative_free_sectors
 	parent_type = /datum/job/donor/representative
 	title = "Free Sectors Representative"
-	alternate_titles = list("Представитель Вольных Секторов", "Посол Вольников")
+	alternate_titles = list("Представитель Вольных Секторов", "Посол Вольных Секторов")
 	description = "Передавайте командованию обращения из Вольных Секторов. Помогайте независимым экипажам договариваться со станцией о поставках и условиях захода в порт."
 	config_tag = "REPRESENTATIVE_FREE_SECTORS"
 	display_order = JOB_DISPLAY_ORDER_DONOR_REPRESENTATIVE_FREE_SECTORS
@@ -277,7 +277,7 @@
 /datum/job/donor/navy_junior_officer
 	title = "Nanotrasen Navy Junior Officer"
 	alternate_titles = list("Младший офицер Центрального командования", "Младший офицер флота Нанотрейзен")
-	description = "Собирайте сведения для Центрального командования, ведите переписку и согласовывайте поручения с представителем Нанотрейзен и капитаном."
+	description = "Собирайте сведения для Центрального командования, ведите переписку и согласовывайте поручения с представителем Нанотрейзен и капитаном. Чтобы вызвать оперативника СРТ для личной охраны, воспользуйтесь пультом из портфеля."
 	required_donator_level = DONATOR_TIER_5
 	config_tag = "NAVY_JUNIOR_OFFICER"
 	display_order = JOB_DISPLAY_ORDER_DONOR_NAVY_JUNIOR_OFFICER
@@ -291,6 +291,21 @@
 	paycheck_department = ACCOUNT_CIV
 	job_flags = parent_type::job_flags | JOB_ANTAG_PROTECTED
 	donor_spawn_landmark = JOB_ASSISTANT
+	/// The escort slot is shared by all holders of this post during the shift.
+	var/srt_dispatched = FALSE
+	/// Prevent overlapping radio requests and ghost polls.
+	var/srt_polling = FALSE
+	/// An unanswered call can be repeated after one minute.
+	COOLDOWN_DECLARE(srt_retry)
+
+/datum/job/donor/navy_junior_officer/after_spawn(mob/living/spawned, client/player_client)
+	. = ..()
+	var/datum/component/cyberpsychosis/cyberpsychosis = spawned.GetComponent(/datum/component/cyberpsychosis)
+	cyberpsychosis?.grant_elite_tolerance()
+	var/obj/item/storage/briefcase/briefcase = spawned.is_holding_item_of_type(/obj/item/storage/briefcase)
+	if(!srt_dispatched && spawned.mind && briefcase && !(locate(/obj/item/srt_escort_remote) in briefcase))
+		var/obj/item/srt_escort_remote/remote = new(briefcase)
+		remote.officer_ref = WEAKREF(spawned.mind)
 
 /datum/outfit/job/donor/navy_junior_officer
 	name = "Nanotrasen Navy Junior Officer"
@@ -298,12 +313,20 @@
 	id = /obj/item/card/id/advanced/nanotrasen_official/navy_junior_officer
 	id_trim = /datum/id_trim/job/donor/navy_junior_officer
 	uniform = /obj/item/clothing/under/rank/centcom/intern
+	suit = /obj/item/clothing/suit/armor/centcom_formal/officer
 	head = /obj/item/clothing/head/hats/intern
+	ear_right = /obj/item/radio/headset/headset_cent
 	shoes = /obj/item/clothing/shoes/laceup
+	back = /obj/item/mod/control/pre_equipped/responsory/commander/junior_officer
+	belt = /obj/item/modular_computer/pda/heads/centcom
 	l_hand = /obj/item/storage/briefcase
+	box = /obj/item/storage/box/survival/centcom
 	backpack_contents = list(
 		/obj/item/gun/ballistic/automatic/pistol/deagle/gold = 1,
 		/obj/item/ammo_box/magazine/m50 = 1,
+		/obj/item/clothing/under/rank/centcom/formal = 1,
+		/obj/item/clothing/head/beret/cent_intern = 1,
+		/obj/item/gift/centcom_junior_officer = 1,
 	)
 	implants = list(/obj/item/implant/mindshield)
 

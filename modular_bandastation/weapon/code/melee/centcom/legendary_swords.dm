@@ -127,17 +127,18 @@
 /obj/item/dualsaber/legendary_saber/sister
 	name = "Light Sister"
 	attack_spin_chance = 0
-	bond_time_multiplier = 2
 	legendary_abilities = list(
 		/datum/action/cooldown/legendary_sword/sister_dome,
 		/datum/action/cooldown/legendary_sword/sister_sting,
 		/datum/action/cooldown/legendary_sword/sister_dawn,
+		/datum/action/cooldown/legendary_sword/sister_petals,
 	)
 	desc = "\"Светлая Сестра\" - один из легендарных энергетических мечей Галактики. \
 	Согласно легенде, этот элегантный меч был создан для одного из лидеров Синдиката прошлого, что по иронии судьбы была им же и убита."
 	icon_state = "norm_dualsaber0"
 	inhand_icon_state = "norm_dualsaber0"
 	saber_color = "normandy"
+	meditation_color = COLOR_WHITE
 	refusal_text = "Ты не принадлежишь сестре, верни её законному владельцу."
 	light_color = LIGHT_COLOR_HOLY_MAGIC
 	saber_name = "norm"
@@ -191,7 +192,6 @@
 /// Mooniverse's legendary energy sword.
 /obj/item/dualsaber/legendary_saber/dark_star
 	name = "Dark Star"
-	bond_time_multiplier = 2
 	legendary_abilities = list(
 		/datum/action/cooldown/legendary_sword/star_judgment_cut,
 		/datum/action/cooldown/legendary_sword/star_phantom_blades,
@@ -204,6 +204,7 @@
 	icon_state = "ds_dualsaber0"
 	inhand_icon_state = "ds_dualsaber0"
 	saber_color = "darkstar"
+	meditation_color = "#918cb4"
 	refusal_text = "Тёмная Звезда не признаёт тебя своим хозяином."
 	light_color = COLOR_AMMO_RUBBER
 	saber_name = "ds"
@@ -224,6 +225,7 @@
 	icon_state = "lz_dualsaber0"
 	inhand_icon_state = "lz_dualsaber0"
 	saber_color = "liar"
+	meditation_color = "#ffe269"
 	refusal_text = "Лжец не подчинится лжецу."
 	light_color = LIGHT_COLOR_DIM_YELLOW
 	saber_name = "lz"

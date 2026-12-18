@@ -2,6 +2,8 @@
 	abstract_type = /datum/job
 	/// The name of the job , used for preferences, bans and more. Make sure you know what you're doing before changing this.
 	var/title = "NOPE"
+	/// Allowed display-only titles. These are never registered as job identifiers.
+	var/list/alt_titles
 
 	/// The description of the job, used for preferences menu.
 	/// Keep it short and useful. Avoid in-jokes, these are for new players.
@@ -60,8 +62,10 @@
 	/// Experience type granted by playing in this job.
 	var/exp_granted_type = ""
 
-	///How much money does this crew member make in a single paycheck? Note that passive paychecks are capped to PAYCHECK_CREW in regular gameplay after roundstart.
+	/// Base pay for one payday. Ordinary passive paychecks are capped to PAYCHECK_CREW.
 	var/paycheck = PAYCHECK_CREW
+	/// Nanotrasen pays this job a fixed rate directly, independent of station budgets and personal pay modifiers.
+	var/externally_funded_paycheck = FALSE
 	///Which department does this paycheck pay from?
 	var/paycheck_department = ACCOUNT_CIV
 
@@ -131,7 +135,7 @@
 	/// custom ringtone for this job
 	var/job_tone
 
-	/// Minimal character age for this job
+	/// Configured age requirement. Use get_required_character_age() for admission.
 	var/required_character_age
 
 	/// If set, look for a policy with this instead of the job title
@@ -142,6 +146,17 @@
 
 	///If set, adds this as the job icon map (from fontawesome5)
 	var/tgui_icon
+
+/// A server can set a higher minimum, but cannot waive the age floor for heads.
+/datum/job/proc/get_required_character_age()
+	if(job_flags & JOB_HEAD_OF_STAFF)
+		return max(HEAD_OF_STAFF_MIN_AGE, required_character_age || 0)
+	return required_character_age
+
+/// Check both the selected profile and the final character against the same age limit.
+/datum/job/proc/is_character_age_allowed(character_age)
+	var/minimum_age = get_required_character_age()
+	return !isnum(minimum_age) || (isnum(character_age) && character_age >= minimum_age)
 
 /// Whether the player meets the job's donation or station trait requirement.
 /datum/job/proc/can_access_donor_job(client/player_client)
@@ -244,6 +259,10 @@
 /mob/living/carbon/human/dress_up_as_job(datum/job/equipping, visual_only = FALSE, client/player_client, consistent = FALSE)
 	dna.species.pre_equip_species_outfit(equipping, src, visual_only)
 	equip_outfit_and_loadout(equipping.get_outfit(consistent), player_client?.prefs, visual_only)
+
+/// Returns a display title only if it is one of this job's supported alternatives.
+/datum/job/proc/get_alt_title(chosen_title)
+	return istext(chosen_title) && (chosen_title in alt_titles) ? chosen_title : null
 
 /datum/job/proc/announce_head(mob/living/carbon/human/human, channels) //tells the given channel that the given mob is the new department head. See communications.dm for valid channels.
 	if(human)
@@ -418,10 +437,18 @@
 	if(!equipped_job)
 		equipped_job = SSjob.get_job(equipped.job)
 
+	var/job_title = equipped_job?.title || equipped.job
+	var/display_title = job_title
 	var/obj/item/card/id/card = equipped.wear_id
 
 	if(istype(card))
 		ADD_TRAIT(card, TRAIT_JOB_FIRST_ID_CARD, ROUNDSTART_TRAIT)
+		var/alt_title
+		if(equipped_job && equipped_job == equipped.mind?.assigned_role)
+			alt_title = equipped_job.get_alt_title(equipped.mind.assigned_job_title)
+		if(alt_title)
+			card.assignment = alt_title
+		display_title = card.assignment || card.get_trim_assignment() || job_title
 		shuffle_inplace(card.access) // Shuffle access list to make NTNet passkeys less predictable
 		card.registered_name = equipped.real_name
 
@@ -437,6 +464,8 @@
 
 		equipped.update_ID_card()
 
+	GLOB.command_tablets.equip_outfit_tablet(equipped, jobtype)
+
 	if(!pda_slot) //This job outfit doesn't have a PDA.
 		return
 
@@ -448,9 +477,8 @@
 		stack_trace("pda_slot was set but we couldn't find a PDA!")
 		return
 
-	pda.imprint_id(equipped.real_name, equipped_job?.title || equipped.job)
+	pda.imprint_id(equipped.real_name, display_title, job_title)
 	pda.update_ringtone(equipped_job?.job_tone)
-	pda.UpdateDisplay()
 
 	var/client/equipped_client = GLOB.directory[ckey(equipped.mind?.key)]
 
@@ -489,7 +517,7 @@
 
 
 /// Returns an atom where the mob should spawn in.
-/datum/job/proc/get_roundstart_spawn_point()
+/datum/job/proc/get_roundstart_spawn_point(mob/dead/new_player/player)
 	if(random_spawns_possible)
 		if(HAS_TRAIT(SSstation, STATION_TRAIT_LATE_ARRIVALS))
 			return get_latejoin_spawn_point()
@@ -595,10 +623,7 @@
 	if(fully_randomize || randomise_job_slot)  // BANDASTATION EDIT - Pref Job Slots - OLD: if(fully_randomize)
 		player_client.prefs.apply_prefs_to(src)
 
-		if(require_human)
-			randomize_human_appearance(~RANDOMIZE_SPECIES)
-		else
-			randomize_human_appearance()
+		randomize_human_appearance(require_human ? ~RANDOMIZE_SPECIES : ALL, job)
 
 		if (require_human)
 			set_species(/datum/species/human)
@@ -610,7 +635,7 @@
 		var/is_antag = (player_client.mob.mind in GLOB.pre_setup_antags)
 		if(require_human)
 			player_client.prefs.randomise["species"] = FALSE
-		player_client.prefs.safe_transfer_prefs_to(src, TRUE, is_antag)
+		player_client.prefs.safe_transfer_prefs_to(src, TRUE, is_antag, spawn_job = job)
 		if(require_human && !ishumanbasic(src))
 			set_species(/datum/species/human)
 			dna.species.roundstart_changed = TRUE

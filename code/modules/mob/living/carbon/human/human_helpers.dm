@@ -6,16 +6,17 @@
 
 //gets assignment from ID or ID inside PDA or PDA itself
 //Useful when player do something with computers
-/mob/living/carbon/human/proc/get_assignment(if_no_id = "No id", if_no_job = "No job", hand_first = TRUE)
+// resolve_role resolves cosmetic titles through the document without overriding ordinary assignments.
+/mob/living/carbon/human/proc/get_assignment(if_no_id = "No id", if_no_job = "No job", hand_first = TRUE, resolve_role = FALSE)
 	var/obj/item/card/id/id = get_idcard(hand_first)
 	if(HAS_TRAIT(src, TRAIT_UNKNOWN_APPEARANCE))
 		return if_no_id
 	if(id)
-		. = id.assignment
+		. = resolve_role ? id.get_role_assignment() : id.assignment
 	else
 		var/obj/item/modular_computer/pda = wear_id
 		if(istype(pda))
-			. = pda.saved_job
+			. = resolve_role ? (pda.saved_job_role || pda.saved_job) : pda.saved_job
 		else
 			return if_no_id
 	if(!.)
@@ -250,7 +251,7 @@
 
 
 /// Fully randomizes everything according to the given flags.
-/mob/living/carbon/human/proc/randomize_human_appearance(randomize_flags = ALL)
+/mob/living/carbon/human/proc/randomize_human_appearance(randomize_flags = ALL, datum/job/spawn_job)
 	var/datum/preferences/preferences = new(new /datum/client_interface)
 
 	for (var/datum/preference/preference as anything in get_preferences_in_priority_order())
@@ -258,7 +259,7 @@
 			continue
 
 		if (preference.is_randomizable())
-			preference.apply_to_human(src, preference.create_random_value(preferences), preferences)
+			preference.apply_to_human(src, preference.create_random_value(preferences, spawn_job), preferences)
 
 	fully_replace_character_name(real_name, generate_random_mob_name())
 
@@ -367,6 +368,10 @@
 
 	var/brute_damaged = affecting.brute_dam > 0
 	var/burn_damaged = affecting.burn_dam > 0
+	if(required_bodytype == BODYTYPE_ROBOTIC)
+		var/datum/ipc_manufacturer/manufacturer = get_ipc_manufacturer()
+		brute_heal *= manufacturer?.repair_efficiency || 1
+		burn_heal *= manufacturer?.repair_efficiency || 1
 
 	var/nothing_to_heal = ((brute_heal <= 0 || !brute_damaged) && (burn_heal <= 0 || !burn_damaged))
 	if (nothing_to_heal)

@@ -48,6 +48,8 @@
 
 	/// Job datum indicating the mind's role. This should always exist after initialization, as a reference to a singleton.
 	var/datum/job/assigned_role
+	/// The spawned character's display title; independent of the client's currently selected profile.
+	var/assigned_job_title
 
 	/// List of antag datums on this mind
 	var/list/antag_datums
@@ -195,8 +197,8 @@
 		var/datum/language_holder/empty/temp_holder = new()
 		var/datum/language_holder/old_holder = old_current.get_language_holder()
 		var/datum/language_holder/new_holder = new_character.get_language_holder()
-		// Off load mind languages to the temp holder momentarily
-		new_holder.transfer_mind_languages(temp_holder)
+		// At spawn, the new body already has the upbringing chosen for the incoming lobby mind.
+		new_holder.transfer_mind_languages(temp_holder, include_background = !isnewplayer(old_current))
 		// Transfer the old holder's mind languages to the new holder
 		old_holder.transfer_mind_languages(new_holder)
 		// And finally transfer the temp holder's mind languages back to the old holder
@@ -499,9 +501,14 @@
 		CRASH("set_assigned_role called with invalid role: [isnull(new_role) ? "null" : new_role]")
 	. = assigned_role
 	assigned_role = new_role
+	assigned_job_title = null
 	if(!isnull(current))
 		SEND_SIGNAL(current, COMSIG_MOB_MIND_SET_ROLE, new_role)
 		current.client?.tgui_panel?.send_player_info()
+
+/// Returns a validated display title without changing the actual assigned role.
+/datum/mind/proc/get_job_title()
+	return assigned_role?.get_alt_title(assigned_job_title) || assigned_role?.title
 
 ///Sets your holy role, giving/taking away traits related to if you're gaining/losing it.
 /datum/mind/proc/set_holy_role(new_holy_role)

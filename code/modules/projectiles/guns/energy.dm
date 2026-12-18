@@ -74,14 +74,14 @@
 	playing_sound.pitch = pitch_to_use
 
 	if(suppressed)
-		playsound(src, playing_sound, suppressed_volume, vary_fire_sound, ignore_walls = FALSE, extrarange = SILENCED_SOUND_EXTRARANGE, falloff_distance = 0)
+		playsound(src, playing_sound, suppressed_volume, vary_fire_sound, ignore_walls = FALSE, extrarange = SILENCED_SOUND_EXTRARANGE, falloff_distance = 0, audible_description = "выстрел")
 	else
-		playsound(src, playing_sound, fire_sound_volume, vary_fire_sound)
+		playsound(src, playing_sound, fire_sound_volume, vary_fire_sound, audible_description = "выстрел")
 
 /obj/item/gun/energy/emp_act(severity)
 	. = ..()
 	if(!(. & EMP_PROTECT_CONTENTS))
-		cell.use(round(cell.charge / emp_resistance / severity))
+		cell?.use(round(cell.charge / emp_resistance / severity))
 		chambered = null //we empty the chamber
 		recharge_newshot() //and try to charge a new shot
 		update_appearance()
@@ -330,7 +330,7 @@ GLOBAL_LIST_INIT(ammo_mode_translations, list(
 			user.visible_message(span_suicide("[capitalize(user.declent_ru(NOMINATIVE))] расплавляет себе лицо с помощью [declent_ru(GENITIVE)]!"))
 			playsound(loc, fire_sound, 50, TRUE, -1)
 			var/obj/item/ammo_casing/energy/shot = ammo_type[select]
-			cell.use(shot.e_cost)
+			cell?.use(shot.e_cost)
 			update_appearance()
 			return FIRELOSS
 		else

@@ -23,11 +23,10 @@ import {
   recallWindowGeometry,
   resizeStartHandler,
   setWindowKey,
-  setWindowPosition,
-  storeWindowGeometry,
 } from '../drag';
 import { suspendStart } from '../events/handlers/suspense';
 import { createLogger } from '../logging';
+import { mouseButtonToByond } from '../mouseButtons';
 import { Layout } from './Layout';
 import { TitleBar } from './TitleBar';
 
@@ -71,6 +70,14 @@ export function Window(props: Props) {
   const { scale } = config?.window || false;
 
   useEffect(() => {
+    if (!suspended && isReadyToRender) {
+      Byond.winset(Byond.windowId, {
+        'can-close': Boolean(canClose),
+      });
+    }
+  }, [canClose, isReadyToRender, suspended]);
+
+  useEffect(() => {
     let cancelled = false;
 
     if (!suspended && isReadyToRender) {
@@ -99,9 +106,6 @@ export function Window(props: Props) {
         logger.log('set to visible');
       };
 
-      Byond.winset(Byond.windowId, {
-        'can-close': Boolean(canClose),
-      });
       logger.log('mounting');
       updateGeometry();
     }
@@ -167,15 +171,10 @@ function WindowContent(props: ContentProps) {
   const { className, fitted, children, ...rest } = props;
 
   function dragStartIfAltHeld(event: React.MouseEvent<HTMLDivElement>): void {
-    if (event.altKey) {
+    if (event.altKey && !mouseButtonToByond(event.button)) {
       dragStartHandler(event);
     }
   }
-
-  Byond.subscribeTo('resetposition', (payload) => {
-    setWindowPosition([0, 0]);
-    storeWindowGeometry();
-  });
 
   return (
     <Layout.Content

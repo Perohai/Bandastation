@@ -141,15 +141,18 @@
 			if(LAZYLEN(all_radios_of_our_frequency))
 				radios = all_radios_of_our_frequency.Copy()
 
+			var/obj/item/radio/transmitter = source
+			var/syndicate_transmission = frequency == FREQ_SYNDICATE || (istype(transmitter) && (transmitter.special_channels & RADIO_SPECIAL_SYNDIE))
 			for(var/obj/item/radio/subspace_radio in radios)
-				if(!subspace_radio.can_receive(frequency, signal_reaches_every_z_level))
+				var/syndicate_reception = syndicate_transmission || (subspace_radio.special_channels & RADIO_SPECIAL_SYNDIE)
+				if(!subspace_radio.can_receive(frequency, signal_reaches_every_z_level) || (syndicate_reception && !overmap_comms_in_range(source, subspace_radio)))
 					radios -= subspace_radio
 
 			// Syndicate radios can hear all well-known radio channels
 			for(var/channel in GLOB.default_radio_channels)
 				if (GLOB.default_radio_channels[channel] == frequency)
 					for(var/obj/item/radio/syndicate_radios in GLOB.all_radios["[FREQ_SYNDICATE]"])
-						if(syndicate_radios.can_receive(FREQ_SYNDICATE, RADIO_NO_Z_LEVEL_RESTRICTION))
+						if(syndicate_radios.can_receive(FREQ_SYNDICATE, RADIO_NO_Z_LEVEL_RESTRICTION) && overmap_comms_in_range(source, syndicate_radios))
 							radios |= syndicate_radios
 
 		if (TRANSMISSION_RADIO)
@@ -160,8 +163,9 @@
 
 		if (TRANSMISSION_SUPERSPACE)
 			// Only radios which are independent
+			var/independent_channel_flag = get_independent_radio_flag(frequency)
 			for(var/obj/item/radio/independent_radio in GLOB.all_radios["[frequency]"])
-				if((independent_radio.special_channels & RADIO_SPECIAL_CENTCOM) && independent_radio.can_receive(frequency, signal_reaches_every_z_level))
+				if((independent_radio.special_channels & independent_channel_flag) && independent_radio.can_receive(frequency, signal_reaches_every_z_level))
 					radios += independent_radio
 
 	for(var/obj/item/radio/called_radio as anything in radios)
@@ -179,20 +183,32 @@
 	if(should_do_radio_tts)
 		receive = list()
 		receive_radios = list()
-		// AI EDIT START - One playback per listener with two headsets
-		var/list/tts_listeners = list() // BANDASTATION ADDITION - One playback per listener with two headsets
-		// AI EDIT END
+		var/list/tts_listener_sources = list()
+		var/list/tts_listener_distances = list()
+		var/list/ineligible_tts_hearers = list()
 		for(var/radio, radio_hearers in get_hearers_in_radio_ranges_track_radios(radios))
 			receive |= radio_hearers
-			// BANDASTATION EDIT START: Spatial TTS
 			var/datum/weakref/radio_ref = WEAKREF(radio)
+			var/atom/radio_atom = isatom(radio) ? radio : null
+			var/mob/carrier = should_do_modular_radio_tts && radio_atom ? get(radio_atom, /mob) : null
+			var/turf/radio_turf = get_turf(radio_atom)
 			for(var/mob/possible_hearer in radio_hearers)
-				// AI EDIT START - Play radio TTS once per listener wearing two headsets
-				if(!tts_listeners[possible_hearer] && can_hear_radio_tts(possible_hearer, frequency)) // BANDASTATION EDIT - Dual ear slots
-					tts_listeners[possible_hearer] = TRUE // BANDASTATION ADDITION - Dual ear slots
-					LAZYADD(receive_radios[radio_ref], WEAKREF(possible_hearer))
-				// AI EDIT END
-			// BANDASTATION EDIT START: Spatial TTS
+				if(ineligible_tts_hearers[possible_hearer] || tts_listener_sources[possible_hearer] == TTS_PERSONAL_RADIO)
+					continue
+				if(!tts_listener_sources[possible_hearer] && !(should_do_modular_radio_tts ? SStts220.can_hear_radio_tts(possible_hearer, frequency) : can_hear_radio_tts(possible_hearer, frequency)))
+					ineligible_tts_hearers[possible_hearer] = TRUE
+					continue
+				if(should_do_modular_radio_tts && carrier && carrier == possible_hearer)
+					tts_listener_sources[possible_hearer] = TTS_PERSONAL_RADIO
+					continue
+				var/dist = get_dist(radio_turf, get_turf(possible_hearer))
+				var/candidate_dist = dist == -1 ? INFINITY : dist
+				var/best_dist = tts_listener_distances[possible_hearer]
+				if(isnull(best_dist) || candidate_dist < best_dist)
+					tts_listener_distances[possible_hearer] = candidate_dist
+					tts_listener_sources[possible_hearer] = radio_ref
+		for(var/mob/tts_hearer as anything in tts_listener_sources)
+			LAZYADD(receive_radios[tts_listener_sources[tts_hearer]], WEAKREF(tts_hearer))
 
 	else
 		receive = get_hearers_in_radio_ranges(radios)
@@ -203,7 +219,7 @@
 		if(get_chat_toggles(ghost.client) & CHAT_GHOSTRADIO)
 			receive |= ghost
 			if(should_do_radio_tts)
-				if(can_hear_radio_tts(ghost, frequency))
+				if(should_do_modular_radio_tts ? SStts220.can_hear_radio_tts(ghost, frequency) : can_hear_radio_tts(ghost, frequency))
 					LAZYADD(receive_radios[TTS_GHOST_RADIO], WEAKREF(ghost))
 	if(SStts.tts_enabled && tts_radio_id && !should_do_modular_radio_tts && length(receive_radios))
 		SStts.queued_radio_messages[tts_radio_id] = receive_radios
@@ -221,7 +237,7 @@
 			if(!length(receive_radios[radio_ref]))
 				continue
 			var/atom/radio_source
-			if(radio_ref != TTS_GHOST_RADIO)
+			if(radio_ref != TTS_GHOST_RADIO && radio_ref != TTS_PERSONAL_RADIO)
 				var/datum/weakref/radio_weakref = radio_ref
 				radio_source = radio_weakref.resolve()
 				if(QDELETED(radio_source))

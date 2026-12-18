@@ -13,9 +13,8 @@
 	TEST_ASSERT_EQUAL(length(sword.actions), length(bond_by_action), "Dark Star should grant five actions.")
 	TEST_ASSERT_EQUAL(sword.reach, 5, "Dark Star lost its five-tile reach.")
 	TEST_ASSERT_EQUAL(sword.attack_spin_chance, 50, "Dark Star lost its ordinary spin chance.")
-	TEST_ASSERT_EQUAL(sword.get_legendary_bond(45 SECONDS), 25, "First Dark Star bond milestone has the wrong timing.")
-	TEST_ASSERT_EQUAL(sword.get_legendary_bond(135 SECONDS), 50, "Second Dark Star bond milestone has the wrong timing.")
-	TEST_ASSERT_EQUAL(sword.get_legendary_bond(315 SECONDS), 100, "Final Dark Star bond milestone has the wrong timing.")
+	TEST_ASSERT_EQUAL(sword.get_legendary_bond(22.5 SECONDS), 50, "Dark Star did not reach half bond halfway through meditation.")
+	TEST_ASSERT_EQUAL(sword.get_legendary_bond(45 SECONDS), 100, "Dark Star did not reach full bond in one meditation.")
 	for(var/slot in 1 to length(bond_by_action))
 		var/expected = bond_by_action[slot]
 		var/datum/action/cooldown/legendary_sword/action = locate(expected) in sword.actions
@@ -36,7 +35,7 @@
 	tracked_sounds["[sound_file]"] = origins
 	return origins
 
-/mob/living/carbon/human/consistent/dark_star_audio_listener/playsound_local(turf/turf_source, soundin, vol as num, vary, frequency, falloff_exponent = SOUND_FALLOFF_EXPONENT, channel = 0, pressure_affected = TRUE, sound/sound_to_use, max_distance, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, distance_multiplier = 1, use_reverb = TRUE, wait = FALSE, datum/preference/numeric/volume/volume_preference = null, min_volume = 5)
+/mob/living/carbon/human/consistent/dark_star_audio_listener/playsound_local(turf/turf_source, soundin, vol as num, vary, frequency, falloff_exponent = SOUND_FALLOFF_EXPONENT, channel = 0, pressure_affected = TRUE, sound/sound_to_use, max_distance, falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, distance_multiplier = 1, use_reverb = TRUE, wait = FALSE, datum/preference/numeric/volume/volume_preference = null, min_volume = 5, audible_description)
 	var/list/origins = tracked_sounds?["[soundin]"]
 	origins?.Add(turf_source)
 	return ..()
@@ -268,7 +267,7 @@
 	var/datum/action/cooldown/legendary_sword/star_phantom_blades/blades = locate() in sword.actions
 	TEST_ASSERT_NOTNULL(blades, "Dark Star did not grant Phantom Blades.")
 	TEST_ASSERT_EQUAL(sword.legendary_abilities[2], blades.type, "Phantom Blades did not occupy the second slot.")
-	sword.bond_meditation_time = 45 SECONDS + 90 SECONDS - 1
+	sword.bond_meditation_time = 22.5 SECONDS - 1
 	TEST_ASSERT(!blades.Trigger(wielder, target = victim), "Phantom Blades activated below 50% bond.")
 	sword.bond_meditation_time++
 	TEST_ASSERT(!blades.Trigger(wielder, target = fifth_tile), "Phantom Blades accepted a bare tile.")
@@ -411,7 +410,7 @@
 	sword.wound_bonus = CANT_WOUND
 	var/datum/action/cooldown/legendary_sword/star_void_slash/slash = locate() in sword.actions
 	TEST_ASSERT_NOTNULL(slash, "Dark Star did not grant Void Slash.")
-	sword.bond_meditation_time = 45 SECONDS + 90 SECONDS - 1
+	sword.bond_meditation_time = 22.5 SECONDS - 1
 	TEST_ASSERT(!slash.Trigger(wielder, target = front_tile), "Void Slash activated below 50% bond.")
 	sword.bond_meditation_time++
 	for(var/mob/living/participant as anything in list(front, edge, adjacent, out_of_range, guard, latecomer, wielder))
@@ -572,7 +571,7 @@
 	var/datum/action/cooldown/legendary_sword/star_deep_stinger/stinger = locate() in sword.actions
 	TEST_ASSERT_NOTNULL(stinger, "Dark Star did not grant Deep Stinger.")
 	TEST_ASSERT_EQUAL(sword.legendary_abilities[4], stinger.type, "Deep Stinger did not occupy the fourth slot.")
-	sword.bond_meditation_time = 45 SECONDS + 90 SECONDS + 3 MINUTES - 1
+	sword.bond_meditation_time = 45 SECONDS - 1
 	TEST_ASSERT(!stinger.Trigger(wielder, target = victim), "Deep Stinger activated below full bond.")
 	sword.bond_meditation_time++
 
@@ -814,7 +813,7 @@
 	var/datum/action/cooldown/legendary_sword/star_phantom_blades/blades = locate() in sword.actions
 	TEST_ASSERT_NOTNULL(double_action, "Dark Star did not grant Eclipse Double.")
 	TEST_ASSERT_EQUAL(sword.legendary_abilities[5], double_action.type, "Eclipse Double did not occupy the fifth slot.")
-	sword.bond_meditation_time = 45 SECONDS + 90 SECONDS + 3 MINUTES - 1
+	sword.bond_meditation_time = 45 SECONDS - 1
 	TEST_ASSERT(!double_action.Trigger(wielder), "Eclipse Double activated below full bond.")
 	sword.bond_meditation_time++
 	sleep(wielder.next_move - world.time)
@@ -899,8 +898,13 @@
 	sleep(0.4 SECONDS + 2 * world.tick_lag)
 	TEST_ASSERT_EQUAL(length(hits), before + 1, "A blocked ordinary attack still produced an echo.")
 	click_when_ready(wielder, victim)
+	TEST_ASSERT_EQUAL(length(hits), before + 2, "The unblocked click must hit before the shield is raised.")
+	var/datum/status_effect/dark_star_sequence/eclipse_double/defensive_double = wielder.has_status_effect(/datum/status_effect/dark_star_sequence/eclipse_double)
+	TEST_ASSERT_EQUAL(defensive_double?.pending_echoes, 1, "The unblocked click must schedule exactly one echo.")
 	TEST_ASSERT(victim.put_in_active_hand(shield), "Could not raise the shield between the click and echo.")
-	sleep(0.4 SECONDS + 2 * world.tick_lag)
+	var/echo_deadline = world.time + 2 SECONDS
+	UNTIL(QDELETED(defensive_double) || !defensive_double.pending_echoes || world.time >= echo_deadline)
+	TEST_ASSERT(QDELETED(defensive_double) || !defensive_double.pending_echoes, "The pending echo did not finish while the shield was raised.")
 	TEST_ASSERT(shield.get_integrity() < shield_after_click, "The delayed echo never struck the newly raised shield.")
 	TEST_ASSERT_EQUAL(length(hits), before + 2, "A blocked echo damaged the defender.")
 	victim.dropItemToGround(shield)

@@ -1,0 +1,148 @@
+.ShipCombatPower {
+  gap: 9px;
+
+  &.SpaceNavigation > header {
+    display: flex;
+    gap: 14px;
+    margin: 0;
+
+    strong {
+      font-size: 16px;
+      letter-spacing: 2px;
+    }
+  }
+
+  &__input {
+    display: grid;
+    flex-shrink: 0;
+    text-align: right;
+    gap: 2px;
+
+    span {
+      color: var(--nav-muted);
+      font-size: 9px;
+    }
+
+    strong {
+      color: var(--nav-phosphor);
+    }
+  }
+
+  &__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    min-height: 0;
+    overflow: hidden auto;
+    gap: 8px;
+  }
+
+  &__circuits,
+  &__readout {
+    padding: 8px 10px;
+  }
+
+  &__circuit,
+  &__actions,
+  &__thrust {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid #233d47;
+  }
+
+  &__circuit-label {
+    flex: 0 0 6.5em;
+    color: var(--nav-phosphor);
+  }
+
+  &__share {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      appearance: none;
+      border-radius: 2px;
+      background: linear-gradient(var(--nav-phosphor), var(--nav-phosphor)) left center / 0 6px no-repeat,
+        linear-gradient(#263b46, #263b46) left center / 100% 6px no-repeat;
+
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 14px;
+        height: 23px;
+        border: 1px solid #607c8a;
+        border-radius: 3px;
+        background: linear-gradient(90deg, #16262e, #46606c 35%, #bdfff6 40% 60%, #46606c 65%, #16262e);
+        box-shadow: 0 2px 3px #01070c;
+      }
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--nav-amber);
+        outline-offset: 1px;
+      }
+    }
+
+    span {
+      min-width: 4ch;
+      color: var(--nav-phosphor);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .Button {
+    min-height: 24px;
+    padding: 3px 8px;
+    text-align: center;
+  }
+
+  &__watts {
+    min-width: 72px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__presets,
+  &__readout {
+    display: flex;
+    gap: 7px;
+  }
+
+  &__presets {
+    margin-top: 8px;
+    flex-wrap: wrap;
+    .Button {
+      flex: 1;
+    }
+  }
+
+  &__readout {
+    flex-direction: column;
+  }
+
+  &__readouts {
+    min-width: 0;
+    display: grid;
+    gap: 8px;
+  }
+
+  &__actions [role='status'] {
+    color: var(--nav-amber);
+  }
+
+  &__thrust strong,
+  [data-raised='true'] {
+    color: var(--nav-phosphor);
+  }
+
+}

@@ -25,6 +25,7 @@
 	AddComponent(/datum/component/personal_crafting, ui_human_crafting)
 	AddElement(/datum/element/footstep, FOOTSTEP_MOB_HUMAN, 1, -6)
 	AddComponent(/datum/component/bloodysoles/feet)
+	AddComponent(/datum/component/cyberpsychosis)
 	AddElement(/datum/element/ridable, /datum/component/riding/creature/human)
 	AddElement(/datum/element/strippable, GLOB.strippable_human_items, TYPE_PROC_REF(/mob/living/carbon/human/, should_strip))
 	var/static/list/loc_connections = list(
@@ -552,7 +553,7 @@
 		visible_message(span_notice("[capitalize(declent_ru(NOMINATIVE))] пытается провести СЛР [target.declent_ru(DATIVE)]!"), \
 						span_notice("Вы пытаетесь провести СЛР [target.declent_ru(DATIVE)]!... Стойте на месте!"))
 
-		if (!do_after(src, delay = panicking ? CPR_PANIC_SPEED : (3 SECONDS), target = target))
+		if (!do_after(src, delay = panicking ? CPR_PANIC_SPEED : (3 SECONDS), target = target, work_departments = "medical"))
 			balloon_alert(src, "у вас не получается провести СЛР!")
 			return FALSE
 
@@ -1127,35 +1128,6 @@
 
 /mob/living/carbon/human/species/ethereal
 	race = /datum/species/ethereal
-
-#define COLOR_AMP_DARKER 0.33
-
-/mob/living/carbon/human/species/cerulean
-	race = /datum/species/human/cerulean
-
-/mob/living/carbon/human/species/cerulean/set_species(datum/species/mrace, icon_update, pref_load, replace_missing)
-	. = ..()
-	dna.features[FEATURE_FRILLS] = /datum/sprite_accessory/frills/aquatic::name
-	dna.species.mutant_organs[/obj/item/organ/frills] = /datum/sprite_accessory/frills/aquatic::name
-	dna.species.regenerate_organs(src, excluded_zones = (GLOB.all_body_zones - BODY_ZONE_HEAD))
-
-/mob/living/carbon/human/species/cerulean/abyss/set_species(datum/species/mrace, icon_update, pref_load, replace_missing)
-	. = ..()
-	dna.features[FEATURE_TAIL_FISH_COLOR] = sanitize_hexcolor(rgb(
-		min(255, hex2num(copytext(copytext(dna.features[FEATURE_TAIL_FISH_COLOR], 2), 1, 3)) * COLOR_AMP_DARKER),
-		min(255, hex2num(copytext(copytext(dna.features[FEATURE_TAIL_FISH_COLOR], 2), 3, 5)) * COLOR_AMP_DARKER),
-		min(255, hex2num(copytext(copytext(dna.features[FEATURE_TAIL_FISH_COLOR], 2), 5, 7)) * COLOR_AMP_DARKER),
-	))
-	dna.features[FEATURE_HORNS] = /datum/sprite_accessory/horns/angler::name
-	dna.species.mutantlungs = /obj/item/organ/lungs/fish/amphibious
-	dna.species.mutant_organs = list(
-		/obj/item/organ/tail/fish/cerulean/abyss = /datum/sprite_accessory/tails/fish/cerulean::name,
-		/obj/item/organ/horns = /datum/sprite_accessory/horns/angler::name,
-		/obj/item/organ/frills = /datum/sprite_accessory/frills/aquatic::name,
-	)
-	dna.species.regenerate_organs(src, excluded_zones = GLOB.limb_zones)
-
-#undef COLOR_AMP_DARKER
 
 /mob/living/carbon/human/species/moth
 	race = /datum/species/moth

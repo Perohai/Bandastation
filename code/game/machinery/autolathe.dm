@@ -148,7 +148,7 @@
 			continue
 
 		//compute cost & maximum number of printable items
-		var/coeff = (ispath(design.build_path, /obj/item/stack) ? 1 : creation_efficiency)
+		var/coeff = ipc_calibrated_cost(design, ispath(design.build_path, /obj/item/stack) ? 1 : creation_efficiency)
 		var/list/cost = list()
 		var/custom_materials = FALSE
 		for(var/datum/material/mat as anything in design.materials)
@@ -233,7 +233,7 @@
 
 		//we use initial(active_power_usage) because higher tier parts will have higher active usage but we have no benefit from it
 		if(!directly_use_energy(ROUND_UP((amount / MAX_STACK_SIZE) * 0.4 * initial(active_power_usage))))
-			say("No power to dispense sheets")
+			say("Нет питания для выдачи листов.")
 			return
 
 		materials.retrieve_stack(amount, material)
@@ -245,11 +245,11 @@
 		return
 
 	if(disabled)
-		say("Unable to print, voltage mismatch in internal wiring.")
+		say("Невозможно напечатать, несоответствие напряжения во внутренней проводке.")
 		return
 
 	if(busy)
-		say("Currently printing.")
+		say("Идёт печать.")
 		return
 
 	//validate design
@@ -266,7 +266,7 @@
 		stack_trace("Autolathe ui_act() got passed an invalid design: \[[design_path]\] and somehow made it past all checks")
 		return
 	if(!(design.build_type & AUTOLATHE))
-		say("This fabricator does not have the necessary keys to decrypt this design.")
+		say("У этого фабрикатора нет необходимых ключей для расшифровки этого чертежа.")
 		return
 
 	//validate print quantity
@@ -276,6 +276,7 @@
 	build_count = clamp(build_count, 1, 50)
 
 	// Check for materials required. For custom material items decode their required materials
+	var/material_cost_coefficient = (ispath(design.build_path, /obj/item/stack) || design.fixed_cost_efficiency) ? 1 : creation_efficiency
 	var/list/materials_needed = list()
 	var/list/slots_chosen = null
 	var/mat_choice = FALSE
@@ -293,11 +294,11 @@
 
 		var/list/choices = list()
 		for(var/datum/material/valid_candidate as anything in SSmaterials.get_materials_by_req(material))
-			if(materials.get_material_amount(valid_candidate) >= (amount_needed + materials_needed[valid_candidate]))
+			if(materials.get_material_amount(valid_candidate) >= ipc_calibrated_cost(design, amount_needed + materials_needed[valid_candidate]))
 				choices[valid_candidate.name] = valid_candidate
 
 		if(!length(choices))
-			say("No valid materials with applicable amounts detected for design.")
+			say("Не обнаружено подходящих материалов в достаточном количестве для чертежа.")
 			return
 
 		var/chosen = tgui_input_list(
@@ -319,9 +320,8 @@
 		materials_needed[material] += amount_needed
 
 	//checks for available materials
-	var/material_cost_coefficient = (ispath(design.build_path, /obj/item/stack) || design.fixed_cost_efficiency) ? 1 : creation_efficiency
-	if(!materials.has_materials(materials_needed, material_cost_coefficient, build_count))
-		say("Not enough materials to begin production.")
+	if(!materials.has_materials(materials_needed, ipc_calibrated_cost(design, material_cost_coefficient), build_count))
+		say("Недостаточно материалов для начала производства.")
 		return
 
 	//compute power & time to print 1 item
@@ -352,7 +352,7 @@
 			if(!istype(material, /datum/material/glass) && !istype(material, /datum/material/iron))
 				ui.user.client.give_award(/datum/award/achievement/misc/getting_an_upgrade, ui.user)
 				break
-	addtimer(CALLBACK(src, PROC_REF(do_make_item), design, build_count, build_time_per_item, material_cost_coefficient, charge_per_item, materials_needed, target_location, slots_chosen), build_time_per_item)
+	addtimer(CALLBACK(src, PROC_REF(do_make_item), design, build_count, build_time_per_item, material_cost_coefficient, charge_per_item, materials_needed, target_location, slots_chosen), ipc_calibrated_time(build_time_per_item))
 
 	return TRUE
 
@@ -376,7 +376,7 @@
 		return
 
 	if(!is_operational)
-		say("Unable to continue production, power failure.")
+		say("Невозможно продолжить производство, сбой питания.")
 		finalize_build()
 		return
 
@@ -386,20 +386,21 @@
 		if(!QDELETED(my_apc))
 			var/charging_wait = my_apc.time_to_charge(charge_per_item)
 			if(!isnull(charging_wait))
-				say("Unable to continue production, APC overload. Wait [DisplayTimeText(charging_wait, round_seconds_to = 1)] and try again.")
+				say("Невозможно продолжить производство, перегрузка ЛКП. Подождите [DisplayTimeText(charging_wait, round_seconds_to = 1)] и повторите попытку.")
 			else
-				say("Unable to continue production, power grid overload.")
+				say("Невозможно продолжить производство, перегрузка электросети.")
 		else
-			say("Unable to continue production, no APC in area.")
+			say("Невозможно продолжить производство, в помещении нет ЛКП.")
 		finalize_build()
 		return
 
 	var/is_stack = ispath(design.build_path, /obj/item/stack)
-	if(!materials.has_materials(materials_needed, material_cost_coefficient, is_stack ? items_remaining : 1))
-		say("Unable to continue production, missing materials.")
+	var/calibrated_cost = ipc_calibrated_cost(design, material_cost_coefficient)
+	if(!materials.has_materials(materials_needed, calibrated_cost, is_stack ? items_remaining : 1))
+		say("Невозможно продолжить производство, не хватает материалов.")
 		finalize_build()
 		return
-	materials.use_materials(materials_needed, material_cost_coefficient, is_stack ? items_remaining : 1)
+	materials.use_materials(materials_needed, calibrated_cost, is_stack ? items_remaining : 1)
 
 	var/atom/movable/created
 	var/number_to_make = 1
@@ -417,7 +418,7 @@
 	if (length(slots_chosen))
 		created.set_material_slots(slots_chosen)
 	if(!is_stack && design.inherit_materials != DESIGN_DONT_INHERIT_MATS)
-		design.transfer_materials(materials_needed, material_cost_coefficient, created)
+		design.transfer_materials(materials_needed, calibrated_cost, created)
 
 	if(isitem(created))
 		created.pixel_x = created.base_pixel_x + rand(-6, 6)
@@ -432,7 +433,7 @@
 	if(items_remaining <= 0)
 		finalize_build()
 		return
-	addtimer(CALLBACK(src, PROC_REF(do_make_item), design, items_remaining, build_time_per_item, material_cost_coefficient, charge_per_item, materials_needed, target, slots_chosen), build_time_per_item)
+	addtimer(CALLBACK(src, PROC_REF(do_make_item), design, items_remaining, build_time_per_item, material_cost_coefficient, charge_per_item, materials_needed, target, slots_chosen), ipc_calibrated_time(build_time_per_item))
 
 /**
  * Resets the icon state and busy flag
