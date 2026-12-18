@@ -87,6 +87,7 @@
 #include "nutrient_paste/_nutrient_paste.dme"
 #include "objects/_objects.dme"
 #include "spacepods/_spacepods.dme"
+#include "starter_equipment/_starter_equipment.dme"
 #include "orderables/_orderables.dme"
 #include "outfits/_outfits.dme"
 #include "overrides/_overrides.dme"
