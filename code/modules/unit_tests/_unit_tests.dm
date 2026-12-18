@@ -343,7 +343,7 @@
 #include "outfit_sanity.dm"
 #include "overmap_argos.dm"
 #include "overmap_away_crew.dm"
-#include "overmap_caravan.dm"
+#include "overmap_hermes.dm"
 #include "overmap_carrier.dm"
 #include "overmap_carrier_multideck.dm"
 #include "overmap_docking.dm"

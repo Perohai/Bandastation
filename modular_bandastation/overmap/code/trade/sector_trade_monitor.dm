@@ -236,7 +236,7 @@
 	var/datum/overmap/sector/space/sector = resolve_station_sector()
 	return sector?.refresh_trade_report()
 
-/// Shipboard PDA version of the trade report, issued only to the Caravan trade crew.
+/// Shipboard PDA version of the trade report, issued only to the Hermes trade crew.
 /datum/computer_file/program/trader_trade_monitor
 	filename = "trader_monitor"
 	filedesc = "Торговая сводка"
@@ -247,12 +247,12 @@
 	tgui_id = "NtosSectorTradeMonitor"
 	program_icon = "chart-line"
 
-/// Only a registered Caravan crew member may use this shipboard app.
-/datum/computer_file/program/trader_trade_monitor/proc/caravan_ship(mob/user)
+/// Only a registered Hermes crew member may use this shipboard app.
+/datum/computer_file/program/trader_trade_monitor/proc/hermes_ship(mob/user)
 	if(!isliving(user) || QDELETED(user) || QDELETED(user.mind) || user.mind.current != user || user.stat == DEAD)
 		return null
 	var/obj/docking_port/mobile/overmap_ship/hull = user.mind.away_mission_ship?.resolve()
-	if(!istype(hull, /obj/docking_port/mobile/overmap_ship/caravan) || !overmap_freight_crew_member(user.mind, hull))
+	if(!istype(hull, /obj/docking_port/mobile/overmap_ship/hermes) || !overmap_freight_crew_member(user.mind, hull))
 		return null
 	var/datum/overmap/ship/ship = hull.overmap_ship
 	if(QDELETED(ship) || !ship.is_registered() || ship.navigation?.vessel != hull)
@@ -262,14 +262,14 @@
 /datum/computer_file/program/trader_trade_monitor/proc/active_trade_sector(mob/user)
 	if(QDELETED(computer) || !computer.enabled || computer.active_program != src || !isliving(user) || !user.contains(computer))
 		return null
-	var/datum/overmap/ship/ship = caravan_ship(user)
+	var/datum/overmap/ship/ship = hermes_ship(user)
 	var/datum/overmap/sector/space/sector = ship?.navigation?.sector
 	return istype(sector) ? sector : null
 
 /datum/computer_file/program/trader_trade_monitor/can_run(mob/user, loud = FALSE, access_to_check, downloading = FALSE, list/access)
-	if(downloading || !caravan_ship(user))
+	if(downloading || !hermes_ship(user))
 		if(loud && user)
-			to_chat(user, span_warning("Торговая сводка доступна только экипажу торгового судна «Караван»."))
+			to_chat(user, span_warning("Торговая сводка доступна только экипажу торгового судна класса «Гермес»."))
 		return FALSE
 	return ..()
 

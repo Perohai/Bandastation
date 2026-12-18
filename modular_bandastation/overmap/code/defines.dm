@@ -1,4 +1,4 @@
-#define ACCESS_CARAVAN_ENGINEER "caravan_engineer"
+#define ACCESS_HERMES_ENGINEER "hermes_engineer"
 
 /// Astronomical units per sector unit, for crew-facing distances.
 #define OVERMAP_SPACE_AU_SCALE 0.001

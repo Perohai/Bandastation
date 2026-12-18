@@ -1385,21 +1385,21 @@
 	card.access = list(ACCESS_CARGO, "freight_passenger")
 	TEST_ASSERT(!card.set_freight_pass(ship, FALSE), "A stale revoke must be rejected.")
 	TEST_ASSERT(!card.set_freight_pass(ship, TRUE), "An unknown hull grants nothing.")
-	ship.area_type = /area/shuttle/overmap_ship/caravan
+	ship.area_type = /area/shuttle/overmap_ship/hermes
 	var/original_id = ship.shuttle_id
-	ship.shuttle_id = "trade_caravan_2"
+	ship.shuttle_id = "trade_hermes_2"
 	var/obj/docking_port/mobile/overmap_ship/other = allocate(/obj/docking_port/mobile/overmap_ship/unit_test_docking, get_turf(bay), list(get_area(bay)))
 	other.area_type = ship.area_type
-	TEST_ASSERT(card.set_freight_pass(ship, TRUE), "An additional caravan can issue a pass.")
+	TEST_ASSERT(card.set_freight_pass(ship, TRUE), "An additional Hermes can issue a pass.")
 	TEST_ASSERT(!card.set_freight_pass(other, FALSE), "A different hull of the same type cannot revoke the pass.")
-	TEST_ASSERT("caravan_engineer" in card.GetAccess(), "A full pass includes the engineering deck.")
+	TEST_ASSERT("hermes_engineer" in card.GetAccess(), "A full pass includes the engineering deck.")
 	card.access -= "freight_passenger"
-	card.access |= list(ACCESS_MEDICAL, "caravan")
+	card.access |= list(ACCESS_MEDICAL, "hermes")
 	TEST_ASSERT("freight_passenger" in card.GetAccess(), "The full pass still covers the cabin.")
 	TEST_ASSERT(card.set_freight_pass(ship, FALSE), "The issuer can remove the pass.")
 	TEST_ASSERT(!card.set_freight_pass(ship, FALSE), "Repeated revoke must fail.")
-	TEST_ASSERT(!("freight_passenger" in card.GetAccess()) && !("caravan_engineer" in card.GetAccess()), "Only temporary access expires.")
-	TEST_ASSERT((ACCESS_MEDICAL in card.access) && (ACCESS_CARGO in card.access) && ("caravan" in card.access), "Independent changes must survive.")
+	TEST_ASSERT(!("freight_passenger" in card.GetAccess()) && !("hermes_engineer" in card.GetAccess()), "Only temporary access expires.")
+	TEST_ASSERT((ACCESS_MEDICAL in card.access) && (ACCESS_CARGO in card.access) && ("hermes" in card.access), "Independent changes must survive.")
 	ship.area_type = /area/shuttle/overmap_ship/mule
 	TEST_ASSERT(card.set_freight_pass(ship, TRUE) && (ACCESS_SYNDICATE in card.GetAccess()), "Mule access is ship specific.")
 	TEST_ASSERT(!(ACCESS_CENT_SPECOPS in card.GetAccess()), "The Mule cannot issue patrol access.")
@@ -1617,11 +1617,11 @@
 	console.set_is_operational(TRUE)
 	var/mob/living/carbon/human/consistent/captain = allocate(/mob/living/carbon/human/consistent, get_turf(attacker_hull))
 	captain.mind_initialize()
-	captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/caravan/captain))
+	captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/hermes/captain))
 	attacker_hull.record_away_crew(captain.mind)
 	var/mob/living/carbon/human/consistent/observer = allocate(/mob/living/carbon/human/consistent, get_step(console_tile, NORTH))
 	observer.mind_initialize()
-	observer.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/caravan/loader))
+	observer.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/hermes/loader))
 	attacker_hull.record_away_crew(observer.mind)
 	TEST_ASSERT(attacker.set_freight_access(captain.mind, REF(observer.mind), list("VIEW")), "The captain can assign the observer profile.")
 	var/datum/overmap/ship_docking/boarding/link = allocate(/datum/overmap/ship_docking/boarding, navigation, host_navigation)

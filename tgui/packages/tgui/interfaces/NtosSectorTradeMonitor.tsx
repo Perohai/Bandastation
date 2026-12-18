@@ -13,7 +13,7 @@ export function NtosSectorTradeMonitor() {
         {data.denied ? (
           <main className="SectorTradeMonitor__body">
             <p>
-              Торговая сводка доступна только экипажу торгового судна «Караван».
+              Торговая сводка доступна только экипажу торгового судна класса «Гермес».
             </p>
           </main>
         ) : (

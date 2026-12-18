@@ -294,7 +294,7 @@
 /obj/item/bedsheet/pirate,
 /obj/item/bedsheet/pirate/upper,
 /obj/machinery/light/directional/west,
-/obj/structure/bed/caravan_bunk,
+/obj/structure/bed/hermes_bunk,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "hH" = (
@@ -347,7 +347,7 @@
 "ip" = (
 /obj/item/bedsheet/pirate,
 /obj/item/bedsheet/pirate/upper,
-/obj/structure/bed/caravan_bunk,
+/obj/structure/bed/hermes_bunk,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "iq" = (

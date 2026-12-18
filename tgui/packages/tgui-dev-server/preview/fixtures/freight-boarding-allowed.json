@@ -12,7 +12,7 @@
     }
   },
   "data": {
-    "boarding": "Караван",
+    "boarding": "Пилигрим",
     "generation": 4,
     "capacity": true,
     "canRedirect": true,

@@ -13,7 +13,7 @@
   },
   "data": {
     "missing": false,
-    "ship": "Караван",
+    "ship": "Пилигрим",
     "share": 50,
     "personal": 120,
     "buyer": true,
@@ -37,7 +37,7 @@
         {
           "id": "mind_captain",
           "name": "Иван Петров",
-          "role": "Капитан «Каравана»",
+          "role": "Капитан «Пилигрима»",
           "status": "На борту",
           "payable": true,
           "share": 50,
@@ -53,7 +53,7 @@
         {
           "id": "mind_loader",
           "name": "Анна Соколова",
-          "role": "Грузчик «Каравана»",
+          "role": "Грузчик «Пилигрима»",
           "status": "Мёртв",
           "payable": false,
           "share": 50,

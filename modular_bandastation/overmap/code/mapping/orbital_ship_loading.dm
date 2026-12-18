@@ -421,7 +421,7 @@
 		if(copytext(file_name, -4) == ".dmm")
 			choices["Overmap — [copytext(file_name, 1, -4)]"] = "[map_directory][file_name]"
 			continue
-		// Ship templates may live in their own subfolder, e.g. caravan/caravan.dmm.
+		// Ship templates may live in their own subfolder, e.g. hermes/hermes.dmm.
 		var/subdirectory = "[map_directory][file_name]"
 		if(copytext(subdirectory, -1) != "/")
 			subdirectory += "/"

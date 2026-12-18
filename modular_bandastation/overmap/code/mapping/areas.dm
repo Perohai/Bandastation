@@ -19,7 +19,7 @@
 	if(!istype(compartment, /area/shuttle/overmap_ship))
 		return FALSE
 	return (ACCESS_EXPEDITION_ENGINEER in access_list) || (ACCESS_ENGINEERING in access_list) \
-		|| ((ACCESS_CARAVAN_ENGINEER in access_list) && istype(compartment, /area/shuttle/overmap_ship/caravan))
+		|| ((ACCESS_HERMES_ENGINEER in access_list) && istype(compartment, /area/shuttle/overmap_ship/hermes))
 
 /** Mapped expedition area: Открытый космос. */
 /area/space/overmap_flight

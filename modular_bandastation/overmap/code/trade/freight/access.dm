@@ -297,8 +297,8 @@
 /// The patrol map uses a generic mobile port. All three maps specify a distinct area type.
 /obj/docking_port/mobile/overmap_ship/proc/freight_pass_access()
 	switch(area_type)
-		if(/area/shuttle/overmap_ship/caravan)
-			return list(ACCESS_FREIGHT_PASSENGER, "caravan", "caravan_armory", ACCESS_CARAVAN_ENGINEER)
+		if(/area/shuttle/overmap_ship/hermes)
+			return list(ACCESS_FREIGHT_PASSENGER, "hermes", "hermes_armory", ACCESS_HERMES_ENGINEER)
 		if(/area/shuttle/overmap_ship/mule)
 			return list(ACCESS_FREIGHT_PASSENGER, ACCESS_SYNDICATE)
 		if(/area/shuttle/overmap_ship/nt_patrol)
