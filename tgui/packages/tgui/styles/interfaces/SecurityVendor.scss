@@ -1,0 +1,118 @@
+@use '../base.scss';
+
+.SecurityVendor {
+  // SS220 armour, security red, gold and headset blue.
+  background: #18191e;
+  color: #eee;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    padding: var(--space-m) var(--space-l);
+    background: linear-gradient(100deg, #900 0%, #731111 55%, #400a0a);
+    border-bottom: 2px solid #d23d3d;
+    font-size: 1.3rem;
+    font-weight: bold;
+
+    .Icon {
+      color: #f8d860;
+    }
+  }
+
+  &__body {
+    padding: 0 base.rem(12px);
+  }
+
+  &__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: base.rem(12px) 0 var(--space-m);
+    font-size: 1.2rem;
+    font-weight: bold;
+
+    > span {
+      font-size: 1rem;
+      color: #d4d7df;
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(base.rem(270px), 1fr));
+    gap: base.rem(5px);
+  }
+
+  .Button.SecurityVendor__item {
+    --button-background-disabled: #1f2026;
+    --button-disabled-opacity: 1;
+    margin: 0;
+    padding: var(--space-s) var(--space-m);
+    background-color: #303546;
+    border: 1px solid #545a66;
+
+    &:hover:not(.Button--disabled) {
+      background-color: #404361;
+      border-color: #47bfff;
+    }
+
+    &.Button--disabled {
+      border-color: #39393f;
+      color: #a5a9b6;
+
+      img {
+        opacity: 0.6;
+      }
+    }
+  }
+
+  &__row {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 40px 1fr auto;
+    gap: var(--space-m);
+    font-size: 1.05rem;
+    font-weight: bold;
+    white-space: normal;
+    line-height: 1.2;
+
+    img {
+      width: 40px;
+      height: 40px;
+      image-rendering: pixelated;
+      background-color: #1f2026;
+      border-radius: var(--border-radius-medium);
+    }
+  }
+
+  &__take {
+    color: #47bfff;
+  }
+
+  &__received {
+    color: #50d967;
+  }
+
+  .SecurityVendor__price {
+    color: #f8d860;
+  }
+
+  .Button--disabled &__price {
+    color: #a5a9b6;
+  }
+
+  &__note {
+    margin: var(--space-l) 0;
+    color: #cbcdd1;
+  }
+
+  &__locked {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-l);
+    padding: 25% var(--space-l);
+    color: #d4d7df;
+    font-size: 1.15rem;
+  }
+}

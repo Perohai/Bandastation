@@ -99,6 +99,7 @@
 #include "roundstart_roster/_roundstart_roster.dme"
 #include "ru_jobs/_ru_jobs.dme"
 #include "security_levels/_security_levels.dme"
+#include "security_vendor/_security_vendor.dme"
 #include "shadow_demon/_shadow_demon.dme"
 #include "shuttles/_shuttles.dme"
 #include "skillchip_rcd/_skillchip_rcd.dme"

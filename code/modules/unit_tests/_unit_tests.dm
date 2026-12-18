@@ -405,6 +405,7 @@
 #include "screenshot_saturnx.dm"
 #include "security_levels.dm"
 #include "security_officer_distribution.dm"
+#include "../../../modular_bandastation/security_vendor/code/security_vendor_tests.dm"
 #include "serving_tray.dm"
 #include "simple_animal_freeze.dm"
 #include "siunit.dm"
