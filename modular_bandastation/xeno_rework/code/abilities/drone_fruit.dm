@@ -88,8 +88,16 @@
 	ripe = TRUE
 	icon_state = inhand_icon_state
 	alpha = 255
-	if(istype(src, /obj/item/xeno_fruit/spore) && isturf(loc))
-		pheromones = AddComponent(/datum/component/aura_healing, range = 3, brute_heal = 0.5, burn_heal = 0.5, limit_to_trait = TRAIT_XENO_HEAL_AURA)
+	update_pheromones()
+
+/** Only a ripe spore resting on a turf emits its stationary healing aura. */
+/obj/item/xeno_fruit/proc/update_pheromones()
+	if(!ripe || !istype(src, /obj/item/xeno_fruit/spore) || !isturf(loc))
+		QDEL_NULL(pheromones)
+		return
+	if(!QDELETED(pheromones))
+		return
+	pheromones = AddComponent(/datum/component/aura_healing, range = 3, brute_heal = 0.5, burn_heal = 0.5, limit_to_trait = TRAIT_XENO_HEAL_AURA)
 
 /obj/item/xeno_fruit/attack_hand(mob/user, list/modifiers)
 	if(!istype(user, /mob/living/carbon/alien/adult/banda/drone) || !ripe)
@@ -107,8 +115,7 @@
 
 /obj/item/xeno_fruit/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change)
 	. = ..()
-	if(!isturf(loc))
-		QDEL_NULL(pheromones)
+	update_pheromones()
 
 /obj/item/xeno_fruit/attack(mob/living/target, mob/living/user, list/modifiers, list/attack_modifiers)
 	if(being_consumed || !ripe || !istype(user, /mob/living/carbon/alien/adult/banda/drone) || !istype(target, /mob/living/carbon/alien/adult/banda) || !user.is_holding(src) || !user.Adjacent(target))

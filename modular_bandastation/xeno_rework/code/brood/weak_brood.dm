@@ -122,13 +122,14 @@
 	charge_had_pass_mob = FALSE
 
 /mob/living/carbon/alien/brood/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
-	if(charging && isliving(hit_atom) && !isalien(hit_atom) && !incapacitated && !resting)
+	if(!charging)
+		return ..()
+	if(isliving(hit_atom) && !isalien(hit_atom) && !incapacitated && !resting)
 		var/mob/living/victim = hit_atom
 		victim.apply_damage(15, BRUTE, BODY_ZONE_CHEST, blocked = victim.getarmor(BODY_ZONE_CHEST, MELEE))
 		victim.Knockdown(1 SECONDS)
 		log_combat(src, victim, "minion charged")
 	charging = FALSE
-	return ..()
 
 /obj/item/organ/alien/plasmavessel/brood
 	max_plasma = 100

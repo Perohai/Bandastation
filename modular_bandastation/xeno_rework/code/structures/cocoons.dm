@@ -37,7 +37,7 @@
 /** The shell never owns the body: destroying it rescues the captive. */
 /obj/structure/xeno_cocoon
 	name = "resin cocoon"
-	desc = "Смоляная оболочка удерживает пленника на гнезде. Разрушьте кокон или разорвите его руками, чтобы освободить жертву."
+	desc = "Смоляная оболочка удерживает пленника на гнезде и постепенно выкачивает кровь. Разрушьте кокон или разорвите его руками, чтобы освободить жертву."
 	icon = 'icons/mob/nonhuman-player/alien.dmi'
 	icon_state = "nestoverlay"
 	anchored = TRUE
@@ -48,12 +48,6 @@
 	var/obj/structure/bed/nest/banda/nest
 	/// Captive stays on its turf, allowing normal facehuggers, surgery and rescue.
 	var/mob/living/carbon/prey
-	/// Processing is continuous only while a corpse remains secured without an embryo.
-	var/processed_time = 0
-	/// Final animation remains cancellable by unbuckling or revival.
-	var/dissolving = FALSE
-	/// Restored on rescue, including rescue during dissolution.
-	var/prey_alpha
 
 /obj/structure/xeno_cocoon/Initialize(mapload, obj/structure/bed/nest/banda/nest, mob/living/carbon/prey)
 	. = ..()
@@ -61,7 +55,6 @@
 	src.prey = prey
 	if(!nest || !prey)
 		return INITIALIZE_HINT_QDEL
-	prey_alpha = prey.alpha
 	RegisterSignal(prey, COMSIG_QDELETING, PROC_REF(prey_deleted))
 	START_PROCESSING(SSobj, src)
 
@@ -69,7 +62,6 @@
 	STOP_PROCESSING(SSobj, src)
 	if(!QDELETED(prey))
 		UnregisterSignal(prey, COMSIG_QDELETING)
-		animate(prey, alpha = prey_alpha, time = 0)
 	if(!QDELETED(nest))
 		nest.cocoon = null
 		if(prey?.buckled == nest)
@@ -89,31 +81,21 @@
 		return
 	return nest.user_unbuckle_mob(prey, user)
 
-/** Rescuers can remove the body throughout the final dissolution animation. */
+/** Drain blood and leave the intact body available for rescue and revival. */
 /obj/structure/xeno_cocoon/process(seconds_per_tick)
 	if(QDELETED(nest) || QDELETED(prey) || prey.buckled != nest || prey.loc != loc || nest.loc != loc)
 		qdel(src)
 		return
-	if(prey.stat != DEAD || prey.get_organ_by_type(/obj/item/organ/body_egg/alien_embryo))
-		processed_time = 0
-		dissolving = FALSE
-		animate(prey, alpha = prey_alpha, time = 0)
+	if(prey.get_organ_by_type(/obj/item/organ/body_egg/alien_embryo))
+		return
+	if(prey.get_blood_volume() <= 0)
 		return
 	var/datum/xeno_hive/hive = get_xeno_hive()
-	var/duration = hive.processing_time * (hive.purchased["processing"] ? 0.8 : 1)
-	processed_time += seconds_per_tick * 1 SECONDS
-	if(processed_time < duration)
-		return
-	if(!dissolving)
-		dissolving = TRUE
-		animate(prey, alpha = 0, time = 2 SECONDS)
-		return
-	if(processed_time < duration + 2 SECONDS)
+	var/drain_rate = hive.blood_drain_rate
+	if(hive.purchased["processing"])
+		drain_rate *= hive.blood_drain_processing_multiplier
+	var/drained = -prey.adjust_blood_volume(-drain_rate * seconds_per_tick)
+	if(drained <= 0)
 		return
 	var/datum/component/xeno_biomass_body/body = prey.GetComponent(/datum/component/xeno_biomass_body)
-	body?.pay("processing")
-	prey.drop_all_held_items()
-	for(var/obj/item/item as anything in prey.get_equipped_items())
-		prey.dropItemToGround(item, force = TRUE)
-	prey.visible_message(span_warning("Тело внутри [src] медленно растворяется в смоле."))
-	qdel(prey)
+	body?.pay_blood_drain(drained)

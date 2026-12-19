@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/style/useTemplate: <explanation> */
 import { useState } from 'react';
 import { Button, Input, LabeledList, Section } from 'tgui-core/components';
 
@@ -17,7 +16,7 @@ export const RuNamesSuggestPanel = (props) => {
   return (
     <Window theme="admin" title="Предложение перевода" width={450} height={250}>
       <Window.Content />
-      <Section title={'Оригинал: ' + visible_name}>
+      <Section title={`Оригинал: ${visible_name}`}>
         <LabeledList>
           <LabeledList.Item label="Именительный (Кто? Что?)">
             <Input

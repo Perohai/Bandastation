@@ -413,6 +413,21 @@
 /datum/unit_test/xeno_rework_hive/pounce_miss
 	normal_floor_required = TRUE
 
+/datum/unit_test/xeno_rework_hive/hunter_pounce_hit
+	normal_floor_required = TRUE
+
+/datum/unit_test/xeno_rework_hive/hunter_pounce_hit/Run()
+	var/mob/living/carbon/alien/adult/banda/final_caste/hunter/hunter = allocate(/mob/living/carbon/alien/adult/banda/final_caste/hunter)
+	var/mob/living/carbon/human/prey = allocate(/mob/living/carbon/human/consistent, get_step(hunter, NORTH))
+	var/datum/action/cooldown/alien/banda/hunter_pounce/hunter_pounce = locate() in hunter.actions
+	hunter.adjustPlasma(hunter.get_max_plasma())
+	TEST_ASSERT(hunter_pounce.PreActivate(prey), "Hunter could not pounce at an adjacent target")
+	sleep(0.25 SECONDS)
+	TEST_ASSERT(prey.IsKnockdown() && prey.IsParalyzed(), "Successful Hunter pounce did not disable its prey")
+	TEST_ASSERT_EQUAL(prey.get_brute_loss(), 0, "Hunter pounce triggered generic carbon collision damage")
+	TEST_ASSERT_EQUAL(hunter.get_brute_loss(), 0, "Hunter took generic carbon collision damage during a successful pounce")
+	TEST_ASSERT(!hunter.IsParalyzed(), "Successful Hunter pounce paralysed the Hunter")
+
 /datum/unit_test/xeno_rework_hive/pounce_miss/Run()
 	var/mob/living/carbon/alien/adult/banda/runner/runner = allocate(/mob/living/carbon/alien/adult/banda/runner)
 	var/mob/living/carbon/alien/adult/banda/final_caste/hunter/hunter = allocate(/mob/living/carbon/alien/adult/banda/final_caste/hunter)

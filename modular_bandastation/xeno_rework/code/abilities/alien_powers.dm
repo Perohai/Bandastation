@@ -935,6 +935,7 @@
 			return GLOB.xeno_hive.slot_available(previous_caste)
 		return TRUE
 	if(evolution_target == /mob/living/carbon/alien/adult/banda/queen)
+		// Direct Drone -> Queen evolution is intentional and does not require T2 adaptation.
 		for(var/mob/living/carbon/alien/other in GLOB.alive_mob_list)
 			if(istype(other, /mob/living/carbon/alien/adult/banda/queen) || istype(other, /mob/living/carbon/alien/adult/royal/queen))
 				return FALSE

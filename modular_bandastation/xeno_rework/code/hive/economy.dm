@@ -24,8 +24,10 @@ GLOBAL_DATUM(xeno_hive, /datum/xeno_hive)
 	var/infection_fraction = 0.2
 	/// Birth pays this fraction once; processing always pays the remaining budget.
 	var/birth_fraction = 0.3
-	/// Corpse processing takes this long after birth or removal of an embryo.
-	var/processing_time = 150 SECONDS
+	/// Blood volume drained from a captive per second inside a resin cocoon.
+	var/blood_drain_rate = 4
+	/// Drain-rate multiplier while the processing upgrade is owned.
+	var/blood_drain_processing_multiplier = 1.25
 	/// Time spent securing prey to a prepared nest.
 	var/cocoon_time = 6 SECONDS
 	/// Passive currency, exclusively for weak brood.
@@ -169,6 +171,10 @@ GLOBAL_DATUM(xeno_hive, /datum/xeno_hive)
 	var/reward_limit
 	/// Total already credited to the hive, including credits before a rescue.
 	var/paid = 0
+	/// Blood already extracted from this body across cocoon sessions.
+	var/blood_drained = 0
+	/// Processing budget already paid out incrementally with extracted blood.
+	var/processing_paid = 0
 	/// Persistent idempotency keys for the physical body.
 	var/list/paid_stages = list()
 	/// Each body counts once toward the station infestation warning.
@@ -202,7 +208,28 @@ GLOBAL_DATUM(xeno_hive, /datum/xeno_hive)
 	reward = clamp(reward, 0, max(0, reward_limit - paid))
 	paid_stages += stage
 	paid += reward
+	if(stage == "processing")
+		processing_paid += reward
 	hive.biomass += reward
+	return reward
+
+/** Pay the processing share gradually as blood leaves the body. */
+/datum/component/xeno_biomass_body/proc/pay_blood_drain(amount)
+	if(amount <= 0 || ("processing" in paid_stages))
+		return 0
+	blood_drained += amount
+	var/non_processing_paid = max(0, paid - processing_paid)
+	var/processing_budget = max(0, reward_limit - non_processing_paid)
+	var/target = processing_budget
+	if(blood_drained < BLOOD_VOLUME_NORMAL)
+		target = round(processing_budget * blood_drained / BLOOD_VOLUME_NORMAL)
+	var/reward = clamp(target - processing_paid, 0, max(0, reward_limit - paid))
+	processing_paid += reward
+	paid += reward
+	if(processing_paid >= processing_budget)
+		paid_stages += "processing"
+	if(reward > 0)
+		get_xeno_hive().biomass += reward
 	return reward
 
 /** Embryo insertion retains all native organ and surgical behavior. */

@@ -26,6 +26,17 @@
 	var/mob/living/carbon/alien/hivemind/hivemind = create_hivemind()
 	TEST_ASSERT(hive.can_set_rally(hivemind), "Spirit Hivemind cannot coordinate the hive")
 
+/datum/unit_test/xeno_rework_hive/hivemind_rally_tracking/Run()
+	var/mob/living/carbon/alien/hivemind/hivemind = create_hivemind()
+	hive.purchased["coordination"] = 1
+	var/datum/action/cooldown/alien/banda/hive_rally_track/follow = locate() in hivemind.actions
+	TEST_ASSERT_NOTNULL(follow, "Hivemind has no rally tracking action")
+	TEST_ASSERT(follow.IsAvailable(), "Purchased rally tracking is unavailable to Hivemind")
+	TEST_ASSERT(follow.PreActivate(), "Hivemind could not toggle rally tracking")
+	TEST_ASSERT_NOTNULL(hivemind.has_status_effect(/datum/status_effect/agent_pinpointer/xeno_rally), "Hivemind rally tracking did not start")
+	TEST_ASSERT(follow.PreActivate(), "Hivemind could not toggle rally tracking off")
+	TEST_ASSERT_NULL(hivemind.has_status_effect(/datum/status_effect/agent_pinpointer/xeno_rally), "Hivemind rally tracking did not stop")
+
 /datum/unit_test/xeno_rework_hive/hivemind_repeat_form/Run()
 	var/mob/living/carbon/alien/hivemind/hivemind = create_hivemind()
 	var/datum/action/cooldown/alien/hivemind/form/form = locate() in hivemind.actions
@@ -76,6 +87,18 @@
 	var/obj/item/xeno_fruit/unstable/fruit = allocate(/obj/item/xeno_fruit/unstable)
 	TEST_ASSERT_EQUAL(fruit.growth_time, 90 SECONDS, "Fruit maturation was not lengthened to 90 seconds")
 	TEST_ASSERT(!fruit.ripe && !fruit.pheromones, "Fresh fruit is immediately usable")
+
+/datum/unit_test/xeno_rework_hive/spore_aura_drop/Run()
+	var/mob/living/carbon/alien/adult/banda/drone/drone = allocate(/mob/living/carbon/alien/adult/banda/drone)
+	var/obj/item/xeno_fruit/spore/fruit = allocate(/obj/item/xeno_fruit/spore, get_step(drone, NORTH))
+	TEST_ASSERT_NULL(fruit.pheromones, "Immature spore already emits healing pheromones")
+	fruit.ripen()
+	TEST_ASSERT_NOTNULL(fruit.pheromones, "Ripe spore on a turf has no healing aura")
+	fruit.attack_alien(drone)
+	TEST_ASSERT(drone.is_holding(fruit), "Drone could not pick up a ripe spore fruit")
+	TEST_ASSERT_NULL(fruit.pheromones, "Carried spore retained its stationary healing aura")
+	TEST_ASSERT(drone.dropItemToGround(fruit), "Drone could not drop the spore fruit")
+	TEST_ASSERT_NOTNULL(fruit.pheromones, "Dropped ripe spore did not restore its healing aura")
 
 /datum/unit_test/xeno_rework_hive/egg_landing_visibility/Run()
 	allocate(/mob/living/carbon/alien/adult/banda/queen)

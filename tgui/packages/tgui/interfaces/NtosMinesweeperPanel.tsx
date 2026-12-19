@@ -158,7 +158,7 @@ export const MineSweeperGame = (props) => {
                   handleClick(i, j, 'flag');
                 }}
               >
-                {!!matrix[i][j].open &&
+                {matrix[i][j].open &&
                 !matrix[i][j].bomb &&
                 matrix[i][j].around
                   ? matrix[i][j].around

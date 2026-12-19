@@ -1,5 +1,4 @@
-/** biome-ignore-all lint/complexity/useLiteralKeys: <explanation> */
-/** biome-ignore-all lint/style/useTemplate: <explanation> */
+/** biome-ignore-all lint/complexity/useLiteralKeys: Translation table keys mirror TOML names, including Cyrillic fields. */
 import { Button, Collapsible, LabeledList, Stack } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
@@ -19,7 +18,7 @@ export const RuNamesReviewPanel = (props) => {
         {json_data.map((entry_id) => (
           <Collapsible
             key={entry_id}
-            title={entry_id.ckey + ' предлагает для ' + entry_id.atom_path}
+            title={`${entry_id.ckey} предлагает для ${entry_id.atom_path}`}
           >
             <LabeledList>
               <LabeledList.Item label="ckey">{entry_id.ckey}</LabeledList.Item>
@@ -56,7 +55,7 @@ export const RuNamesReviewPanel = (props) => {
                   color="green"
                   onClick={() =>
                     act('approve', {
-                      entry_id: entry_id.ckey + '-' + entry_id.atom_path,
+                      entry_id: `${entry_id.ckey}-${entry_id.atom_path}`,
                     })
                   }
                 >
@@ -70,7 +69,7 @@ export const RuNamesReviewPanel = (props) => {
                   color="red"
                   onClick={() =>
                     act('deny', {
-                      entry_id: entry_id.ckey + '-' + entry_id.atom_path,
+                      entry_id: `${entry_id.ckey}-${entry_id.atom_path}`,
                     })
                   }
                 >

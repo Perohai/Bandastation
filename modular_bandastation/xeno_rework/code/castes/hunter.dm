@@ -63,7 +63,10 @@
 		Paralyze(0.5 SECONDS, ignore_canstun = TRUE)
 
 /mob/living/carbon/alien/adult/banda/final_caste/hunter/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
-	if(pouncing && isliving(hit_atom) && !isalien(hit_atom) && !incapacitated)
+	if(!pouncing)
+		return ..()
+	var/missed = TRUE
+	if(isliving(hit_atom) && !isalien(hit_atom) && !incapacitated)
 		var/mob/living/victim = hit_atom
 		var/blocked = FALSE
 		if(ishuman(victim))
@@ -72,8 +75,8 @@
 		if(!blocked)
 			victim.Knockdown(1.2 SECONDS)
 			victim.Paralyze(0.6 SECONDS)
-			end_pounce(missed = FALSE)
-	return ..()
+			missed = FALSE
+	end_pounce(missed)
 
 /** Toggle camouflage; plasma upkeep follows movement rather than polling the map. */
 /datum/action/cooldown/alien/banda/hunter_stealth

@@ -110,7 +110,7 @@ export function ChatInput(props: ChatInputProps) {
 
     const text = event.clipboardData.getData('text/plain');
     const selection = window.getSelection();
-    if (!selection || !selection.rangeCount) {
+    if (!selection?.rangeCount) {
       return;
     }
 

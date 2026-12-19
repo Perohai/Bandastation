@@ -143,8 +143,14 @@
 		return TRUE
 
 	var/mob/living/carbon/alien/adult/banda/owner_alien = owner
-	if(!istype(owner_alien) || owner_alien.unable_to_use_abilities)
+	if(istype(owner_alien))
+		return !owner_alien.unable_to_use_abilities
+
+	var/mob/living/carbon/alien/hivemind/owner_hivemind = owner
+	if(!istype(owner_hivemind) || owner_hivemind.channeling || !owner_hivemind.operational())
 		return FALSE
+
+	return TRUE
 
 /** Movement bonus for light castes. */
 /datum/movespeed_modifier/alien_quick

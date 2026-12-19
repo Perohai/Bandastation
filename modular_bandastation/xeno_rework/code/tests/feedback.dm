@@ -5,6 +5,10 @@
 	var/obj/item/organ/body_egg/alien_embryo/embryo = allocate(/obj/item/organ/body_egg/alien_embryo, prey)
 	hive.cocoon_time = 0
 	TEST_ASSERT(nest.user_buckle_mob(prey, adult), "Infected prey could not be cocooned")
+	var/starting_blood = prey.get_blood_volume()
+	nest.cocoon.process(30)
+	TEST_ASSERT_EQUAL(prey.get_blood_volume(), starting_blood, "Cocoon drained blood while an embryo was present")
+	TEST_ASSERT_EQUAL(hive.biomass, 20, "Cocoon paid processing biomass while an embryo was present")
 	embryo.stage = 6
 	embryo.bursting = TRUE
 	embryo.on_poll_concluded(TRUE, null)
@@ -14,10 +18,10 @@
 	TEST_ASSERT_NOTNULL(larva, "No physical larva was born without a ghost")
 	TEST_ASSERT_NOTNULL(larva.GetComponent(/datum/component/ghost_direct_control), "Unclaimed larva cannot be occupied later")
 	TEST_ASSERT_EQUAL(hive.biomass, 50, "Birth paid the wrong reward")
-	nest.cocoon.process(150)
-	nest.cocoon.process(2)
-	TEST_ASSERT(QDELETED(prey), "The post-birth corpse did not finish processing")
-	TEST_ASSERT_EQUAL(hive.biomass, 100, "Post-birth processing exceeded the body budget")
+	nest.cocoon.process(140)
+	TEST_ASSERT(!QDELETED(prey) && prey.stat == DEAD && prey.buckled == nest, "The post-birth corpse was destroyed instead of left intact")
+	TEST_ASSERT_EQUAL(prey.get_blood_volume(), 0, "The post-birth corpse retained blood after processing")
+	TEST_ASSERT_EQUAL(hive.biomass, 100, "Post-birth processing did not pay the remaining budget exactly once")
 
 /datum/unit_test/xeno_rework_hive/rest_and_skills/Run()
 	for(var/caste in list(/mob/living/carbon/alien/adult/banda/runner, /mob/living/carbon/alien/brood))
@@ -188,7 +192,9 @@
 	var/datum/action/cooldown/alien/brood_charge/charge = locate() in beetle.actions
 	TEST_ASSERT(charge.PreActivate(get_ranged_target_turf(beetle, NORTH, 3)), "Unlocked beetle could not charge toward a turf")
 	sleep(1.5 SECONDS)
-	TEST_ASSERT(prey.get_brute_loss() >= 15, "Beetle passed through the target without its charge impact")
+	TEST_ASSERT_EQUAL(prey.get_brute_loss(), 15, "Beetle charge did not deal exactly its intended impact damage")
+	TEST_ASSERT_EQUAL(beetle.get_brute_loss(), 0, "Beetle took generic carbon collision damage during its charge")
+	TEST_ASSERT(!beetle.IsParalyzed(), "Beetle suffered generic carbon collision paralysis during its charge")
 	TEST_ASSERT(!beetle.charging && (beetle.pass_flags & PASSMOB), "Landed beetle retained its charge collision state")
 
 /datum/unit_test/xeno_rework_hive/caste_permissions/Run()

@@ -62,17 +62,17 @@ export const BrigTimer = (props) => {
           <br />
           <Button
             icon="hourglass-start"
-            content={data.presets.short + "m"} // BANDASTATION EDIT - Verbose presets
+            content={`${data.presets.short}m`} // BANDASTATION EDIT - Verbose presets
             onClick={() => act('preset', { preset: 'short' })}
           />
           <Button
             icon="hourglass-start"
-            content={data.presets.medium + "m"} // BANDASTATION EDIT - Verbose presets
+            content={`${data.presets.medium}m`} // BANDASTATION EDIT - Verbose presets
             onClick={() => act('preset', { preset: 'medium' })}
           />
           <Button
             icon="hourglass-start"
-            content={data.presets.long + "m"} // BANDASTATION EDIT - Verbose presets
+            content={`${data.presets.long}m`} // BANDASTATION EDIT - Verbose presets
             onClick={() => act('preset', { preset: 'long' })}
           />
         </Section>

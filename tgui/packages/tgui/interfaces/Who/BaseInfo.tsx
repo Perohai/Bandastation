@@ -97,7 +97,7 @@ export function Clients(props) {
         </Stack.Item>
         <Stack.Divider />
         <Stack.Item grow overflowY="auto">
-          {moreInfo && !!user.admin ? (
+          {moreInfo && user.admin ? (
             <ClientsTable
               sortType={sortType}
               clients={sortedClients}
