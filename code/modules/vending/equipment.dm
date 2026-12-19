@@ -52,15 +52,6 @@
 	/// Optional map of product typepath to claim group key. Unlisted products form their own group.
 	var/list/claim_groups = list()
 
-/obj/machinery/vending/equipment/Initialize(mapload)
-	. = ..()
-	// Voucher vendors are always free of charge, including admin-spawned or constructed ones.
-	if(!all_products_free)
-		all_products_free = TRUE
-		var/datum/component/payment/payment = GetComponent(/datum/component/payment)
-		if(payment)
-			qdel(payment)
-
 /// Returns the claim group a product belongs to.
 /obj/machinery/vending/equipment/proc/get_claim_group(product_path)
 	return claim_groups[product_path] || product_path
@@ -81,13 +72,6 @@
 		if(istype(voucher, voucher_type))
 			vouchers += voucher
 	return vouchers
-
-/// Returns a carried voucher that has not claimed this group yet.
-/obj/machinery/vending/equipment/proc/find_claim_voucher(mob/living/user, group)
-	for(var/obj/item/equipment_voucher/voucher as anything in get_vouchers(user))
-		if(!voucher.has_claimed(group))
-			return voucher
-	return null
 
 /// Whether any carried voucher can still claim this group.
 /obj/machinery/vending/equipment/proc/can_claim_group(list/vouchers, group)
@@ -117,30 +101,21 @@
 /obj/machinery/vending/equipment/proc/get_product_ui_key(product_path)
 	return replacetext(replacetext("[product_path]", "/obj/item/", ""), "/", "-")
 
-/obj/machinery/vending/equipment/vend(list/params, mob/user, list/greyscale_colors)
-	var/datum/data/vending_product/item_record = locate(params["ref"])
-	if(!istype(item_record) || !item_record.product_path || item_record.amount <= 0 || !isliving(user))
-		return ..()
-	var/list/record_to_check = product_records + coin_records
-	if(extended_inventory)
-		record_to_check += hidden_records
-	if(!(item_record in record_to_check))
-		return ..()
-
-	var/mob/living/living_user = user
+/obj/machinery/vending/equipment/vend_product(datum/data/vending_product/item_record, mob/user)
 	var/group = get_claim_group(item_record.product_path)
-	var/obj/item/equipment_voucher/voucher = find_claim_voucher(living_user, group)
-	if(!voucher)
-		speak("You need an unused equipment voucher to claim [item_record.name].")
-		if(icon_deny)
-			flick(icon_deny, src)
-		return FALSE
+	for(var/obj/item/equipment_voucher/voucher as anything in get_vouchers(user))
+		if(!voucher.claim(group, item_record.product_path))
+			continue
+		. = ..()
+		if(!.)
+			voucher.claimed_groups -= group
+			voucher.claimed_products -= item_record.product_path
+		return
 
-	voucher.claim(group, item_record.product_path)
-	. = ..()
-	if(!.)
-		voucher.claimed_groups -= group
-		voucher.claimed_products -= item_record.product_path
+	speak("You need an unused equipment voucher to claim [item_record.name].")
+	if(icon_deny)
+		flick(icon_deny, src)
+	return null
 
 /obj/machinery/vending/equipment/ui_data(mob/user)
 	. = ..()

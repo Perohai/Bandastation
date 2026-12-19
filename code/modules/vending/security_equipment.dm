@@ -9,6 +9,7 @@
 	light_mask = "vendor-light-mask"
 	product_ads = "Снаряжение офицера — залог порядка!;Проверьте свой ваучер перед сменой!;Всё необходимое для службы уже здесь."
 	vend_reply = "Благодарим за использование автомата снаряжения СБ!"
+	circuit = /obj/item/circuitboard/machine/vendor/security_equipment
 	voucher_type = /obj/item/equipment_voucher/security
 	products = list(
 		/obj/item/clothing/suit/armor/vest/alt/sec = 3,
@@ -28,6 +29,12 @@
 	)
 	refill_canister = /obj/item/vending_refill/security_equipment
 	payment_department = ACCOUNT_SEC
+
+/obj/item/circuitboard/machine/vendor/security_equipment
+	name = "Security Equipment Vendor"
+	build_path = /obj/machinery/vending/equipment/security
+	req_components = list(/obj/item/vending_refill/security_equipment = 1)
+	all_products_free = TRUE
 
 /obj/item/vending_refill/security_equipment
 	machine_name = "Security Equipment Vendor"
