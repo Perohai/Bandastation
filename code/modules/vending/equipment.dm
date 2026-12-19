@@ -1,35 +1,4 @@
 /**
- * A department equipment voucher.
- *
- * Each voucher can claim one item from every product group offered by a matching
- * equipment vendor. Products that share a group (for example, sidearm options)
- * are mutually exclusive on the same voucher.
- */
-/obj/item/equipment_voucher
-	name = "equipment voucher"
-	desc = "A personal voucher for claiming department equipment from a matching vendor. It can be spent once per position in the vendor's range."
-	icon = 'icons/obj/mining.dmi'
-	icon_state = "mining_voucher"
-	w_class = WEIGHT_CLASS_TINY
-	/// Maps each redeemed group to the product type chosen for it.
-	var/list/claimed_groups = list()
-
-/obj/item/equipment_voucher/proc/has_claimed(group)
-	return group in claimed_groups
-
-/obj/item/equipment_voucher/proc/claim(group, product_path)
-	if(has_claimed(group))
-		return FALSE
-	claimed_groups[group] = product_path
-	return TRUE
-
-/obj/item/equipment_voucher/security
-	name = "security equipment voucher"
-	desc = "Issued to security personnel. Present it at a security equipment vendor to claim your standard equipment and one sidearm of choice."
-	icon = 'icons/obj/security_voucher.dmi'
-	icon_state = "security_voucher"
-
-/**
  * Parent type for department equipment vendors.
  *
  * Inherits the regular vending machine stock, restocking, maintenance, breaking,
@@ -100,14 +69,15 @@
 /obj/machinery/vending/equipment/vend_product(datum/data/vending_product/item_record, mob/user)
 	var/group = get_claim_group(item_record.product_path)
 	for(var/obj/item/equipment_voucher/voucher as anything in get_vouchers(user))
-		if(!voucher.claim(group, item_record.product_path))
+		if(voucher.has_claimed(group))
 			continue
 		. = ..()
-		if(!.)
-			voucher.claimed_groups -= group
+		if(.)
+			voucher.claimed_groups[group] = item_record.product_path
 		return
 
-	speak("You need an unused equipment voucher to claim [item_record.name].")
+	var/obj/item/product = item_record.product_path
+	speak("Для получения [declent_ru_initial(product::name, GENITIVE, product::name)] нужен неиспользованный ваучер на снаряжение.")
 	if(icon_deny)
 		flick(icon_deny, src)
 	return null

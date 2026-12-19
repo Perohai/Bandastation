@@ -7048,6 +7048,7 @@
 #include "code\modules\vending\engineering.dm"
 #include "code\modules\vending\engivend.dm"
 #include "code\modules\vending\equipment.dm"
+#include "code\modules\vending\equipment_voucher.dm"
 #include "code\modules\vending\games.dm"
 #include "code\modules\vending\hotdog.dm"
 #include "code\modules\vending\liberation.dm"
