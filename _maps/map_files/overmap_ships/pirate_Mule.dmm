@@ -54,6 +54,13 @@
 /obj/machinery/ship_engine/thruster/directional/northeast,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/eva)
+"aW" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/decal/cleanable/blood/oil,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/mule/engineering)
 "aX" = (
 /obj/effect/turf_decal/stripes/corner{
 	dir = 8
@@ -66,7 +73,7 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/cargo)
 "bq" = (
-/obj/structure/lattice/catwalk,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "bE" = (
@@ -98,13 +105,14 @@
 	amount = 10
 	},
 /obj/item/multitool,
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "cF" = (
 /obj/effect/turf_decal/bot,
-/obj/structure/lattice/catwalk,
-/obj/structure/closet/radiation,
+/obj/structure/closet/secure_closet/engineering_electrical{
+	locked = 0
+	},
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "cL" = (
@@ -175,7 +183,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/effect/landmark/away_mission/mule_engineer,
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "fe" = (
@@ -184,7 +191,6 @@
 /obj/machinery/computer/monitor{
 	dir = 1
 	},
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "gj" = (
@@ -211,14 +217,16 @@
 "gu" = (
 /obj/structure/table/reinforced,
 /obj/item/crowbar,
-/obj/item/wrench,
 /obj/item/flashlight,
 /obj/item/clothing/head/utility/welding{
 	pixel_y = 7
 	},
 /obj/structure/window/reinforced/plasma/spawner/directional/south,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
-/obj/structure/lattice/catwalk,
+/obj/item/holosign_creator/atmos{
+	pixel_y = 6;
+	pixel_x = 3
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "gy" = (
@@ -383,6 +391,14 @@
 /obj/structure/table,
 /obj/machinery/recharger,
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/obj/item/binoculars{
+	pixel_x = -1;
+	pixel_y = 1
+	},
+/obj/item/binoculars{
+	pixel_x = -1;
+	pixel_y = 1
+	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/bridge)
 "iB" = (
@@ -399,8 +415,10 @@
 	},
 /obj/item/storage/toolbox/mechanical,
 /obj/structure/table/reinforced,
-/obj/item/multitool,
-/obj/structure/lattice/catwalk,
+/obj/item/multitool{
+	pixel_y = -3
+	},
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "iN" = (
@@ -763,7 +781,6 @@
 	req_access = list("syndicate");
 	req_one_access = list()
 	},
-/obj/structure/lattice/catwalk,
 /obj/machinery/door/firedoor,
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/plating,
@@ -788,6 +805,7 @@
 /obj/structure/cable,
 /obj/machinery/door/firedoor,
 /obj/effect/mapping_helpers/airlock/autoname,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/engineering)
 "rN" = (
@@ -809,7 +827,7 @@
 /area/template_noop)
 "sk" = (
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
+/obj/effect/decal/cleanable/blood/oil,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "sl" = (
@@ -872,8 +890,8 @@
 /obj/item/mop,
 /obj/item/reagent_containers/cup/bucket,
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
 /obj/machinery/ship_engine/thruster/directional/west,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "tP" = (
@@ -884,10 +902,7 @@
 /obj/effect/mapping_helpers/airalarm/all_access,
 /obj/effect/landmark/away_mission/mule_crew,
 /obj/structure/closet/wall/emergency/directional/east,
-/obj/item/binoculars{
-	pixel_x = -1;
-	pixel_y = 1
-	},
+/obj/effect/spawner/random/maintenance/four,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "tU" = (
@@ -902,8 +917,9 @@
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/mule/armory)
 "tX" = (
-/obj/structure/rack,
-/obj/effect/spawner/random/maintenance/four,
+/obj/effect/turf_decal/bot_red,
+/obj/structure/extinguisher_cabinet/directional/south,
+/obj/machinery/portable_atmospherics/canister/nitrogen,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "uq" = (
@@ -1028,9 +1044,9 @@
 	req_one_access = list()
 	},
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
 /obj/machinery/door/firedoor,
 /obj/effect/mapping_helpers/airlock/autoname,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "xU" = (
@@ -1042,6 +1058,11 @@
 	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/armory)
+"ya" = (
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/decal/cleanable/blood/oil,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/mule/engineering)
 "yy" = (
 /obj/effect/turf_decal/tile/bar/opposingcorners,
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
@@ -1070,12 +1091,12 @@
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/armory)
 "yR" = (
-/obj/structure/rack,
-/obj/effect/spawner/random/maintenance/four,
 /obj/machinery/button/door/directional/west{
 	id = "mule_storage"
 	},
 /obj/machinery/firealarm/directional/south,
+/obj/effect/turf_decal/bot_red,
+/obj/machinery/autolathe,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "yZ" = (
@@ -1141,7 +1162,6 @@
 /obj/structure/sign/warning/radiation/directional/east,
 /obj/machinery/computer/overmap_fusion_monitor,
 /obj/machinery/light/small/directional/north,
-/obj/structure/lattice/catwalk,
 /obj/structure/extinguisher_cabinet/directional/north,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
@@ -1202,7 +1222,9 @@
 	},
 /obj/structure/window/reinforced/plasma/spawner/directional/south,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
-/obj/structure/lattice/catwalk,
+/obj/item/storage/belt/utility{
+	pixel_x = 4
+	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "Cn" = (
@@ -1263,10 +1285,7 @@
 /obj/machinery/power/apc/auto_name/directional/north,
 /obj/effect/landmark/away_mission/mule_crew,
 /obj/structure/closet/wall/emergency/directional/east,
-/obj/item/binoculars{
-	pixel_x = -1;
-	pixel_y = 1
-	},
+/obj/effect/spawner/random/maintenance/four,
 /turf/open/floor/mineral/plastitanium/pod/dark,
 /area/shuttle/overmap_ship/mule/barracks)
 "DV" = (
@@ -1319,7 +1338,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "Fr" = (
@@ -1371,7 +1390,6 @@
 /area/shuttle/overmap_ship/mule/holding)
 "Go" = (
 /obj/effect/turf_decal/bot,
-/obj/structure/lattice/catwalk,
 /obj/machinery/light/small/directional/north,
 /obj/machinery/atmospherics/components/tank/air/layer2{
 	starting_pressure_percent = 0;
@@ -1433,7 +1451,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/cable,
-/turf/open/floor/iron,
+/turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/barracks)
 "Ia" = (
 /obj/effect/turf_decal/stripes/line{
@@ -1456,6 +1474,7 @@
 	},
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/spawner/random/structure/crate,
+/obj/effect/spawner/random/maintenance/four,
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/overmap_ship/mule/cargo)
 "IA" = (
@@ -1503,13 +1522,11 @@
 "JF" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "JY" = (
 /obj/machinery/atmospherics/components/tank/air/layer4,
 /obj/effect/turf_decal/bot,
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "Kx" = (
@@ -1529,7 +1546,7 @@
 	dir = 1;
 	cable_layer = 1
 	},
-/obj/structure/lattice/catwalk,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
 "KU" = (
@@ -1566,12 +1583,14 @@
 /area/shuttle/overmap_ship/mule/reactor)
 "Lz" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/structure/lattice/catwalk,
 /obj/machinery/portable_atmospherics/canister/plasma{
 	filled = 1
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
+"LC" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/mule/holding)
 "LJ" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
@@ -1725,7 +1744,6 @@
 /obj/structure/table/reinforced,
 /obj/machinery/cell_charger,
 /obj/item/stock_parts/power_store/cell/high,
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "PF" = (
@@ -1812,7 +1830,7 @@
 	target_pressure = 506.625
 	},
 /obj/structure/cable,
-/obj/structure/lattice/catwalk,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "Rz" = (
@@ -1843,6 +1861,12 @@
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
+"RX" = (
+/obj/structure/rack,
+/obj/effect/spawner/random/maintenance/eight,
+/obj/effect/spawner/random/contraband,
+/turf/open/floor/mineral/plastitanium/pod/light,
+/area/shuttle/overmap_ship/mule/storage)
 "Sc" = (
 /obj/structure/cable,
 /obj/machinery/light/directional/east,
@@ -1906,7 +1930,6 @@
 /area/shuttle/overmap_ship/mule/exterior)
 "Te" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/structure/lattice/catwalk,
 /obj/machinery/cryopod/away_mission{
 	dir = 1
 	},
@@ -1940,6 +1963,14 @@
 /obj/structure/rack,
 /obj/machinery/light/directional/north,
 /obj/structure/cable,
+/obj/item/stack/sheet/iron/fifty{
+	pixel_y = 4;
+	pixel_x = 4
+	},
+/obj/item/stack/sheet/glass{
+	amount = 20;
+	pixel_y = 4
+	},
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/storage)
 "TG" = (
@@ -1981,7 +2012,6 @@
 "UJ" = (
 /obj/machinery/telecomms/allinone/ship,
 /obj/machinery/light/small/directional/north,
-/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "Vq" = (
@@ -2037,7 +2067,6 @@
 "WF" = (
 /obj/effect/turf_decal/bot,
 /obj/structure/reagent_dispensers/watertank,
-/obj/structure/lattice/catwalk,
 /obj/machinery/light/small/directional/north,
 /obj/machinery/power/apc/auto_name/directional/west,
 /obj/structure/cable,
@@ -2095,7 +2124,7 @@
 "Yf" = (
 /obj/structure/closet/firecloset/full,
 /obj/effect/turf_decal/bot,
-/obj/structure/lattice/catwalk,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/engineering)
 "Yk" = (
@@ -2155,7 +2184,8 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer2,
 /obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
-/obj/structure/lattice/catwalk,
+/obj/item/wrench,
+/obj/effect/decal/cleanable/dirt,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/mule/reactor)
 "ZD" = (
@@ -2164,7 +2194,6 @@
 /area/shuttle/overmap_ship/mule/engineering)
 "ZF" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/hidden,
-/obj/structure/lattice/catwalk,
 /obj/machinery/overmap_bluespace_drive{
 	charges = 2
 	},
@@ -2187,6 +2216,9 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/shuttle/overmap_ship/mule/passage)
+"ZS" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/shuttle/overmap_ship/mule/barracks)
 "ZU" = (
 /obj/effect/turf_decal/tile/red/fourcorners,
 /obj/structure/barricade/sandbags,
@@ -2322,7 +2354,7 @@ uC
 JA
 gl
 Yf
-JF
+aW
 PC
 Dk
 Lc
@@ -2444,11 +2476,11 @@ my
 rN
 he
 FC
-ed
+ZS
 ed
 HW
 ed
-ed
+ZS
 LJ
 js
 jp
@@ -2478,13 +2510,13 @@ Jn
 FC
 Jn
 gJ
-Nq
+LC
 aR
 Yk
 Nq
 Nq
 AT
-bq
+ya
 fe
 Dk
 Oh
@@ -2634,8 +2666,8 @@ SK
 xU
 Yv
 iN
-py
-py
+RX
+RX
 py
 Yv
 Ae
