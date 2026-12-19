@@ -11,10 +11,8 @@
 	icon = 'icons/obj/mining.dmi'
 	icon_state = "mining_voucher"
 	w_class = WEIGHT_CLASS_TINY
-	/// Claim groups already redeemed with this voucher.
+	/// Maps each redeemed group to the product type chosen for it.
 	var/list/claimed_groups = list()
-	/// Concrete product paths already redeemed with this voucher.
-	var/list/claimed_products = list()
 
 /obj/item/equipment_voucher/proc/has_claimed(group)
 	return group in claimed_groups
@@ -22,9 +20,7 @@
 /obj/item/equipment_voucher/proc/claim(group, product_path)
 	if(has_claimed(group))
 		return FALSE
-	claimed_groups += group
-	if(product_path)
-		claimed_products += product_path
+	claimed_groups[group] = product_path
 	return TRUE
 
 /obj/item/equipment_voucher/security
@@ -81,9 +77,9 @@
 	return FALSE
 
 /// Whether one of the carried vouchers already redeemed this exact product.
-/obj/machinery/vending/equipment/proc/is_product_claimed(list/vouchers, product_path)
+/obj/machinery/vending/equipment/proc/is_product_claimed(list/vouchers, group, product_path)
 	for(var/obj/item/equipment_voucher/voucher as anything in vouchers)
-		if(product_path in voucher.claimed_products)
+		if(voucher.claimed_groups[group] == product_path)
 			return TRUE
 	return FALSE
 
@@ -109,7 +105,6 @@
 		. = ..()
 		if(!.)
 			voucher.claimed_groups -= group
-			voucher.claimed_products -= item_record.product_path
 		return
 
 	speak("You need an unused equipment voucher to claim [item_record.name].")
@@ -133,6 +128,7 @@
 		var/list/stock_entry = stock[get_product_ui_key(record.product_path)]
 		if(!islist(stock_entry))
 			continue
-		var/group_blocked = length(vouchers) && !can_claim_group(vouchers, get_claim_group(record.product_path))
-		stock_entry["claimed"] = group_blocked && is_product_claimed(vouchers, record.product_path)
+		var/group = get_claim_group(record.product_path)
+		var/group_blocked = length(vouchers) && !can_claim_group(vouchers, group)
+		stock_entry["claimed"] = group_blocked && is_product_claimed(vouchers, group, record.product_path)
 		stock_entry["unavailable"] = group_blocked && !stock_entry["claimed"]
