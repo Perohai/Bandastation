@@ -49,10 +49,7 @@ function HiveVitals() {
     <header className="Hive-vitals">
       <div className="Hive-reserve">
         <div className="Hive-biomass">
-          <div>
-            <span className="Hive-label">Биомасса</span>
-            <strong>{amount.format(data.biomass)}</strong>
-          </div>
+          <Icon name="leaf" /> {amount.format(data.biomass)} биомассы
         </div>
         {!!data.canDebug && (
           <Button.Checkbox
@@ -104,7 +101,7 @@ function HiveVitals() {
           <span>
             Получено{' '}
             <b>
-              +{data.territoryEarned} <Icon name="droplet" />
+              +{data.territoryEarned} <Icon name="leaf" />
             </b>
           </span>
         </div>
@@ -136,12 +133,14 @@ function HiveVitals() {
           <Button
             fluid
             icon="seedling"
+            color="good"
+            bold
             disabled={!data.canPlace}
             onClick={() => act('place_core')}
             tooltip="Освободите площадку 2×2 на траве перед королевой. Свёрнутое ядро должно быть в руках или рядом на земле."
           >
             {data.packedCore ? 'Развернуть' : 'Установить'} ядро ·{' '}
-            {data.coreInstallCost} <Icon name="droplet" />
+            {data.coreInstallCost} <Icon name="leaf" />
           </Button>
         )}
       </div>
@@ -216,35 +215,32 @@ function UpgradeDetail({ node, upgrades, onSelect }: DetailProps) {
   return (
     <aside className="Hive-detail" aria-label="Выбранная технология">
       <div className="Hive-detailBody" key={node.id}>
-        <div className="Hive-crest" aria-hidden="true">
-          <Icon name={node.icon} />
+        <div className="Hive-detailHeading">
+          <span>{node.category}</span>
+          {node.maxLevel !== 1 && (
+            <span>
+              {node.maxLevel === null
+                ? `Куплено ${node.level}`
+                : `Уровень ${node.level} / ${node.maxLevel}`}
+            </span>
+          )}
         </div>
-        <div className="Hive-description">
-          <div className="Hive-detailHeading">
-            <span className="Hive-label">{node.category}</span>
-            {node.maxLevel !== 1 && (
-              <span>
-                {node.maxLevel === null
-                  ? `Куплено ${node.level}`
-                  : `Уровень ${node.level} / ${node.maxLevel}`}
-              </span>
-            )}
+        <h2>
+          <Icon name={node.icon} /> {node.name}
+        </h2>
+        <p>{node.description}</p>
+        {!!node.requires.length && (
+          <div className="Hive-relations">
+            <h3>Требования</h3>
+            {node.requires.map(link)}
           </div>
-          <h2>{node.name}</h2>
-          <p>{node.description}</p>
-          {!!node.requires.length && (
-            <div className="Hive-relations">
-              <h3 className="Hive-label">Требования</h3>
-              {node.requires.map(link)}
-            </div>
-          )}
-          {!!children.length && (
-            <div className="Hive-relations">
-              <h3 className="Hive-label">Следующие улучшения</h3>
-              {children.map((child) => link(child.id))}
-            </div>
-          )}
-        </div>
+        )}
+        {!!children.length && (
+          <div className="Hive-relations">
+            <h3>Следующие улучшения</h3>
+            {children.map((child) => link(child.id))}
+          </div>
+        )}
       </div>
       <div className="Hive-detailActions">
         {complete ? (
@@ -255,7 +251,7 @@ function UpgradeDetail({ node, upgrades, onSelect }: DetailProps) {
           <>
             <div className="Hive-cost">
               <span>
-                <Icon name="droplet" /> {node.cost} биомассы
+                <Icon name="leaf" /> {node.cost} биомассы
               </span>
               <span>
                 <Icon name="clock" /> 5 сек.

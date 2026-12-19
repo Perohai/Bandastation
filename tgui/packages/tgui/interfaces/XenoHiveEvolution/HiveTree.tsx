@@ -180,12 +180,10 @@ export function HiveTree({
                     external ? undefined : selectedId === upgrade.id
                   }
                   className="Hive-node"
-                  data-state={
-                    complete
-                      ? 'owned'
-                      : upgrade.available
-                        ? 'available'
-                        : 'locked'
+                  data-terminal={
+                    !!upgrade.requires.length &&
+                    !external &&
+                    !links.some((link) => link.sourceId === upgrade.id)
                   }
                   data-external={external}
                   style={{
@@ -212,9 +210,15 @@ export function HiveTree({
                         <Icon name="check" /> Изучено
                       </span>
                     ) : (
-                      <span className="Hive-price">
+                      <span
+                        className={
+                          upgrade.available
+                            ? 'Hive-price--available'
+                            : undefined
+                        }
+                      >
                         <Icon
-                          name={upgrade.available ? 'droplet' : 'lock'}
+                          name={upgrade.available ? 'leaf' : 'lock'}
                           aria-label={
                             upgrade.available ? 'Доступно' : 'Закрыто'
                           }
@@ -249,7 +253,7 @@ export function HiveTree({
               <Icon name="check" /> Изучено
             </span>
             <span>
-              <Icon name="droplet" /> Доступно
+              <Icon name="leaf" /> Доступно
             </span>
             <span>
               <Icon name="lock" /> Закрыто
