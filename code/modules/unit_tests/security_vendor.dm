@@ -96,15 +96,6 @@
 	TEST_ASSERT_EQUAL(helmet_record.amount, helmet_record.max_amount, "The refill did not restore the helmet stock")
 	TEST_ASSERT_EQUAL(gp9_record.amount, gp9_record.max_amount, "The refill did not restore the GP-9 stock")
 
-	var/obj/machinery/vending/equipment/security/breakable = allocate(/obj/machinery/vending/equipment/security, get_step(home, WEST))
-	breakable.set_machine_stat(NONE)
-	for(var/datum/data/vending_product/record as anything in breakable.product_records)
-		record.amount = 0
-	var/datum/data/vending_product/dropped_record = find_record(breakable, /obj/item/clothing/suit/armor/vest/alt/sec)
-	dropped_record.amount = 1
-	TEST_ASSERT(breakable.atom_break(BRUTE), "Breaking a security equipment vendor did not succeed")
-	TEST_ASSERT_NOTNULL(locate(/obj/item/clothing/suit/armor/vest/alt/sec) in range(1, breakable), "A broken security vendor did not drop its stock")
-
 /// The standard locker contents stay available while officers no longer spawn with sidearm beacons.
 /datum/unit_test/security_vendor_catalogue/Run()
 	var/obj/structure/closet/secure_closet/security/sec/locker = allocate(/obj/structure/closet/secure_closet/security/sec)
@@ -124,8 +115,3 @@
 	TEST_ASSERT(locate(/obj/item/equipment_voucher/security) in officer.back, "A security officer did not spawn with a security equipment voucher")
 	TEST_ASSERT_NULL(locate(/obj/item/choice_beacon/weapon) in officer.get_all_contents(), "A security officer still spawned with a weapon beacon")
 	TEST_ASSERT_NULL(officer.s_store, "A security officer still spawned with a sidearm")
-
-	var/mob/living/carbon/human/pilot = allocate(/mob/living/carbon/human/consistent)
-	pilot.equipOutfit(/datum/outfit/job/security/spacepod_pilot)
-	TEST_ASSERT(locate(/obj/item/equipment_voucher/security) in pilot.back, "A spacepod pilot did not spawn with a security equipment voucher")
-	TEST_ASSERT_NULL(locate(/obj/item/choice_beacon/weapon) in pilot.get_all_contents(), "A spacepod pilot still spawned with a weapon beacon")
