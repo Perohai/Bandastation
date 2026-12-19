@@ -33,7 +33,46 @@
 	if(machine_stat & BROKEN)
 		icon_state = "vendor-broken"
 	else
-		icon_state = is_operational ? "vendor" : "vendor-off"
+		icon_state = is_operational && !panel_open ? "vendor" : "vendor-off"
+	return ..()
+
+/obj/machinery/security_vendor/update_overlays()
+	. = ..()
+	if(panel_open)
+		. += "vendor-panel"
+	else if(is_operational)
+		. += emissive_appearance(icon, "vendor-light-mask", src)
+
+/obj/machinery/security_vendor/examine(mob/user)
+	. = ..()
+	if(!panel_open)
+		. += span_notice("Панель обслуживания можно открыть [EXAMINE_HINT("отвёрткой")].")
+	else if(anchored)
+		. += span_notice("Выдача приостановлена. Закройте панель [EXAMINE_HINT("отвёрткой")] или открутите автомат [EXAMINE_HINT("гаечным ключом")].")
+	else
+		. += span_notice("Закрепите автомат [EXAMINE_HINT("гаечным ключом")], затем закройте панель [EXAMINE_HINT("отвёрткой")].")
+
+/obj/machinery/security_vendor/screwdriver_act(mob/living/user, obj/item/tool)
+	if(panel_open && !anchored)
+		balloon_alert(user, "сначала закрепите автомат!")
+		return ITEM_INTERACT_BLOCKING
+	return default_deconstruction_screwdriver(user, tool)
+
+/obj/machinery/security_vendor/on_set_panel_open(old_value)
+	. = ..()
+	if(panel_open)
+		SStgui.close_uis(src)
+
+/obj/machinery/security_vendor/wrench_act(mob/living/user, obj/item/tool)
+	if(default_unfasten_wrench(user, tool, time = 6 SECONDS) == SUCCESSFUL_UNFASTEN)
+		return ITEM_INTERACT_SUCCESS
+	return ITEM_INTERACT_BLOCKING
+
+/obj/machinery/security_vendor/can_be_unfasten_wrench(mob/user, silent)
+	if(!panel_open)
+		if(!silent)
+			balloon_alert(user, "сначала откройте панель!")
+		return CANT_UNFASTEN
 	return ..()
 
 /obj/machinery/security_vendor/ui_state(mob/user)
@@ -42,6 +81,8 @@
 /obj/machinery/security_vendor/ui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
+		if(!is_officer(user) && is_operational && !panel_open && isliving(user))
+			flick("vendor-deny", src)
 		ui = new(user, src, "SecurityVendor", "Снабжение СБ")
 		ui.open()
 
@@ -61,7 +102,7 @@
 	return list("products" = catalog, "maxPoints" = SECURITY_VENDOR_POINTS)
 
 /obj/machinery/security_vendor/ui_data(mob/user)
-	if(!is_operational)
+	if(!is_operational || panel_open)
 		return list("status" = "offline")
 	if(!is_officer(user))
 		return list("status" = "denied")

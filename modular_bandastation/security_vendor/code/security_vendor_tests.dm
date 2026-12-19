@@ -66,3 +66,42 @@
 		TEST_ASSERT(item_type in expected, "Unexpected free item [item_type]")
 		expected.Remove(item_type)
 	TEST_ASSERT_EQUAL(length(expected), 0, "Some officer locker items were missing from the free catalog")
+
+/// Moving a vendor must lock out stale purchases without changing the officer's allowance.
+/datum/unit_test/security_vendor_maintenance/Run()
+	var/turf/home = run_loc_floor_bottom_left
+	var/obj/machinery/security_vendor/vendor = allocate(/obj/machinery/security_vendor, get_step(home, NORTH))
+	vendor.set_machine_stat(NONE)
+	var/mob/living/carbon/human/officer = allocate(/mob/living/carbon/human/consistent, home)
+	officer.mind_initialize()
+	officer.mind.set_assigned_role(SSjob.get_job(JOB_SECURITY_OFFICER))
+	var/datum/tgui/ui = allocate(/datum/tgui, officer, vendor, "SecurityVendor")
+	var/obj/item/screwdriver/driver = allocate(/obj/item/screwdriver, home)
+	var/obj/item/wrench/wrench = allocate(/obj/item/wrench, home)
+	wrench.toolspeed = 0
+	var/list/order = list("id" = "cuffs")
+	var/points = vendor.ui_data(officer)["points"]
+
+	vendor.wrench_act(officer, wrench)
+	TEST_ASSERT(vendor.anchored, "The bolts should be behind the panel")
+	vendor.screwdriver_act(officer, driver)
+	TEST_ASSERT(vendor.panel_open, "The screwdriver must open the maintenance panel")
+	var/panel_visible = FALSE
+	for(var/mutable_appearance/overlay as anything in vendor.overlays)
+		if(overlay.icon_state == "vendor-panel")
+			panel_visible = TRUE
+	TEST_ASSERT(panel_visible, "The open panel must be visible")
+	vendor.ui_act("vend", order, ui, ui.state)
+	TEST_ASSERT_NULL(officer.get_active_held_item(), "A stale UI dispensed gear during maintenance")
+
+	vendor.wrench_act(officer, wrench)
+	TEST_ASSERT(!vendor.anchored, "The open panel must expose the bolts")
+	vendor.screwdriver_act(officer, driver)
+	TEST_ASSERT(vendor.panel_open, "A loose vendor must stay in maintenance mode")
+	vendor.forceMove(get_step(home, EAST))
+	vendor.wrench_act(officer, wrench)
+	vendor.screwdriver_act(officer, driver)
+	TEST_ASSERT(vendor.anchored && !vendor.panel_open, "The vendor could not be secured and closed")
+	TEST_ASSERT_EQUAL(vendor.ui_data(officer)["points"], points, "Maintenance spent the officer's points")
+	vendor.ui_act("vend", order, ui, ui.state)
+	TEST_ASSERT(istype(officer.get_active_held_item(), /obj/item/restraints/handcuffs), "The secured vendor did not resume dispensing")
