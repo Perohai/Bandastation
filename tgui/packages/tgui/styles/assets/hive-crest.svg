@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 160" fill="none">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#bd77ff" stop-opacity=".8"/>
+      <stop offset=".5" stop-color="#7139c0" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#5b2f9c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx=".5" cy=".38" r=".64">
+      <stop stop-color="#a76eff"/>
+      <stop offset=".56" stop-color="#663ab4"/>
+      <stop offset=".79" stop-color="#361c66"/>
+      <stop offset=".95" stop-color="#8656d9"/>
+      <stop offset="1" stop-color="#eed7ff"/>
+    </radialGradient>
+    <linearGradient id="shell" x2=".3" y2="1">
+      <stop stop-color="#eccfff"/>
+      <stop offset=".12" stop-color="#a57fee"/>
+      <stop offset=".34" stop-color="#6b49ae"/>
+      <stop offset=".58" stop-color="#372361"/>
+      <stop offset=".89" stop-color="#150f2c"/>
+      <stop offset="1" stop-color="#6749ab"/>
+    </linearGradient>
+    <linearGradient id="fang" x1=".34" y1=".94" x2=".82" y2=".1">
+      <stop stop-color="#e5c7ff"/>
+      <stop offset=".25" stop-color="#7852c6"/>
+      <stop offset=".65" stop-color="#301e56"/>
+      <stop offset="1" stop-color="#9464dc"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="1" y2="0">
+      <stop stop-color="#ba86fc" stop-opacity="0"/>
+      <stop offset=".6" stop-color="#bc92ff"/>
+      <stop offset="1" stop-color="#efe4ff"/>
+    </linearGradient>
+    <path id="star" d="M0 -4 Q.6 -.5 3 0 Q.6 .5 0 4 Q-.6 .5 -3 0 Q-.6 -.5 0 -4Z" fill="#dec0ff"/>
+    <g id="wing">
+      <g stroke="#b07cf6" stroke-opacity=".35" stroke-width=".8">
+        <path d="M6 82H108M38 88H82M83 2L138 57M84 160L131 113"/>
+        <path d="M118 124A61 61 0 0 1 149 16M143 141A66 66 0 0 1 138 14" stroke-dasharray="2 5"/>
+        <path d="M102 42A73 73 0 0 1 141 7M106 129Q122 145 135 146"/>
+      </g>
+      <g fill="#b78afb">
+        <circle cx="39" cy="63" r="1"/><circle cx="88" cy="19" r="1.2"/>
+        <circle cx="23" cy="82" r="1.5"/><circle cx="68" cy="119" r="1.3"/>
+        <circle cx="121" cy="138" r=".9"/><circle cx="30" cy="111" r=".8"/>
+      </g>
+      <use xlink:href="#star" x="52" y="30"/>
+      <use xlink:href="#star" x="91" y="136"/>
+      <use xlink:href="#star" x="42" y="96"/>
+      <!-- Tapering spines behind the wing plates. -->
+      <path d="M132 104Q74 79 13 46Q66 70 78 66Q49 57 35 43Q75 62 104 59L135 72Z" fill="url(#shell)"/>
+      <path d="M130 93Q98 73 34 76Q54 79 71 85Q63 86 47 86Q91 92 126 110Z" fill="url(#shell)"/>
+      <path d="M121 97Q92 83 53 102Q76 98 86 100Q74 106 71 114Q99 97 139 123Z" fill="url(#fang)"/>
+      <path d="M132 98C104 100 101 87 94 74C88 61 77 48 56 37Q69 51 71 57Q100 121 132 112Z" fill="#161027" stroke="#573988"/>
+      <path d="M127 96C91 85 96 57 61 40Q81 57 83 72Q90 99 132 109Z" fill="url(#shell)"/>
+      <path d="M74 54Q91 66 93 76Q90 74 87 73Q96 90 115 96Q101 94 92 89Q84 81 74 54Z" fill="#231541"/>
+      <path d="M99 94Q68 82 33 78M110 108C85 93 86 63 59 42" stroke="url(#edge)"/>
+      <!-- Curved carapace and split mandibles. -->
+      <path d="M156 48C111 59 115 26 80 10C99 33 85 61 104 84Q113 101 137 109L153 88Z" fill="#140e26" stroke="#8960c2"/>
+      <path d="M145 51C116 54 113 29 82 12C106 33 94 77 122 88Q122 60 145 51Z" fill="url(#shell)"/>
+      <path d="M97 26Q107 39 109 54Q114 68 120 71L126 58Q114 55 110 43Q103 29 97 26Z" fill="#2b184e"/>
+      <path d="M87 16C106 28 98 70 123 82M108 32Q110 44 134 54" stroke="url(#edge)" stroke-width="1.4"/>
+      <path d="M108 55Q114 67 122 69L119 74Q113 72 108 55Z" fill="#98ffdb"/>
+      <path d="M142 112C100 106 92 81 75 65C91 104 99 130 147 132L140 122L156 122Z" fill="#130d26" stroke="#694399"/>
+      <path d="M141 116Q106 108 80 73Q103 118 142 129L127 117Z" fill="url(#fang)"/>
+      <path d="M88 88Q102 116 134 125Q104 102 88 88Z" fill="#261644"/>
+      <path d="M91 93Q110 116 127 121Q104 110 91 93Z" fill="#ab7cfe"/>
+      <path d="M136 97C111 101 106 85 95 70C98 106 114 107 141 115L151 109Z" fill="url(#shell)" stroke="#261646"/>
+      <path d="M99 81Q105 97 127 104L129 108Q110 104 99 81Z" fill="#110d21"/>
+      <path d="M110 96L124 102L126 105Q115 103 110 96Z" fill="#79ffda"/>
+      <path d="M150 110Q127 110 113 98C118 116 135 119 145 141L144 128L160 151V108Z" fill="url(#fang)"/>
+      <path d="M121 106Q129 117 142 120L151 137L148 119Z" fill="#1b1036"/>
+      <path d="M160 47Q132 40 118 15Q124 43 140 55L160 62Z" fill="url(#shell)" stroke="#211632"/>
+      <path d="M160 8Q152 28 131 36L145 57L160 62Z" fill="url(#shell)"/>
+      <path d="M160 18L144 37L160 48Z" fill="#1d1036"/>
+      <path d="M160 23L154 36L160 42Z" fill="#c4a1ff"/>
+    </g>
+  </defs>
+  <ellipse cx="160" cy="79" rx="159" ry="80" fill="url(#halo)"/>
+  <circle cx="160" cy="80" r="55" stroke="#9b68f1" opacity=".5"/>
+  <use xlink:href="#wing"/>
+  <use xlink:href="#wing" transform="translate(320 0) scale(-1 1)"/>
+  <circle cx="160" cy="80" r="41" fill="#170f2c" stroke="url(#shell)" stroke-width="3"/>
+  <circle cx="160" cy="80" r="37.5" stroke="#c28cff" stroke-width="1.5" stroke-dasharray="1 4"/>
+  <circle cx="160" cy="80" r="34" fill="url(#pearl)" stroke="#e2bfff"/>
+  <path d="M160 113L167 121L160 138L153 121Z" fill="#23123f" stroke="#bf8aff"/>
+  <path d="M160 117L163 122L160 131L157 122Z" fill="#88ffdc"/>
+  <use xlink:href="#star" x="136" y="56"/>
+  <use xlink:href="#star" x="184" y="104"/>
+</svg>

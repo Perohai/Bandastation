@@ -18,7 +18,6 @@ type Props = {
   definitions: UpgradeDefinition[];
   upgradesById: Map<string, Upgrade>;
   selectedId?: string;
-  targetId: string | null;
   onSelect: (upgrade: Upgrade) => void;
 };
 
@@ -27,21 +26,23 @@ export function HiveTree({
   definitions,
   upgradesById,
   selectedId,
-  targetId,
   onSelect,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState<number | 'fit' | null>(null);
   const zoomAnchor = useRef<{ x: number; y: number } | null>(null);
-  const lastTarget = useRef<string | null>(null);
+  const lastTarget = useRef<string | undefined>(undefined);
   const { nodes, links, width, height } = useMemo(
-    () => layoutTree(definitions, category, size.width),
-    [definitions, category, size.width],
+    () => layoutTree(definitions, category, size.width, size.height),
+    [definitions, category, size.width, size.height],
   );
-  const widthScale = Math.min(1, size.width / (width || 1)) || 1;
-  const fit = Math.min(widthScale, size.height / height) || widthScale;
-  const scale = zoom === 'fit' ? fit : (zoom ?? widthScale);
+  const fit =
+    width && height && size.width && size.height
+      ? Math.min(1, size.width / width, size.height / height)
+      : 1;
+  // Leave small windows scrollable until the player explicitly requests a fit.
+  const scale = zoom === 'fit' ? fit : (zoom ?? Math.max(0.75, fit));
   const minZoom = Math.min(fit, 0.35);
   const maxZoom = 1.5;
 
@@ -74,20 +75,31 @@ export function HiveTree({
       zoomAnchor.current = null;
     }
 
-    if (targetId && width && size.width && lastTarget.current !== targetId) {
+    if (
+      selectedId &&
+      width &&
+      size.width &&
+      lastTarget.current !== selectedId
+    ) {
       const target = nodes.find(
-        (node) => node.upgrade.id === targetId && !node.external,
+        (node) => node.upgrade.id === selectedId && !node.external,
       );
       if (target) {
-        viewport.scrollTo({
-          left: (target.x + nodeWidth / 2) * scale - viewport.clientWidth / 2,
-          top: (target.y + nodeHeight / 2) * scale - viewport.clientHeight / 2,
-        });
-        lastTarget.current = targetId;
+        const x = target.x * scale - viewport.scrollLeft;
+        const y = target.y * scale - viewport.scrollTop;
+        if (
+          x < 0 ||
+          x + nodeWidth * scale > size.width ||
+          y < 0 ||
+          y + nodeHeight * scale > size.height
+        ) {
+          viewport.scrollTo({
+            left: (target.x + nodeWidth / 2) * scale - size.width / 2,
+            top: (target.y + nodeHeight / 2) * scale - size.height / 2,
+          });
+        }
+        lastTarget.current = selectedId;
       }
-    }
-    if (!targetId) {
-      lastTarget.current = null;
     }
   });
 
@@ -106,6 +118,12 @@ export function HiveTree({
     };
     setZoom(nextScale);
   }
+
+  const connections = links.map((link) => ({
+    ...link,
+    owned: !!upgradesById.get(link.sourceId)?.level,
+    active: link.sourceId === selectedId || link.targetId === selectedId,
+  }));
 
   return (
     <div className="Hive-canvas">
@@ -129,69 +147,92 @@ export function HiveTree({
               className="Hive-links"
               aria-hidden="true"
             >
-              {links
-                .map((link) => ({
-                  ...link,
-                  owned: (upgradesById.get(link.sourceId)?.level ?? 0) > 0,
-                }))
-                .sort((a, b) => Number(a.owned) - Number(b.owned))
-                .map(({ path, key, owned }) => (
-                  <path key={key} d={path} data-owned={owned} />
+              {connections
+                .sort(
+                  (a, b) =>
+                    Number(a.active) - Number(b.active) ||
+                    Number(a.owned) - Number(b.owned),
+                )
+                .map(({ path, key, owned, active }) => (
+                  <path
+                    key={key}
+                    d={path}
+                    data-owned={owned}
+                    data-active={active}
+                  />
                 ))}
             </svg>
-            {nodes.map(({ upgrade: definition, external, terminal, x, y }) => {
+            {nodes.map(({ upgrade: definition, external, x, y }) => {
               const upgrade = upgradesById.get(definition.id);
               if (!upgrade) {
                 return null;
               }
+              const complete = isComplete(upgrade);
               return (
                 <button
                   type="button"
+                  aria-label={
+                    external
+                      ? `${upgrade.name}, открыть раздел «${upgrade.category}»`
+                      : undefined
+                  }
                   aria-pressed={
                     external ? undefined : selectedId === upgrade.id
                   }
                   className="Hive-node"
-                  data-terminal={terminal}
+                  data-state={
+                    complete
+                      ? 'owned'
+                      : upgrade.available
+                        ? 'available'
+                        : 'locked'
+                  }
                   data-external={external}
                   style={{
-                    left: x - (terminal ? 4 : 0),
+                    left: x,
                     top: y,
-                    width: nodeWidth + (terminal ? 8 : 0),
-                    height: nodeHeight + (terminal ? 6 : 0),
+                    width: nodeWidth,
+                    height: nodeHeight,
                   }}
                   key={upgrade.id}
                   onClick={() => onSelect(upgrade)}
                 >
-                  <Icon
-                    name={upgrade.icon}
-                    className="Hive-nodeIcon"
-                    aria-hidden="true"
-                  />
+                  <span className="Hive-nodeIcon" aria-hidden="true">
+                    <Icon name={upgrade.icon} />
+                  </span>
                   <span className="Hive-nodeText">
-                    <strong>
-                      {upgrade.name}
-                      {external && ' ↗'}
-                    </strong>
+                    <strong>{upgrade.name}</strong>
                     {external ? (
-                      <span>{upgrade.category}</span>
-                    ) : isComplete(upgrade) ? (
+                      <span>
+                        <Icon name="arrow-up-right-from-square" />{' '}
+                        {upgrade.category}
+                      </span>
+                    ) : complete ? (
                       <span className="Hive-owned">
                         <Icon name="check" /> Изучено
                       </span>
                     ) : (
-                      <span
-                        className={upgrade.available ? 'Hive-price' : undefined}
-                      >
-                        {!upgrade.available && (
-                          <Icon name="lock" aria-label="Недоступно" />
-                        )}{' '}
+                      <span className="Hive-price">
+                        <Icon
+                          name={upgrade.available ? 'droplet' : 'lock'}
+                          aria-label={
+                            upgrade.available ? 'Доступно' : 'Закрыто'
+                          }
+                        />{' '}
                         {upgrade.cost} биомассы
                       </span>
                     )}
                     {!external && upgrade.maxLevel !== 1 && (
-                      <span>
-                        Куплено: {upgrade.level}
-                        {upgrade.maxLevel !== null && ` / ${upgrade.maxLevel}`}
+                      <span className="Hive-level">
+                        {upgrade.maxLevel === null ? (
+                          <>
+                            <Icon name="rotate-right" /> Куплено {upgrade.level}
+                          </>
+                        ) : (
+                          <>
+                            Уровень {upgrade.level} / {upgrade.maxLevel}
+                          </>
+                        )}
                       </span>
                     )}
                   </span>
@@ -202,31 +243,44 @@ export function HiveTree({
         </div>
       </div>
       {!!nodes.length && (
-        <div className="Hive-zoom">
-          <Button
-            icon="minus"
-            aria-label="Уменьшить масштаб"
-            tooltip="Уменьшить масштаб"
-            disabled={scale <= minZoom}
-            onClick={() => changeZoom(scale / 1.2)}
-          />
-          <span>{Math.round(scale * 100)}%</span>
-          <Button
-            icon="plus"
-            aria-label="Увеличить масштаб"
-            tooltip="Увеличить масштаб"
-            disabled={scale >= maxZoom}
-            onClick={() => changeZoom(scale * 1.2)}
-          />
-          <Button
-            icon="expand"
-            aria-label="Вместить дерево"
-            tooltip="Вместить дерево"
-            onClick={() => {
-              setZoom('fit');
-              viewportRef.current?.scrollTo(0, 0);
-            }}
-          />
+        <div className="Hive-toolbar">
+          <div className="Hive-legend">
+            <span>
+              <Icon name="check" /> Изучено
+            </span>
+            <span>
+              <Icon name="droplet" /> Доступно
+            </span>
+            <span>
+              <Icon name="lock" /> Закрыто
+            </span>
+          </div>
+          <div className="Hive-zoom">
+            <Button
+              icon="minus"
+              aria-label="Уменьшить масштаб"
+              tooltip="Уменьшить масштаб"
+              disabled={scale <= minZoom}
+              onClick={() => changeZoom(scale / 1.2)}
+            />
+            <span>{Math.round(scale * 100)}%</span>
+            <Button
+              icon="plus"
+              aria-label="Увеличить масштаб"
+              tooltip="Увеличить масштаб"
+              disabled={scale >= maxZoom}
+              onClick={() => changeZoom(scale * 1.2)}
+            />
+            <Button
+              icon="expand"
+              aria-label="Вместить дерево"
+              tooltip="Вместить дерево"
+              onClick={() => {
+                setZoom('fit');
+                viewportRef.current?.scrollTo(0, 0);
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

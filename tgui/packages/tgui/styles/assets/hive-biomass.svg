@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="sap" cx=".42" cy=".32" r=".69">
+      <stop stop-color="#e2ffef"/>
+      <stop offset=".4" stop-color="#7dffce"/>
+      <stop offset=".78" stop-color="#15af89"/>
+      <stop offset="1" stop-color="#085952"/>
+    </radialGradient>
+    <linearGradient id="rib" x2=".5" y2="1">
+      <stop stop-color="#abffe5"/>
+      <stop offset=".48" stop-color="#34cb9f"/>
+      <stop offset="1" stop-color="#144541"/>
+    </linearGradient>
+    <g id="leaf">
+      <path d="M30 60C10 52 5 35 9 18Q15 42 26 47Q14 37 15 12Q25 22 21 36L32 54Z" fill="url(#rib)"/>
+      <path d="M32 63C27 54 18 58 5 39Q16 48 23 48Q14 45 10 31Q16 41 26 43L32 50Z" fill="#123a38" stroke="#54c6aa"/>
+      <path d="M32 58Q26 48 18 47Q23 48 32 54Z" fill="#57e9b8"/>
+      <circle cx="8" cy="11" r="2" fill="#7cffcc"/>
+      <circle cx="20" cy="5" r="1" fill="#b0ffe5"/>
+    </g>
+  </defs>
+  <use xlink:href="#leaf"/>
+  <use xlink:href="#leaf" transform="translate(64 0) scale(-1 1)"/>
+  <path d="M32 2C30 15 18 23 18 33A14 14 0 0 0 46 33C46 23 35 14 32 2Z" fill="url(#sap)" stroke="#abffe4" stroke-width="1.6"/>
+  <path d="M32 11Q30 19 27 23Q24 32 31 33Q39 30 39 24Q46 39 34 44Q19 43 20 31Q21 25 32 11Z" fill="#1b926f" opacity=".6"/>
+  <path d="M25 24C23 33 35 41 42 29Q43 41 33 42Q20 42 25 24Z" fill="#8dffce"/>
+  <circle cx="29" cy="21" r="2.5" fill="#fff"/>
+  <circle cx="36" cy="29" r="1.4" fill="#ecfffc"/>
+</svg>

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { layoutTree, type Upgrade } from './layoutTree';
+import { layoutTree, nodeHeight, nodeWidth, type Upgrade } from './layoutTree';
 
 const node = (
   id: string,
@@ -55,4 +55,58 @@ test('wraps independent tiles on narrow canvases without adding links', () => {
   const narrow = layoutTree(upgrades, 'Выводок', 350);
   expect(narrow.width).toBeLessThan(350);
   expect(narrow.nodes[1].y).toBeGreaterThan(narrow.nodes[0].y);
+});
+
+test('fits the four-way evolution fork and the hunter branch at native size', () => {
+  const tree = layoutTree(
+    [
+      node('t1'),
+      node('t2', ['t1']),
+      node('t3', ['t2']),
+      ...['t4', 'crusher', 'boiler', 'ravager'].map((id) => node(id, ['t3'])),
+      node('coordination'),
+      node('pheromones', ['coordination']),
+    ],
+    'Выводок',
+    879,
+    523,
+  );
+
+  expect(tree.width).toBeLessThanOrEqual(879);
+  expect(tree.height).toBeLessThanOrEqual(523);
+  expect(tree.nodes).toHaveLength(9);
+  for (const [i, tile] of tree.nodes.entries()) {
+    expect(tile.x).toBeGreaterThanOrEqual(0);
+    expect(tile.x + nodeWidth).toBeLessThanOrEqual(tree.width);
+    expect(tile.y + nodeHeight).toBeLessThanOrEqual(tree.height);
+    for (const other of tree.nodes.slice(i + 1)) {
+      expect(
+        Math.abs(tile.x - other.x) >= nodeWidth ||
+          Math.abs(tile.y - other.y) >= nodeHeight,
+      ).toBe(true);
+    }
+  }
+});
+
+test('keeps an unobstructed middle lane from the fork through to the join', () => {
+  const tree = layoutTree(
+    [
+      node('root'),
+      node('left', ['root']),
+      node('right', ['root']),
+      node('charge', ['root']),
+      node('claw', ['left']),
+      node('spit', ['right']),
+      node('join', ['charge', 'claw', 'spit']),
+    ],
+    'Выводок',
+    880,
+    520,
+  );
+  const byId = new Map(tree.nodes.map((entry) => [entry.upgrade.id, entry]));
+  const middle = byId.get('charge')!;
+  expect(middle.x).toBe(byId.get('root')!.x);
+  expect(middle.x).toBe(byId.get('join')!.x);
+  expect(byId.get('left')!.x + nodeWidth).toBeLessThan(middle.x);
+  expect(byId.get('right')!.x).toBeGreaterThan(middle.x + nodeWidth);
 });
