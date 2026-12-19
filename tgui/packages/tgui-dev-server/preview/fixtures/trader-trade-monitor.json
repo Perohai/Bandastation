@@ -1,0 +1,123 @@
+{
+  "config": {
+    "interface": {
+      "name": "NtosSectorTradeMonitor"
+    },
+    "title": "Торговая сводка",
+    "window": {
+      "size": [
+        640,
+        620
+      ]
+    }
+  },
+  "data": {
+    "denied": false,
+    "sector": "Эпсилон Эридана",
+    "ship": "Торговое судно «Попутчик»",
+    "can_refresh": true,
+    "age_seconds": 42,
+    "refresh_seconds": 258,
+    "hubs": [
+      {
+        "id": "hub_preview_donk",
+        "name": "Donk Co.",
+        "specialization": "Продовольственное снабжение",
+        "reputation": 60,
+        "input_problem": null,
+        "output_problem": null,
+        "offers": [
+          {
+            "id": "offer_preview_donk",
+            "name": "Партия донк-покетов",
+            "group": "Продовольствие",
+            "stock": 7,
+            "price": 120,
+            "description": "Готовая продукция для торговых точек.",
+            "contents": [
+              {
+                "name": "Донк-покет",
+                "amount": 12
+              }
+            ]
+          }
+        ],
+        "requests": [
+          {
+            "id": "request_preview_donk",
+            "name": "Стеклянные листы",
+            "status": "open",
+            "quantity": 25,
+            "unit_reward": 48,
+            "high_demand": true
+          }
+        ]
+      },
+      {
+        "id": "hub_preview_nt",
+        "name": "Nanotrasen",
+        "specialization": "Корпоративное снабжение",
+        "reputation": 50,
+        "input_problem": null,
+        "output_problem": null,
+        "offers": [
+          {
+            "id": "offer_preview_glass",
+            "name": "Стройматериалы",
+            "group": "Сырьё",
+            "stock": 3,
+            "price": 850,
+            "contents": [{ "name": "Стекло", "amount": 50 }],
+            "matches": { "request_preview_donk": 50 }
+          },
+          {
+            "id": "offer_preview_repair",
+            "name": "Комплект для ремонта",
+            "group": "Инструменты",
+            "stock": 2,
+            "price": 300,
+            "contents": [{ "name": "Стекло", "amount": 10 }],
+            "matches": { "request_preview_donk": 10 }
+          },
+          {
+            "id": "offer_preview_nt",
+            "name": "Серверная стойка",
+            "group": "Оборудование",
+            "stock": 0,
+            "price": 2400,
+            "description": "Корпоративное оборудование и документы.",
+            "contents": []
+          }
+        ],
+        "requests": [
+          {
+            "id": "request_preview_food",
+            "name": "Томаты",
+            "status": "open",
+            "quantity": 18,
+            "unit_reward": 45,
+            "high_demand": true
+          },
+          {
+            "id": "request_preview_nt",
+            "name": "Архив кадровой службы",
+            "status": "restocking",
+            "quantity": 12,
+            "unit_reward": 65,
+            "high_demand": false
+          },
+          {
+            "id": "quote_preview_nt",
+            "name": "Курс выкупа экспорта",
+            "status": "open",
+            "quantity": null,
+            "rate_percent": 90,
+            "rate_seconds_left": 300
+          }
+        ]
+      }
+    ]
+  },
+  "static_data": {},
+  "shared": {}
+}

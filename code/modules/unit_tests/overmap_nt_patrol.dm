@@ -139,6 +139,7 @@
 		TEST_ASSERT(length(solo_candidates) && mission.seat_crew(solo_candidates, TRUE, null, ship), "A single ready medic must be discovered and seated aboard the patrol hull")
 	TEST_ASSERT_EQUAL(solo.mind.assigned_role, medic, "The solo volunteer must receive the selected High role before station fallback")
 	TEST_ASSERT(!(solo in SSjob.unassigned), "The station must no longer be able to assign this volunteer as an assistant")
+	TEST_ASSERT(ship.ship_bank && !ship.freight_carrier, "The patrol destroyer must enable its bank without a freight carrier licence")
 	var/list/crew_spawns = mission.find_crew_spawns(ship)
 	TEST_ASSERT(medic.get_roundstart_spawn_point(solo) in crew_spawns[medic.type], "The solo medic must spawn on a medic landmark aboard the assigned hull")
 	SSjob.free_job_position(medic.title, solo.mind)
@@ -306,6 +307,8 @@
 				pilot_character.backpack = DBACKPACK
 				pilot_character.dress_up_as_job(pilot)
 				TEST_ASSERT(HAS_TRAIT(pilot_character, TRAIT_MINDSHIELD), "The pilot must receive the crew's Mindshield during outfitting")
+				var/obj/item/modular_computer/pda/crew/patrol/pilot_pda = pilot_character.get_item_by_slot(ITEM_SLOT_LPOCKET)
+				TEST_ASSERT(istype(pilot_pda) && !pilot_pda.find_file_by_name("freight_manager"), "The pilot must receive a non-carrier patrol PDA")
 				qdel(pilot_character)
 			if(job == deputy)
 				TEST_ASSERT(istype(get_area(tile), /area/shuttle/overmap_ship/nt_patrol/bridge), "The deputy commander must spawn on the bridge")

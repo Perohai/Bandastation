@@ -302,3 +302,13 @@ float32 сведена в моно PCM16; частота 48 кГц и длите
 ## Речь дронов Тани
 
 `icons/tanya_droid_speech.dmi` — пузырь речи с тремя бирюзовыми полосами и молнией, созданный с помощью ImageGen и выбранный пользователем для отдельной способности Тани. Изображение приведено к 32×32 и сохранено в DMI с состоянием `tanya_droid_speech`. [Лицензия CC BY-SA 3.0](LICENSE-ASSETS-CC-BY-SA-3.0.txt)
+
+## Перевозки и «Гермес»
+
+Спрайты из PR #344 подготовлены Perohai для BandaStation и распространяются по CC BY-SA 3.0:
+
+- `icons/hermes_caps.dmi` — головные уборы экипажа «Гермеса» в инвентаре и на персонаже;
+- `icons/hermes_furniture.dmi` — двухъярусные койки, лестница и шкафы «Гермеса»;
+- `icons/freight_containers.dmi` и `icons/freight_crates.dmi` — грузовые контейнеры и опломбированные ящики контрактов;
+- `icons/freight_actions.dmi` — оригинальные иконки действий грузовой камеры, билета пассажира и тайного поручения (BandaStation contributors, CC BY-SA 3.0);
+- `icons/ship_guard.dmi` и `icons/ship_guard_worn.dmi` — форма, бронекуртка, берет и рюкзак корабельной охраны.

@@ -3,6 +3,8 @@
 .SectorTradeMonitor {
   @include command-terminal.palette;
   --column-header-height: 2.4rem;
+  --trade-action: #245a89;
+  --trade-link: #98d7ff;
   --color-text: var(--color-white);
   --color-label: var(--tablet-muted);
   display: flex;
@@ -63,13 +65,14 @@
     padding: 0.25rem 0.75rem;
     border: 0;
     border-radius: var(--button-border-radius);
-    background: var(--tablet-raised);
+    background: var(--trade-action);
 
     &:enabled:hover {
-      background: var(--tablet-line);
+      background: #2c709f;
     }
 
     &:disabled {
+      background: var(--tablet-raised);
       color: var(--tablet-muted);
       cursor: default;
     }
@@ -245,9 +248,50 @@
     text-align: start;
     overflow-wrap: anywhere;
 
-    .Icon { color: var(--tablet-muted); }
+    color: var(--trade-link);
     &:hover { background: var(--tablet-raised); }
     &[aria-expanded='true'] .Icon { color: var(--tablet-accent); }
+  }
+
+  &__body &__supply > td {
+    padding-top: 0;
+  }
+
+  &__body tr:has(+ .SectorTradeMonitor__supply) > * {
+    border-bottom: none;
+  }
+
+  &__suppliers {
+    background: var(--tablet-surface);
+    border-radius: var(--button-border-radius);
+
+    summary {
+      cursor: var(--cursor-pointer);
+      color: var(--trade-link);
+      padding: 0.4rem 0.65rem;
+      font-weight: bold;
+      &:hover { background: var(--tablet-raised); }
+    }
+
+    ul {
+      list-style: none;
+      padding: 0 0.65rem;
+      margin: 0;
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-block: 0.5rem;
+      border-top: var(--border-thickness-tiny) solid var(--tablet-line);
+    }
+
+    li > :last-child {
+      flex-shrink: 0;
+      max-width: 48%;
+      text-align: right;
+    }
   }
 
   &__detail > td {
@@ -278,6 +322,14 @@
 
   &__directions {
     @include command-terminal.navigation;
+
+    button[aria-pressed='false'] {
+      color: var(--trade-link);
+      background: var(--tablet-panel);
+      &:hover { background: var(--tablet-raised); }
+    }
+
+    button[aria-pressed='true'] { background: var(--trade-action); }
   }
 
   @media (max-width: 35em) {

@@ -32,12 +32,12 @@
 	reward_market_cycle = current_cycle
 
 /** Get the rates alone for a sector report, or add a live estimate for goods on an input pad. */
-/obj/machinery/trade_hub_core/proc/reward_market_data(turf/input_tile, reputation = 50)
+/obj/machinery/trade_hub_core/proc/reward_market_data(turf/input_tile, reputation = 50, list/protected_cache)
 	refresh_reward_market()
 	var/list/quotes = list()
 	for(var/id in reward_market_names)
 		var/rate = sale_price(reward_market_rates[id], reputation)
-		var/list/sale = input_tile ? get_reward_buyback(input_tile, id, rate) : null
+		var/list/sale = input_tile ? get_reward_buyback(input_tile, id, rate, protected_cache) : null
 		quotes += list(list(
 			"id" = id,
 			"name" = reward_market_names[id],
@@ -52,10 +52,10 @@
 	)
 
 /** Price only genuine goods placed directly on the input pad. */
-/obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate)
+/obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate, list/protected_cache)
 	var/list/sale = list()
 	for(var/obj/offered in input_tile)
-		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1))
+		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || trade_hub_offered_protected(offered, protected_cache))
 			continue
 		var/base_price = 0
 		if(id == "bounty_cube" && istype(offered, /obj/item/bounty_cube))
@@ -81,7 +81,7 @@
 	return gross
 
 /** Revalidate the quote and make one local payout for the accepted rewards. */
-/obj/machinery/trade_hub_core/proc/sell_rewards(id, list/quote, list/result, mob/user, obj/machinery/computer/trade_hub/cash_terminal)
+/obj/machinery/trade_hub_core/proc/sell_rewards(id, list/quote, list/result, mob/user, obj/machinery/computer/trade_hub/cash_terminal, obj/machinery/computer/trade_hub/payout_terminal, payment, ship_id)
 	if(!(id in reward_market_names))
 		return trade_result(result, FALSE, "Этот товар не участвует в выкупе.")
 	var/reason = get_trade_reason() || get_input_reason()
@@ -90,7 +90,20 @@
 
 	var/datum/bank_account/account
 	var/turf/counter
-	if(cash_terminal)
+	var/datum/overmap/ship/payer
+	if(payment == "ship" || payment == "personal")
+		if(QDELETED(payout_terminal) || payout_terminal.get_core() != src || payout_terminal.cash_operator_reason(user))
+			return trade_result(result, FALSE, "Для выплаты подойдите к терминалу.")
+		if(payment == "ship")
+			payer = payout_terminal.purchasing_ship(user, fresh = TRUE)
+			if(!payer || REF(payer) != ship_id)
+				return trade_result(result, FALSE, "Счёт корабля недоступен.")
+			account = payer.get_freight_account()
+		else
+			account = trade_hub_personal_account(user)
+		if(QDELETED(account))
+			return trade_result(result, FALSE, "Счёт получателя недоступен.")
+	else if(cash_terminal)
 		if(QDELETED(cash_terminal) || cash_terminal.cash_operator_reason(user))
 			return trade_result(result, FALSE, "Для выплаты подойдите к терминалу.")
 		counter = get_turf(cash_terminal)
@@ -116,7 +129,7 @@
 	var/accepted = 0
 	var/datum/export_report/cube_report = new
 	for(var/obj/reward as anything in sale)
-		if(QDELETED(reward) || reward.loc != input_tile || (SEND_SIGNAL(reward, COMSIG_ITEM_PRE_EXPORT) & COMPONENT_STOP_EXPORT))
+		if(QDELETED(reward) || reward.loc != input_tile || overmap_freight_export_cargo(reward) || overmap_freight_protected_passenger_inside(reward) || (SEND_SIGNAL(reward, COMSIG_ITEM_PRE_EXPORT) & COMPONENT_STOP_EXPORT))
 			continue
 		var/price = sale[reward]
 		// Use the ordinary payout signal so cube contributors keep their shares of the new price.
@@ -124,19 +137,23 @@
 			net_payment += price
 		qdel(reward)
 		accepted++
+	if(accepted)
+		clear_trade_pad_snapshot()
 	net_payment += cube_report.total_value[reward_cube_export]
 	qdel(cube_report)
 	var/balance_before = account?.account_balance
 	if(net_payment > 0)
 		if(cash_terminal)
 			trade_hub_give_cash(user, counter, net_payment)
+		else if(payer)
+			post_ship_sale(payer, account, user, "[reward_market_names[id]] × [accepted]", net_payment)
 		else
 			account.adjust_money(net_payment, "Торговый узел [hub_id]: [reward_market_names[id]]")
 	busy = FALSE
 	if(!accepted)
 		return trade_result(result, FALSE, "Узел не смог принять награды.")
-	investigate_log("Trade hub [hub_id] bought [accepted] [id] at [rate]% for a net [net_payment] credits to [cash_terminal ? key_name(user) : "cargo"].", INVESTIGATE_CARGO)
-	var/payment_message = cash_terminal ? "Выплата оператору: [net_payment] кр." : trade_hub_budget_receipt(net_payment, account.account_balance - balance_before)
+	investigate_log("Trade hub [hub_id] bought [accepted] [id] at [rate]% for a net [net_payment] credits to [cash_terminal ? key_name(user) : (payer || payment == "personal" ? account.account_holder : "cargo")].", INVESTIGATE_CARGO)
+	var/payment_message = cash_terminal ? "Выплата оператору: [net_payment] кр." : trade_hub_budget_receipt(net_payment, account.account_balance - balance_before, (payer || payment == "personal") ? account.account_holder : null)
 	return trade_result(result, TRUE, "Принято [accepted] ед. [payment_message]")
 
 #undef TRADE_HUB_REWARD_INTERVAL

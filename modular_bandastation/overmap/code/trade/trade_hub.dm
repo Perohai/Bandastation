@@ -54,6 +54,21 @@
 	var/busy = FALSE
 	/// Latest automatic inventory update, shared by all operators.
 	var/status
+	/// Shared display snapshot of the input pad contents, rebuilt after movement or expiry.
+	var/list/trade_pad_snapshot
+	var/trade_pad_snapshot_until = 0
+	var/datum/weakref/trade_pad_snapshot_pad
+	var/list/trade_pad_snapshot_watchers = list()
+	var/static/list/trade_pad_snapshot_signals = list(
+		COMSIG_ATOM_ENTERED,
+		COMSIG_ATOM_EXITED,
+		COMSIG_ATOM_AFTER_SUCCESSFUL_INITIALIZED_ON,
+		COMSIG_QDELETING,
+	)
+	var/static/list/trade_pad_closet_signals = list(
+		COMSIG_CLOSET_POST_OPEN,
+		COMSIG_CLOSET_POST_CLOSE,
+	)
 
 /obj/machinery/trade_hub_core/Initialize(mapload)
 	. = ..()
@@ -71,6 +86,7 @@
 				break
 
 /obj/machinery/trade_hub_core/Destroy()
+	clear_trade_pad_snapshot()
 	QDEL_LIST_ASSOC_VAL(requests)
 	request_history.Cut()
 	input_pad = null
@@ -200,6 +216,56 @@
 	status = "Новый спрос: [next_request.name], квота [next_request.remaining] ед."
 	return TRUE
 
+/obj/machinery/trade_hub_core/proc/clear_trade_pad_snapshot()
+	if(islist(trade_pad_snapshot_watchers))
+		for(var/datum/weakref/watcher_ref as anything in trade_pad_snapshot_watchers)
+			var/atom/watched = watcher_ref?.resolve()
+			if(!watched)
+				continue
+			UnregisterSignal(watched, trade_pad_snapshot_signals)
+			if(istype(watched, /obj/structure/closet))
+				UnregisterSignal(watched, trade_pad_closet_signals)
+		trade_pad_snapshot_watchers.Cut()
+	trade_pad_snapshot = null
+	trade_pad_snapshot_until = 0
+	trade_pad_snapshot_pad = null
+
+/obj/machinery/trade_hub_core/proc/trade_pad_snapshot_changed(datum/source)
+	SIGNAL_HANDLER
+	clear_trade_pad_snapshot()
+
+/obj/machinery/trade_hub_core/proc/watch_trade_pad_atom(atom/tracked, list/seen)
+	if(QDELETED(tracked) || seen[tracked])
+		return
+	seen[tracked] = TRUE
+	RegisterSignals(tracked, trade_pad_snapshot_signals, PROC_REF(trade_pad_snapshot_changed))
+	if(istype(tracked, /obj/structure/closet))
+		RegisterSignals(tracked, trade_pad_closet_signals, PROC_REF(trade_pad_snapshot_changed))
+	trade_pad_snapshot_watchers += WEAKREF(tracked)
+
+/// Shared short-lived display projection of one input pad; sales re-read and clear it.
+/obj/machinery/trade_hub_core/proc/trade_pad_snapshot(obj/machinery/trade_hub_pad/pad)
+	var/turf/tile = get_turf(pad)
+	if(QDELETED(pad) || !tile)
+		clear_trade_pad_snapshot()
+		return null
+	if(trade_pad_snapshot && trade_pad_snapshot_until > world.time && trade_pad_snapshot_pad?.resolve() == pad && trade_pad_snapshot["tile"] == tile)
+		return trade_pad_snapshot
+	clear_trade_pad_snapshot()
+	var/list/snapshot = list(
+		"tile" = tile,
+		"candidates" = trade_hub_offered_goods(tile),
+		"quantities" = list(),
+		"protected" = list(),
+	)
+	var/list/seen = list()
+	for(var/atom/contained as anything in tile.get_all_contents())
+		watch_trade_pad_atom(contained, seen)
+	trade_pad_snapshot = snapshot
+	trade_pad_snapshot_pad = WEAKREF(pad)
+	trade_pad_snapshot_until = world.time + TRADE_HUB_PAD_CACHE_TTL
+	return trade_pad_snapshot
+
 /** Resolve a unique same-level pad and retain only a weak cache. */
 /obj/machinery/trade_hub_core/proc/find_pad(pad_type)
 	var/obj/machinery/trade_hub_pad/pad = (pad_type == /obj/machinery/trade_hub_pad/input ? input_pad : output_pad)?.resolve()
@@ -315,8 +381,17 @@
 		trade_hub_give_cash(user, counter, change)
 	return TRUE
 
+/// Resolve authority from the live berth and crew roster, never from a client-supplied account.
+/obj/machinery/computer/trade_hub/proc/purchasing_ship(mob/user, fresh = FALSE)
+	if(!isliving(user) || !user.mind || !user.can_hold_items() || !Adjacent(user))
+		return null
+	var/datum/overmap/ship/ship = overmap_freight_purchase_ship(user)
+	var/list/context = ship?.manual_freight_context(fresh)
+	return context?["terminal"] == src ? ship : null
+
 /** Buy from the shared stock. Cash is collected only once the order is ready to issue. */
-/obj/machinery/trade_hub_core/proc/buy(pack_id, mob/user, list/result, obj/machinery/computer/trade_hub/terminal, cash = FALSE, order_id, order_token)
+/obj/machinery/trade_hub_core/proc/buy(pack_id, mob/user, list/result, obj/machinery/computer/trade_hub/terminal, cash = FALSE, order_id, order_token, ship_payment = FALSE, quoted_price, ship_id)
+	var/datum/overmap/ship/payer
 	var/reason = get_trade_reason()
 	if(reason)
 		return trade_result(result, FALSE, reason)
@@ -334,7 +409,7 @@
 	// A catalogue order is priced for the station, independently of the collecting technician.
 	var/direct = !!department_order?.requested_pack
 	var/reputation = direct ? nt_reputation : get_reputation(user)
-	if(!has_available_pack(pack_type, pack, reputation, cash ? trade_hub_cash_access(user) : null))
+	if(!has_available_pack(pack_type, pack, reputation, (cash || ship_payment) ? trade_hub_cash_access(user) : null))
 		return trade_result(result, FALSE, "Этот товар отсутствует в запасах узла.")
 	reason = get_output_reason()
 	if(reason)
@@ -347,7 +422,21 @@
 	var/price = purchase_price(pack.get_cost(), reputation)
 	if(!isnum(price) || price <= 0)
 		return trade_result(result, FALSE, "Не удалось выставить счёт за товар.")
-	if(cash)
+	var/datum/mind/buyer_mind
+	var/datum/bank_account/remote/ship_account
+	if(ship_payment)
+		if(cash || order_id || QDELETED(terminal) || terminal.get_core() != src || !terminal.can_interact(user))
+			return trade_result(result, FALSE, "Подойдите к терминалу узла.")
+		payer = terminal.purchasing_ship(user, TRUE)
+		if(!payer || ship_id != REF(payer))
+			return trade_result(result, FALSE, "Для оплаты нужно разрешение на закупки со счёта пришвартованного корабля.")
+		if(!isnum(quoted_price) || price != quoted_price)
+			return trade_result(result, FALSE, "Цена изменилась. Обновите предложение.")
+		buyer_mind = user.mind
+		ship_account = payer.get_freight_account()
+		if(!ship_account?.has_money(price))
+			return trade_result(result, FALSE, "На счёте корабля недостаточно средств.")
+	else if(cash)
 		if(QDELETED(terminal) || terminal.cash_operator_reason(user))
 			return trade_result(result, FALSE, "Нет доступа к личной покупке этого товара.")
 		tender = trade_hub_cash_in_hand(user)
@@ -386,12 +475,14 @@
 			shipment = null
 			break
 		shipment = shipment.loc
-	var/success = !QDELETED(shipment) && shipment.loc == staging && !QDELETED(src) && is_operational && !panel_open && (direct ? nt_reputation : get_reputation(user)) == reputation && can_trade_pack(pack, cash ? trade_hub_cash_access(user) : null, reputation) && get_pad(/obj/machinery/trade_hub_pad/output) == pad && get_turf(pad) == delivery_tile && !get_output_reason()
+	var/success = !QDELETED(shipment) && shipment.loc == staging && !QDELETED(src) && is_operational && !panel_open && (direct ? nt_reputation : get_reputation(user)) == reputation && can_trade_pack(pack, (cash || ship_payment) ? trade_hub_cash_access(user) : null, reputation) && get_pad(/obj/machinery/trade_hub_pad/output) == pad && get_turf(pad) == delivery_tile && !get_output_reason()
 	var/cash_charged = FALSE
-	if(success && (cash || terminal))
+	if(success && (cash || ship_payment || terminal))
 		success = !QDELETED(terminal) && terminal.get_core() == src && !terminal.panel_open && terminal.can_interact(user)
 		if(success)
-			if(department_order)
+			if(ship_payment)
+				success = !QDELETED(payer) && !QDELETED(user) && user.mind == buyer_mind && terminal.purchasing_ship(user) == payer && purchase_price(pack.get_cost(), reputation) == price
+			else if(department_order)
 				success = !QDELETED(department_order) && terminal.Adjacent(user) && purchase_price(pack.get_cost(), reputation) == price
 			else
 				success = cash ? !terminal.cash_operator_reason(user) : !trade_hub_cargo_payment_reason(user, terminal)
@@ -399,11 +490,33 @@
 		cash_charged = trade_hub_charge_cash(tender, price, user, counter)
 		success = cash_charged
 	if(success)
-		if(cash && sells_arms_without_nt_id(pack))
+		if((cash || ship_payment) && sells_arms_without_nt_id(pack))
 			var/obj/structure/closet/crate/weapon_crate = astype(product)
 			weapon_crate?.unlock()
 		shipment.forceMove(delivery_tile)
 		success = !QDELETED(shipment) && shipment.loc == delivery_tile
+	// Commit only after successful placement, like a departmental order. Failed issues never credit a refund against ship debt.
+	if(success && ship_payment)
+		success = !QDELETED(src) && is_operational && !panel_open && get_pad(/obj/machinery/trade_hub_pad/output) == pad && get_turf(pad) == delivery_tile && !QDELETED(payer) && !QDELETED(terminal) && !QDELETED(user) && user.mind == buyer_mind && terminal.get_core() == src && terminal.can_interact(user) && terminal.purchasing_ship(user, TRUE) == payer
+		if(success)
+			success = !QDELETED(ship_account) && payer.freight_account == ship_account && ship_account.has_money(price)
+		if(success)
+			success = get_reputation(user) == reputation && can_trade_pack(pack, trade_hub_cash_access(user), reputation) && purchase_price(pack.get_cost(), reputation) == price
+		if(success)
+			success = ship_account.adjust_money(-price, "Торговый узел [hub_id]: [pack.name]", "purchase", actor = user.real_name, recipient = name)
+		if(success)
+			payer.record_freight_transaction(list(
+				"time" = round_timestamp("hh:mm"),
+				"type" = "purchase",
+				"contract" = pack.name,
+				"source" = "[payer.port.name] · [user.real_name]",
+				"destination" = name,
+				"amount" = -price,
+				"posted_amount" = -price,
+				"balance" = ship_account.account_balance,
+				"debt" = ship_account.account_debt,
+			))
+			payer.notify_freight_crew("Закупка со счёта корабля: [user.real_name] — [pack.name], [price] кр. Узел: [name].", "MANAGE_ACCESS", buyer_mind)
 	if(success && department_order)
 		// A failed issuance leaves the approval and its funds untouched, even if the account has debt.
 		success = !QDELETED(department_order) && department_order.commit_purchase(user, src, pack_type, price, shipment, order_token)
@@ -411,6 +524,9 @@
 	if(success)
 		var/source = cash ? "personal cash" : (department_order ? "department order [order_id]" : "the cargo budget")
 		var/payment_source = cash ? "наличными" : (department_order ? "по заявке [order_id]" : "из бюджета карго")
+		if(ship_payment)
+			source = "ship [payer.port.name] ([payer.port.shuttle_id])"
+			payment_source = "со счёта корабля [payer.port.name]"
 		var/agreed_price = department_order ? department_order.offer_items[pack_type]["unitPrice"] : price
 		message = "Выдан [pack.name]. Оплачено [payment_source]: [agreed_price] кр."
 		if(agreed_price > price)
@@ -427,7 +543,9 @@
 			account.adjust_money(price, "Торговый узел [hub_id]: возврат за невыданный товар", "refund", source = name)
 		if(!QDELETED(src))
 			stock[pack_type] = min(capacity, stock[pack_type] + 1)
-		if(department_order)
+		if(ship_payment)
+			message = "Выдача отменена. Деньги со счёта корабля не списаны."
+		else if(department_order)
 			message = "Выдача по заявке отменена. Оплата: 0 кр."
 		else
 			message = (cash && !cash_charged) ? "Выдача отменена. Наличные остались у вас." : "Выдача отменена. Оплата возвращена."
@@ -436,8 +554,39 @@
 	busy = FALSE
 	return trade_result(result, success, message)
 
+/// A direct personal payout uses the character's registered account, not a borrowed ID.
+/proc/trade_hub_personal_account(mob/user)
+	RETURN_TYPE(/datum/bank_account)
+	var/mob/living/carbon/human/operator = user
+	if(!istype(operator) || !operator.account_id)
+		return null
+	var/datum/bank_account/account = SSeconomy.bank_accounts_by_id["[operator.account_id]"]
+	if(QDELETED(account) || !account.add_to_accounts || account.replaceable || IS_DEPARTMENTAL_ACCOUNT(account))
+		return null
+	return account
+
+/// Post sale income once and record the actual credited amount, including debt collection.
+/obj/machinery/trade_hub_core/proc/post_ship_sale(datum/overmap/ship/ship, datum/bank_account/account, mob/user, goods, amount)
+	var/balance_before = account.account_balance
+	var/debt_before = account.account_debt
+	if(!account.adjust_money(amount, "Торговый узел [hub_id]: [goods]", "trade", user.real_name, name, ship.port.name))
+		return FALSE
+	ship.record_freight_transaction(list(
+		"time" = round_timestamp("hh:mm"),
+		"type" = "trade",
+		"contract" = goods,
+		"source" = "[name] · [user.real_name]",
+		"destination" = ship.port.name,
+		"amount" = amount,
+		"posted_amount" = account.account_balance - balance_before,
+		"balance" = account.account_balance,
+		"debt_collected" = max(0, debt_before - account.account_debt),
+		"debt" = account.account_debt,
+	))
+	return TRUE
+
 /** Consume only the requested items offered on this hub's input pad. */
-/obj/machinery/trade_hub_core/proc/accept(request_id, list/result, mob/user, obj/machinery/computer/trade_hub/cash_terminal)
+/obj/machinery/trade_hub_core/proc/accept(request_id, list/result, mob/user, obj/machinery/computer/trade_hub/cash_terminal, obj/machinery/computer/trade_hub/payout_terminal, payout_mode, ship_id)
 	var/reason = get_trade_reason()
 	if(reason)
 		return trade_result(result, FALSE, reason)
@@ -454,7 +603,20 @@
 	var/obj/machinery/trade_hub_pad/pad = get_pad(/obj/machinery/trade_hub_pad/input)
 	var/datum/bank_account/account
 	var/turf/counter
-	if(cash_terminal)
+	var/datum/overmap/ship/payer
+	if(payout_mode == "ship" || payout_mode == "personal")
+		if(QDELETED(payout_terminal) || payout_terminal.get_core() != src || payout_terminal.cash_operator_reason(user))
+			return trade_result(result, FALSE, "Для выплаты подойдите к терминалу.")
+		if(payout_mode == "ship")
+			payer = payout_terminal.purchasing_ship(user, fresh = TRUE)
+			if(!payer || REF(payer) != ship_id)
+				return trade_result(result, FALSE, "Счёт корабля недоступен.")
+			account = payer.get_freight_account()
+		else
+			account = trade_hub_personal_account(user)
+		if(QDELETED(account))
+			return trade_result(result, FALSE, "Счёт получателя недоступен.")
+	else if(cash_terminal)
 		if(QDELETED(cash_terminal) || cash_terminal.cash_operator_reason(user))
 			return trade_result(result, FALSE, "Для выплаты подойдите к терминалу.")
 		counter = get_turf(cash_terminal)
@@ -462,11 +624,15 @@
 		account = SSeconomy.get_dep_account(ACCOUNT_CAR)
 		if(!account)
 			return trade_result(result, FALSE, "Счёт карго недоступен.")
+	var/unit_payment = sale_price(request.unit_reward, get_reputation(user))
+	if(!IS_FINITE(unit_payment) || unit_payment <= 0)
+		return trade_result(result, FALSE, "Узел не смог рассчитать стоимость товара.")
 	busy = TRUE
 	var/turf/input_tile = get_turf(pad)
-	var/list/bonus_units = cash_terminal ? null : list()
-	var/unit_payment = sale_price(request.unit_reward, get_reputation(user))
+	var/list/bonus_units = (cash_terminal || payout_mode == "ship" || payout_mode == "personal") ? null : list()
 	var/accepted = request.process_goods(input_tile, trade_hub_offered_goods(input_tile), bonus_units, consume = TRUE)
+	if(accepted)
+		clear_trade_pad_snapshot()
 	var/message
 	if(accepted)
 		var/payment = accepted * unit_payment
@@ -474,6 +640,13 @@
 		if(cash_terminal)
 			trade_hub_give_cash(user, counter, payment)
 			message += " Выдан голочип на [payment] кр."
+		else if(payer || payout_mode == "personal")
+			var/balance_before = account.account_balance
+			if(payer)
+				post_ship_sale(payer, account, user, "[request.name] × [accepted]", payment)
+			else
+				account.adjust_money(payment, "Торговый узел [hub_id]: [request.name]", "trade", user.real_name, name)
+			message += " [trade_hub_budget_receipt(payment, account.account_balance - balance_before, account.account_holder)]"
 		else
 			var/payment_reason = "Торговый узел [hub_id]: [request.name]"
 			var/balance_before = account.account_balance
@@ -489,7 +662,7 @@
 				balance_before = recipient.account_balance
 				recipient.adjust_money(bonus, "Надбавка. [payment_reason]", "trade_bonus", user?.real_name, name)
 				message += " Надбавка за [bonus_units[department_id]] ед. [trade_hub_budget_receipt(bonus, recipient.account_balance - balance_before, recipient.account_holder)]"
-		investigate_log("Trade hub [hub_id] accepted [accepted] units of [request.item_type] for [payment] credits to [cash_terminal ? "operator [key_name(user)]" : "cargo"], [isnull(request.remaining) ? "unlimited" : request.remaining] demand remaining.", INVESTIGATE_CARGO)
+		investigate_log("Trade hub [hub_id] accepted [accepted] units of [request.item_type] for [payment] credits to [cash_terminal ? "operator [key_name(user)]" : (payer || payout_mode == "personal" ? account.account_holder : "cargo")], [isnull(request.remaining) ? "unlimited" : request.remaining] demand remaining.", INVESTIGATE_CARGO)
 		if(!isnull(request.batch_size) && request.delivered == request.batch_size)
 			request.ready_at = world.time + request.restock_delay
 			request.restock_timer = addtimer(CALLBACK(src, PROC_REF(complete_restock), request), request.restock_delay, TIMER_STOPPABLE)
@@ -503,7 +676,8 @@
 /proc/trade_hub_budget_receipt(amount, balance_increase, recipient)
 	var/message = recipient ? "Начислено на счёт «[recipient]»: [amount] кр." : "Начислено в бюджет карго: [amount] кр."
 	if(balance_increase < amount)
-		message += " Удержано в счёт долга: [amount - balance_increase] кр. Изменение баланса: +[balance_increase] кр."
+		var/balance_label = balance_increase >= 0 ? "+[balance_increase]" : "[balance_increase]"
+		message += " Удержано в счёт долга: [amount - balance_increase] кр. Изменение баланса: [balance_label] кр."
 	return message
 
 /// Round down once per department after tallying its share of a transaction.
@@ -516,26 +690,34 @@
 	for(var/obj/item/item in input_tile)
 		candidates += item
 	for(var/obj/structure/closet/crate/crate in input_tile)
-		if(!crate.opened)
+		if(!crate.opened || istype(crate, /obj/structure/closet/crate/freight_contract))
 			continue
 		candidates += crate
 		for(var/obj/item/item in crate)
 			candidates += item
 	return candidates
 
+/// Reuse a shared preview's recursive protection check; a null cache stays live.
+/proc/trade_hub_offered_protected(atom/offered, list/protected_cache)
+	if(!islist(protected_cache))
+		return overmap_freight_protected_passenger_inside(offered)
+	if(!(offered in protected_cache))
+		protected_cache[offered] = overmap_freight_protected_passenger_inside(offered)
+	return protected_cache[offered]
+
 /// Return the units one object can supply, checking its current location and container.
-/proc/trade_hub_offered_quantity(obj/offered, turf/input_tile)
-	if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1))
+/proc/trade_hub_offered_quantity(obj/offered, turf/input_tile, list/protected_cache)
+	if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || trade_hub_offered_protected(offered, protected_cache))
 		return 0
 	if(istype(offered, /obj/structure/closet/crate))
 		var/obj/structure/closet/crate/crate = offered
 		return crate.loc == input_tile && crate.opened && !length(crate.contents)
 	var/obj/item/item = offered
-	if(item.item_flags & ABSTRACT)
+	if(!istype(item) || (item.item_flags & ABSTRACT))
 		return 0
 	if(item.loc != input_tile)
 		var/obj/structure/closet/crate/holder = item.loc
-		if(!istype(holder) || !holder.opened || holder.loc != input_tile)
+		if(!istype(holder) || overmap_freight_export_cargo(holder) || !holder.opened || holder.loc != input_tile)
 			return 0
 	var/obj/item/stack/stack = astype(item)
 	if(!stack)
@@ -551,7 +733,7 @@
 	return max(0, min(remaining, batch_size - delivered))
 
 /// Preview or consume eligible goods in pad order, tallying accepted units by bonus account.
-/datum/trade_hub_request/proc/process_goods(turf/input_tile, list/candidates, list/bonus_units, consume = FALSE)
+/datum/trade_hub_request/proc/process_goods(turf/input_tile, list/candidates, list/bonus_units, consume = FALSE, list/preview_quantities, list/protected_cache)
 	var/limit = acceptance_limit()
 	var/accepted = 0
 	for(var/obj/offered as anything in candidates)
@@ -559,7 +741,12 @@
 			break
 		if(!istype(offered, item_type))
 			continue
-		var/amount = min(limit - accepted, trade_hub_offered_quantity(offered, input_tile))
+		var/quantity = consume ? null : preview_quantities?[offered]
+		if(isnull(quantity))
+			quantity = trade_hub_offered_quantity(offered, input_tile, protected_cache)
+			if(!consume && preview_quantities)
+				preview_quantities[offered] = quantity
+		var/amount = min(limit - accepted, quantity)
 		if(amount <= 0)
 			continue
 		var/department_id = bonus_units ? trade_hub_bonus_department(offered) : null
@@ -686,7 +873,7 @@
 	return null
 
 /** Return the common machinery and selected payment method's denial at the point of action. */
-/obj/machinery/computer/trade_hub/proc/get_trade_reason(mob/user, obj/machinery/trade_hub_core/core, cash = FALSE, department_purchase = FALSE)
+/obj/machinery/computer/trade_hub/proc/get_trade_reason(mob/user, obj/machinery/trade_hub_core/core, cash = FALSE, department_purchase = FALSE, ship_payment = FALSE)
 	if(!core)
 		return "Нет связи с ядром. Проверьте подключение терминала."
 	var/reason = trade_hub_machine_reason(src, "Терминал")
@@ -695,6 +882,9 @@
 	if(department_purchase)
 		if(!isliving(user) || !user.can_hold_items() || !Adjacent(user))
 			return "Для закупки по заявке подойдите к терминалу."
+	else if(ship_payment)
+		if(!isliving(user) || !user.can_hold_items() || !Adjacent(user))
+			return "Для оплаты со счёта корабля подойдите к терминалу узла."
 	else if(cash)
 		reason = cash_operator_reason(user)
 		if(reason)
@@ -734,6 +924,8 @@
 	var/reputation = core?.get_reputation(user)
 	var/terminal_reason = get_trade_reason(user, core)
 	var/cash_reason = get_trade_reason(user, core, cash = TRUE)
+	var/datum/overmap/ship/payer = purchasing_ship(user)
+	var/datum/bank_account/remote/ship_account = payer?.get_freight_account()
 	var/obj/item/tender = trade_hub_cash_in_hand(user)
 	var/input_reason = core ? core.get_input_reason() : "Нет связи с площадкой приёма."
 	var/output_reason = core ? core.get_output_reason() : "Нет связи с площадкой выдачи."
@@ -750,6 +942,11 @@
 		"receipt" = LAZYACCESS(receipts, user),
 		"cargo_access" = cargo_access,
 		"cargo_purchase_requires_order" = GLOB.command_tablets.enabled(),
+		"ship_id" = ship_account ? REF(payer) : null,
+		"ship_account" = ship_account ? payer.port.name : null,
+		"ship_reason" = get_trade_reason(user, core, ship_payment = TRUE),
+		"ship_balance" = ship_account?.account_balance,
+		"personal_account" = trade_hub_personal_account(user)?.account_holder,
 		"cash_reason" = cash_reason,
 		"cash_balance" = tender?.get_item_credit_value() || 0,
 		"balance" = cargo_access && account ? account.account_balance : 0,
@@ -764,7 +961,9 @@
 	if(!catalogue_ready)
 		return data
 	var/obj/machinery/trade_hub_pad/input = input_reason ? null : core.find_pad(/obj/machinery/trade_hub_pad/input)
-	data["reward_market"] = core.reward_market_data(get_turf(input), reputation)
+	var/turf/input_tile = get_turf(input)
+	var/list/snapshot = input_tile ? core.trade_pad_snapshot(input) : null
+	data["reward_market"] = core.reward_market_data(input_tile, reputation, snapshot ? snapshot["protected"] : null)
 	var/list/personal_access = trade_hub_cash_access(user)
 	var/list/department_orders = command_tablet_purchase_data(user, core)
 	for(var/list/department_order as anything in department_orders)
@@ -787,15 +986,16 @@
 			"group" = core.groups[pack_type], "price" = core.purchase_price(pack.get_cost(), reputation),
 			"stock" = core.stock[pack_type], "capacity" = core.capacity, "cash_allowed" = cash_allowed,
 		))
-	var/turf/input_tile = get_turf(input)
-	var/list/candidates = input && !core.get_trade_reason() ? trade_hub_offered_goods(input_tile) : null
+	var/list/candidates = input_tile && snapshot && !core.get_trade_reason() ? snapshot["candidates"] : null
+	var/list/preview_quantities = snapshot ? snapshot["quantities"] : list()
+	var/list/protected_cache = snapshot ? snapshot["protected"] : null
 	for(var/request_type in core.requests)
 		var/datum/trade_hub_request/request = core.requests[request_type]
 		var/deadline = request.ready_at || request.renew_at
 		var/waiting_for_core = deadline && deadline <= world.time && !core.is_operational
 		var/unit_payment = core.sale_price(request.unit_reward, reputation)
 		var/list/bonus_units = cargo_access ? list() : null
-		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units)
+		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units, preview_quantities = preview_quantities, protected_cache = protected_cache)
 		var/list/bonuses = list()
 		for(var/department_id in bonus_units)
 			bonuses += list(list(
@@ -823,6 +1023,10 @@
 /obj/machinery/computer/trade_hub/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if(..())
 		return TRUE
+	if(action == "freight_handoff")
+		if(isliving(ui.user) && can_interact(ui.user))
+			choose_freight_handoff(ui.user)
+		return TRUE
 	if(action != "buy" && action != "accept" && action != "sell_reward")
 		return FALSE
 	var/mob/user = ui.user
@@ -835,21 +1039,23 @@
 	var/receipt_id = order_id ? "[order_id]:[id]" : id
 	if(department_purchase && (!length(order_id) || !length(order_token)))
 		return transaction_result(user, action, receipt_id, FALSE, "Выберите согласованную заявку.")
-	if(!isnull(payment) && payment != "cash" && payment != "cargo" && !department_purchase)
+	var/ship_payment = payment == "ship"
+	var/personal_payment = action != "buy" && payment == "personal"
+	if(!isnull(payment) && payment != "cash" && payment != "cargo" && !department_purchase && !ship_payment && !personal_payment)
 		return transaction_result(user, action, id, FALSE, "Неизвестный способ расчёта.")
 	var/cash = payment == "cash"
-	var/reason = get_trade_reason(user, core, cash, department_purchase)
+	var/reason = get_trade_reason(user, core, cash || personal_payment, department_purchase, ship_payment)
 	if(reason || !can_interact(user))
 		return transaction_result(user, action, receipt_id, FALSE, reason || "Не удаётся воспользоваться терминалом.")
 	var/list/result = list()
 	var/success
 	switch(action)
 		if("buy")
-			success = core.buy(id, user, result, src, cash, order_id, order_token)
+			success = core.buy(id, user, result, src, cash, order_id, order_token, ship_payment, params["price"], params["ship_id"])
 		if("accept")
-			success = core.accept(id, result, user, cash ? src : null)
+			success = core.accept(id, result, user, cash ? src : null, src, payment, params["ship_id"])
 		if("sell_reward")
-			success = core.sell_rewards(id, params, result, user, cash ? src : null)
+			success = core.sell_rewards(id, params, result, user, cash ? src : null, src, payment, params["ship_id"])
 	if(QDELETED(ui) || ui.closing)
 		return TRUE
 	return transaction_result(user, action, receipt_id, success, result["message"])

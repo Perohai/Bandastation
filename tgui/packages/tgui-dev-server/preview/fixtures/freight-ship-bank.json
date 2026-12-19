@@ -1,0 +1,74 @@
+{
+  "config": {
+    "interface": {
+      "name": "NtosShipBank"
+    },
+    "title": "Банк корабля",
+    "window": {
+      "size": [
+        720,
+        620
+      ]
+    }
+  },
+  "data": {
+    "missing": false,
+    "ship": "Пилигрим",
+    "share": 50,
+    "personal": 120,
+    "buyer": true,
+    "finance": {
+      "balance": 500,
+      "debt": 0,
+      "history": [
+        {
+          "time": "12:20",
+          "type": "income",
+          "contract": "Медицинские припасы",
+          "source": "Нанотрейзен",
+          "destination": "Донк Ко.",
+          "amount": 350,
+          "balance": 500
+        }
+      ]
+    },
+    "access": {
+      "members": [
+        {
+          "id": "mind_captain",
+          "name": "Иван Петров",
+          "role": "Капитан «Пилигрима»",
+          "status": "На борту",
+          "payable": true,
+          "share": 50,
+          "isCaptain": true,
+          "permissions": [
+            "VIEW",
+            "ACCEPT",
+            "DELIVER",
+            "FINANCE_VIEW",
+            "PURCHASE"
+          ]
+        },
+        {
+          "id": "mind_loader",
+          "name": "Анна Соколова",
+          "role": "Грузчик «Пилигрима»",
+          "status": "Мёртв",
+          "payable": false,
+          "share": 50,
+          "isCaptain": false,
+          "permissions": [
+            "VIEW",
+            "FINANCE_VIEW",
+            "PURCHASE"
+          ]
+        }
+      ],
+      "budget": 100,
+      "budgetPercent": 0
+    }
+  },
+  "static_data": {},
+  "shared": {}
+}

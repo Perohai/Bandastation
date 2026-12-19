@@ -369,6 +369,8 @@
 		navigation.carrier_relocation = null
 		navigation.relocating = FALSE
 		navigation.preparing = member.was_preparing
+		if(!QDELETED(navigation.vessel))
+			navigation.vessel.overmap_ship?.prune_freight_contracts()
 		if(committed)
 			navigation.update_parallax()
 

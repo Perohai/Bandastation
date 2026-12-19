@@ -293,6 +293,8 @@
 		money_to_transfer = round(account_job.paycheck * payday_modifier * amount_of_paychecks)
 		if(amount_of_paychecks == 1)
 			money_to_transfer = clamp(money_to_transfer, 0, PAYCHECK_CREW)
+	if(money_to_transfer <= 0)
+		return FALSE
 	if(free || account_job.externally_funded_paycheck)
 		adjust_money(money_to_transfer, "Нанотрейзен: Оплата смены")
 		SSblackbox.record_feedback("amount", "free_income", money_to_transfer)

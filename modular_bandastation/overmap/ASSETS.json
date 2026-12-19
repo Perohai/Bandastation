@@ -264,7 +264,7 @@
 		},
 		{
 			"path": "icons/obj/fluff/map_previews.dmi",
-			"sha256": "05761b63a1c4063ba55f2f2613ddec6882e7f4a6f3bfa71145f738c8330b757d",
+			"sha256": "e0a2047728aa30a390554bfc8b674c244c765181114d976cbff8a3d02c5b6015",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["TG, BandaStation and Primera contributors"],
 			"source": {
@@ -1791,6 +1791,62 @@
 			"authors": ["BandaStation contributors"],
 			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#контроллер-крейсерской-тяги"},
 			"changes": "Original wall-mounted ship terminal in two power states and four directions."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/hermes_caps.dmi",
+			"sha256": "d5f229bcf1f7341428fbed667db428685ddeb566aa25c5a6b951302423f84168",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Hermes crew caps in inventory and worn directions."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/hermes_furniture.dmi",
+			"sha256": "dfd211546804aa47f560e7c2942a73261444fad49d2a5d2fc86671af47bd4711",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Hermes bunk sprites, ladder and secure locker states."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/freight_containers.dmi",
+			"sha256": "cd2a2e18ada45230bf85194f6ba3b1f6e34fc9baee32a508b5336be190e7e8bb",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Freight contract shipping container states."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/freight_crates.dmi",
+			"sha256": "330204f52d089b730b7fc0349e4458685957995004366f7a04af93997eae164b",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Sealed freight contract crate states for each sender brand."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/ship_guard.dmi",
+			"sha256": "478c07e56b711726c286a5aafaf53159f3ecaf328cdc0912fbc8ed2401b277dd",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Inventory icons for the ship guard uniform, vest, beret and backpack."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/ship_guard_worn.dmi",
+			"sha256": "ce0f854c5443be98830c5c728209afcc10397d1c61301587de70533578c3d373",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Perohai", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Worn icons for the ship guard uniform, vest, beret and backpack."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/freight_actions.dmi",
+			"sha256": "0a3c3c6b2076ed5d6ee80f923cc2fb7f81300ceb1257d616e3b5b9176f37c9d5",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Original 32x32 action icons for freight contracts, camera handoff, corporate reputation, passenger ticket and covert tasks."
 		}
 	]
 }

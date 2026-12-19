@@ -1,0 +1,59 @@
+{
+  "config": {
+    "interface": {
+      "name": "NtosDeliveryBoard"
+    },
+    "title": "Грузовая биржа",
+    "window": {
+      "size": [
+        520,
+        620
+      ]
+    }
+  },
+  "data": {
+    "denied": false,
+    "error": null,
+    "ship": "Пилигрим",
+    "posts": 1,
+    "actionSerial": 0,
+    "lastAction": null,
+    "rows": [
+      {
+        "id": "12",
+        "revision": 2,
+        "customer": "Иван Петров",
+        "crew": null,
+        "details": "Доставить два ящика свежих фруктов для бара",
+        "meeting": "Бар, у стойки. Спросить по общей связи.",
+        "posted": "12:30",
+        "expiresIn": 1780,
+        "price": 350,
+        "status": "Свободен",
+        "mine": true,
+        "archived": false,
+        "actions": [
+          "extend",
+          "cancel"
+        ]
+      },
+      {
+        "id": "11",
+        "revision": 3,
+        "customer": "Анна Соколова",
+        "crew": null,
+        "details": "Привезти сменный фильтр для атмосферного скруббера",
+        "meeting": "Инженерный отсек, у входа.",
+        "posted": "11:05",
+        "expiresIn": null,
+        "price": 200,
+        "status": "Отменён",
+        "mine": true,
+        "archived": true,
+        "actions": []
+      }
+    ]
+  },
+  "static_data": {},
+  "shared": {}
+}

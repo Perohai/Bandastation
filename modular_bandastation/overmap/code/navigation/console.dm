@@ -303,7 +303,7 @@
 	return data
 
 /** Validate and dispatch a helm command. */
-/obj/machinery/computer/overmap_navigation/proc/navigation_command(action, value, revision)
+/obj/machinery/computer/overmap_navigation/proc/navigation_command(action, value, revision, mob/living/initiator)
 	var/datum/overmap/navigation/space/map = vessel?.get_navigation()
 	if(!map || panel_open || (machine_stat & (NOPOWER|BROKEN)))
 		return FALSE
@@ -431,7 +431,28 @@
 			return FALSE
 		map.flight_assist = !map.flight_assist
 		return TRUE
-	return navigation_command(action, params["value"], params["revision"])
+	if(action == "depart" || action == "autopilot")
+		var/datum/overmap/navigation/space/map = vessel?.get_navigation()
+		var/datum/overmap/ship/ship = vessel?.overmap_ship
+		if(map?.docked && ship && !map.berth_operation)
+			var/list/missing = ship.freight_ashore()
+			if(length(missing))
+				var/manifest = missing.Join("\n")
+				var/old_revision = map.control_revision
+				var/old_target = inspected_site
+				var/datum/overmap/site/space/berth = map.docked
+				var/mob/pilot = ui.user
+				var/choice = tgui_alert(pilot, "Вне борта остались:\n[manifest]\nОтстыковка может сорвать перевозку.", "Проверка перед вылетом", list("Остаться", "Вылететь"), timeout = 15 SECONDS, force_tgui = TRUE)
+				if(choice != "Вылететь" || QDELETED(src) || QDELETED(ui) || QDELETED(pilot) || ui.user != pilot || !can_interact(pilot))
+					return FALSE
+				if(QDELETED(ship) || QDELETED(map) || vessel?.get_navigation() != map || map.docked != berth || map.control_revision != old_revision || inspected_site != old_target)
+					to_chat(pilot, span_warning("Условия вылета изменились. Повторите проверку."))
+					return FALSE
+				var/list/current_manifest = ship.freight_ashore()
+				if(current_manifest.Join("\n") != manifest)
+					to_chat(pilot, span_warning("Условия вылета изменились. Повторите проверку."))
+					return FALSE
+	return navigation_command(action, params["value"], params["revision"], ui.user)
 
 /** Navigation buttons use the supplied tone, once on press. */
 /obj/machinery/computer/overmap_navigation/play_ui_sound(action, list/params)

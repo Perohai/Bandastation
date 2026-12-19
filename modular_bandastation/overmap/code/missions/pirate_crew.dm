@@ -101,6 +101,7 @@
 		qdel(spawner)
 		if(pirate)
 			vessel.record_away_crew(pirate.mind)
+			job.after_spawn(pirate, pirate.client)
 			to_chat(pirate, span_notice("Ваша роль на борту: [job.title]. [job.description]"))
 			notify_ghosts("На борту «Мула» появился [pirate]!", source = pirate, header = "Пираты!")
 	if(crew && !length(crew.members))

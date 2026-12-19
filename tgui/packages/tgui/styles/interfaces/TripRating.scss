@@ -1,0 +1,153 @@
+.TripRating {
+  --gold: var(--color-yellow);
+  background: var(--color-base);
+  color: var(--color-text);
+  text-align: center;
+  padding: 0 1.6667rem 1.3333rem;
+
+  &__timer {
+    height: 0.25rem;
+    background: var(--gold);
+    transition: width 0.5s linear;
+  }
+
+  &__ticket {
+    position: relative;
+    margin-top: 1.1667rem;
+    padding: 1.1667rem 1.5rem;
+    background: linear-gradient(
+      110deg,
+      var(--color-secondary),
+      hsl(from var(--color-base) h s calc(l + 4))
+    );
+    border: var(--border-thickness-tiny) solid var(--color-border-primary);
+    border-radius: 1rem;
+    text-align: left;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 1.3333rem;
+      right: 1.3333rem;
+      width: 4.6667rem;
+      height: 1.1667rem;
+      background: repeating-conic-gradient(var(--gold) 0 25%, transparent 0 50%)
+        0 0 / 1.1667rem 1.1667rem;
+    }
+  }
+
+  &__status {
+    color: var(--color-good);
+    font-weight: bold;
+    font-size: 1rem;
+  }
+
+  &__ship,
+  &__route span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__ship {
+    margin: 0.5833rem 0;
+    font-size: 1.5833rem;
+    font-weight: bold;
+  }
+
+  &__route {
+    display: flex;
+    align-items: center;
+    gap: 0.8333rem;
+    color: var(--color-label);
+    font-size: 1.0833rem;
+
+    i {
+      color: var(--gold);
+    }
+  }
+
+  h2 {
+    margin: 1.6667rem 0 0.6667rem;
+    font-size: 1.5833rem;
+  }
+
+  button {
+    background: none;
+    border: 0;
+    cursor: var(--cursor-pointer);
+    font: inherit;
+    color: inherit;
+    border-radius: 0.6667rem;
+
+    &:focus-visible {
+      outline: var(--border-thickness-small) solid var(--color-white);
+    }
+  }
+
+  &__stars {
+    display: flex;
+    width: fit-content;
+    margin: auto;
+
+    button {
+      padding: 0.4167rem 0.5833rem;
+      color: color-mix(in srgb, var(--gold) 75%, var(--color-base));
+      font-size: 3rem;
+      transition:
+        color 100ms,
+        transform 100ms;
+
+      &:hover {
+        transform: translateY(-0.25rem);
+      }
+
+      &.is-lit {
+        color: var(--gold);
+        text-shadow: 0 0 1.1667rem
+          color-mix(in srgb, var(--gold) 40%, transparent);
+      }
+    }
+  }
+
+  &__label {
+    color: var(--gold);
+    font-size: 1.1667rem;
+    font-weight: bold;
+    margin-top: 0.4167rem;
+  }
+
+  &__hint {
+    margin: 0.75rem 0 1.4167rem;
+    color: var(--color-label);
+  }
+
+  &__actions {
+    display: flex;
+    gap: 0.8333rem;
+
+    button {
+      flex: 1;
+      height: 3.3333rem;
+      background: var(--color-primary);
+      color: var(--color-white);
+      font-weight: bold;
+
+      &:last-child {
+        flex: 1.5;
+        background: var(--gold);
+        color: var(--color-black);
+      }
+
+      &:disabled {
+        background: var(--color-secondary);
+        color: var(--color-label);
+        cursor: default;
+      }
+
+      &:enabled:hover {
+        filter: brightness(1.15);
+      }
+    }
+  }
+}

@@ -298,6 +298,12 @@
 		return FALSE
 	var/list/arrival = target.arrival_point(origin) || list(target.entry_x, target.entry_y)
 	var/obj/machinery/overmap_bluespace_drive/drive = leader.jump_drive()
+	if(jump.freight_hijack_ref)
+		var/datum/overmap_freight_contract/hijack = jump.freight_hijack_ref.resolve()
+		if(QDELETED(hijack) || !hijack.can_retire_hijacked_ship(leader))
+			return FALSE
+		drive.spend_charge()
+		return hijack.finish_freight_hijack(leader)
 	var/list/departing_requests = list()
 	for(var/datum/overmap/site/space/docking_target/destination in moving_sites)
 		departing_requests |= destination.docking_service.get_requests()

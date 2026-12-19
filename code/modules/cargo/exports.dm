@@ -48,18 +48,21 @@ Then the player gets the profit from selling his own wasted time.
 		external_report = new
 
 	var/list/contents = exported_atom.get_all_contents_ignoring(ignore_typecache)
+	// A filtered sale list can omit a whole subtree containing protected freight.
+	if(overmap_freight_protected_export_inside(exported_atom, length(ignore_typecache) ? null : contents))
+		return external_report
 
 	// We go backwards, so it'll be innermost objects sold first. We also make sure nothing is accidentally delete before everything is sold.
 	var/list/to_delete = list()
 	for(var/atom/movable/thing as anything in reverse_range(contents))
-		var/sold = _export_loop(thing, apply_elastic, dry_run, external_report, export_markets)
+		var/sold = _export_loop(thing, apply_elastic, dry_run, external_report, export_markets, TRUE)
 		if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE)
 			if(ismob(thing))
 				thing.investigate_log("deleted through cargo export", INVESTIGATE_CARGO)
 			to_delete += thing
 
 	for(var/atom/movable/thing as anything in to_delete)
-		if(!QDELETED(thing))
+		if(!QDELETED(thing) && !overmap_freight_protected_export_inside(thing))
 			qdel(thing)
 
 	return external_report
@@ -69,8 +72,10 @@ Then the player gets the profit from selling his own wasted time.
 	if(!external_report)
 		external_report = new
 
-	var/sold = _export_loop(exported_atom, apply_elastic, dry_run, external_report, export_markets)
-	if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE)
+	if(overmap_freight_protected_export_inside(exported_atom))
+		return external_report
+	var/sold = _export_loop(exported_atom, apply_elastic, dry_run, external_report, export_markets, TRUE)
+	if(!dry_run && (sold || delete_unsold) && sold != EXPORT_SOLD_DONT_DELETE && !overmap_freight_protected_export_inside(exported_atom))
 		if(ismob(exported_atom))
 			exported_atom.investigate_log("deleted through cargo export", INVESTIGATE_CARGO)
 		qdel(exported_atom)
@@ -78,7 +83,11 @@ Then the player gets the profit from selling his own wasted time.
 	return external_report
 
 /// The main bit responsible for selling the item. Shared by export_single_item() and export_item_and_contents()
-/proc/_export_loop(atom/movable/exported_atom, apply_elastic = TRUE, dry_run = FALSE, datum/export_report/external_report, export_markets)
+/proc/_export_loop(atom/movable/exported_atom, apply_elastic = TRUE, dry_run = FALSE, datum/export_report/external_report, export_markets, freight_protection_checked = FALSE)
+	if(!freight_protection_checked && overmap_freight_protected_export_inside(exported_atom))
+		return EXPORT_SOLD_DONT_DELETE
+	if(overmap_freight_protected_export(exported_atom))
+		return EXPORT_SOLD_DONT_DELETE
 	var/sold = EXPORT_NOT_SOLD
 	for(var/datum/export/export as anything in GLOB.exports_list)
 		if(export.applies_to(exported_atom, apply_elastic, export_markets))
