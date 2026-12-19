@@ -14,8 +14,6 @@ GLOBAL_DATUM(xeno_hive, /datum/xeno_hive)
 	var/next_baneling_at = 0
 	/// Time between successful baneling claims, independent of the claiming ghost.
 	var/baneling_interval = 120 SECONDS
-	/// The admin resource checkbox is a one-time operation for this round.
-	var/debug_used = FALSE
 	/// Total reward for one physical human body.
 	var/human_reward = 100
 	/// Monkeys, including round-created monkeys, have a smaller budget.

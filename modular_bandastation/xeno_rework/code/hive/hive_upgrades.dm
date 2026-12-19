@@ -547,8 +547,6 @@
 		"territoryPending" = territory_pending_tiles,
 		"territoryBatch" = territory_tiles_per_biomass,
 		"territoryEarned" = territory_biomass_earned,
-		"canDebug" = can_debug(user),
-		"debugUsed" = debug_used,
 		"broodPoints" = round(brood_points, 0.1),
 		"broodCost" = brood_slot_cost,
 		"broodPlaces" = core?.available_brood() || 0,
@@ -567,8 +565,6 @@
 	if(. || !can_manage(ui.user))
 		return
 	switch(action)
-		if("debug")
-			return debug_resources(ui.user)
 		if("buy")
 			if(!istext(params["id"]) || !(params["id"] in upgrades))
 				return FALSE
@@ -579,17 +575,4 @@
 			INVOKE_ASYNC(src, PROC_REF(pack_core), ui.user)
 		else
 			return FALSE
-	return TRUE
-
-/** Admin-only resource grant. Never trust the checkbox or a client-supplied resource amount. */
-/datum/xeno_hive/proc/can_debug(mob/user)
-	return user?.client?.holder && check_rights_for(user.client, R_DEBUG)
-
-/datum/xeno_hive/proc/debug_resources(mob/user)
-	if(debug_used || !can_manage(user) || !can_debug(user))
-		return FALSE
-	debug_used = TRUE
-	biomass = 99999
-	log_admin("[key_name(user)] enabled hive economy debug: biomass set to 99999.")
-	message_admins("[key_name_admin(user)] включил отладку экономики улья: 99999 биомассы.")
 	return TRUE

@@ -17,8 +17,6 @@ type Data = {
   territoryPending: number;
   territoryBatch: number;
   territoryEarned: number;
-  canDebug: BooleanLike;
-  debugUsed: BooleanLike;
   broodPoints: number;
   broodCost: number;
   broodPlaces: number;
@@ -47,19 +45,8 @@ function HiveVitals() {
   const { act, data } = useBackend<Data>();
   return (
     <header className="Hive-vitals">
-      <div className="Hive-reserve">
-        <div className="Hive-biomass">
-          <Icon name="leaf" /> {amount.format(data.biomass)} биомассы
-        </div>
-        {!!data.canDebug && (
-          <Button.Checkbox
-            checked={data.debugUsed}
-            disabled={data.debugUsed}
-            onClick={() => act('debug')}
-          >
-            Отладка · 99999
-          </Button.Checkbox>
-        )}
+      <div className="Hive-biomass">
+        <Icon name="leaf" /> {amount.format(data.biomass)} биомассы
       </div>
       <div className="Hive-metric">
         <div className="Hive-heading">

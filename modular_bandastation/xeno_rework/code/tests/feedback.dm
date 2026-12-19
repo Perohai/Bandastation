@@ -40,7 +40,6 @@
 	TEST_ASSERT_NOTNULL(locate(/datum/action/cooldown/alien/hive_development) in queen.actions, "Hive development is missing from the skill bar")
 	queen.set_resting(TRUE)
 	TEST_ASSERT(!hive.can_manage(queen), "Resting queen could buy upgrades")
-	TEST_ASSERT(!hive.debug_resources(queen) && hive.biomass == 0 && !hive.debug_used, "Non-admin queen forged a debug grant")
 
 /datum/unit_test/xeno_rework_hive/swallow_action/Run()
 	var/mob/living/carbon/alien/adult/banda/drone/adult = allocate(/mob/living/carbon/alien/adult/banda/drone)
