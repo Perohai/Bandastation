@@ -274,6 +274,11 @@
 		/obj/item/overmap_distress_beacon = 1,
 	)
 
+/// Plain pens are cheap to create and trigger hard-delete failures when cached by SSwardrobe.
+/datum/outfit/job/hermes/captain/get_types_to_preload()
+	. = ..()
+	. -= /obj/item/pen
+
 /datum/outfit/job/hermes/pilot
 	name = "Пилот «Гермеса»"
 	jobtype = /datum/job/away_mission/hermes/pilot

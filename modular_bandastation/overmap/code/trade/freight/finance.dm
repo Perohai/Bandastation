@@ -16,7 +16,7 @@
 	return freight_account
 
 /// Outstanding passenger adjustments are paid before new income can be spent.
-/datum/bank_account/remote/freight/adjust_money(amount, reason, operation_type, actor, source, recipient, id)
+/datum/bank_account/remote/freight/adjust_money(amount, reason, operation_type, actor, source, recipient, id, from_reserved = FALSE)
 	. = ..()
 	if(. && amount > 0 && account_debt > 0 && account_balance > 0)
 		pay_debt(min(account_debt, account_balance))
