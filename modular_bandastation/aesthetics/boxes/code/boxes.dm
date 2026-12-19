@@ -137,6 +137,9 @@
 	icon_state = "security"
 	illustration = "zipties"
 
+/obj/item/storage/box/security_vouchers
+	icon_state = "security"
+
 /obj/item/storage/box/prisoner
 	icon_state = "security"
 	illustration = "id"
