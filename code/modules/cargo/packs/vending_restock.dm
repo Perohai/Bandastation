@@ -106,6 +106,15 @@
 	crate_name = "\improper SecTech supply crate"
 	crate_type = /obj/structure/closet/crate/secure/gear
 
+/datum/supply_pack/vending/security_equipment
+	name = "Security Equipment Vendor Supply Crate"
+	desc = "Restocks a security equipment vendor with standard officer gear and sidearms."
+	cost = CARGO_CRATE_VALUE * 4
+	access = ACCESS_SECURITY
+	contains = list(/obj/item/vending_refill/security_equipment)
+	crate_name = "security equipment vendor supply crate"
+	crate_type = /obj/structure/closet/crate/secure/gear
+
 /datum/supply_pack/vending/snack
 	name = "Snack Supply Crate"
 	desc = "One vending machine refill of cavity-bringin' goodness! \

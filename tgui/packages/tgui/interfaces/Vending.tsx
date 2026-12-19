@@ -18,6 +18,14 @@ import { getLayoutState, LAYOUT, LayoutToggle } from './common/LayoutToggle';
 type StockItem = {
   amount: number;
   free: boolean;
+  claimed?: boolean;
+  unavailable?: boolean;
+};
+
+type VoucherData = {
+  has_voucher: boolean;
+  remaining: number;
+  total: number;
 };
 
 type ProductRecord = {
@@ -60,6 +68,7 @@ type VendingData = {
   extended_inventory: boolean;
   access: boolean;
   categories: Record<string, Category>;
+  voucher?: VoucherData;
 };
 
 export const Vending = () => {
@@ -72,6 +81,7 @@ export const Vending = () => {
     coin_records = [],
     hidden_records = [],
     categories,
+    voucher,
   } = data;
 
   const [selectedCategory, setSelectedCategory] = useState(
@@ -117,6 +127,11 @@ export const Vending = () => {
               <UserDetails />
             </Stack.Item>
           )}
+          {!!voucher && (
+            <Stack.Item>
+              <VoucherDetails voucher={voucher} />
+            </Stack.Item>
+          )}
           {ad && (
             <Stack.Item>
               <AdSection AdDisplay={ad} />
@@ -144,6 +159,28 @@ export const Vending = () => {
         </Stack>
       </Window.Content>
     </Window>
+  );
+};
+
+/** Displays the personal equipment voucher balance for voucher-based vendors. */
+const VoucherDetails = (props: { voucher: VoucherData }) => {
+  const { voucher } = props;
+
+  if (!voucher.has_voucher) {
+    return (
+      <NoticeBox m={0} color="red">
+        <Icon name="ticket" /> Нет ваучера — снаряжение недоступно.
+      </NoticeBox>
+    );
+  }
+
+  return (
+    <NoticeBox m={0} color={voucher.remaining > 0 ? 'blue' : undefined}>
+      <Icon name="ticket" />{' '}
+      {voucher.remaining > 0
+        ? `Ваучер: осталось получить ${voucher.remaining} из ${voucher.total}`
+        : 'Ваучер использован.'}
+    </NoticeBox>
   );
 };
 
@@ -260,6 +297,8 @@ const Product = (props: ProductProps) => {
 
   const colorable = !!product.colorable;
   const free = all_products_free || productStock.free || product.price === 0;
+  const claimed = !!productStock.claimed;
+  const unavailable = !!productStock.unavailable;
   const discount =
     !product.premium &&
     (user?.is_captain_card || department === user?.department);
@@ -267,6 +306,9 @@ const Product = (props: ProductProps) => {
   const redPrice = Math.round(product.price * jobDiscount);
   const disabled =
     remaining === 0 ||
+    claimed ||
+    unavailable ||
+    (!!data.voucher && !data.voucher.has_voucher) ||
     (!all_products_free && !user) ||
     (!free && (discount ? redPrice : product.price) > user?.cash);
 
@@ -294,6 +336,8 @@ const Product = (props: ProductProps) => {
   const priceProps = {
     discount: discount,
     free: free,
+    claimed: claimed,
+    unavailable: unavailable,
     product: product,
     redPrice: redPrice,
   };
@@ -385,6 +429,8 @@ const ProductColorSelect = (props: ProductColorSelectProps) => {
 type ProductPriceProps = {
   discount: boolean;
   free: boolean;
+  claimed: boolean;
+  unavailable: boolean;
   product: ProductRecord;
   redPrice: number;
 };
@@ -393,7 +439,21 @@ type ProductPriceProps = {
 const ProductPrice = (props: ProductPriceProps) => {
   const { data } = useBackend<VendingData>();
   const { displayed_currency_name } = data;
-  const { discount, free, product, redPrice } = props;
+  const { discount, free, claimed, unavailable, product, redPrice } = props;
+  if (claimed) {
+    return (
+      <Stack.Item fontSize={0.85} color={'green'}>
+        Выдано
+      </Stack.Item>
+    );
+  }
+  if (unavailable) {
+    return (
+      <Stack.Item fontSize={0.85} color={'grey'}>
+        Занято
+      </Stack.Item>
+    );
+  }
   let standardPrice = `${product.price}`;
   if (free) {
     standardPrice = 'Бесплатно';

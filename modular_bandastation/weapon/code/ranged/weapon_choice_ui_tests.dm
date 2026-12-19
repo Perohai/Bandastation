@@ -2,7 +2,7 @@
 /datum/unit_test/sidearm_beacon_ui_delivery/Run()
 	var/mob/living/carbon/human/user = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	var/mob/living/carbon/human/holder = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
-	var/obj/item/choice_beacon/weapon/security_pistol/ui_test/beacon = allocate(/obj/item/choice_beacon/weapon/security_pistol/ui_test, user)
+	var/obj/item/choice_beacon/weapon/blueshield/ui_test/beacon = allocate(/obj/item/choice_beacon/weapon/blueshield/ui_test, user)
 	var/datum/tgui/ui = allocate(/datum/tgui, user, beacon, "ChoiceBeaconWeapons")
 	var/list/options = beacon.generate_display_names()
 	var/choice = options[1]
@@ -38,42 +38,29 @@
 	TEST_ASSERT_EQUAL(length(beacon.delivered_types), 1, "Replaying the action delivered a second loadout")
 
 /// Preserve the real UI validation and use consumption without launching a pod across the test map.
-/obj/item/choice_beacon/weapon/security_pistol/ui_test
+/obj/item/choice_beacon/weapon/blueshield/ui_test
 	/// Loadout paths passed to the delivery boundary.
 	var/list/delivered_types = list()
 
-/obj/item/choice_beacon/weapon/security_pistol/ui_test/spawn_option(obj/choice_path, mob/living/user)
+/obj/item/choice_beacon/weapon/blueshield/ui_test/spawn_option(obj/choice_path, mob/living/user)
 	delivered_types += choice_path
 
 /// Catalogue stats must describe the supplied ammunition and keep each job's catalogue independent.
 /datum/unit_test/sidearm_beacon_ui_catalogue/Run()
-	var/obj/item/choice_beacon/weapon/security_pistol/security_beacon = allocate(/obj/item/choice_beacon/weapon/security_pistol)
-	var/list/security_data = security_beacon.ui_static_data(null)
-	var/list/security_weapons = security_data["weapons"]
 	var/obj/item/choice_beacon/weapon/blueshield/blueshield_beacon = allocate(/obj/item/choice_beacon/weapon/blueshield)
 	var/list/blueshield_data = blueshield_beacon.ui_static_data(null)
 	var/list/blueshield_weapons = blueshield_data["weapons"]
 	var/obj/item/choice_beacon/weapon/hos/hos_beacon = allocate(/obj/item/choice_beacon/weapon/hos)
 	var/list/hos_data = hos_beacon.ui_static_data(null)
 	var/list/hos_weapons = hos_data["weapons"]
-	for(var/obj/item/choice_beacon/weapon/beacon as anything in list(security_beacon, blueshield_beacon, hos_beacon))
+	for(var/obj/item/choice_beacon/weapon/beacon as anything in list(blueshield_beacon, hos_beacon))
 		var/list/data = beacon.ui_static_data(null)
 		var/list/weapons = data["weapons"]
 		var/list/options = beacon.generate_display_names()
 		TEST_ASSERT_EQUAL(length(weapons), length(options), "The job's UI catalogue lost a loadout")
 		for(var/list/weapon as anything in weapons)
 			TEST_ASSERT(options[weapon["name"]], "The job's UI catalogue included another job's weapon")
-	TEST_ASSERT(security_weapons != blueshield_weapons && security_weapons != hos_weapons, "The beacon types shared a cached catalogue")
-
-	var/list/gp9_info = security_weapons[1]
-	var/list/gp9_modes = gp9_info["modes"]
-	var/list/gp9_mode = gp9_modes[1]
-	TEST_ASSERT(gp9_mode["hits_to_exhaust"], "The issued rubber ammunition lost its stamina estimate")
-	var/list/disabler_info = security_weapons[2]
-	var/list/disabler_modes = disabler_info["modes"]
-	var/list/disabler_mode = disabler_modes[1]
-	TEST_ASSERT_NULL(disabler_mode["hits_to_neutralize"], "The disabler advertised lethal damage")
-	TEST_ASSERT(disabler_mode["hits_to_exhaust"], "The disabler omitted stamina damage")
+	TEST_ASSERT(blueshield_weapons != hos_weapons, "The beacon types shared a cached catalogue")
 
 	var/obj/item/storage/toolbox/guncase/ntspecial/pistol/ladon/guncase = allocate(/obj/item/storage/toolbox/guncase/ntspecial/pistol/ladon)
 	var/obj/item/gun/ballistic/gun = locate() in guncase

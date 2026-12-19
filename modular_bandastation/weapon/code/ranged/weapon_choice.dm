@@ -116,13 +116,6 @@
 		mode["hits_to_exhaust"] = HITS_TO_CRIT(total_stamina)
 	return mode
 
-/obj/item/choice_beacon/weapon/security_pistol/generate_display_names()
-	var/static/list/selectable_gun_types = list(
-		"Пистолет GP-9 9x25мм" = /obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec,
-		"Энергетический пистолет дизейблер" = /obj/item/gun/energy/disabler,
-	)
-	return selectable_gun_types
-
 /obj/item/choice_beacon/weapon/blueshield
 	name = "blueshield sidearm weapon beacon"
 
@@ -150,12 +143,6 @@
 /obj/structure/closet/secure_closet/hos/PopulateContents()
 	. = ..()
 	new /obj/item/clothing/accessory/holster(src)
-
-/datum/outfit/job/security
-	suit_store = null
-	backpack_contents = list(
-		/obj/item/choice_beacon/weapon/security_pistol = 1,
-	)
 
 /datum/objective_item/steal/hoslaser
 	name = "персональное оружие главы службы безопасности"

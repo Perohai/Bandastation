@@ -25218,7 +25218,7 @@
 "fOC" = (
 /obj/machinery/light/directional/east,
 /obj/effect/turf_decal/delivery/red,
-/obj/machinery/security_vendor,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "fOD" = (
@@ -26789,7 +26789,7 @@
 /area/station/hallway/primary/starboard)
 "ghG" = (
 /obj/effect/turf_decal/delivery/red,
-/obj/machinery/security_vendor,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "ghH" = (
@@ -57246,7 +57246,7 @@
 "nkz" = (
 /obj/effect/turf_decal/delivery/red,
 /obj/structure/sign/departments/restroom/directional/north,
-/obj/machinery/security_vendor,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "nkA" = (
@@ -60097,7 +60097,7 @@
 "nTy" = (
 /obj/machinery/light/directional/west,
 /obj/effect/turf_decal/delivery/red,
-/obj/machinery/security_vendor,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "nTF" = (

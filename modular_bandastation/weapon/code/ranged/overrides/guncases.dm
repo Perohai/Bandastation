@@ -341,6 +341,7 @@
 	extra_to_spawn = /obj/item/ammo_box/magazine/c9x25mm_pistol/rubber
 
 /obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec
+	name = "GP-9 sidearm case"
 	weapon_to_spawn = /obj/item/gun/ballistic/automatic/pistol/gp9/sec
 	extra_to_spawn = /obj/item/ammo_box/magazine/c9x25mm_pistol/rubber
 
