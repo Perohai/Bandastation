@@ -4,21 +4,22 @@ import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
+import { formatSeconds } from './SpaceNavigation/BluespaceJump';
 import { Chart, type MuzzleFlash } from './SpaceNavigation/Chart';
 import { ZoomKnob } from './SpaceNavigation/DisplayArt';
+import { Harpoon } from './SpaceNavigation/Harpoon';
 import {
   type ChartData,
   contactName,
   distanceLabel,
   type FiringSector,
+  type NavigationData,
   type Position,
   radarStatusLabel,
   weaponStatusLabels,
 } from './SpaceNavigation/types';
 
 const zoomLevels = [1, 2, 4, 8] as const;
-const mountsPerPage = 4;
-const contactsPerPage = 3;
 const buttonRole = { role: 'button' };
 const presets = [
   { id: 'all', label: 'Вся батарея' },
@@ -44,6 +45,7 @@ type Weapon = FiringSector & {
 };
 
 type Data = ChartData & {
+  boarding?: NavigationData['boarding'];
   weapons: Weapon[];
   muzzle_flashes?: MuzzleFlash[];
   can_control: BooleanLike;
@@ -98,6 +100,8 @@ function FireControl({ data }: { data: Data }) {
     problem: aimPoint ? pointProblem(data, weapon, aimPoint) : '',
   }));
   const selected = mounts.filter((mount) => mount.selected);
+  const mountsPerPage = data.harpoon ? 3 : 4;
+  const contactsPerPage = data.harpoon ? 2 : 3;
   const mountPages = Math.ceil(mounts.length / mountsPerPage);
   const contactPages = Math.ceil(data.ship_contacts.length / contactsPerPage);
   const visibleMountPage = Math.max(0, Math.min(mountPage, mountPages - 1));
@@ -137,6 +141,14 @@ function FireControl({ data }: { data: Data }) {
             id="gunnery-chart-label"
           >
             <span>{data.sector_name || 'Карта сектора'}</span>
+            {data.boarding && (
+              <strong className="color-average">
+                {data.boarding.incoming
+                  ? 'Входящий абордаж'
+                  : 'Подготовка абордажа'}{' '}
+                · {formatSeconds(data.boarding.eta)}
+              </strong>
+            )}
           </div>
           <Chart
             tactical
@@ -240,6 +252,20 @@ function FireControl({ data }: { data: Data }) {
             </div>
           </section>
 
+          {data.harpoon && (
+            <section
+              className="SpaceNavigation__contacts ShipWeapons__capture"
+              aria-label="Гарпун"
+            >
+              <Harpoon
+                key={data.harpoon.id}
+                field={data.harpoon}
+                scale={data.au_scale}
+                canControl={!!data.can_control}
+                boarding={data.boarding}
+              />
+            </section>
+          )}
           <section
             className="SpaceNavigation__contacts ShipWeapons__contacts"
             aria-labelledby="gunnery-contacts-label"

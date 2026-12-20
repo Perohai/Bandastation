@@ -30,7 +30,7 @@
 		TEST_ASSERT_EQUAL(length(spawns[job_type]), job.spawn_positions, "Each available [job.title] seat needs its own ghost spawn.")
 	check_laser_shutters(vessel)
 
-/// Verify that the bridge switch clears the line of fire for each mapped laser.
+/// Verify that the bridge switch clears the line of fire for each mapped weapon.
 /datum/unit_test/overmap_mule/proc/check_laser_shutters(obj/docking_port/mobile/overmap_ship/vessel)
 	var/datum/overmap/navigation/space/navigation = vessel.get_navigation()
 	var/obj/machinery/computer/overmap_weapon_console/controls = locate() in vessel.overmap_consoles
@@ -45,29 +45,29 @@
 			break
 	TEST_ASSERT_NOTNULL(shutter_switch, "The weapons console must share the bridge with its shutter switch.")
 	var/list/shutters = list()
-	for(var/obj/machinery/overmap_autocannon/laser/laser in vessel.ship_autocannons)
-		var/obj/machinery/door/poddoor/shutter = locate() in get_step(laser, laser.dir)
-		TEST_ASSERT(shutter?.id == shutter_switch.id && shutter.density, "Each laser must start behind a closed weapon shutter.")
-		laser.capacitor_charge = laser.capacitor_capacity
-		TEST_ASSERT_EQUAL(laser.readiness(navigation), "obstructed", "A closed weapon shutter must block a charged laser.")
-		shutters[laser] = shutter
-	TEST_ASSERT_EQUAL(length(shutters), 3, "The Mule must have three shuttered lasers.")
+	for(var/obj/machinery/overmap_autocannon/gun as anything in vessel.ship_autocannons)
+		var/obj/machinery/door/poddoor/shutter = locate() in get_step(gun, gun.dir)
+		TEST_ASSERT(shutter?.id == shutter_switch.id && shutter.density, "Each gun must start behind a closed weapon shutter.")
+		gun.capacitor_charge = gun.capacitor_capacity
+		TEST_ASSERT_EQUAL(gun.readiness(navigation), "obstructed", "A closed weapon shutter must block a charged gun.")
+		shutters[gun] = shutter
+	TEST_ASSERT_EQUAL(length(shutters), 4, "The Mule must have three lasers and one shuttered capture emitter.")
 	var/mob/living/carbon/human/gunner = allocate(/mob/living/carbon/human/consistent, get_turf(shutter_switch))
 	RegisterSignal(gunner, COMSIG_PROJECTILE_FIRER_BEFORE_FIRE, PROC_REF(limit_test_round))
 	TEST_ASSERT(shutter_switch.attempt_press(gunner), "The bridge switch must accept an operator's input.")
 	var/deadline = world.time + 5 SECONDS
-	for(var/obj/machinery/overmap_autocannon/laser/laser as anything in shutters)
-		var/obj/machinery/door/poddoor/shutter = shutters[laser]
+	for(var/obj/machinery/overmap_autocannon/gun as anything in shutters)
+		var/obj/machinery/door/poddoor/shutter = shutters[gun]
 		UNTIL((!shutter.density && !shutter.operating) || world.time >= deadline)
 		TEST_ASSERT(!shutter.density && !shutter.operating, "The bridge switch must open each weapon shutter.")
-		var/turf/muzzle = get_step(shutter, laser.dir)
+		var/turf/muzzle = get_step(shutter, gun.dir)
 		TEST_ASSERT(isspaceturf(muzzle), "Each weapon port must lead to open space.")
-		TEST_ASSERT_EQUAL(laser.firing_muzzle(), muzzle, "An open weapon shutter must clear the laser's path to space.")
-		TEST_ASSERT_EQUAL(laser.readiness(navigation), "ready", "An open weapon shutter must make a charged laser ready.")
-		var/heading = laser.firing_heading(navigation)
-		var/aim_x = navigation.motion.sector_x + 150 * sin(heading)
-		var/aim_y = navigation.motion.sector_y + 150 * cos(heading)
-		TEST_ASSERT(laser.fire_round(controls, gunner, navigation, aim_x, aim_y), "The laser must fire through the open shutter.")
+		TEST_ASSERT_EQUAL(gun.firing_muzzle(), muzzle, "An open weapon shutter must clear the gun's path to space.")
+		TEST_ASSERT_EQUAL(gun.readiness(navigation), "ready", "An open weapon shutter must make a charged gun ready.")
+		var/heading = gun.firing_heading(navigation)
+		var/aim_x = navigation.motion.sector_x + min(150, gun.sector_range - 1) * sin(heading)
+		var/aim_y = navigation.motion.sector_y + min(150, gun.sector_range - 1) * cos(heading)
+		TEST_ASSERT(gun.fire_round(controls, gunner, navigation, aim_x, aim_y), "The gun must fire through the open shutter.")
 
 /datum/unit_test/overmap_mule/proc/limit_test_round(mob/source, obj/projectile/round)
 	SIGNAL_HANDLER

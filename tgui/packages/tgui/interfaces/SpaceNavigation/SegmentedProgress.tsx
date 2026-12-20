@@ -3,8 +3,9 @@ type Props = {
   title: string;
   /** Line under the bar, left of the percentage */
   caption?: string;
-  /** 0-1 */
+  /** Fraction of nominal capacity. An overloaded field may exceed one. */
   value: number;
+  max?: number;
   segments?: number;
 };
 
@@ -13,18 +14,19 @@ export function SegmentedProgress({
   title,
   caption,
   value,
+  max = 1,
   segments = 28,
 }: Props) {
-  const share = Math.min(1, Math.max(0, value));
-  const lit = Math.round(share * segments);
-  const percent = Math.floor(share * 100);
+  const share = Math.min(max, Math.max(0, value));
+  const lit = Math.round((share / max) * segments);
+  const percent = Math.floor(share * 100 + Number.EPSILON * 100);
   return (
     <div
       className="SpaceNavigation__progress"
       role="progressbar"
       aria-label={title}
       aria-valuemin={0}
-      aria-valuemax={100}
+      aria-valuemax={max * 100}
       aria-valuenow={percent}
     >
       <div className="SpaceNavigation__progress-title">{title}</div>

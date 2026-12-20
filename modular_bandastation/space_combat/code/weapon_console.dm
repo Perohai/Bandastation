@@ -15,6 +15,11 @@
 	greyscale_colors = CIRCUIT_COLOR_COMMAND
 	build_path = /obj/machinery/computer/overmap_weapon_console
 
+/datum/design/board/shuttle/overmap_weapon_console
+	name = "Плата корабельной оружейной консоли"
+	desc = "Плата пульта наведения корабельных орудий и управления буксирным гарпуном."
+	build_path = /obj/item/circuitboard/computer/overmap_weapon_console
+
 /obj/machinery/computer/overmap_weapon_console/proc/can_control_weapons(mob/user)
 	return !QDELETED(src) && !QDELETED(user) && isliving(user) && Adjacent(user) && can_interact(user) \
 		&& anchored && !panel_open && !(machine_stat & (NOPOWER|BROKEN|MAINT))
@@ -52,6 +57,7 @@
 	var/datum/overmap/navigation/space/map = hull?.get_navigation()
 	return QDELETED(map) ? list() : map.navigation_static_data(include_navigation = FALSE)
 
+/** Keep boarding telemetry independent of the lifetime of the anchor. */
 /obj/machinery/computer/overmap_weapon_console/ui_data(mob/user)
 	var/obj/docking_port/mobile/overmap_ship/hull = current_vessel()
 	var/datum/overmap/navigation/space/map = hull?.get_navigation()
@@ -69,6 +75,7 @@
 	data["combat_sites"] = combat_sites
 	var/can_control = can_control_weapons(user)
 	data["can_control"] = can_control
+	data["boarding"] = map.boarding_attempt?.display_data(map)
 	data["scan_ready"] = can_control && map.observer.can_toggle_active_radar()
 	var/list/weapons = list()
 	var/list/muzzle_flashes = list()
@@ -113,6 +120,7 @@
 	data["muzzle_flashes"] = muzzle_flashes
 	return data
 
+/** Validate the operator and the exact live link before applying field orders. */
 /obj/machinery/computer/overmap_weapon_console/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
 	if(.)
@@ -124,6 +132,30 @@
 	if(QDELETED(map))
 		return FALSE
 	switch(action)
+		if("harpoon")
+			map.advance()
+			var/datum/overmap/harpoon_link/link = map.harpoon_link
+			if(!link || params["id"] != REF(link) || link.attacker != map || !link.valid() || link.release_at)
+				return FALSE
+			var/command = params["command"]
+			if(command in list(OVERMAP_HARPOON_HOLD, OVERMAP_HARPOON_IN, OVERMAP_HARPOON_OUT))
+				link.mode = command
+				return TRUE
+			if(command == "stabilize" || command == "disable_stabilization")
+				var/enabled = command == "stabilize"
+				if(enabled == link.stabilization_enabled)
+					return FALSE
+				link.stabilization_enabled = enabled
+				link.stabilization_force = 0
+				link.stabilization_ramp = 0
+				return TRUE
+			if(command == "release")
+				link.release_at = world.time + 3 SECONDS
+				return TRUE
+			if(command == "board")
+				var/list/contact = map.observer.ship_sensor_observation(link.defender.vessel.shuttle_id)
+				return contact && map.request_boarding(contact["id"], link)
+			return FALSE
 		if("scan")
 			return map.observer.toggle_active_radar()
 		if("fire")

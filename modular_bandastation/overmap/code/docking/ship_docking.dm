@@ -12,9 +12,11 @@
 	/// Interval between successful outgoing requests, independent of helm revisions and recipient replies.
 	COOLDOWN_DECLARE(ship_docking_request_cooldown)
 
-/** Whether this free hull may reserve or accept a voluntary ship connection. */
-/datum/overmap/navigation/space/proc/available_for_ship_docking(datum/overmap/boarding_attempt/allowed_boarding)
-	return !QDELETED(src) && !cruise_phase && is_operational() && !vessel.orbital_only && sector?.has_ship_navigation(vessel.shuttle_id, src) && motion.can_latch() && !preparing && (allowed_boarding || !autopilot.planning) && !relocating && !arrival_pending && !docked && !ship_docking && boarding_attempt == allowed_boarding && !connection.active && vessel.z == flight_berth.z
+/** A boarding collar arrests the target's spin on capture. Pilots initiating a connection must still steady their own hull. */
+/datum/overmap/navigation/space/proc/available_for_ship_docking(datum/overmap/boarding_attempt/allowed_boarding, boarding_target = FALSE)
+	return !QDELETED(src) && !cruise_phase && is_operational() && !vessel.orbital_only && sector?.has_ship_navigation(vessel.shuttle_id, src) \
+		&& (boarding_target || motion.can_latch()) && !preparing && (allowed_boarding || !autopilot.planning) && !relocating && !arrival_pending \
+		&& !docked && !ship_docking && boarding_attempt == allowed_boarding && !connection.active && vessel.z == flight_berth.z
 
 /** Check two available hulls for common sector, proximity and low relative speed. */
 /datum/overmap/navigation/space/proc/can_join_ship(datum/overmap/navigation/space/other)
@@ -414,6 +416,8 @@
 			return
 		if(QDELETED(src))
 			return
+	QDEL_NULL(first.harpoon_link)
+	QDEL_NULL(second.harpoon_link)
 	latch_motion()
 	first.preparing = second.preparing = FALSE
 	for(var/datum/overmap/navigation/space/ship as anything in list(first, second))

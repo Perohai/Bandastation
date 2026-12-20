@@ -6,9 +6,25 @@ import * as actions from '../../events/act';
 import { gameDataAtom, resetStore, store } from '../../events/store';
 import { descentPlot } from './Descent';
 import { SpaceNavigation } from './index';
+import { SegmentedProgress } from './SegmentedProgress';
 import type { NavigationData } from './types';
 
 afterEach(resetStore);
+
+it('shows overload beyond nominal force without changing ordinary gauges', () => {
+  render(
+    <>
+      <SegmentedProgress title="Нагрузка" value={1.18} max={1.5} />
+      <SegmentedProgress title="Целостность" value={1.18} />
+    </>,
+  );
+  const load = screen.getByRole('progressbar', { name: 'Нагрузка' });
+  expect(load.getAttribute('aria-valuemax')).toBe('150');
+  expect(load.textContent).toContain('118%');
+  expect(
+    screen.getByRole('progressbar', { name: 'Целостность' }).textContent,
+  ).toContain('100%');
+});
 
 it('shows and clears the navigation radar lock on an open helm chart', () => {
   const contact = fixture.data.ship_contacts[0];

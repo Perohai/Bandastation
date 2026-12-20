@@ -65,7 +65,7 @@
 
 /** Only charted links between resident sectors can be used; a physical dock must first be released. */
 /datum/overmap/navigation/space/proc/can_jump(id, completing = FALSE, list/assembly, list/moving_sites)
-	if(quiet_running.phase || cruise_phase)
+	if(quiet_running.phase || cruise_phase || harpoon_link)
 		return FALSE
 	if(!istext(id))
 		return FALSE

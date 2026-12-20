@@ -124,6 +124,8 @@
 
 /// Validate direction, real thrust and the chart both at request and synchronization.
 /datum/overmap/navigation/space/proc/cruise_start_problem()
+	if(harpoon_link)
+		return "Сначала освободите силовой якорь"
 	if(braking)
 		return "Дождитесь завершения торможения"
 	var/problem = cruise_block_reason()

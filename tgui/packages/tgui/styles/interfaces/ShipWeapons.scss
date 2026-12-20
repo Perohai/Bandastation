@@ -38,7 +38,12 @@
 
   &__instruments {
     align-content: start;
-    grid-template-rows: repeat(2, max-content);
+    grid-auto-rows: max-content;
+    scrollbar-color: var(--nav-border) var(--nav-screen);
+  }
+
+  &__capture .SpaceNavigation__field-meters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   &__mounts .SpaceNavigation__screen-label span {
@@ -345,6 +350,13 @@
 
     &__instruments {
       display: contents;
+    }
+
+    &__capture {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      max-height: 14rem;
+      overflow-y: auto;
     }
 
     &__contacts {
