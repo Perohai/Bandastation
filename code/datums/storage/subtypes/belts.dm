@@ -87,7 +87,11 @@
 
 /datum/storage/security_belt/New(atom/parent, max_slots, max_specific_storage, max_total_storage, rustle_sound, remove_rustle_sound)
 	. = ..()
-	set_holdable(list(
+	set_holdable(get_holdable_items())
+
+/// Equipment shared by standard and specialised security belts.
+/datum/storage/security_belt/proc/get_holdable_items()
+	return list(
 		/obj/item/ammo_box,
 		/obj/item/ammo_casing/shotgun,
 		/obj/item/assembly/flash/handheld,
@@ -104,7 +108,7 @@
 		/obj/item/reagent_containers/spray/pepper,
 		/obj/item/restraints/handcuffs,
 		/obj/item/restraints/legcuffs/bola,
-	))
+	)
 
 ///Webbing security belt
 /datum/storage/security_belt/webbing
