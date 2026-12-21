@@ -29,6 +29,11 @@
 		new /obj/item/storage/backpack/satchel(src)
 	new /obj/item/radio/headset( src )
 
+/obj/structure/closet/secure_closet/personal/security
+	name = "security officer's personal locker"
+	desc = "It's a secure locker for security officers. The first person to swipe their ID gains control."
+	icon_state = "sec_personal"
+
 /obj/structure/closet/secure_closet/personal/patient
 	name = "patient's closet"
 

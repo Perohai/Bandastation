@@ -661,6 +661,7 @@
 
 /obj/machinery/vending/wardrobe/sec_wardrobe/Initialize(mapload)
 	products += list(
+		/obj/item/clothing/mask/balaclava = 3,
 		/obj/item/clothing/head/cowboy/security = 3,
 		/obj/item/clothing/head/soft/sec/corporate = 3,
 		/obj/item/clothing/under/security/formal = 3,
