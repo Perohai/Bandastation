@@ -20,6 +20,6 @@
 
 /obj/item/equipment_voucher/security
 	name = "security equipment voucher"
-	desc = "Issued to security personnel. Present it at a security equipment vendor to claim your standard equipment and one sidearm of choice."
+	desc = "Issued to security personnel. Present it at a security equipment vendor to claim your standard equipment, one belt, and one sidearm of choice."
 	icon = 'icons/obj/security_voucher.dmi'
 	icon_state = "security_voucher"

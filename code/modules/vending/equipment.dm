@@ -12,10 +12,15 @@
 	icon_state = "generic"
 	all_products_free = TRUE
 	allow_custom = FALSE
+	ui_template = "EquipmentVendor"
 	/// Physical voucher type accepted by this vendor.
 	var/voucher_type = /obj/item/equipment_voucher
 	/// Optional map of product typepath to claim group key. Unlisted products form their own group.
 	var/list/claim_groups = list()
+	/// Optional display metadata for multi-product choice groups, keyed by claim group key.
+	var/list/claim_group_ui = list()
+	/// Optional explanatory notes for products, keyed by product typepath.
+	var/list/product_ui_notes = list()
 
 /// Returns the claim group a product belongs to.
 /obj/machinery/vending/equipment/proc/get_claim_group(product_path)
@@ -102,3 +107,54 @@
 		var/group_blocked = length(vouchers) && !can_claim_group(vouchers, group)
 		stock_entry["claimed"] = group_blocked && is_product_claimed(vouchers, group, record.product_path)
 		stock_entry["unavailable"] = group_blocked && !stock_entry["claimed"]
+
+/obj/machinery/vending/equipment/ui_static_data(mob/user)
+	. = ..()
+	var/list/products_by_key = list()
+	var/list/group_products = list()
+	for(var/list/record_list in list(.["product_records"], .["coin_records"], .["hidden_records"]))
+		for(var/list/product as anything in record_list)
+			products_by_key[product["path"]] = product
+
+	for(var/datum/data/vending_product/record as anything in product_records + coin_records + hidden_records)
+		var/group = get_claim_group(record.product_path)
+		var/product_key = get_product_ui_key(record.product_path)
+		if(!group_products[group])
+			group_products[group] = list()
+		group_products[group] += product_key
+		var/list/product = products_by_key[product_key]
+		if(!islist(product))
+			continue
+		var/note = product_ui_notes[record.product_path]
+		if(!isnull(note))
+			product["note"] = note
+
+	var/list/ordered_groups = list()
+	for(var/group in claim_group_ui)
+		ordered_groups += group
+	for(var/group in group_products)
+		if(!(group in ordered_groups))
+			ordered_groups += group
+
+	var/list/choice_groups = list()
+	for(var/group in ordered_groups)
+		var/list/products = group_products[group]
+		if(length(products) < 2)
+			continue
+		var/list/meta = claim_group_ui[group]
+		var/group_title = "Вариант на выбор"
+		var/group_hint = "Можно получить только один предмет из этой пары."
+		var/group_icon = "circle-question"
+		if(islist(meta))
+			group_title = meta["title"] || group_title
+			group_hint = meta["hint"] || group_hint
+			group_icon = meta["icon"] || group_icon
+		choice_groups += list(list(
+			"id" = "[group]",
+			"title" = group_title,
+			"hint" = group_hint,
+			"icon" = group_icon,
+			"products" = products,
+		))
+	.["choice_groups"] = choice_groups
+	return .

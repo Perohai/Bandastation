@@ -1,6 +1,6 @@
 /obj/machinery/vending/equipment/security
 	name = "\improper Security Equipment Vendor"
-	desc = "A vending machine stocked with standard security officer equipment. It accepts personal security vouchers for a full set of gear and one sidearm of choice."
+	desc = "A vending machine stocked with standard security officer equipment. It accepts personal security vouchers for a full set of gear, one belt, and one sidearm of choice."
 	icon = 'icons/obj/machines/security_vendor.dmi'
 	icon_state = "vendor"
 	icon_vend = "vendor-vend"
@@ -20,12 +20,33 @@
 		/obj/item/radio/headset/headset_sec/alt = 3,
 		/obj/item/flashlight/seclite = 3,
 		/obj/item/storage/belt/security/full = 3,
+		/obj/item/storage/belt/security/holster/full = 3,
 		/obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec = 3,
 		/obj/item/gun/energy/disabler = 3,
 	)
 	claim_groups = list(
+		/obj/item/storage/belt/security/full = "belt",
+		/obj/item/storage/belt/security/holster/full = "belt",
 		/obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec = "sidearm",
 		/obj/item/gun/energy/disabler = "sidearm",
+	)
+	claim_group_ui = list(
+		"sidearm" = list(
+			"title" = "Оружие",
+			"hint" = "Пистолет GP-9 или дизейблер — только один вариант на ваучер.",
+			"icon" = "gun",
+		),
+		"belt" = list(
+			"title" = "Пояс",
+			"hint" = "Обычный пояс или пояс с кобурой — только один вариант на ваучер.",
+			"icon" = "shield",
+		),
+	)
+	product_ui_notes = list(
+		/obj/item/storage/belt/security/full = "Полный комплект: перцовый баллон, наручники, светошумовая граната, вспышка и станбатон.",
+		/obj/item/storage/belt/security/holster/full = "В базовом комплекте только заряженный станбатон. Оружие выбирается отдельно.",
+		/obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec = "Пистолет GP-9 и два магазина с резиновыми патронами.",
+		/obj/item/gun/energy/disabler = "Энергетический дизейблер для нейтрализации цели.",
 	)
 	refill_canister = /obj/item/vending_refill/security_equipment
 	payment_department = ACCOUNT_SEC

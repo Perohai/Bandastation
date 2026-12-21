@@ -16,6 +16,10 @@
 	. = ..()
 	AddElement(/datum/element/update_icon_updates_onmob)
 
+/obj/item/storage/belt/security/holster/full/PopulateContents()
+	new /obj/item/melee/baton/security/loaded(src)
+	update_appearance()
+
 /obj/item/storage/belt/security/holster/update_icon_state()
 	var/obj/item/gun/sidearm = locate() in contents
 	icon_state = initial(icon_state)

@@ -14,7 +14,7 @@
 
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
-		ui = new(user, src, "Vending", name)
+		ui = new(user, src, ui_template, name)
 		ui.open()
 
 /**

@@ -73,6 +73,8 @@
 	var/panel_type = "panel1"
 	///Whether this vendor can be selected when building a custom vending machine
 	var/allow_custom = TRUE
+	///TGUI interface used when a player interacts with this vending machine.
+	var/ui_template = "Vending"
 
 	/**
 	  * List of products this machine sells
