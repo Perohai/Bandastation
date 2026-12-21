@@ -1,6 +1,6 @@
 /obj/item/storage/belt/security/holster
 	name = "security belt with holster"
-	desc = "Кобура на левом бедре вмещает пистолет или дизейблер. В подсумок справа помещается один предмет из обычного пояса охраны или до трёх запасных магазинов к пистолету."
+	desc = "Кобура на левом бедре вмещает пистолет или дизейблер. В подсумок справа помещается один предмет из обычного пояса охраны и до трёх запасных магазинов к пистолету."
 	icon = 'modular_bandastation/objects/icons/obj/clothing/belts/security_holster.dmi'
 	icon_state = "security_holster"
 	worn_icon = 'modular_bandastation/objects/icons/mob/clothing/security_holster.dmi'
@@ -71,7 +71,8 @@
 	return null
 
 /datum/storage/security_belt/holster
-	max_slots = 4
+	max_slots = 5
+	max_total_storage = WEIGHT_CLASS_NORMAL * 5
 
 /datum/storage/security_belt/holster/get_holdable_items()
 	return ..() + list(
@@ -99,33 +100,38 @@
 		return TRUE
 	if(messages && user)
 		user.balloon_alert(user, "не подходит для подсумка!")
-	return user?.inventory_rejected("Подсумок вмещает один предмет или до трёх совместимых магазинов.") || FALSE
+	return user?.inventory_rejected("Подсумок вмещает один предмет и до трёх совместимых магазинов.") || FALSE
 
-/// Check the proposed contents together so drawing the pistol leaves a usable magazine pouch.
+/// Check the proposed contents together: one ordinary item and up to three compatible magazines.
 /datum/storage/security_belt/holster/proc/fits_pouch(list/pouch, obj/item/gun/sidearm)
-	if(!length(pouch))
-		return TRUE
-	if(!istype(pouch[1], /obj/item/ammo_box/magazine))
-		return length(pouch) == 1
-	if(length(pouch) > 3)
+	var/list/magazines = list()
+	var/other_items = 0
+	for(var/obj/item/gear as anything in pouch)
+		if(istype(gear, /obj/item/ammo_box/magazine))
+			magazines += gear
+		else
+			other_items++
+	if(other_items > 1 || length(magazines) > 3)
 		return FALSE
+	if(!length(magazines))
+		return TRUE
 
 	if(sidearm)
 		if(!istype(sidearm, /obj/item/gun/ballistic))
 			return FALSE
 		var/obj/item/gun/ballistic/pistol = sidearm
-		return magazines_fit(pouch, pistol.accepted_magazine_type)
+		return magazines_fit(magazines, pistol.accepted_magazine_type)
 
 	// Magazines can go in first, but must all fit the same model of pistol.
 	var/static/list/pistol_types = typesof(/obj/item/gun/ballistic/automatic/pistol, /obj/item/gun/ballistic/automatic/laser/pistol)
 	for(var/obj/item/gun/ballistic/pistol_type as anything in pistol_types)
-		if(magazines_fit(pouch, initial(pistol_type.accepted_magazine_type)))
+		if(magazines_fit(magazines, initial(pistol_type.accepted_magazine_type)))
 			return TRUE
 	return FALSE
 
 /// Use the same subtype check as the pistol's magazine well, including alternate loads.
-/datum/storage/security_belt/holster/proc/magazines_fit(list/pouch, magazine_type)
-	for(var/obj/item/gear as anything in pouch)
+/datum/storage/security_belt/holster/proc/magazines_fit(list/magazines, magazine_type)
+	for(var/obj/item/gear as anything in magazines)
 		if(!istype(gear, magazine_type))
 			return FALSE
 	return TRUE

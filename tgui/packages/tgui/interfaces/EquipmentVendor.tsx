@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Box,
   Icon,
@@ -117,39 +118,54 @@ export const EquipmentVendor = () => {
               hasChoices={resolvedChoices.length > 0}
             />
           </Stack.Item>
-          {resolvedChoices.map((group) => (
-            <Stack.Item key={group.id}>
-              <ChoiceSection group={group} stock={stock} voucher={voucher} />
-            </Stack.Item>
-          ))}
           {standardProducts.length > 0 && (
             <Stack.Item>
               <Section
-                title="Остальное снаряжение"
+                title="Стандартное снаряжение"
                 buttons={
                   <Box color="label" fontSize="0.85em">
                     По одному предмету каждого типа
                   </Box>
                 }
               >
-                <Stack wrap>
+                <CardGrid>
                   {standardProducts.map((product) => (
-                    <Stack.Item key={product.path} basis="48%" grow>
-                      <EquipmentCard
-                        product={product}
-                        productStock={stock[product.path]}
-                        voucher={voucher}
-                        actionLabel="Получить"
-                      />
-                    </Stack.Item>
+                    <EquipmentCard
+                      key={product.path}
+                      product={product}
+                      productStock={stock[product.path]}
+                      voucher={voucher}
+                      actionLabel="Получить"
+                    />
                   ))}
-                </Stack>
+                </CardGrid>
               </Section>
             </Stack.Item>
           )}
+          {resolvedChoices.map((group) => (
+            <Stack.Item key={group.id}>
+              <ChoiceSection group={group} stock={stock} voucher={voucher} />
+            </Stack.Item>
+          ))}
         </Stack>
       </Window.Content>
     </Window>
+  );
+};
+
+const CardGrid = (props: { children: ReactNode }) => {
+  return (
+    <Box
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+        gridAutoRows: '1fr',
+        gap: '0.5em',
+        alignItems: 'stretch',
+      }}
+    >
+      {props.children}
+    </Box>
   );
 };
 
@@ -220,11 +236,6 @@ const ChoiceSection = (props: {
     group.products.length === 2
       ? 'ВЫБИРАЕТСЯ ОДНО ИЗ ДВУХ'
       : 'ВЫБИРАЕТСЯ ОДИН ВАРИАНТ';
-  const headerLabel = chosen
-    ? 'ВЫБОР СДЕЛАН'
-    : hasVoucher
-      ? 'НУЖНО ВЫБРАТЬ'
-      : 'НЕТ ВАУЧЕРА';
 
   return (
     <Section
@@ -235,9 +246,15 @@ const ChoiceSection = (props: {
         </Box>
       }
       buttons={
-        <Box bold color={chosen ? 'green' : hasVoucher ? 'yellow' : 'label'}>
-          {headerLabel}
-        </Box>
+        chosen ? (
+          <Box bold color="green">
+            ВЫБОР СДЕЛАН
+          </Box>
+        ) : !hasVoucher ? (
+          <Box bold color="label">
+            НЕТ ВАУЧЕРА
+          </Box>
+        ) : undefined
       }
     >
       <Stack vertical>
@@ -259,18 +276,17 @@ const ChoiceSection = (props: {
           </NoticeBox>
         </Stack.Item>
         <Stack.Item>
-          <Stack wrap>
+          <CardGrid>
             {group.products.map((product) => (
-              <Stack.Item key={product.path} basis="48%" grow>
-                <EquipmentCard
-                  product={product}
-                  productStock={stock[product.path]}
-                  voucher={voucher}
-                  actionLabel="Выбрать"
-                />
-              </Stack.Item>
+              <EquipmentCard
+                key={product.path}
+                product={product}
+                productStock={stock[product.path]}
+                voucher={voucher}
+                actionLabel="Выбрать"
+              />
             ))}
-          </Stack>
+          </CardGrid>
         </Stack.Item>
       </Stack>
     </Section>
@@ -326,6 +342,12 @@ const EquipmentCard = (props: {
       title={capitalizeAll(product.name)}
       tooltip={product.note || product.name}
       tooltipPosition="bottom"
+      style={{
+        height: '100%',
+        width: '100%',
+        minWidth: 0,
+        margin: 0,
+      }}
       onClick={() => {
         if (!disabled) {
           act('vend', {
