@@ -333,25 +333,20 @@
 	LAZYINITLIST(filter_cache)
 	var/list/copied_parameters = params.Copy()
 	copied_parameters["name"] = name
+	// Priority belongs to our ordering metadata and is not an argument to BYOND's filter().
+	copied_parameters -= "priority"
+	var/new_filter = filter(arglist(copied_parameters))
 	copied_parameters["priority"] = priority
 	for (var/index in 1 to length(filter_data))
 		var/list/filter_info = filter_data[index]
 		if (filter_info["name"] != name)
 			continue
-		filter_data -= list(filter_info)
-		filter_cache -= filter_cache[index]
+		filter_data.Cut(index, index + 1)
+		filter_cache.Cut(index, index + 1)
 		break
 
 	BINARY_INSERT_DEFINE(list(copied_parameters), filter_data, SORT_VAR_NO_TYPE, copied_parameters, SORT_PRIORITY_INDEX, COMPARE_KEY)
-
-	for (var/index in 1 to length(filter_data))
-		var/list/filter_info = filter_data[index]
-		if (filter_info["name"] != name)
-			continue
-		var/list/arguments = filter_info.Copy()
-		arguments -= "priority"
-		filter_cache.Insert(index, filter(arglist(arguments)))
-		break
+	filter_cache.Insert(filter_data.Find(copied_parameters), new_filter)
 
 	if (update)
 		atom_cast.filters = filter_cache
@@ -369,20 +364,13 @@
 /datum/proc/update_filters(start_index = null)
 	ASSERT(isatom(src) || isimage(src))
 	var/atom/atom_cast = src // filters only work with images or atoms.
-	if (start_index)
-		filter_cache.Cut(start_index)
-	else
-		atom_cast.filters = null
-		filter_cache.Cut()
+	start_index ||= 1
+	LAZYINITLIST(filter_cache)
+	filter_cache.Cut(start_index)
+	for (var/index in start_index to length(filter_data))
+		filter_cache += convert_list_to_filter(filter_data[index])
 
-	for (var/index in start_index || 1 to length(filter_data))
-		var/list/filter_info = filter_data[index]
-		var/list/arguments = filter_info.Copy()
-		arguments -= "priority"
-		if (start_index) // See https://www.byond.com/forum/post/2980598 as to why we cannot just override the existing filter
-			atom_cast.filters -= filter_info["name"] // We're trapped in the belly of this horrible machine
-		filter_cache += filter(arglist(arguments)) // And the machine is bleeding to death
-
+	// Replace the entire list once to preserve priority order across named filter replacements.
 	atom_cast.filters = filter_cache
 	UNSETEMPTY(filter_data)
 

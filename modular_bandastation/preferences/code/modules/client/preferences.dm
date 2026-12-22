@@ -29,9 +29,7 @@
 	apply_all_client_preferences()
 	tainted_character_profiles = TRUE
 	for(var/list/assignments in list(job_assigned_profiles, pref_job_slots))
-		for(var/job, slot in assignments)
-			if(slot > max_save_slots)
-				assignments -= job
+		values_cut_over(assignments, max_save_slots)
 
 	if(default_slot > max_save_slots)
 		switch_to_slot(initial(default_slot))

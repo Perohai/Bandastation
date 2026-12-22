@@ -1,0 +1,104 @@
+/**
+ * Parent type for department equipment vendors.
+ *
+ * Inherits the regular vending machine stock, restocking, maintenance, breaking,
+ * and TGUI behaviour. It only adds personal voucher claims on top so one crew
+ * member cannot empty a shared department vendor.
+ */
+/obj/machinery/vending/equipment
+	name = "\improper Department Equipment Vendor"
+	desc = "A vending machine stocked with department-issued equipment."
+	icon = 'icons/obj/machines/vending.dmi'
+	icon_state = "generic"
+	all_products_free = TRUE
+	allow_custom = FALSE
+	/// Physical voucher type accepted by this vendor.
+	var/voucher_type = /obj/item/equipment_voucher
+	/// Optional map of product typepath to claim group key. Unlisted products form their own group.
+	var/list/claim_groups = list()
+
+/// Returns the claim group a product belongs to.
+/obj/machinery/vending/equipment/proc/get_claim_group(product_path)
+	return claim_groups[product_path] || product_path
+
+/// Returns every distinct claim group offered by the vendor.
+/obj/machinery/vending/equipment/proc/get_claim_groups()
+	var/list/groups = list()
+	for(var/datum/data/vending_product/record as anything in product_records + coin_records + hidden_records)
+		groups |= get_claim_group(record.product_path)
+	return groups
+
+/// Returns every matching voucher currently carried by the user.
+/obj/machinery/vending/equipment/proc/get_vouchers(mob/user)
+	var/list/vouchers = list()
+	if(!isliving(user))
+		return vouchers
+	for(var/obj/item/equipment_voucher/voucher as anything in user.get_all_contents())
+		if(istype(voucher, voucher_type))
+			vouchers += voucher
+	return vouchers
+
+/// Whether any carried voucher can still claim this group.
+/obj/machinery/vending/equipment/proc/can_claim_group(list/vouchers, group)
+	for(var/obj/item/equipment_voucher/voucher as anything in vouchers)
+		if(!voucher.has_claimed(group))
+			return TRUE
+	return FALSE
+
+/// Whether one of the carried vouchers already redeemed this exact product.
+/obj/machinery/vending/equipment/proc/is_product_claimed(list/vouchers, group, product_path)
+	for(var/obj/item/equipment_voucher/voucher as anything in vouchers)
+		if(voucher.claimed_groups[group] == product_path)
+			return TRUE
+	return FALSE
+
+/// Number of claim groups the user has not yet redeemed for this vendor.
+/obj/machinery/vending/equipment/proc/get_remaining_claims(list/vouchers)
+	if(!length(vouchers))
+		return 0
+	var/remaining = 0
+	for(var/group in get_claim_groups())
+		if(can_claim_group(vouchers, group))
+			remaining++
+	return remaining
+
+/// Mirrors the sanitized product key used by the standard vending UI.
+/obj/machinery/vending/equipment/proc/get_product_ui_key(product_path)
+	return replacetext(replacetext("[product_path]", "/obj/item/", ""), "/", "-")
+
+/obj/machinery/vending/equipment/vend_product(datum/data/vending_product/item_record, mob/user)
+	var/group = get_claim_group(item_record.product_path)
+	for(var/obj/item/equipment_voucher/voucher as anything in get_vouchers(user))
+		if(voucher.has_claimed(group))
+			continue
+		. = ..()
+		if(.)
+			voucher.claimed_groups[group] = item_record.product_path
+		return
+
+	var/obj/item/product = item_record.product_path
+	speak("Для получения [declent_ru_initial(product::name, GENITIVE, product::name)] нужен неиспользованный ваучер на снаряжение.")
+	if(icon_deny)
+		flick(icon_deny, src)
+	return null
+
+/obj/machinery/vending/equipment/ui_data(mob/user)
+	. = ..()
+	var/list/vouchers = get_vouchers(user)
+	.["voucher"] = list(
+		"has_voucher" = length(vouchers) > 0,
+		"remaining" = get_remaining_claims(vouchers),
+		"total" = length(get_claim_groups()),
+	)
+
+	var/list/stock = .["stock"]
+	if(!islist(stock))
+		return
+	for(var/datum/data/vending_product/record as anything in product_records + coin_records + hidden_records)
+		var/list/stock_entry = stock[get_product_ui_key(record.product_path)]
+		if(!islist(stock_entry))
+			continue
+		var/group = get_claim_group(record.product_path)
+		var/group_blocked = length(vouchers) && !can_claim_group(vouchers, group)
+		stock_entry["claimed"] = group_blocked && is_product_claimed(vouchers, group, record.product_path)
+		stock_entry["unavailable"] = group_blocked && !stock_entry["claimed"]

@@ -27,6 +27,22 @@
 	TEST_ASSERT_EQUAL(counts[/datum/job/away_mission/mule/gunner], 1, "A tied gunner draw must award exactly one seat")
 	TEST_ASSERT_EQUAL(counts[/datum/job/away_mission/mule/crew], 4, "Remaining pirates must fill the four boarding crew seats")
 
+/// The medieval pirate's dash picks a nearest tile within range, including ties on the boundary.
+/datum/unit_test/pirate_dash/Run()
+	var/turf/start = get_step(run_loc_floor_bottom_left, NORTHEAST)
+	var/mob/living/carbon/human/pirate = allocate(/mob/living/carbon/human/consistent, start)
+	var/datum/action/cooldown/mob_cooldown/dash/dash = allocate(/datum/action/cooldown/mob_cooldown/dash, pirate)
+	dash.Grant(pirate)
+	dash.dash_range = 1
+
+	dash.dash_to(get_ranged_target_turf(start, EAST, 3))
+	TEST_ASSERT_EQUAL(get_turf(pirate), start, "No destination was close enough to the distant target.")
+	var/turf/target = get_ranged_target_turf(start, EAST, 2)
+	dash.dash_to(target)
+	TEST_ASSERT_EQUAL(get_dist(pirate, target), 1, "A tied destination exactly at the range limit should be valid.")
+	dash.dash_to(target)
+	TEST_ASSERT_EQUAL(get_turf(pirate), target, "A reachable target should win over farther destinations.")
+
 /** Existing off-station records must not leak into the station manifest's unassigned section. */
 /datum/unit_test/pirate_manifest/Run()
 	var/datum/record/crew/pirate = allocate(/datum/record/crew)

@@ -25216,11 +25216,9 @@
 /turf/open/floor/iron/dark,
 /area/station/security/courtroom)
 "fOC" = (
-/obj/structure/closet/secure_closet/security/sec,
-/obj/item/clothing/mask/balaclava,
-/obj/structure/window/reinforced/spawner/directional/east,
 /obj/machinery/light/directional/east,
 /obj/effect/turf_decal/delivery/red,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "fOD" = (
@@ -26790,10 +26788,8 @@
 /turf/open/floor/iron,
 /area/station/hallway/primary/starboard)
 "ghG" = (
-/obj/structure/window/reinforced/spawner/directional/south,
-/obj/structure/window/reinforced/spawner/directional/west,
-/obj/effect/turf_decal/bot_red,
-/obj/effect/landmark/secequipment,
+/obj/effect/turf_decal/delivery/red,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "ghH" = (
@@ -57248,11 +57244,9 @@
 /turf/open/floor/iron,
 /area/station/command/bridge)
 "nkz" = (
-/obj/structure/window/reinforced/spawner/directional/west,
 /obj/effect/turf_decal/delivery/red,
-/obj/structure/closet/secure_closet/security/sec,
-/obj/item/clothing/mask/balaclava,
 /obj/structure/sign/departments/restroom/directional/north,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "nkA" = (
@@ -60101,11 +60095,9 @@
 /turf/open/floor/wood,
 /area/station/service/library)
 "nTy" = (
-/obj/structure/window/reinforced/spawner/directional/west,
 /obj/machinery/light/directional/west,
 /obj/effect/turf_decal/delivery/red,
-/obj/structure/closet/secure_closet/security/sec,
-/obj/item/clothing/mask/balaclava,
+/obj/machinery/vending/equipment/security,
 /turf/open/floor/iron/dark,
 /area/station/security/lockers)
 "nTF" = (
@@ -64837,14 +64829,6 @@
 "oZN" = (
 /turf/open/floor/iron/dark,
 /area/station/medical/surgery/theatre)
-"oZQ" = (
-/obj/structure/closet/secure_closet/security/sec,
-/obj/structure/window/reinforced/spawner/directional/east,
-/obj/effect/turf_decal/delivery/red,
-/obj/item/clothing/mask/balaclava,
-/obj/structure/sign/departments/restroom/directional/north,
-/turf/open/floor/iron/dark,
-/area/station/security/lockers)
 "oZU" = (
 /obj/machinery/computer/overmap_dock_controller{
 	dir = 4;
@@ -67326,14 +67310,6 @@
 	},
 /turf/open/floor/carpet,
 /area/station/service/chapel)
-"pCL" = (
-/obj/structure/closet/secure_closet/security/sec,
-/obj/item/clothing/mask/balaclava,
-/obj/structure/window/reinforced/spawner/directional/east,
-/obj/structure/window/reinforced/spawner/directional/south,
-/obj/effect/turf_decal/delivery/red,
-/turf/open/floor/iron/dark,
-/area/station/security/lockers)
 "pCP" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
@@ -201097,9 +201073,9 @@ lLX
 nMz
 lLX
 nMz
-oZQ
+nkz
 fOC
-pCL
+ghG
 rVX
 pDu
 bjC

@@ -38,7 +38,9 @@
 	return ..()
 
 /obj/item/gun/ballistic/rifle/can_shoot()
-	return ..() && !bolt_locked
+	if (bolt_locked)
+		return FALSE
+	return ..()
 
 /obj/item/gun/ballistic/rifle/examine(mob/user)
 	. = ..()
@@ -290,7 +292,9 @@
 	rack()
 
 /obj/item/gun/ballistic/rifle/rebarxbow/can_shoot()
-	return ..() && !bolt_locked
+	if (bolt_locked)
+		return FALSE
+	return ..()
 
 /obj/item/gun/ballistic/rifle/rebarxbow/shoot_with_empty_chamber(mob/living/user)
 	if(chambered || !magazine || !length(magazine.contents))

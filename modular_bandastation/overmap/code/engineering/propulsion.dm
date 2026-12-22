@@ -4,6 +4,8 @@
 	var/requires_combustion = FALSE
 	/// Gas receiver supplying this nozzle, without retaining a dismantled machine.
 	var/datum/weakref/combustion_feed
+	/// Directional plume masks for the three thrust levels of this nozzle.
+	var/exhaust_icon = 'modular_bandastation/overmap/icons/nozzle_flame.dmi'
 	/// Exhaust plume shown while the nozzle delivers commanded thrust.
 	var/mutable_appearance/exhaust
 	/// Plume colours from the nozzle outward; bluespace drives by default.
@@ -49,7 +51,7 @@
 	if(exhaust)
 		cut_overlay(exhaust)
 	last_exhaust_gradient = gradient
-	exhaust = make_mutable_appearance_directional(mutable_appearance('modular_bandastation/overmap/icons/nozzle_flame.dmi', flame_state), dir)
+	exhaust = make_mutable_appearance_directional(mutable_appearance(exhaust_icon, flame_state), dir)
 	// The sprite starts at the near edge of the tile immediately outside the nozzle.
 	var/list/offset = dir2offset(dir)
 	exhaust.pixel_x = (bound_width - ICON_SIZE_X + offset[1] * (bound_width + ICON_SIZE_X)) / 2

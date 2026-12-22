@@ -70,7 +70,7 @@
 	// Align chart east with deck east so the shot enters through this wall at the centre of the hull's east face.
 	navigation.sector.place_ship(navigation, stopped_x - 75, navigation.motion.sector_y, dir2angle(ship.preferred_direction))
 	var/turf/hull_edge = locate(ship.x + 1, ship.y + 1, ship.z)
-	hull_edge = hull_edge.ChangeTurf(/turf/closed/wall)
+	hull_edge = hull_edge.ChangeTurf(/turf/closed/wall/mineral/titanium)
 	var/turf/adjacent_deck = get_step(hull_edge, NORTH)
 	var/turf/outside_deck = get_step(hull_edge, SOUTHEAST)
 	outside_deck = outside_deck.ChangeTurf(/turf/open/floor/plating)
@@ -87,12 +87,60 @@
 	TEST_ASSERT(direct_acid.acid_volume > 50 && direct_acid.acid_volume > splash_acid.acid_volume, "The direct hit must leave a heavier acid coating than the splash or the old glob.")
 	TEST_ASSERT(direct_acid.acid_power > splash_acid.acid_power, "The direct coating must corrode more strongly than the splash.")
 	TEST_ASSERT_NULL(outside_deck.GetComponent(/datum/component/acid), "Splash must stay within the targeted hull, even next to an acidable tile.")
+	direct_acid.process(1)
+	TEST_ASSERT(direct_acid.parent_integrity < initial(direct_acid.parent_integrity), "The actual sector shot must start dissolving titanium.")
 
 	worm.take_damage(worm.health)
 	navigation.observer.next_scan = world.time
 	TEST_ASSERT(navigation.scan_sector(), "The scanner must sample the worm again after the lethal hit.")
 	echoes = navigation.observer.ship_echo_data()
 	TEST_ASSERT(length(echoes) == 1 && echoes[1]["id"] == echo["id"] && echoes[1]["fauna"]["dead"], "The same sonar contact must now identify the worm as dead.")
+
+/// The native acid clock must breach plating under sustained fire without weakening adjacent walls.
+/datum/unit_test/overmap_docking/worm_hull_corrosion/Run()
+	var/turf/edge = get_step(ship, NORTHEAST).ChangeTurf(/turf/closed/wall/mineral/titanium)
+	var/turf/flank = get_step(edge, NORTH).ChangeTurf(/turf/closed/wall/mineral/titanium)
+	var/turf/entry = get_step(edge, EAST)
+	// Previous weak acid must not immunize the wall against incoming bile.
+	edge.acid_act(10, 1)
+	// Give ordinary acid enough volume to outlast the entire attack.
+	flank.acid_act(ACID_POWER_MELT_TURF, 1000)
+	for(var/hit in 1 to 4)
+		var/obj/projectile/bullet/overmap_kinetic/worm_acid/glob = allocate(__IMPLIED_TYPE__, entry)
+		glob.target_hull_ref = WEAKREF(ship)
+		edge.bullet_act(glob)
+		var/datum/component/acid/direct = edge.GetComponent(/datum/component/acid)
+		var/datum/component/acid/splash = flank.GetComponent(/datum/component/acid)
+		TEST_ASSERT(direct && splash, "Both hull tiles must be coated.")
+		// Advance one normal spit interval in one-second acid ticks.
+		for(var/second in 1 to 8)
+			splash.process(1)
+			if(!QDELETED(direct))
+				direct.process(1)
+		TEST_ASSERT_EQUAL(splash.parent_integrity, initial(splash.parent_integrity), "Splash and ordinary acid must not dissolve titanium.")
+		if(hit == 1)
+			TEST_ASSERT(iswallturf(edge) && direct.stage > 0, "One hit must visibly corrode the wall without an immediate breach.")
+		if(!iswallturf(edge))
+			break
+	TEST_ASSERT(!edge.density && !edge.GetComponent(/datum/component/acid), "Repeated hits must open the hull and clear the coating with the old wall.")
+
+/// Ordinary acid cannot extend the penetrating part of a partially blocked hit.
+/datum/unit_test/overmap_docking/worm_acid_mixture/Run()
+	var/turf/edge = get_step(ship, NORTHEAST).ChangeTurf(/turf/closed/wall/mineral/plastitanium)
+	var/obj/projectile/bullet/overmap_kinetic/worm_acid/glob = allocate(__IMPLIED_TYPE__, get_step(edge, EAST))
+	glob.target_hull_ref = WEAKREF(ship)
+	edge.bullet_act(glob, blocked = 90)
+	edge.acid_act(ACID_POWER_MELT_TURF, 1000)
+	var/datum/component/acid/coating = edge.GetComponent(/datum/component/acid)
+	TEST_ASSERT_NOTNULL(coating, "A partial hit must leave acid on the wall.")
+	// The first tick consumes more than the ten units of bile, leaving ordinary acid behind.
+	coating.process(1)
+	var/remaining = coating.parent_integrity
+	TEST_ASSERT(remaining < initial(coating.parent_integrity), "The unblocked part of the glob must corrode the hull.")
+	coating.process(1)
+	TEST_ASSERT_EQUAL(coating.parent_integrity, remaining, "An ordinary coating must stop short of eating through armour.")
+	edge.wash(CLEAN_TYPE_ACID)
+	TEST_ASSERT_NULL(edge.GetComponent(/datum/component/acid), "Washing the wall must stop corrosion.")
 
 /// A sonar fix moves the final waypoint of a pursuit until the pilot takes control.
 /datum/unit_test/overmap_docking/biosignature_pursuit/Run()

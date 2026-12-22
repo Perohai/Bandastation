@@ -139,10 +139,6 @@
 /datum/techweb/proc/get_researched_nodes()
 	return researched_nodes - hidden_nodes
 
-/// Check if we can add a design to this techweb
-/datum/techweb/proc/is_valid_design(datum/design/design)
-	return TRUE
-
 /**
  * Adds a design to this techweb
  *
@@ -152,12 +148,9 @@
  * * add_to - A custom list to add the node to, overwriting research_designs.
  */
 /datum/techweb/proc/add_design(datum/design/design, custom = FALSE, list/add_to)
-	SHOULD_NOT_OVERRIDE(TRUE)
-
-	if(ispath(design, /datum/design))
+	if(ispath(design))
 		design = SSresearch.techweb_designs[design]
-
-	if(!istype(design) || !is_valid_design(design))
+	if(!istype(design))
 		return FALSE
 
 	if(custom)
@@ -171,13 +164,8 @@
 	for(var/unlocked_by in design.unlocked_by)
 		hidden_nodes -= unlocked_by
 
-	design_added(design)
 	SEND_SIGNAL(src, COMSIG_TECHWEB_ADD_DESIGN, design, custom)
 	return TRUE
-
-/// A design was added to this techweb
-/datum/techweb/proc/design_added(datum/design/design)
-	return
 
 /**
  * Removes a design from this techweb
@@ -187,11 +175,8 @@
  * * custom - Boolean on whether the node should also be removed from custom_designs
  */
 /datum/techweb/proc/remove_design(datum/design/design, custom = FALSE)
-	SHOULD_NOT_OVERRIDE(TRUE)
-
-	if(ispath(design, /datum/design))
+	if(ispath(design))
 		design = SSresearch.techweb_designs[design]
-
 	if(!istype(design))
 		return FALSE
 
@@ -200,13 +185,8 @@
 
 	researched_designs -= design.type
 
-	design_removed(design)
 	SEND_SIGNAL(src, COMSIG_TECHWEB_REMOVE_DESIGN, design, custom)
 	return TRUE
-
-/// A design was removed from this techweb
-/datum/techweb/proc/design_removed(datum/design/design)
-	return
 
 /datum/techweb/proc/can_afford(list/point_list)
 	for(var/point_type, point_amount in point_list)
@@ -341,8 +321,6 @@
  * * research_source - The thing responsible for researching this node. Used in overrides.
  */
 /datum/techweb/proc/research_node(datum/techweb_node/node, force = FALSE, auto_adjust_cost = TRUE, get_that_dosh = TRUE, atom/research_source)
-	SHOULD_NOT_OVERRIDE(TRUE)
-
 	if(ispath(node))
 		node = SSresearch.techweb_nodes[node]
 	if(!istype(node))
@@ -360,7 +338,6 @@
 		adjust_multiple_points(node_cost)
 		log_message += " at the cost of [json_encode(node_cost)]"
 
-	node_added(node, research_source)
 	//Add to our researched list
 	researched_nodes[node.type] = TRUE
 
@@ -402,10 +379,6 @@
 
 	return TRUE
 
-/// A node was added to this techweb
-/datum/techweb/proc/node_added(datum/techweb_node/node, atom/research_source)
-	return
-
 /**
  * Removes a node from this techweb
  *
@@ -413,20 +386,11 @@
  * * node_path - The instance or typepath of the node to remove
  */
 /datum/techweb/proc/unresearch_node(datum/techweb_node/node_path)
-	SHOULD_NOT_OVERRIDE(TRUE)
+	if(istype(node_path))
+		node_path = node_path.type
 
-	var/datum/techweb_node/node_instance = istype(node_path, /datum/techweb_node) ? node_path : SSresearch.techweb_nodes[node_path]
-	node_path = ispath(node_path, /datum/techweb_node) ? node_path : node_instance.type
-	if(!istype(node_instance))
-		return
-
-	node_removed(node_instance)
 	researched_nodes -= node_path
 	recalculate_nodes(recalculate_designs = TRUE) //Fully rebuild the tree.
-
-/// A node was removed from this techweb
-/datum/techweb/proc/node_removed(datum/techweb_node/node_path)
-	return
 
 /// Boosts a techweb node.
 /datum/techweb/proc/boost_techweb_node(datum/techweb_node/node, list/point_list)
@@ -491,7 +455,7 @@
 	if(researched)
 		researched_nodes[node.type] = TRUE
 		for(var/design_path in SANITIZE_LIST(node.unlocked_designs) - researched_designs)
-			add_design(design_path)
+			add_design(SSresearch.techweb_designs[design_path])
 	else if(available)
 		available_nodes[node.type] = TRUE
 	else if(visible)

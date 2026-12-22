@@ -107,15 +107,19 @@
 			card.AI = null
 	ai_enter_mech(AI)
 
+/// Route the AI's camera and control inputs to its current chassis.
+/obj/vehicle/sealed/mecha/proc/bind_ai_controls(mob/living/silicon/ai/AI)
+	AI.eyeobj?.forceMove(src)
+	AI.eyeobj?.RegisterSignal(src, COMSIG_MOVABLE_MOVED, TYPE_PROC_REF(/mob/eye/camera/ai, update_visibility))
+	AI.controlled_equipment = src
+	AI.remote_control = src
+
 ///Hack and From Card interactions share some code, so leave that here for both to use.
 /obj/vehicle/sealed/mecha/proc/ai_enter_mech(mob/living/silicon/ai/AI)
 	AI.ai_restore_power()
 	mecha_flags |= SILICON_PILOT
 	moved_inside(AI)
-	AI.eyeobj?.forceMove(src)
-	AI.eyeobj?.RegisterSignal(src, COMSIG_MOVABLE_MOVED, TYPE_PROC_REF(/mob/eye/camera/ai, update_visibility))
-	AI.controlled_equipment = src
-	AI.remote_control = src
+	bind_ai_controls(AI)
 	add_occupant(AI)
 
 	var/list/output = list()

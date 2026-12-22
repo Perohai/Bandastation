@@ -147,10 +147,15 @@
 	reloaded.savefile.save()
 	var/datum/client_interface/returning_player = allocate(/datum/client_interface)
 	returning_player.donator_level = DONATOR_TIER_2
+	reloaded.pref_job_slots = list(JOB_CAPTAIN = 9, JOB_JANITOR = 8, JOB_CLOWN = -1, JOB_BARTENDER = 0)
 	reloaded.on_reconnect(returning_player)
 	TEST_ASSERT_EQUAL(length(reloaded.create_character_profiles()), 8, "The slot list did not shrink to the T2 limit.")
 	TEST_ASSERT_EQUAL(reloaded.default_slot, 1, "The active character must be accessible after a downgrade.")
 	TEST_ASSERT_NULL(reloaded.job_assigned_profiles[JOB_ASSISTANT], "A locked character is still assigned to the job.")
+	TEST_ASSERT_NULL(reloaded.pref_job_slots[JOB_CAPTAIN], "A fallback assignment retained a locked slot.")
+	TEST_ASSERT_EQUAL(reloaded.pref_job_slots[JOB_JANITOR], 8, "The last accessible slot was removed.")
+	TEST_ASSERT_EQUAL(reloaded.pref_job_slots[JOB_CLOWN], -1, "The randomized slot was removed.")
+	TEST_ASSERT_EQUAL(reloaded.pref_job_slots[JOB_BARTENDER], 0, "The current slot was removed.")
 	jobs = locate(/datum/preference_middleware/jobs) in reloaded.middleware
 	TEST_ASSERT(!jobs.set_job_to_profile(list("job" = JOB_ASSISTANT, "profile" = 14)), "Assigned a locked slot.")
 	TEST_ASSERT(reloaded.save_character() && reloaded.save_preferences(), "Couldn't save after a downgrade.")

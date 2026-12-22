@@ -210,12 +210,9 @@
 		return TRUE
 	return FALSE
 
+/// Drop expired layers before recalculating the strongest remaining slip effect.
 /datum/component/wet_floor/proc/check(force_update = FALSE)
-	var/changed = FALSE
-	for(var/i in time_left_list)
-		if(time_left_list[i] <= 0)
-			time_left_list -= i
-			changed = TRUE
+	var/changed = length(time_left_list) && values_cut_under(time_left_list, 0, TRUE)
 	if(changed || force_update)
 		update_strength()
 		update_overlay()

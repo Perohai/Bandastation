@@ -146,3 +146,65 @@
 	TEST_ASSERT_EQUAL(driver_account.account_balance, 37.5, "A departed operator received a payment.")
 	TEST_ASSERT_EQUAL(engineer_account.account_balance, 62.5, "A solo operator should get the entire fare.")
 	TEST_ASSERT_EQUAL(payer.account_balance, 0, "The fares do not match the total charged.")
+
+/// Exercise the resident taxi on both Cyberiad overmaps without moving it or spending its charge.
+/datum/unit_test/overmap_comet_ship/Run()
+	var/station_id = SSmapping.current_map?.overmap?["station_id"]
+	if(station_id != "cyberiad")
+		return
+	var/datum/roundstart_away_mission/comet/taxi = locate() in roundstart_away_missions()
+	var/list/ships = taxi?.get_loaded_ships()
+	TEST_ASSERT(length(ships), "The starting fleet must include the Comet taxi.")
+	var/obj/docking_port/mobile/overmap_ship/ship = ships[1]
+	var/datum/overmap/navigation/space/navigation = ship.get_navigation()
+	var/obj/machinery/computer/overmap_navigation/helm = locate() in ship.overmap_consoles
+	TEST_ASSERT(helm?.vessel == ship && helm.is_operational, "The taxi needs a powered helm linked to its hull.")
+	TEST_ASSERT_EQUAL(length(ship.engine_list), 2, "The taxi needs two independently registered twin-nozzle drives.")
+	TEST_ASSERT_EQUAL(ship.initial_engine_power, 4, "The two drives must retain the original nominal thrust.")
+	TEST_ASSERT_EQUAL(ship.delivered_engine_power(), 4, "The taxi must have full thrust without engineering intervention.")
+	TEST_ASSERT(navigation.can_steer_route(navigation.thruster_authority(0.2, 1)), "The taxi needs working lateral thrust, steering and braking.")
+
+	TEST_ASSERT_EQUAL(ship.ship_class, /obj/docking_port/stationary/overmap_berth/standard_s::accepted_ship_class, "The taxi must register as an S-class ship.")
+	TEST_ASSERT(min(ship.width, ship.height) <= /obj/docking_port/stationary/overmap_berth/standard_s::width \
+		&& max(ship.width, ship.height) <= /obj/docking_port/stationary/overmap_berth/standard_s::height, "The loaded [ship.width]x[ship.height] taxi must fit a standard S berth.")
+	var/datum/overmap/site/space/station = navigation.sector.sites[station_id]
+	var/obj/docking_port/stationary/overmap_berth/standard/bay = station?.berth
+	TEST_ASSERT(istype(bay) && bay.dock_class == "M" && bay.accepts(ship), "The taxi must fit Cyberiad's M berth.")
+	ship.initialize_docking_layers()
+	var/has_hatch = FALSE
+	var/obj/machinery/door/airlock/external/surface_exit
+	var/obj/machinery/computer/overmap_bluespace/jump_terminal
+	var/obj/machinery/power/smes/ship/storage
+	var/obj/machinery/power/port_gen/pacman/ship/generator
+	var/list/occupied_panels = list()
+	var/seats = 0
+	for(var/turf/tile as anything in ship.return_turfs())
+		if(!ship.shuttle_areas[get_area(tile)])
+			continue
+		// Different rooms can still attach equipment to the same wall tile.
+		for(var/obj/fixture in tile)
+			var/datum/component/atom_mounted/mount = fixture.GetComponent(/datum/component/atom_mounted)
+			if(!mount)
+				continue
+			var/turf/panel = get_turf(mount.hanging_support_atom)
+			TEST_ASSERT_NULL(occupied_panels[panel], "[fixture] and [occupied_panels[panel]] share the wall panel at [COORD(panel)].")
+			occupied_panels[panel] = fixture
+		if(istype(get_area(tile), /area/shuttle/overmap_ship/comet/saloon) && (locate(/obj/structure/chair) in tile))
+			seats++
+		for(var/obj/machinery/door/airlock/overmap_docking/ship/hatch in tile)
+			TEST_ASSERT_NULL(bay.hatch_problem(ship, hatch), "The taxi hatch at [COORD(tile)] must have a clear passage.")
+			has_hatch = TRUE
+		surface_exit ||= locate(/obj/machinery/door/airlock/external) in tile
+		jump_terminal ||= locate(/obj/machinery/computer/overmap_bluespace) in tile
+		storage ||= locate(/obj/machinery/power/smes/ship) in tile
+		generator ||= locate(/obj/machinery/power/port_gen/pacman/ship) in tile
+	TEST_ASSERT(seats >= 6, "The passenger compartment needs at least six separate seats.")
+	TEST_ASSERT(has_hatch && surface_exit?.hasPower(), "The taxi needs a docking hatch and a powered exit for surface landings.")
+	TEST_ASSERT(jump_terminal?.navigation() == navigation && navigation.jump_drive(), "The jump terminal and charged drive must belong to this taxi.")
+	TEST_ASSERT(storage?.terminal?.powernet && storage.powernet && storage.output_attempt && storage.ui_data()["charge"] > 0, "The taxi needs a charged, connected SMES.")
+	TEST_ASSERT_NOTEQUAL(storage.terminal.powernet, storage.powernet, "The input and output grids must not bypass the SMES.")
+	TEST_ASSERT(generator?.powernet == storage.terminal.powernet && generator.active && generator.HasFuel(), "A running, fueled generator must feed the SMES input.")
+	for(var/area/compartment as anything in ship.shuttle_areas)
+		if(!compartment.requires_power)
+			continue
+		TEST_ASSERT(compartment.apc?.terminal?.powernet == storage.powernet && compartment.powered(AREA_USAGE_EQUIP), "The APC in [compartment.type] must supply equipment from the SMES output.")

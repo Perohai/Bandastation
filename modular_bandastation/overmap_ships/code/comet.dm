@@ -1,79 +1,93 @@
-/** Passenger conversion of the Pocket Rocket, with a separate set of powered compartments. */
+/// Passenger shuttle with the saloon between the bridge and engineering.
 /area/shuttle/overmap_ship/comet
 	name = "Такси «Комета»"
 	requires_power = TRUE
 
 /area/shuttle/overmap_ship/comet/bridge
-	name = "Комета: рубка"
+	name = "Комета: кабина водителя"
 
-/area/shuttle/overmap_ship/comet/cargo
-	name = "Комета: грузовой отсек"
-
-/area/shuttle/overmap_ship/comet/crew
-	name = "Комета: жилой отсек"
-
-/area/shuttle/overmap_ship/comet/crew/canteen
+/area/shuttle/overmap_ship/comet/saloon
 	name = "Комета: пассажирский салон"
 
-/area/shuttle/overmap_ship/comet/maintenance/central
-	name = "Комета: технический отсек"
+/area/shuttle/overmap_ship/comet/engineering
+	name = "Комета: машинное отделение"
 
-/** The starting taxi has its own callsign even when a Pocket Rocket is purchased. */
+/area/shuttle/overmap_ship/comet/exterior
+	name = "Комета: наружная обшивка"
+	monitored_compartment = FALSE
+	requires_power = FALSE
+	vacuum_by_design = TRUE
+
+/// Keep the civilian callsign on the board through console repairs.
 /obj/item/circuitboard/computer/overmap_transponder/comet
 	registration_faction = "Независимые"
 	callsign = "Такси «Комета»"
+	build_path = /obj/machinery/computer/overmap_transponder/comet
 
 /obj/machinery/computer/overmap_transponder/comet
 	circuit = /obj/item/circuitboard/computer/overmap_transponder/comet
 
-/// Single-tile markings travel and rotate with their own section of the shuttle.
+/// Directional, single-tile panels remain attached during native shuttle rotation.
 /obj/effect/turf_decal/comet
-	abstract_type = /obj/effect/turf_decal/comet
 	icon = 'modular_bandastation/overmap_ships/icons/comet_livery.dmi'
+	icon_state = "runner"
 
-/// Fit the stripe above the titanium skin and below the wall-mounted equipment.
 /obj/effect/turf_decal/comet/hull
-	abstract_type = /obj/effect/turf_decal/comet/hull
+	icon_state = "checks"
 	layer = ABOVE_NORMAL_TURF_LAYER
 
-/obj/effect/turf_decal/comet/hull/checks
-	icon_state = "checks"
+/// The panorama uses the same grille and RCD memory as a standard shuttle window.
+/obj/effect/spawner/structure/window/reinforced/shuttle/comet
+	icon = 'modular_bandastation/overmap_ships/icons/comet_livery.dmi'
+	icon_state = "panorama_mid"
+	spawn_list = list(/obj/structure/grille)
 
-/obj/effect/turf_decal/comet/hull/checks_start
-	icon_state = "checks_start"
+/obj/effect/spawner/structure/window/reinforced/shuttle/comet/Initialize(mapload)
+	. = ..()
+	new /obj/structure/window/reinforced/shuttle/comet(loc, dir, icon_state)
 
-/obj/effect/turf_decal/comet/hull/checks_end
-	icon_state = "checks_end"
+/// Each pane carries its own frame so a damaged or removed window exposes the grille.
+/obj/structure/window/reinforced/shuttle/comet
+	icon = 'modular_bandastation/overmap_ships/icons/comet_livery.dmi'
+	icon_state = "panorama_mid"
+	base_icon_state = null
+	smoothing_flags = NONE
+	canSmoothWith = null
 
-/obj/effect/turf_decal/comet/hull/checks_corner
-	icon_state = "checks_corner"
+/obj/structure/window/reinforced/shuttle/comet/Initialize(mapload, direct, panel_state)
+	. = ..()
+	// Full-tile windows clear their direction during initialization.
+	setDir(direct || initial(dir))
+	icon_state = panel_state || initial(icon_state)
 
-/obj/effect/turf_decal/comet/hull/bow
-	icon_state = "bow"
+/// Shared visuals only. Each door keeps its own access, atmosphere and docking rules.
+/obj/machinery/door/airlock/command/comet
+	icon = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	overlays_file = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	note_overlay_file = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	generate_map_preview = FALSE
 
-/obj/effect/turf_decal/comet/hull/name_left
-	icon_state = "name_left"
+/obj/machinery/door/airlock/external/comet
+	icon = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	overlays_file = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	note_overlay_file = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	generate_map_preview = FALSE
 
-/obj/effect/turf_decal/comet/hull/name_middle
-	icon_state = "name_middle"
+/obj/machinery/door/airlock/overmap_docking/ship/comet
+	icon = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	overlays_file = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	note_overlay_file = 'modular_bandastation/overmap_ships/icons/comet_airlocks.dmi'
+	generate_map_preview = FALSE
 
-/obj/effect/turf_decal/comet/hull/name_right
-	icon_state = "name_right"
+/// Two serviceable twin-nozzle drives retain the output of the four original mounts.
+/obj/machinery/power/shuttle_engine/propulsion/argos/comet
+	name = "спаренный блюспейс-двигатель «Кометы»"
+	desc = "Маршевый двигатель пассажирского шаттла. Оба сопла питаются от одного блюспейс-привода."
+	icon = 'modular_bandastation/overmap_ships/icons/comet_drive.dmi'
+	icon_state = "drive"
+	exhaust_icon = 'modular_bandastation/overmap_ships/icons/comet_drive.dmi'
+	circuit = /obj/item/circuitboard/machine/engine/propulsion/comet
 
-/obj/effect/turf_decal/comet/hull/taxi_left
-	icon_state = "taxi_left"
-
-/obj/effect/turf_decal/comet/hull/taxi_right
-	icon_state = "taxi_right"
-
-/obj/effect/turf_decal/comet/rug_left
-	icon_state = "rug_left"
-
-/obj/effect/turf_decal/comet/rug_right
-	icon_state = "rug_right"
-
-/obj/effect/turf_decal/comet/medallion
-	icon_state = "medallion"
-
-/obj/effect/turf_decal/comet/aisle
-	icon_state = "aisle"
+/obj/item/circuitboard/machine/engine/propulsion/comet
+	name = /obj/machinery/power/shuttle_engine/propulsion/argos/comet::name
+	build_path = /obj/machinery/power/shuttle_engine/propulsion/argos/comet

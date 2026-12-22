@@ -17,8 +17,6 @@
 	///Whether the tank starts pressurized
 	var/start_full = FALSE
 	///Pumping
-	///The connected air port, if we have one
-	var/obj/machinery/atmospherics/components/unary/portables_connector/connected_port
 	///Whether the pump is moving the air from/to the connected port
 	var/tank_pump_active = FALSE
 	///Direction of the pump - into the tank from the port or the air (PUMP_IN) or from the tank (PUMP_OUT)
@@ -58,16 +56,10 @@
 	STOP_PROCESSING(SSobj, src)
 	return ..()
 
+/// Refresh the cabin seal indicator even when the tank was toggled remotely.
 /obj/item/mecha_parts/mecha_equipment/air_tank/set_active(active)
 	. = ..()
-	if(active)
-		var/datum/action/action = locate(/datum/action/vehicle/sealed/mecha/mech_toggle_cabin_seal) in usr.actions
-		action.button_icon_state = "mech_cabin_[chassis.cabin_sealed ? "pressurized" : "open"]"
-		action.build_all_button_icons()
-	else
-		var/datum/action/action = locate(/datum/action/vehicle/sealed/mecha/mech_toggle_cabin_seal) in usr.actions
-		action.button_icon_state = "mech_cabin_[chassis.cabin_sealed ? "closed" : "open"]"
-		action.build_all_button_icons()
+	chassis?.update_cabin_seal_buttons(active)
 
 /obj/item/mecha_parts/mecha_equipment/air_tank/process(seconds_per_tick)
 	if(!chassis)
@@ -98,7 +90,7 @@
 
 /obj/item/mecha_parts/mecha_equipment/air_tank/proc/disconnect_air()
 	SIGNAL_HANDLER
-	if(connected_port && internal_tank.disconnect())
+	if(internal_tank?.disconnect())
 		to_chat(chassis.occupants, "[icon2html(src, chassis.occupants)][span_warning("Air port connection has been severed!")]")
 		log_message("Lost connection to gas port.", LOG_MECHA)
 

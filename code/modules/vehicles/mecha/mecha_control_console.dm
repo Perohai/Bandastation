@@ -56,9 +56,9 @@
 			var/obj/item/mecha_parts/mecha_tracking/our_mecha_tracker = locate(params["tracker_ref"])
 			if(!istype(our_mecha_tracker))
 				return
-			var/message = tgui_input_text(usr, "Input message", "Transmit message", max_length = MAX_MESSAGE_LEN)
 			var/obj/vehicle/sealed/mecha/our_mecha = our_mecha_tracker.chassis
-			if(trim(message) && our_mecha)
+			var/message = tgui_input_text(usr, "Input message", "Transmit message", max_length = MAX_MESSAGE_LEN)
+			if(trim(message) && !QDELETED(our_mecha_tracker) && our_mecha_tracker.chassis == our_mecha && (our_mecha in GLOB.mechas_list))
 				to_chat(our_mecha.occupants, message)
 				to_chat(usr, span_notice("Message sent."))
 				. = TRUE
@@ -67,7 +67,7 @@
 			if(!istype(our_mecha_tracker))
 				return
 			var/obj/vehicle/sealed/mecha/our_mecha = our_mecha_tracker.chassis
-			if(our_mecha)
+			if(our_mecha in GLOB.mechas_list)
 				our_mecha_tracker.remote_emp_triggered()
 				usr.log_message("has activated remote EMP on exosuit [our_mecha], located at [loc_name(our_mecha)], which is currently [LAZYLEN(our_mecha.occupants) ? "occupied by [our_mecha.occupants.Join(", ")]." : "without a pilot."]", LOG_ATTACK)
 				usr.log_message("has activated remote EMP on exosuit [our_mecha], located at [loc_name(our_mecha)], which is currently [LAZYLEN(our_mecha.occupants) ? "occupied by [our_mecha.occupants.Join(", ")]." : "without a pilot."]", LOG_GAME, log_globally = FALSE)

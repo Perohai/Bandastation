@@ -95,6 +95,7 @@
 	new /obj/item/flashlight/seclite(src)
 	new /obj/item/door_remote/head_of_security(src)
 	new /obj/item/storage/belt/bandolier(src)
+	new /obj/item/storage/box/security_vouchers(src)
 
 
 /obj/structure/closet/secure_closet/warden/populate_contents_immediate()

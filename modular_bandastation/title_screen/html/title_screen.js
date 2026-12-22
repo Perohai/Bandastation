@@ -228,8 +228,12 @@ function updateExternalWindowPos() {
 
 window.addEventListener('resize', updateExternalWindowPos);
 
-/* Return focus to Byond after click */
 function reFocus() {
+  // The BYOND bridge can become available after the page loads.
+  if (typeof window.BYOND?.winset === 'function') {
+    window.BYOND.winset('mapwindow.map', { focus: true });
+    return;
+  }
   call_byond('focus', true);
 }
 

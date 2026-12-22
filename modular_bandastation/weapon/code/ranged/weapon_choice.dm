@@ -58,13 +58,15 @@
 		"weapon_type" = "other",
 	)
 	var/list/modes = list()
-	if(istype(weapon, /obj/item/gun/ballistic))
-		var/obj/item/gun/ballistic/ballistic_gun = weapon
+	var/obj/item/gun/ballistic/ballistic_gun = weapon
+	if(istype(ballistic_gun))
 		info["weapon_type"] = "ballistic"
+		var/obj/item/ammo_casing/casing = weapon.chambered
 		var/obj/item/ammo_box/magazine/magazine = ballistic_gun.magazine
 		if(magazine)
 			info["magazine_size"] = magazine.max_ammo
-		var/obj/item/ammo_casing/casing = ballistic_gun.chambered || magazine?.get_round()
+			if(!casing)
+				casing = magazine.get_round()
 		if(casing)
 			var/list/mode = build_mode_info(casing, weapon)
 			if(mode)
@@ -116,13 +118,6 @@
 		mode["hits_to_exhaust"] = HITS_TO_CRIT(total_stamina)
 	return mode
 
-/obj/item/choice_beacon/weapon/security_pistol/generate_display_names()
-	var/static/list/selectable_gun_types = list(
-		"Пистолет GP-9 9x25мм" = /obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec,
-		"Энергетический пистолет дизейблер" = /obj/item/gun/energy/disabler,
-	)
-	return selectable_gun_types
-
 /obj/item/choice_beacon/weapon/blueshield
 	name = "blueshield sidearm weapon beacon"
 
@@ -150,12 +145,6 @@
 /obj/structure/closet/secure_closet/hos/PopulateContents()
 	. = ..()
 	new /obj/item/clothing/accessory/holster(src)
-
-/datum/outfit/job/security
-	suit_store = null
-	backpack_contents = list(
-		/obj/item/choice_beacon/weapon/security_pistol = 1,
-	)
 
 /datum/objective_item/steal/hoslaser
 	name = "персональное оружие главы службы безопасности"

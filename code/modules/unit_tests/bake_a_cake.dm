@@ -87,10 +87,15 @@
 	cake_slice.attack_hand(human) // Pick it up
 	var/datum/component/edible/edible_comp = cake_slice.GetComponent(/datum/component/edible)
 	edible_comp.eat_time = 0
+	cake_slice.crafted_food_buff = /datum/status_effect/food/haste
 	var/move_delay_before = human.cached_multiplicative_slowdown
 	var/action_delay_before = human.cached_multiplicative_actions_slowdown
 	cake_slice.attack(human, human) // Eat it
 	var/datum/status_effect/food/effect = locate(/datum/status_effect/food) in human.status_effects
 	TEST_ASSERT_NOTNULL(effect, "Eating the cake had no effect!")
-	TEST_ASSERT(human.cached_multiplicative_slowdown < move_delay_before, "Eating the cake did not speed up movement.")
+	var/datum/movespeed_modifier/food_haste/haste = human.has_movespeed_modifier(/datum/movespeed_modifier/food_haste)
+	TEST_ASSERT_NOTNULL(haste, "Eating the cake did not apply the movement modifier.")
+	TEST_ASSERT(haste.multiplicative_slowdown < 0, "Eating the cake did not grant a movement bonus.")
+	// The minimal CI config has zero RUN_DELAY, so even a valid bonus scales to zero.
+	TEST_ASSERT(abs(human.cached_multiplicative_slowdown - move_delay_before - haste.get_rp_speed()) < 0.001, "The movement delay did not reflect the food bonus.")
 	TEST_ASSERT(human.cached_multiplicative_actions_slowdown < action_delay_before, "Eating the cake did not speed up actions.")

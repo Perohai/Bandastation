@@ -1,7 +1,6 @@
 /datum/unit_test/sidearm_delivery_cases/Run()
 	var/obj/item/clothing/accessory/holster/holster = allocate(/obj/item/clothing/accessory/holster)
 	var/list/beacon_types = list(
-		/obj/item/choice_beacon/weapon/security_pistol = 2,
 		/obj/item/choice_beacon/weapon/hos = 4,
 		/obj/item/choice_beacon/weapon/blueshield = 4,
 	)

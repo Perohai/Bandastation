@@ -112,6 +112,7 @@
 	/// A forced piercing hit must not create another splash.
 	var/splashed = FALSE
 
+/// Only a direct hit on the targeted ship can eat through blast-resistant plating.
 /obj/projectile/bullet/overmap_kinetic/worm_acid/on_hit(atom/target, blocked = 0, pierce_hit)
 	var/turf/center = get_turf(target)
 	. = ..()
@@ -119,9 +120,14 @@
 		return
 	splashed = TRUE
 	var/acid_fraction = impact_strength * (1 - blocked / 100)
-	if(!QDELETED(target))
-		target.acid_act(ACID_POWER_MELT_TURF * 1.25, 100 * acid_fraction)
 	var/obj/docking_port/mobile/overmap_ship/hull = target_hull_ref?.resolve()
+	if(!QDELETED(target))
+		var/direct_volume = 100 * acid_fraction
+		target.acid_act(ACID_POWER_MELT_TURF * 1.25, direct_volume)
+		if(iswallturf(target) && !QDELETED(hull) && hull.is_in_shuttle_bounds(center) && hull.shuttle_areas[get_area(center)])
+			var/datum/component/acid/coating = center.GetComponent(/datum/component/acid)
+			if(coating)
+				coating.strong_wall_volume = min(coating.acid_volume, coating.strong_wall_volume + direct_volume)
 	for(var/turf/tile as anything in RANGE_TURFS(1, center))
 		if(tile == target)
 			continue

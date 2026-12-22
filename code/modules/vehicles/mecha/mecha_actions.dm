@@ -64,7 +64,7 @@
 	. = ..()
 	if(!.)
 		return
-	if(!chassis || !(owner in chassis.occupants))
+	if(!chassis || (!chassis.is_occupant(owner) && !chassis.mecha_control_flags(owner)))
 		return
 
 	chassis.ui_interact(owner)
@@ -81,7 +81,7 @@
 	. = ..()
 	if(!.)
 		return
-	if(!chassis || !(owner in chassis.occupants))
+	if(!chassis || (!chassis.is_occupant(owner) && !(chassis.mecha_control_flags(owner) & VEHICLE_CONTROL_EQUIPMENT)))
 		return
 
 	chassis.set_safety(owner)
@@ -102,7 +102,7 @@
 	. = ..()
 	if(!.)
 		return
-	if(!chassis || !(owner in chassis.occupants))
+	if(!chassis || (!chassis.is_occupant(owner) && !(chassis.mecha_control_flags(owner) & VEHICLE_CONTROL_DRIVE)))
 		return
 
 	chassis.toggle_strafe()

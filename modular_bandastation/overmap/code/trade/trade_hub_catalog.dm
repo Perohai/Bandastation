@@ -729,7 +729,6 @@
 	catalogue_groups = list(
 		"Armory" = "Оружейные поставки",
 		"Canisters & Materials" = "Электроника",
-		"Requisitions" = "Оружейные поставки",
 	)
 	stock = list(
 		/datum/supply_pack/engineering/tools = 3,
@@ -1048,7 +1047,6 @@
 		"Livestock" = "Животноводство",
 		"Security" = "Снаряжение охраны",
 		"Armory" = "Оружейные поставки",
-		"Requisitions" = "Оружейные поставки",
 		"Vending Restocks" = "Снабжение автоматов",
 		"Service" = "Сервисное снабжение",
 		"Miscellaneous Supplies" = "Сервисное снабжение",

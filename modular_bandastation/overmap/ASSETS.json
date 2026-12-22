@@ -68,9 +68,9 @@
 		},
 		{
 			"path": "modular_bandastation/overmap/docs/comet-ship.png",
-			"sha256": "480728dfb01bf931832ec91ebaf70a3bda785abdacad757ca1d91c13ea2e8f72",
+			"sha256": "667f5337625a148b4346fbd7d6ece9d992fc3be2d55984684e332aa6ad992a77",
 			"license": "CC-BY-SA-3.0",
-			"authors": ["Voidcrew-LRP, Shiptest, Whitesands and TG contributors", "BandaStation contributors"],
+			"authors": ["tgstation contributors", "BandaStation contributors"],
 			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#такси-комета"},
 			"changes": "Full-light BYOND capture of the Comet taxi on the overmap, including the crew."
 		},
@@ -89,6 +89,38 @@
 			"authors": ["BandaStation contributors", "TGUI contributors"],
 			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#такси-комета"},
 			"changes": "Passenger and crew views from TGUI preview with sample bookings and fictional names."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_worn.dmi",
+			"sha256": "f59a2ea64ef8ac30eb0020a5e86ff144f9080519e06775c206bd63553a6dfa69",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Four-direction worn layers for the deployed and sealed suit, plus the visor overlay."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_items.dmi",
+			"sha256": "5b2e5d6c35348954b5e9958b28902f32c0a5289a061b1bb6837d8f737af4eb59",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors", "OpenAI ImageGen (folded control concept)"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Inventory icons for the control and the four suit parts, including an animated active control."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_lefthand.dmi",
+			"sha256": "fd3282f8020917b2f437bb5d1ab913690c93aeed44c1806e222651a9b06ef8ef",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Four-direction control unit sprites anchored to the left hand."
+		},
+		{
+			"path": "modular_bandastation/overmap/icons/corsair_righthand.dmi",
+			"sha256": "4af15b1f975322be0de90db73550f188429b78b310a2cde948d6dc57e1f5e2be",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["Автор эскиза, предоставленного для задачи", "BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#мод-корсар"},
+			"changes": "Four-direction control unit sprites anchored to the right hand."
 		},
 		{
 			"path": "modular_bandastation/overmap/icons/trade_insignia.dmi",

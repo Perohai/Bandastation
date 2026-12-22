@@ -151,6 +151,15 @@
 	for(var/i in 1 to 7)
 		new /obj/item/restraints/handcuffs/cable/zipties(src)
 
+/obj/item/storage/box/security_vouchers
+	name = "box of security equipment vouchers"
+	desc = "A box of spare vouchers for the security equipment vendor."
+	icon_state = "secbox"
+
+/obj/item/storage/box/security_vouchers/PopulateContents()
+	for(var/i in 1 to 6)
+		new /obj/item/equipment_voucher/security(src)
+
 /obj/item/storage/box/alienhandcuffs
 	name = "box of spare handcuffs"
 	desc = "A box full of handcuffs."

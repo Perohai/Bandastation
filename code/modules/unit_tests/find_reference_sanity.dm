@@ -171,13 +171,7 @@
 	//Lets check static vars now, since those can be a real headache
 	testbed.static_test = victim
 
-	//Yes we do actually need to do this. The searcher refuses to read weird lists
-	//And global.vars is a really weird list
-	var/global_vars = list()
-	for(var/key in global.vars)
-		if(isnull(key))
-			continue
-		global_vars[key] = global.vars[key]
+	var/list/global_vars = collect_native_globals()
 
 	var/refcount = refcount(victim)
 	TEST_ASSERT_EQUAL(refcount, 5, "Should be: test references: 2 + baseline references: 3 (victim var,loc,allocated list)")

@@ -40,6 +40,9 @@
 	account = SSeconomy.get_dep_account(ACCOUNT_CAR)
 	TEST_ASSERT_NOTNULL(account, "The station cargo budget must be available.")
 	var/list/offers = supply.shuttle_offers()
+	for(var/offer_id in offers)
+		var/list/offer = offers[offer_id]
+		TEST_ASSERT(fexists(offer["map"]), "Dispatch offers [offer_id] without a ship map.")
 	var/price = supply.shuttle_price("cargo", offers["cargo"])
 	test_advance = max(0, price - account.account_balance)
 	if(test_advance)
@@ -549,7 +552,7 @@
 	station_objects += list(traveller, loose_item)
 	var/obj/docking_port/stationary/moored_berth = ship.get_docked()
 	var/turf/flight_anchor = get_turf(navigation.flight_berth)
-	// Pocket Rocket has this non-dense air barrier on the same tile as its docking hatch.
+	// Raven has this non-dense air barrier on the same tile as its docking hatches.
 	var/obj/structure/fans/tiny/fan = allocate(/obj/structure/fans/tiny, get_turf(hatch))
 	ship.preflight_action = CALLBACK(src, PROC_REF(block_flight_during_preflight), flight_anchor)
 	var/departed = navigation.depart(instant = TRUE)

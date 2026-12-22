@@ -188,19 +188,9 @@
 		if(!proceed_payment(card_used, living_user, item_record, price_to_use, params["premium"]))
 			return
 
-	if(last_shopper != REF(user) || purchase_message_cooldown < world.time)
-		var/vend_response = vend_reply || "Благодарим за использование [replacetext(src.name, "\improper ", "")]!"
-		speak(vend_response)
-		purchase_message_cooldown = world.time + 5 SECONDS
-		//This is not the best practice, but it's safe enough here since the chances of two people using a machine with the same ref in 5 seconds is fuck low
-		last_shopper = REF(user)
-	if(icon_vend) //Show the vending animation if needed
-		flick(icon_vend, src)
-
-	// Always give out free returned stuff first, e.g. to avoid walling a traitor objective in a bag behind paid items
-	var/obj/item/vended_item = dispense(item_record, get_turf(src), dispense_returned = LAZYLEN(item_record.returned_products))
+	var/obj/item/vended_item = vend_product(item_record, user)
 	if(!vended_item)
-		return
+		return FALSE
 
 	if(greyscale_colors)
 		vended_item.set_greyscale(colors=greyscale_colors)
@@ -213,6 +203,22 @@
 		to_chat(user, span_warning("[capitalize(format_text(item_record.name))] falls onto the floor!"))
 
 	SSblackbox.record_feedback("nested tally", "vending_machine_usage", 1, list("[type]", "[item_record.product_path]"))
+
+/// Dispenses a validated purchase and returns the item, or null if the vendor refuses the sale.
+/obj/machinery/vending/proc/vend_product(datum/data/vending_product/item_record, mob/user)
+	PROTECTED_PROC(TRUE)
+
+	if(last_shopper != REF(user) || purchase_message_cooldown < world.time)
+		var/vend_response = vend_reply || "Благодарим за использование [replacetext(src.name, "\improper ", "")]!"
+		speak(vend_response)
+		purchase_message_cooldown = world.time + 5 SECONDS
+		//This is not the best practice, but it's safe enough here since the chances of two people using a machine with the same ref in 5 seconds is fuck low
+		last_shopper = REF(user)
+	if(icon_vend) //Show the vending animation if needed
+		flick(icon_vend, src)
+
+	// Always give out free returned stuff first, e.g. to avoid walling a traitor objective in a bag behind paid items
+	return dispense(item_record, get_turf(src), dispense_returned = LAZYLEN(item_record.returned_products))
 
 /**
  * Common proc that dispenses an item. Called when the item is vended, or gotten some other way.

@@ -14,9 +14,11 @@
 	enable_cooldown_actions()
 	return TRUE
 
+/// Dash to a random nearest reachable tile no farther than dash_range from the target.
 /datum/action/cooldown/mob_cooldown/dash/proc/dash_to(atom/dash_target)
 	var/list/accessable_turfs = list()
 	var/self_dist_to_target = 0
+	var/closest_dist = dash_range
 	var/turf/own_turf = get_turf(owner)
 	if(!QDELETED(dash_target))
 		self_dist_to_target += get_dist(dash_target, own_turf)
@@ -32,15 +34,16 @@
 					continue
 			if(valid)
 				accessable_turfs[check_turf] = turf_dist_to_target
+				closest_dist = min(closest_dist, turf_dist_to_target)
 	var/turf/target_turf
 	if(!QDELETED(dash_target))
-		var/closest_dist = dash_range
-		for(var/t in accessable_turfs)
-			if(accessable_turfs[t] < closest_dist)
-				closest_dist = accessable_turfs[t]
-		for(var/t in accessable_turfs)
-			if(accessable_turfs[t] != closest_dist)
-				accessable_turfs -= t
+		if(world.byond_build >= 1688)
+			values_cut_over(accessable_turfs, closest_dist)
+		else
+			// Earlier Dream Daemon builds leaked references to removed associative keys.
+			for(var/tile in accessable_turfs)
+				if(accessable_turfs[tile] > closest_dist)
+					accessable_turfs -= tile
 	if(!LAZYLEN(accessable_turfs))
 		return
 	target_turf = pick(accessable_turfs)

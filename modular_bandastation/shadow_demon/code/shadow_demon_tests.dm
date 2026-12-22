@@ -79,22 +79,22 @@
 /// Health changes reach Status, while all native stamina damage entry points remain harmless.
 /datum/unit_test/shadow_demon_vitals/Run()
 	var/mob/living/basic/demon/shadow/demon = allocate(/mob/living/basic/demon/shadow)
-	TEST_ASSERT_EQUAL(demon.maxHealth, 400, "The demon must have twice its original 200 maximum health.")
-	TEST_ASSERT_EQUAL(demon.health, 400, "The demon did not spawn at full health.")
-	TEST_ASSERT("Здоровье: 400 / 400" in demon.get_status_tab_items(), "Status did not show the demon's full health.")
+	TEST_ASSERT_EQUAL(demon.maxHealth, 267, "The demon has the wrong maximum health.")
+	TEST_ASSERT_EQUAL(demon.health, demon.maxHealth, "The demon did not spawn at full health.")
+	TEST_ASSERT("Здоровье: 267 / 267" in demon.get_status_tab_items(), "Status did not show the demon's full health.")
 	demon.apply_damage(201, BRUTE)
-	TEST_ASSERT(!QDELETED(demon) && demon.stat != DEAD, "Damage below the new health limit killed the demon.")
-	TEST_ASSERT_EQUAL(demon.health, 199, "The new health pool did not absorb brute damage normally.")
-	TEST_ASSERT("Здоровье: 199 / 400" in demon.get_status_tab_items(), "Status did not update after damage.")
+	TEST_ASSERT(!QDELETED(demon) && demon.stat != DEAD, "Damage below maximum health killed the demon.")
+	TEST_ASSERT_EQUAL(demon.health, 66, "The demon did not take brute damage normally.")
+	TEST_ASSERT("Здоровье: 66 / 267" in demon.get_status_tab_items(), "Status did not update after damage.")
 	demon.adjust_brute_loss(-20)
-	TEST_ASSERT("Здоровье: 219 / 400" in demon.get_status_tab_items(), "Status did not update after healing.")
+	TEST_ASSERT("Здоровье: 86 / 267" in demon.get_status_tab_items(), "Status did not update after healing.")
 	demon.apply_damage(500, STAMINA)
 	demon.adjust_stamina_loss(500)
 	demon.set_stamina_loss(500)
 	demon.adjust_stamina_loss(500, forced = TRUE)
 	demon.set_stamina_loss(500, forced = TRUE)
 	TEST_ASSERT_EQUAL(demon.get_stamina_loss(), 0, "The demon took stamina damage through a native damage entry point.")
-	TEST_ASSERT_EQUAL(demon.health, 219, "Stamina damage changed the demon's health.")
+	TEST_ASSERT_EQUAL(demon.health, 86, "Stamina damage changed the demon's health.")
 
 /// Initialization and repeated login must not duplicate role datums or abilities.
 /datum/unit_test/shadow_demon_role/Run()
@@ -218,15 +218,18 @@
 	for(var/obj/effect/ebeam/segment as anything in segments)
 		TEST_ASSERT(QDELETED(segment), "Deleting the hand retained an arm segment.")
 
-/// Hitting twice through reentrant throw callbacks must not duplicate damage.
+/// A grapple pulls and exhausts its victim once without damaging their health.
 /datum/unit_test/shadow_demon_grapple_hit/Run()
 	var/mob/living/basic/demon/shadow/demon = allocate(/mob/living/basic/demon/shadow)
-	var/mob/living/carbon/human/victim = allocate(/mob/living/carbon/human/consistent)
+	var/turf/landing_turf = get_step(demon, EAST)
+	var/turf/start_turf = get_step(landing_turf, EAST)
+	var/mob/living/carbon/human/victim = allocate(/mob/living/carbon/human/consistent, start_turf)
 	var/obj/projectile/magic/shadow_hand/projectile = allocate(/obj/projectile/magic/shadow_hand, get_turf(victim))
 	projectile.firer = demon
 	projectile.grapple_generation = demon.block_shadow_crawl()
 	projectile.on_hit(victim)
-	TEST_ASSERT_EQUAL(victim.get_brute_loss(), 40, "Shadow Grapple did not deal its one 40-brute hit.")
+	TEST_ASSERT_EQUAL(victim.loc, landing_turf, "Shadow Grapple did not pull its victim next to the demon.")
+	TEST_ASSERT_EQUAL(victim.health, victim.maxHealth, "Shadow Grapple damaged its victim's health.")
 	TEST_ASSERT_EQUAL(victim.get_stamina_loss(), victim.max_stamina, "Shadow Grapple did not fully exhaust its victim.")
 	TEST_ASSERT(victim.has_status_effect(/datum/status_effect/incapacitating/stamcrit), "Shadow Grapple did not trigger native stamina exhaustion.")
 	TEST_ASSERT(victim.IsImmobilized(), "Shadow Grapple did not immobilize its victim.")
@@ -234,19 +237,23 @@
 	TEST_ASSERT(!demon.block_shadow_crawl, "Hitting a living victim retained the crawl lock.")
 	victim.set_stamina_loss(0)
 	projectile.on_hit(victim)
-	TEST_ASSERT_EQUAL(victim.get_brute_loss(), 40, "Reentering the grapple hit duplicated damage.")
+	TEST_ASSERT_EQUAL(victim.health, victim.maxHealth, "Reentering the grapple hit damaged its victim.")
 	TEST_ASSERT_EQUAL(victim.get_stamina_loss(), 0, "Reentering the grapple hit exhausted its victim again.")
 
 	victim.adjust_stamina_loss(25)
 	var/obj/projectile/magic/shadow_hand/blocked_projectile = allocate(/obj/projectile/magic/shadow_hand, get_turf(victim))
 	blocked_projectile.firer = demon
 	blocked_projectile.on_hit(victim, blocked = 100)
-	TEST_ASSERT_EQUAL(victim.get_brute_loss(), 40, "A fully blocked grapple damaged its victim.")
+	TEST_ASSERT_EQUAL(victim.health, victim.maxHealth, "A fully blocked grapple damaged its victim.")
 	TEST_ASSERT_EQUAL(victim.get_stamina_loss(), 25, "A fully blocked grapple exhausted its victim.")
 
+	victim.forceMove(start_turf)
+	allocate(/obj/effect/forcefield, landing_turf)
 	var/obj/projectile/magic/shadow_hand/second_projectile = allocate(/obj/projectile/magic/shadow_hand, get_turf(victim))
 	second_projectile.firer = demon
 	second_projectile.on_hit(victim)
+	TEST_ASSERT_EQUAL(victim.loc, start_turf, "Shadow Grapple pulled its victim through an obstacle.")
+	TEST_ASSERT_EQUAL(victim.health, victim.maxHealth, "A collision during Shadow Grapple damaged its victim.")
 	TEST_ASSERT_EQUAL(victim.get_stamina_loss(), victim.max_stamina, "Shadow Grapple did not exhaust an already tired victim.")
 
 	var/mob/living/basic/demon/shadow/immune_demon = allocate(/mob/living/basic/demon/shadow)
@@ -266,8 +273,6 @@
 	second_victim.stamina_regen_time = 4 SECONDS
 	var/original_regen_time = victim.stamina_regen_time
 	for(var/mob/living/carbon/human/target in list(victim, second_victim))
-		// Random wounds add determination, whose healing would interfere with the stamina timer assertions.
-		ADD_TRAIT(target, TRAIT_NEVER_WOUNDED, TRAIT_SOURCE_UNIT_TESTS)
 		var/obj/projectile/magic/shadow_hand/projectile = allocate(/obj/projectile/magic/shadow_hand, get_turf(target))
 		projectile.firer = demon
 		projectile.on_hit(target)

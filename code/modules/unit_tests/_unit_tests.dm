@@ -237,10 +237,12 @@
 #include "embedding.dm"
 #include "emoting.dm"
 #include "emp_flashlight.dm"
+#include "equipment_voucher.dm"
 #include "ethereal_revival.dm"
 #include "explosion_action.dm"
 #include "firedoor_regions.dm"
 #include "fish_unit_tests.dm"
+#include "flat_icon.dm"
 #include "flyperson.dm"
 #include "focus_only_tests.dm"
 #include "font_awesome_icons.dm"
@@ -575,6 +577,8 @@
 #include "../../../modular_bandastation/terror_spiders/tests/terror_spiders.dm"
 
 #include "../../../modular_bandastation/dynamic/code/antag_tokens_tests.dm"
+
+#include "../../../modular_bandastation/golden_gardren/code/tests/golden_gardren_tests.dm"
 
 #include "../../../modular_bandastation/species/code/tests/ipc_os_tests.dm"
 #include "../../../modular_bandastation/species/code/tests/ipc_generation_tests.dm"

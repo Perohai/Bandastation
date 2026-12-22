@@ -53,6 +53,9 @@
 	if(!action_checks(target))
 		return FALSE
 
+	var/obj/vehicle/sealed/mecha/firing_chassis = chassis
+	// A remote pAI cannot fall back to screen coordinates if the target vanishes mid-burst.
+	var/turf/pai_target = ispAI(source) ? get_turf(target) : null
 	/// Find our mecha, find the opposite direction. Used for kickback while the mecha is drifting in zero-g to launch us in this direction.
 	var/newtonian_target = dir2angle(REVERSE_DIR(chassis.dir))
 	. = ..()//start the cooldown early because of sleeps
@@ -70,7 +73,10 @@
 		projectile_obj.log_override = TRUE //we log being fired ourselves a little further down.
 		projectile_obj.firer = chassis
 		projectile_obj.fired_from = src // mech = firer, equipment = fired from
-		projectile_obj.aim_projectile(target, source, modifiers, spread)
+		if(pai_target && !get_turf(target))
+			target = pai_target
+		// Aim from the controlled tile, independent of the pAI card's location and the chassis sprite offset.
+		projectile_obj.aim_projectile(target, ispAI(source) ? get_turf(chassis) : source, modifiers, spread)
 		if(isliving(source) && source.client) //dont want it to happen from syndie mecha npc mobs, they do direct fire anyways
 			var/mob/living/shooter = source
 			projectile_obj.hit_prone_targets = shooter.combat_mode
@@ -83,6 +89,8 @@
 
 		sleep(max(0, projectile_delay))
 
+		if(QDELETED(firing_chassis) || QDELETED(src) || chassis != firing_chassis)
+			return
 		if(kickback)
 			chassis.newtonian_move(newtonian_target)
 	chassis.log_message("[key_name(source)] fired [src], targeting [target].", LOG_ATTACK)
@@ -410,6 +418,17 @@
 	harmful = TRUE
 	ammo_type = MECHA_AMMO_LMG
 	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 5)
+	var/firing_burst = FALSE
+
+/obj/item/mecha_parts/mecha_equipment/weapon/ballistic/lmg/action(mob/source, atom/target, list/modifiers)
+	if(firing_burst)
+		return FALSE
+	firing_burst = TRUE
+	var/burst_size = projectiles_per_shot
+	projectiles_per_shot = min(projectiles, burst_size)
+	. = ..()
+	projectiles_per_shot = burst_size
+	firing_burst = FALSE
 
 /// Missiles
 /// SRM-8 Missile Rack - Used by Nuclear Operatives - Explodes when it hits anything
