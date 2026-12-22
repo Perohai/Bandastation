@@ -23,44 +23,30 @@
 /turf/template_noop,
 /area/space)
 "aah" = (
-/obj/structure/cable,
-/obj/machinery/power/shuttle_engine/propulsion/celestis{
-	dir = 8
-	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aai" = (
 /obj/structure/window/reinforced/spawner/directional/west,
-/obj/machinery/door/poddoor/shutters{
-	id = "celestis_portengines";
-	dir = 4
-	},
-/obj/structure/cable,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aaj" = (
-/obj/structure/cable,
-/obj/machinery/portable_atmospherics/canister/nitrogen,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/obj/structure/closet/secure_closet/expedition/engineer,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "aak" = (
-/obj/effect/turf_decal/stripes/line{
-	dir = 8
-	},
-/obj/structure/reagent_dispensers/fueltank,
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/obj/effect/landmark/start/medical_doctor,
+/turf/open/floor/iron/white,
+/area/shuttle/overmap_ship/celestis/medical)
 "aal" = (
-/obj/machinery/door/airlock/external/glass,
-/obj/machinery/atmospherics/pipe/layer_manifold,
+/obj/machinery/door/airlock/public/glass{
+	name = "Hydroponics Storage"
+	},
 /turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/area/shuttle/overmap_ship/celestis/crew/law_office)
 "aam" = (
 /obj/structure/table/glass,
 /obj/item/clothing/gloves/latex/nitrile,
 /obj/item/storage/medkit/surgery{
-	pixel_x = 0;
 	pixel_y = 2
 	},
 /obj/machinery/camera{
@@ -71,7 +57,6 @@
 "aan" = (
 /obj/structure/table/optable,
 /obj/machinery/defibrillator_mount/loaded{
-	pixel_x = 0;
 	pixel_y = 24
 	},
 /turf/open/floor/iron/showroomfloor,
@@ -82,38 +67,48 @@
 /turf/open/floor/iron/showroomfloor,
 /area/shuttle/overmap_ship/celestis/medical)
 "aap" = (
-/obj/structure/bed,
-/obj/item/bedsheet/medical,
-/obj/structure/curtain,
 /obj/machinery/light/directional/north,
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "aaq" = (
-/obj/effect/turf_decal/stripes/line{
-	dir = 8
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
+/obj/structure/cable/layer1,
+/turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aar" = (
-/obj/structure/cable,
-/obj/machinery/computer/atmos_alert,
-/turf/open/floor/iron/textured,
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aas" = (
-/obj/structure/table,
-/obj/machinery/cell_charger,
-/obj/machinery/light/directional/north,
-/turf/open/floor/iron/textured,
+/obj/effect/turf_decal/stripes/line{
+	dir = 5
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	dir = 1;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer4{
+	dir = 1;
+	color = "#00FFFF";
+	pipe_color = "#00FFFF"
+	},
+/turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aat" = (
-/obj/structure/table,
-/obj/item/storage/toolbox/electrical{
-	pixel_y = 5
+/obj/effect/turf_decal/stripes/line{
+	dir = 1
 	},
-/obj/item/storage/toolbox/mechanical,
-/obj/item/stack/cable_coil,
-/turf/open/floor/iron/textured,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 4;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 4
+	},
+/turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aaw" = (
 /obj/structure/table/optable,
@@ -137,34 +132,16 @@
 /obj/structure/table/glass,
 /obj/item/clothing/gloves/latex/nitrile,
 /obj/item/storage/medkit/surgery{
-	pixel_x = 0;
 	pixel_y = 2
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/medical)
-"aaE" = (
-/obj/effect/turf_decal/stripes/line{
-	dir = 8
-	},
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
-"aaF" = (
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aaG" = (
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aaH" = (
-/obj/machinery/atmospherics/components/unary/airlock_pump/celestis{
-	dir = 2
-	},
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
-"aaI" = (
-/obj/machinery/light/small/directional/east,
-/turf/open/floor/iron/dark/textured_large,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/turf/closed/wall/mineral/titanium,
+/area/shuttle/overmap_ship/celestis/hallway/port)
 "aaJ" = (
 /obj/machinery/computer/operating{
 	dir = 4
@@ -197,9 +174,7 @@
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/shuttle/overmap_ship/celestis/medical)
 "aaT" = (
-/obj/structure/bodycontainer/morgue{
-	dir = 4
-	},
+/obj/structure/bodycontainer/morgue,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/medical)
 "aaV" = (
@@ -213,7 +188,6 @@
 	dir = 1
 	},
 /obj/machinery/vending/wallmed{
-	pixel_x = 0;
 	pixel_y = 32
 	},
 /obj/machinery/airalarm/directional/west,
@@ -239,11 +213,6 @@
 /obj/effect/turf_decal/trimline/blue/line{
 	dir = 1
 	},
-/obj/structure/filingcabinet/chestdrawer{
-	pixel_x = 0;
-	pixel_y = 25;
-	density = 0
-	},
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "abc" = (
@@ -263,12 +232,15 @@
 /turf/open/floor/iron/dark/textured_large,
 /area/shuttle/overmap_ship/celestis/medical)
 "abd" = (
-/obj/machinery/portable_atmospherics/pump,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/obj/structure/table,
+/obj/machinery/microwave,
+/obj/effect/turf_decal/tile/neutral/diagonal_edge,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "abf" = (
-/turf/closed/wall/mineral/titanium,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
+/obj/structure/cable/layer1,
+/turf/open/floor/iron/textured,
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "abq" = (
 /obj/structure/closet/secure_closet{
 	icon_state = "paramed_secure";
@@ -288,26 +260,22 @@
 /turf/open/floor/iron/dark/textured_large,
 /area/shuttle/overmap_ship/celestis/medical)
 "abr" = (
-/obj/structure/closet/crate/engineering{
-	desc = "A crate for the storage of RCDs.";
-	name = "RCD Crate"
-	},
-/obj/item/construction/rcd,
-/obj/item/construction/rcd,
-/obj/item/rcd_ammo,
-/obj/item/rcd_ammo,
-/obj/item/rcd_ammo,
-/obj/structure/cable,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/turf/open/floor/iron,
+/area/space)
 "abu" = (
-/obj/structure/curtain,
-/obj/machinery/shower{
-	pixel_y = 18
+/obj/effect/turf_decal/stripes/line,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
 	},
-/obj/structure/window/reinforced/spawner/directional/south,
-/turf/open/floor/iron/freezer,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "abx" = (
 /obj/structure/table/reinforced,
 /obj/structure/window/reinforced/spawner/directional/south,
@@ -334,7 +302,6 @@
 /obj/structure/window/reinforced/spawner/directional/south,
 /obj/machinery/computer/records/medical/laptop{
 	dir = 1;
-	pixel_x = 0;
 	pixel_y = 5
 	},
 /turf/open/floor/iron/white,
@@ -343,81 +310,53 @@
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "abB" = (
-/obj/structure/window/reinforced/shuttle,
-/obj/structure/grille,
-/obj/machinery/door/poddoor/shutters/preopen{
-	id = "celestis_windows"
-	},
+/obj/structure/table/reinforced,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "abC" = (
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "abD" = (
-/obj/structure/cable,
-/obj/machinery/portable_atmospherics/scrubber,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/obj/machinery/suit_storage_unit/expedition,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "abG" = (
 /obj/structure/table,
-/obj/structure/bedsheetbin,
-/obj/machinery/light/directional/west,
-/turf/open/floor/iron/freezer,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
+/obj/effect/turf_decal/tile/bar/opposingcorners,
+/obj/machinery/chem_dispenser/drinks,
+/turf/open/floor/iron,
+/area/space)
 "abY" = (
 /obj/machinery/light/directional/north,
+/obj/structure/chair/stool/bar/directional/north,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "abZ" = (
-/turf/closed/wall/mineral/titanium/nodiagonal,
+/obj/machinery/rnd/production/techfab/department/service,
+/turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "aca" = (
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
-"acb" = (
-/obj/structure/tank_dispenser,
-/obj/machinery/button/door{
-	dir = 4;
-	pixel_x = -24;
-	pixel_y = 9;
-	name = "Port Shutters";
-	id = "celestis_portengines"
-	},
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "acc" = (
-/obj/effect/turf_decal/stripes/line{
-	dir = 8
-	},
-/obj/machinery/suit_storage_unit/atmos,
-/obj/effect/turf_decal/trimline/yellow/line,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/obj/machinery/griddle,
+/obj/effect/turf_decal/tile/neutral/diagonal_edge,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "acd" = (
-/obj/machinery/suit_storage_unit/engine,
-/obj/effect/turf_decal/trimline/yellow/line,
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "acf" = (
-/obj/structure/curtain,
-/obj/structure/window/reinforced/spawner/directional/north,
-/obj/structure/toilet{
-	dir = 4
-	},
-/turf/open/floor/iron/freezer,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
+/obj/machinery/vending/wardrobe/bar_wardrobe,
+/turf/open/floor/iron,
+/area/space)
 "ach" = (
-/obj/effect/turf_decal/trimline/yellow/line,
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/structure/mop_bucket/janitorialcart,
+/obj/item/mop,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
 "aci" = (
-/obj/effect/turf_decal/trimline/yellow/line,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
 "ack" = (
@@ -471,22 +410,22 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
 "acs" = (
-/obj/structure/table,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 8
-	},
 /obj/structure/disposalpipe/segment{
 	dir = 8
+	},
+/obj/structure/chair,
+/obj/effect/turf_decal/trimline/dark_blue/line{
+	dir = 9
 	},
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "act" = (
-/obj/structure/table,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 4
-	},
 /obj/structure/disposalpipe/segment{
 	dir = 8
+	},
+/obj/structure/chair,
+/obj/effect/turf_decal/trimline/dark_blue/line{
+	dir = 5
 	},
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
@@ -515,42 +454,32 @@
 /obj/machinery/door/firedoor/border_only{
 	dir = 4
 	},
+/obj/structure/transmitter/service{
+	display_name = "СЕР - Кухня";
+	pixel_y = 6
+	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "acz" = (
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/machinery/light/directional/north,
-/obj/structure/sink/kitchen{
-	pixel_x = 22;
-	pixel_y = 25
-	},
+/obj/machinery/vending/wardrobe/chef_wardrobe,
 /turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
+/area/space)
 "acA" = (
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/machinery/camera{
-	dir = 1
-	},
-/obj/structure/cable,
-/obj/machinery/light_switch{
-	pixel_x = 10;
-	pixel_y = 23
+/obj/machinery/door/airlock{
+	name = "Kitchen"
 	},
 /turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
+/area/space)
 "acB" = (
-/obj/structure/table/reinforced,
-/obj/machinery/microwave,
-/obj/item/knife/butcher,
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/machinery/power/apc/auto_name/directional/north,
-/obj/structure/cable,
+/obj/structure/table,
+/obj/machinery/chem_dispenser/drinks/beer,
+/obj/effect/turf_decal/tile/bar/opposingcorners,
 /turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
+/area/space)
 "acC" = (
-/obj/structure/sign/nanotrasen,
-/turf/closed/wall/mineral/titanium,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/structure/closet/secure_closet/expedition/pilot,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "acD" = (
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
@@ -651,8 +580,8 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "acV" = (
+/obj/machinery/oven/range,
 /obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/structure/cable,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "acW" = (
@@ -661,18 +590,24 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "acX" = (
-/obj/structure/bookcase,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/structure/table/reinforced,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "acY" = (
-/obj/structure/filingcabinet,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
-"acZ" = (
-/obj/machinery/disposal/bin,
-/obj/structure/disposalpipe/trunk,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/effect/turf_decal/stripes/line,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
+/obj/structure/cable/layer1,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "ada" = (
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
@@ -754,51 +689,28 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "adv" = (
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
 /obj/effect/landmark/start/cook,
+/obj/effect/turf_decal/tile/neutral/diagonal_edge,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "adw" = (
-/obj/structure/closet/secure_closet/freezer/meat,
-/obj/item/storage/fancy/egg_box,
-/obj/item/storage/fancy/egg_box,
-/obj/item/reagent_containers/condiment/flour,
-/obj/item/reagent_containers/condiment/flour,
-/obj/item/reagent_containers/condiment/milk,
-/obj/item/reagent_containers/condiment/milk,
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
+/obj/structure/closet/secure_closet/expedition/medic,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
+"adx" = (
+/obj/machinery/smartfridge,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
-"adx" = (
-/obj/structure/flora/bush/large{
-	pixel_y = -3;
-	pixel_x = -22
-	},
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
-"adA" = (
-/obj/structure/sign/flag/nanotrasen/directional/north,
-/turf/open/floor/carpet/executive,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
 "adB" = (
-/obj/machinery/camera{
-	dir = 1
-	},
-/turf/open/floor/carpet/executive,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
-"adC" = (
-/obj/structure/filingcabinet{
-	pixel_x = 5;
-	pixel_y = 24;
-	density = 0
-	},
-/obj/item/folder/blue,
-/turf/open/floor/carpet/executive,
+/obj/structure/reagent_dispensers/watertank/high,
+/obj/effect/turf_decal/bot,
+/obj/item/reagent_containers/cup/watering_can,
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "adD" = (
-/obj/machinery/photocopier,
-/obj/machinery/light/directional/north,
-/turf/open/floor/wood,
+/obj/machinery/hydroponics/constructable,
+/obj/effect/turf_decal/bot,
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "adJ" = (
 /obj/structure/window/reinforced/plasma/spawner/directional/north,
@@ -907,45 +819,23 @@
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
-"adW" = (
-/obj/structure/chair/comfy/beige{
-	dir = 4
-	},
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
 "adZ" = (
-/obj/structure/table/wood/fancy,
-/obj/item/kirbyplants{
-	icon_state = "plant-28";
-	pixel_y = 20;
-	pixel_x = 8
-	},
-/obj/item/lighter/greyscale{
-	pixel_y = 3;
-	pixel_x = -5
-	},
-/obj/item/storage/fancy/cigarettes/cigars{
-	pixel_y = 6;
-	pixel_x = 6
-	},
-/turf/open/floor/carpet/executive,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/effect/landmark/start/paramedic,
+/turf/open/floor/iron/white,
+/area/shuttle/overmap_ship/celestis/medical)
 "aea" = (
-/obj/structure/chair/office{
-	dir = 8
-	},
-/obj/effect/landmark/start/lawyer,
-/turf/open/floor/carpet/executive,
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "aeb" = (
-/obj/machinery/holopad/ship,
-/turf/open/floor/carpet/executive,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
-"aec" = (
-/obj/structure/table/wood/fancy,
-/obj/machinery/fax/auto_name,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/structure/cable,
+/obj/effect/turf_decal/trimline/blue/line{
+	dir = 1
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/vending/wardrobe/jani_wardrobe,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/port)
 "aed" = (
 /obj/structure/closet/secure_closet{
 	icon_state = "qm";
@@ -987,20 +877,9 @@
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/shuttle/overmap_ship/celestis/cargo)
 "aeg" = (
-/obj/structure/cable,
-/obj/machinery/power/shuttle_engine/propulsion/celestis{
-	dir = 8
-	},
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
-"aeh" = (
-/obj/structure/cable,
-/obj/machinery/door/poddoor/shutters{
-	id = "celestis_centralengines";
-	dir = 4
-	},
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/structure/window/reinforced/spawner/directional/west,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/celestis/security)
 "aeu" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 5
@@ -1061,82 +940,37 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "aeA" = (
-/obj/structure/table,
-/obj/effect/turf_decal/trimline/dark_blue/line{
+/obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
-/obj/item/radio/off{
-	pixel_x = -5;
-	pixel_y = 10
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 1;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
 	},
-/obj/item/trash/semki{
-	pixel_y = 7;
-	pixel_x = 5
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 1
 	},
-/obj/item/reagent_containers/cup/glass/coffee{
-	pixel_x = -9;
-	pixel_y = 2
-	},
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "aeE" = (
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
-"aeI" = (
-/obj/structure/table/wood/fancy,
-/obj/structure/sign/nanotrasen{
-	pixel_x = 0;
-	pixel_y = -32
-	},
-/obj/item/paper_bin{
-	pixel_x = 8
-	},
-/obj/item/pen/charcoal{
-	pixel_x = -6;
-	pixel_y = -2
-	},
-/obj/item/pen/blue{
-	pixel_x = -5;
-	pixel_y = 2
-	},
-/obj/item/pen{
-	pixel_x = -3;
-	pixel_y = 5
-	},
-/obj/structure/cable,
-/obj/item/stamp/centcom{
-	pixel_x = 9
-	},
-/turf/open/floor/carpet/executive,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
 "aeJ" = (
-/obj/machinery/power/apc/auto_name/directional/south,
-/obj/structure/cable,
-/turf/open/floor/carpet/executive,
+/obj/machinery/vending/hydronutrients,
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "aeK" = (
-/obj/machinery/airalarm/directional/south,
-/turf/open/floor/carpet/executive,
+/obj/machinery/vending/hydroseeds{
+	slogan_delay = 700
+	},
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "aeL" = (
-/obj/structure/closet/secure_closet{
-	icon_state = "secure";
-	base_icon_state = "secure";
-	name = "corporate represenative's locker";
-	req_access = list("lawyer")
-	},
-/obj/item/clothing/under/rank/nanotrasen_representative,
-/obj/item/clothing/head/hats/nanotrasen_representative,
-/obj/item/clothing/neck/tie/black,
-/obj/item/clothing/suit/armor/diplomat_jacket,
-/obj/item/gun/ballistic/automatic/pistol,
-/obj/item/clothing/shoes/laceup,
-/obj/item/clothing/gloves/color/white,
-/obj/item/clothing/suit/armor/hos/trenchcoat{
-	name = "Nanotrasen Representive trenchcoat"
-	},
-/obj/item/clothing/head/beret,
-/turf/open/floor/wood,
+/obj/machinery/seed_extractor,
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "aeM" = (
 /obj/effect/landmark/start/quartermaster,
@@ -1157,18 +991,7 @@
 /obj/machinery/autolathe,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
-"aeQ" = (
-/obj/machinery/power/shuttle_engine/propulsion/celestis{
-	dir = 8
-	},
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
 "aeR" = (
-/obj/structure/window/reinforced/spawner/directional/west,
-/obj/machinery/door/poddoor/shutters{
-	id = "celestis_centralengines";
-	dir = 4
-	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "afj" = (
@@ -1265,13 +1088,6 @@
 	},
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
-"afX" = (
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 1
-	},
-/obj/structure/extinguisher_cabinet/directional/north,
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
 "afY" = (
 /obj/effect/turf_decal/trimline/dark_blue/line{
 	dir = 1
@@ -1338,8 +1154,7 @@
 /obj/structure/railing,
 /obj/structure/table,
 /obj/item/paper_bin{
-	pixel_x = 5;
-	pixel_y = 0
+	pixel_x = 5
 	},
 /obj/item/dest_tagger{
 	pixel_x = 4;
@@ -1601,9 +1416,7 @@
 	id = "celestis_gate"
 	},
 /obj/structure/cable,
-/obj/machinery/atmos_shield_gen/active{
-	dir = 2
-	},
+/obj/machinery/atmos_shield_gen/active,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
 "agU" = (
@@ -1613,9 +1426,7 @@
 	area_type = /area/shuttle/overmap_ship/celestis;
 	dir = 4;
 	preferred_direction = 4;
-	port_direction = 2;
-	ship_class = "medium";
-	can_land = 1
+	port_direction = 2
 	},
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
@@ -1729,9 +1540,7 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "aht" = (
-/obj/effect/turf_decal/tile/dark_blue/full,
-/obj/effect/turf_decal/tile/dark_blue/full,
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
+/obj/effect/turf_decal/tile/neutral/opposingcorners,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "ahu" = (
@@ -1779,7 +1588,6 @@
 /obj/machinery/light/small/directional/west,
 /obj/machinery/rnd/server,
 /obj/machinery/turretid{
-	pixel_x = 0;
 	pixel_y = -23
 	},
 /turf/open/floor/circuit,
@@ -2047,9 +1855,7 @@
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "aiO" = (
 /obj/effect/turf_decal/trimline/dark_blue/line,
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "aiP" = (
@@ -2161,7 +1967,6 @@
 "ajv" = (
 /obj/machinery/light_switch{
 	dir = 1;
-	pixel_x = 0;
 	pixel_y = -21
 	},
 /turf/open/floor/iron/smooth,
@@ -2191,12 +1996,7 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
 "ajF" = (
-/obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/cable,
-/obj/machinery/door/poddoor/shutters{
-	id = "celestis_centralengines";
-	dir = 4
-	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "ajS" = (
@@ -2253,9 +2053,7 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
 "akh" = (
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /obj/effect/landmark/start/shaft_miner,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
@@ -2266,18 +2064,9 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
 "akj" = (
-/obj/machinery/button/door{
-	dir = 4;
-	pixel_x = -23;
-	pixel_y = 8;
-	name = "Central Shutters";
-	id = "celestis_centralengines"
-	},
-/obj/machinery/atmospherics/pipe/layer_manifold/visible{
-	dir = 4
-	},
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/structure/closet/secure_closet/expedition,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "akr" = (
 /obj/item/storage/belt/sheath/sabre,
 /obj/item/clothing/glasses/sunglasses,
@@ -2373,15 +2162,6 @@
 /obj/structure/sign/flag/nanotrasen/directional/north,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/crew/cryo)
-"akB" = (
-/obj/effect/turf_decal/trimline/dark_blue/line,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 1
-	},
-/obj/structure/cable,
-/obj/effect/landmark/latejoin,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/celestis/crew/cryo)
 "akD" = (
 /obj/effect/turf_decal/trimline/red/line{
 	dir = 9
@@ -2408,8 +2188,7 @@
 /obj/structure/window/reinforced/spawner/directional/west,
 /obj/structure/table/reinforced,
 /obj/machinery/recharger{
-	pixel_x = -4;
-	pixel_y = 0
+	pixel_x = -4
 	},
 /obj/item/paper_bin{
 	pixel_x = 8
@@ -2441,19 +2220,11 @@
 	name = "gun locker";
 	req_access = list("security")
 	},
-/obj/item/gun/energy/e_gun/old{
-	pixel_x = 0;
-	pixel_y = -6
-	},
-/obj/item/gun/ballistic/automatic/mini_uzi,
-/obj/item/gun/ballistic/automatic/mini_uzi,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
 "akK" = (
 /obj/structure/rack,
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
 "akL" = (
@@ -2520,7 +2291,6 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "akZ" = (
-/obj/structure/hedge,
 /obj/effect/turf_decal/trimline/dark_blue/filled/line{
 	dir = 1
 	},
@@ -2529,7 +2299,6 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "ala" = (
-/obj/structure/hedge,
 /obj/effect/turf_decal/trimline/dark_blue/filled/line{
 	dir = 1
 	},
@@ -2565,19 +2334,13 @@
 /turf/open/floor/iron/dark/telecomms,
 /area/shuttle/overmap_ship/celestis/crew/cryo)
 "alh" = (
-/obj/structure/window/reinforced/spawner/directional/south,
 /obj/machinery/status_display/door_timer{
 	id = "Cell 1";
 	pixel_y = 4;
 	pixel_x = -32
 	},
-/obj/effect/turf_decal/trimline/red/filled/line,
 /obj/effect/turf_decal/trimline/red/corner{
 	dir = 1
-	},
-/obj/machinery/disposal/bin,
-/obj/structure/disposalpipe/trunk{
-	dir = 4
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
@@ -2681,27 +2444,14 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/crew/cryo)
 "alA" = (
-/obj/structure/bed,
-/obj/item/bedsheet/orange,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/celestis/security)
+/turf/closed/wall/mineral/titanium,
+/area/space)
 "alB" = (
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/effect/turf_decal/trimline/red/filled/warning,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
 "alC" = (
-/obj/structure/sink{
-	dir = 8;
-	pixel_x = 13;
-	pixel_y = 13
-	},
-/obj/structure/toilet{
-	dir = 8;
-	pixel_x = 8;
-	pixel_y = -4
-	},
+/obj/effect/turf_decal/trimline/red/filled/line,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
 "alD" = (
@@ -2810,7 +2560,6 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "alY" = (
-/obj/structure/hedge,
 /obj/effect/turf_decal/trimline/dark_blue/filled/line{
 	dir = 1
 	},
@@ -2828,7 +2577,6 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "amb" = (
-/obj/item/kirbyplants/random,
 /obj/structure/disposalpipe/segment{
 	dir = 9
 	},
@@ -2848,76 +2596,13 @@
 /obj/effect/turf_decal/trimline/dark_blue/line{
 	dir = 4
 	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/radio/headset/headset_cent{
-	pixel_x = -5;
-	pixel_y = -8
-	},
-/obj/item/encryptionkey/headset_cent{
-	pixel_x = 4;
-	pixel_y = 9
-	},
-/obj/item/encryptionkey/headset_cent{
-	pixel_x = 4;
-	pixel_y = 6
-	},
-/obj/item/encryptionkey/headset_cent{
-	pixel_x = 4;
-	pixel_y = 3
-	},
-/obj/item/encryptionkey/headset_cent{
-	pixel_x = 4;
-	pixel_y = 0
-	},
-/obj/item/encryptionkey/headset_cent{
-	pixel_x = 4;
-	pixel_y = -3
-	},
-/obj/structure/closet/wall/nanotrasen/directional/south,
-/obj/item/radio{
-	pixel_x = -9;
-	pixel_y = 13
-	},
-/obj/item/radio{
-	pixel_x = -9;
-	pixel_y = 6
-	},
-/obj/item/radio{
-	pixel_x = -9;
-	pixel_y = -1
-	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/crew/cryo)
 "ame" = (
 /obj/machinery/cryopod{
 	dir = 8
 	},
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /turf/open/floor/iron/dark/telecomms,
 /area/shuttle/overmap_ship/celestis/crew/cryo)
 "amf" = (
@@ -2925,23 +2610,15 @@
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/security)
 "amg" = (
-/obj/structure/cable,
-/obj/machinery/power/shuttle_engine/propulsion/celestis{
-	dir = 8
-	},
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
+/obj/effect/turf_decal/stripes/full,
+/obj/structure/cable/layer1,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "amh" = (
 /obj/structure/window/reinforced/spawner/directional/west,
-/obj/machinery/door/poddoor/shutters{
-	dir = 4;
-	id = "celestis_starboardengines"
-	},
-/obj/structure/cable,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "ami" = (
-/obj/structure/cable,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "amj" = (
@@ -2954,28 +2631,11 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
-/obj/structure/cable,
 /obj/machinery/cell_charger,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "amk" = (
 /obj/structure/table/reinforced,
-/obj/item/clothing/mask/cigarette{
-	pixel_x = -3;
-	pixel_y = 1
-	},
-/obj/item/clothing/mask/cigarette{
-	pixel_x = 7;
-	pixel_y = 3
-	},
-/obj/item/clothing/mask/cigarette{
-	pixel_x = 4;
-	pixel_y = 10
-	},
-/obj/item/clothing/mask/cigarette{
-	pixel_x = -6;
-	pixel_y = 9
-	},
 /obj/structure/cable/layer1,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
@@ -2994,13 +2654,10 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
-/obj/structure/cable,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "amI" = (
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "amJ" = (
@@ -3077,7 +2734,6 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
-/obj/structure/cable,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "amU" = (
@@ -3125,12 +2781,9 @@
 /obj/item/clothing/suit/hooded/wintercoat/science,
 /turf/open/floor/iron/dark/textured_large,
 /area/shuttle/overmap_ship/celestis/general/science)
-"anh" = (
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "ani" = (
 /obj/structure/cable/layer1,
+/obj/structure/cable,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "ann" = (
@@ -3161,7 +2814,6 @@
 "anp" = (
 /obj/structure/table,
 /obj/item/storage/box/beakers{
-	pixel_x = 0;
 	pixel_y = 3
 	},
 /obj/item/clothing/gloves/latex{
@@ -3232,7 +2884,6 @@
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "anz" = (
-/obj/structure/cable,
 /obj/effect/turf_decal/stripes/line{
 	dir = 1
 	},
@@ -3439,14 +3090,10 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
-/obj/structure/cable,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "anN" = (
-/obj/machinery/camera{
-	dir = 2
-	},
-/obj/structure/cable,
+/obj/machinery/camera,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "anO" = (
@@ -3536,15 +3183,12 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
-/obj/structure/cable,
 /obj/structure/closet/secure_closet/engineering_welding,
 /obj/effect/turf_decal/box,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "anZ" = (
-/obj/machinery/door/airlock/overmap_docking/ship{
-	dir = 2
-	},
+/obj/machinery/door/airlock/overmap_docking/ship,
 /obj/machinery/atmospherics/pipe/layer_manifold,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
@@ -3600,11 +3244,15 @@
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/general/science)
 "asY" = (
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	name = "SM scrubber #1"
-	},
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/structure/closet/jcloset,
+/obj/item/grenade/chem_grenade/cleaner,
+/obj/item/grenade/chem_grenade/cleaner,
+/obj/item/grenade/chem_grenade/cleaner,
+/obj/item/reagent_containers/spray/cleaner,
+/obj/item/storage/box/lights/mixed,
+/obj/item/storage/box/lights/mixed,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/port)
 "awi" = (
 /obj/effect/turf_decal/tile/yellow/half{
 	dir = 1
@@ -3618,19 +3266,9 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "axK" = (
-/obj/machinery/door/airlock/command{
-	name = "Corporate Represenative's Office";
-	req_access = list("lawyer")
-	},
-/obj/machinery/door/firedoor/border_only,
-/obj/machinery/door/firedoor/border_only{
-	dir = 1
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/machinery/door/airlock/public/glass,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "aAm" = (
 /obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer5,
@@ -3685,6 +3323,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
+/obj/structure/cable/layer1,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "aZp" = (
@@ -3697,9 +3336,7 @@
 /turf/open/floor/circuit,
 /area/shuttle/overmap_ship/celestis/science/ai_chamber)
 "aZG" = (
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/yellow/visible,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/orange/visible/layer5,
@@ -3786,21 +3423,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
-"bBC" = (
-/obj/structure/handrail{
-	dir = 8
-	},
-/obj/machinery/light_switch{
-	dir = 8;
-	pixel_x = 20;
-	pixel_y = 11
-	},
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 1
-	},
-/obj/machinery/airalarm/directional/south,
-/turf/open/floor/iron/freezer,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
 "bCn" = (
 /obj/structure/cable/layer1,
 /obj/machinery/power/energy_accumulator/tesla_coil/anchored{
@@ -3815,18 +3437,13 @@
 /turf/open/floor/iron/dark/textured_large,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "bFk" = (
-/obj/structure/cable,
-/obj/structure/disposalpipe/segment{
-	dir = 6
+/obj/structure/closet/secure_closet/hydroponics,
+/obj/item/storage/box/syringes,
+/obj/item/storage/box/beakers{
+	pixel_x = 2;
+	pixel_y = 2
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/light_switch{
-	dir = 4;
-	pixel_x = -22;
-	pixel_y = -7
-	},
-/turf/open/floor/wood,
+/turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/law_office)
 "bLT" = (
 /obj/structure/chair/sofa/corp/right,
@@ -3860,18 +3477,9 @@
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
-"cfY" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible/layer1,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable/layer1,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
 "chx" = (
 /obj/effect/turf_decal/trimline/red/line,
-/obj/machinery/camera{
-	dir = 2
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/camera,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
 "cje" = (
@@ -3895,6 +3503,7 @@
 	pixel_y = -7
 	},
 /obj/structure/cable,
+/obj/structure/cable/layer1,
 /turf/open/floor/iron/stairs,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "cqJ" = (
@@ -3932,9 +3541,6 @@
 	dir = 8
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/camera{
-	dir = 2
-	},
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "czR" = (
@@ -3977,28 +3583,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/yellow/visible,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
-"cDG" = (
-/obj/effect/turf_decal/trimline/yellow/line,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/light_switch{
-	dir = 8;
-	pixel_x = 22;
-	pixel_y = -9
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
-"cFa" = (
-/obj/structure/table,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 4
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
 "cLT" = (
 /obj/effect/turf_decal/trimline/dark_blue/line,
 /obj/structure/cable,
@@ -4015,22 +3599,23 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "cRt" = (
-/obj/structure/sink{
-	dir = 8;
-	pixel_x = 12;
-	pixel_y = 0
+/obj/effect/turf_decal/stripes/line{
+	dir = 6
 	},
-/obj/structure/mirror{
-	pixel_x = 24
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 9;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
 	},
-/obj/machinery/power/apc/auto_name/directional/north,
-/obj/structure/cable,
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
-/turf/open/floor/iron/freezer,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 9
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "cXS" = (
 /obj/machinery/door/airlock/engineering{
-	dir = 2;
 	name = "Engine";
 	req_access = list("engineering")
 	},
@@ -4076,6 +3661,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
+/obj/structure/cable/layer1,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "dgx" = (
@@ -4085,7 +3671,6 @@
 /obj/machinery/door/firedoor/border_only{
 	dir = 8
 	},
-/obj/structure/cable,
 /obj/effect/turf_decal/trimline/blue/line{
 	dir = 1
 	},
@@ -4095,12 +3680,7 @@
 /obj/effect/turf_decal/trimline/white/filled/warning{
 	dir = 4
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/firealarm/directional/north,
-/obj/machinery/door/airlock/public/glass{
-	dir = 4
-	},
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
 "dhq" = (
@@ -4118,12 +3698,9 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "dEI" = (
-/obj/machinery/door/airlock/external/glass{
-	dir = 4
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron,
+/obj/structure/cable/layer1,
+/obj/effect/turf_decal/stripes/full,
+/turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "dKK" = (
 /obj/machinery/atmospherics/components/binary/pump/layer5{
@@ -4172,12 +3749,6 @@
 /obj/structure/cable,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
-"ebl" = (
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	name = "SM scrubber #2"
-	},
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
 "ejx" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/brown/visible/layer1,
 /obj/structure/cable,
@@ -4300,8 +3871,7 @@
 	pixel_y = 10
 	},
 /obj/item/reagent_containers/cup/glass/coffee{
-	pixel_x = 2;
-	pixel_y = 0
+	pixel_x = 2
 	},
 /obj/item/reagent_containers/cup/glass/coffee{
 	pixel_y = 6;
@@ -4312,7 +3882,6 @@
 /obj/structure/disposalpipe/segment{
 	dir = 5
 	},
-/obj/structure/cable,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "fng" = (
@@ -4341,9 +3910,8 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "fAY" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron/textured,
+/obj/effect/turf_decal/stripes/full,
+/turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "fDc" = (
 /obj/effect/turf_decal/trimline/white/line,
@@ -4485,16 +4053,9 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
 "gNF" = (
-/obj/machinery/door/airlock{
-	name = "Kitchen";
-	req_access = list("kitchen")
-	},
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
+/obj/machinery/suit_storage_unit/expedition/medic,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "gNG" = (
 /obj/effect/turf_decal/trimline/yellow/corner{
 	dir = 1
@@ -4507,8 +4068,7 @@
 "gSf" = (
 /obj/structure/cable,
 /obj/structure/sign/nanotrasen{
-	pixel_x = 32;
-	pixel_y = 0
+	pixel_x = 32
 	},
 /obj/effect/turf_decal/tile/yellow/anticorner{
 	dir = 4
@@ -4557,7 +4117,6 @@
 	dir = 8
 	},
 /obj/machinery/light_switch{
-	pixel_x = 0;
 	pixel_y = 24
 	},
 /obj/machinery/airalarm/directional/east,
@@ -4587,35 +4146,28 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "hJS" = (
-/obj/structure/cable,
-/obj/machinery/power/apc/auto_name/directional/west,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/obj/structure/table,
+/obj/machinery/reagentgrinder{
+	pixel_x = 6;
+	pixel_y = 6
+	},
+/obj/item/reagent_containers/cup/glass/shaker{
+	pixel_x = -6
+	},
+/obj/effect/turf_decal/tile/bar/opposingcorners,
+/turf/open/floor/iron,
+/area/space)
 "hKH" = (
-/obj/structure/cable,
 /obj/effect/turf_decal/trimline/blue/line{
 	dir = 1
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/power/apc/auto_name/directional/north,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
-"hLD" = (
-/obj/machinery/door/airlock{
-	name = "Dormitory"
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/celestis/crew/cryo)
 "hMx" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible/layer1,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
-/obj/structure/cable/layer1,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/structure/closet/secure_closet/expedition_blades,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "hOY" = (
 /obj/structure/cable/layer1,
 /obj/machinery/power/energy_accumulator/tesla_coil/anchored{
@@ -4644,7 +4196,6 @@
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
 	dir = 8
 	},
-/obj/effect/landmark/start/paramedic,
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "hWa" = (
@@ -4679,13 +4230,11 @@
 /area/shuttle/overmap_ship/celestis/general/science)
 "ijo" = (
 /obj/machinery/smartfridge/organ{
-	pixel_x = 0;
 	pixel_y = -32;
 	density = 0
 	},
 /obj/structure/sign/nanotrasen{
-	pixel_x = 32;
-	pixel_y = 0
+	pixel_x = 32
 	},
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
 	dir = 8
@@ -4706,11 +4255,10 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/starboard)
 "iqx" = (
-/obj/structure/window/reinforced/spawner/directional/south,
-/obj/effect/turf_decal/trimline/red/filled/line,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/celestis/security)
+/obj/structure/closet/secure_closet/freezer/fridge,
+/obj/effect/turf_decal/tile/neutral/diagonal_edge,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "iuB" = (
 /obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
 	dir = 1
@@ -4718,20 +4266,27 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/general/science)
 "iyU" = (
-/obj/structure/cable,
 /obj/effect/turf_decal/trimline/blue/line{
 	dir = 1
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/light/directional/north,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "iAv" = (
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 4
+/obj/effect/turf_decal/stripes/line{
+	dir = 10
 	},
-/turf/open/floor/iron/textured,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 5;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 5
+	},
+/turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "iBk" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
@@ -4741,8 +4296,7 @@
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "iGR" = (
 /obj/structure/sign/nanotrasen{
-	pixel_x = 32;
-	pixel_y = 0
+	pixel_x = 32
 	},
 /obj/effect/turf_decal/tile/yellow/anticorner{
 	dir = 1
@@ -4778,17 +4332,6 @@
 	},
 /turf/open/floor/engine/air,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
-"iOk" = (
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/freezer,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
-"iOY" = (
-/obj/structure/disposalpipe/segment,
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
 "iXb" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/effect/turf_decal/siding/wood{
@@ -4808,13 +4351,7 @@
 	},
 /area/shuttle/overmap_ship/celestis/cargo)
 "jet" = (
-/obj/structure/chair,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 9
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/chair/stool/bar/directional/north,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "jii" = (
@@ -4831,11 +4368,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
-"jkA" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "jmL" = (
 /obj/machinery/door/airlock{
 	name = "Dormitory"
@@ -4909,7 +4441,6 @@
 /area/shuttle/overmap_ship/celestis/cargo)
 "koE" = (
 /obj/machinery/door/airlock/engineering{
-	dir = 2;
 	name = "Engine";
 	req_access = list("engineering")
 	},
@@ -4969,9 +4500,20 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "kCt" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/closet/emcloset/anchored,
-/turf/open/floor/iron/dark/textured_large,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 10;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 10
+	},
+/obj/effect/turf_decal/stripes/line{
+	dir = 5
+	},
+/turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "kEv" = (
 /obj/structure/chair/comfy/blue{
@@ -4993,16 +4535,8 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible/layer5,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
-"kJZ" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/airalarm/directional/east,
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "kKl" = (
 /obj/structure/sign/nanotrasen{
-	pixel_x = 0;
 	pixel_y = -32
 	},
 /obj/effect/turf_decal/stripes/line{
@@ -5017,7 +4551,6 @@
 "kLe" = (
 /obj/structure/table/glass,
 /obj/item/storage/fancy/donut_box{
-	pixel_x = 0;
 	pixel_y = -5
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
@@ -5029,16 +4562,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/stairs,
 /area/shuttle/overmap_ship/celestis/cargo)
-"kTd" = (
-/obj/machinery/door/airlock{
-	dir = 4;
-	name = "Restroom"
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/crew/toilet)
 "kXu" = (
 /obj/machinery/door/airlock/external/glass{
 	dir = 4
@@ -5067,12 +4590,9 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "lqN" = (
-/obj/structure/cable,
 /obj/effect/turf_decal/trimline/blue/corner{
 	dir = 1
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/camera{
 	dir = 1
 	},
@@ -5109,12 +4629,11 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "lAA" = (
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
 	dir = 1
 	},
+/obj/structure/cable/layer1,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "lBu" = (
@@ -5154,9 +4673,7 @@
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "lJc" = (
-/obj/structure/chair/comfy/blue{
-	dir = 2
-	},
+/obj/structure/chair/comfy/blue,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/iron/dark,
@@ -5206,17 +4723,13 @@
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "mox" = (
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/visible/layer5,
-/obj/machinery/power/emitter/welded{
-	dir = 1
-	},
-/turf/open/floor/catwalk_floor/iron_dark,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/structure/table,
+/obj/effect/turf_decal/tile/bar/opposingcorners,
+/obj/item/rag,
+/turf/open/floor/iron,
+/area/space)
 "mrF" = (
-/obj/structure/chair/comfy/blue{
-	dir = 2
-	},
+/obj/structure/chair/comfy/blue,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
 	dir = 8
 	},
@@ -5255,7 +4768,6 @@
 /obj/structure/filingcabinet{
 	dir = 4;
 	pixel_x = -16;
-	pixel_y = 0;
 	density = 0
 	},
 /obj/structure/cable,
@@ -5291,14 +4803,7 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "npr" = (
-/obj/machinery/door/window/brigdoor/security/cell/left/directional/south{
-	id = "Cell 1"
-	},
-/obj/effect/turf_decal/trimline/red/filled/warning,
-/obj/structure/disposalpipe/segment{
-	dir = 9
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/window/reinforced/spawner/directional/east,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
 "nqW" = (
@@ -5310,12 +4815,7 @@
 /obj/effect/turf_decal/trimline/blue/line{
 	dir = 1
 	},
-/obj/machinery/camera{
-	dir = 1
-	},
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
-/obj/effect/landmark/start/medical_doctor,
-/obj/structure/sign/poster/official/moth_epi/directional/north,
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "nuJ" = (
@@ -5325,6 +4825,7 @@
 /obj/structure/disposalpipe/segment{
 	dir = 9
 	},
+/obj/machinery/vending/wardrobe/expedition_wardrobe,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "nLd" = (
@@ -5338,21 +4839,12 @@
 /obj/structure/cable/layer1,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
-"nLE" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/light/directional/east,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
 "nNQ" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/camera{
-	dir = 1
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/yellow/visible,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/structure/closet/secure_closet/bar,
+/obj/item/gun/ballistic/shotgun/doublebarrel,
+/obj/item/vending_refill/cigarette,
+/turf/open/floor/iron,
+/area/space)
 "nUT" = (
 /obj/machinery/atmospherics/components/binary/volume_pump/on/layer1{
 	name = "Recycling to Environment";
@@ -5361,6 +4853,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable/layer1,
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "oej" = (
@@ -5381,11 +4874,8 @@
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "omr" = (
-/obj/structure/cable/layer1,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer5,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/celestis/crew/cryo)
 "oGC" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/effect/turf_decal/siding/wood{
@@ -5413,9 +4903,7 @@
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/camera{
-	dir = 2
-	},
+/obj/machinery/camera,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "pna" = (
@@ -5492,7 +4980,6 @@
 /obj/structure/disposalpipe/segment{
 	dir = 8
 	},
-/obj/machinery/light/directional/south,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
@@ -5536,14 +5023,6 @@
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/general/science)
-"qeF" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible/layer1,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/purple/visible,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/orange/visible/layer5,
-/obj/structure/cable/layer1,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
 "qeN" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/disposalpipe/segment{
@@ -5610,37 +5089,28 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/starboard)
 "qGD" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/machinery/suit_storage_unit/expedition/engineer,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "qJB" = (
-/obj/machinery/atmospherics/components/binary/volume_pump/layer1{
-	dir = 4;
-	name = "Environment to Recycling"
-	},
-/obj/structure/cable/layer1,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/yellow/visible,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/obj/machinery/door/airlock/public/glass,
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/port)
 "qMt" = (
-/obj/structure/chair/comfy/blue{
-	dir = 4
-	},
-/obj/structure/cable,
-/obj/machinery/light/directional/south,
-/obj/structure/disposalpipe/segment{
-	dir = 9
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
-"qNj" = (
 /obj/machinery/vending/dinnerware,
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	dir = 8
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
+"qNj" = (
+/obj/structure/table,
+/obj/machinery/reagentgrinder{
+	pixel_x = 6;
+	pixel_y = 6
 	},
-/obj/machinery/airalarm/directional/south,
+/obj/item/reagent_containers/condiment/enzyme{
+	pixel_x = -6;
+	pixel_y = 5
+	},
+/obj/effect/turf_decal/tile/neutral/diagonal_edge,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "qNM" = (
@@ -5651,15 +5121,9 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "qQd" = (
-/obj/structure/chair,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 5
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
+/obj/machinery/gibber,
+/turf/open/floor/iron,
+/area/space)
 "qSG" = (
 /obj/structure/cable/layer1,
 /obj/structure/cable,
@@ -5680,24 +5144,10 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "qTt" = (
-/obj/structure/cable,
-/obj/effect/turf_decal/trimline/blue/line{
-	dir = 1
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/light/directional/north,
+/obj/structure/reagent_dispensers/watertank,
+/obj/item/reagent_containers/cup/bucket,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
-"raa" = (
-/obj/structure/disposalpipe/segment{
-	dir = 8
-	},
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 1
-	},
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
 "raB" = (
 /obj/effect/turf_decal/trimline/yellow/line{
 	dir = 8
@@ -5766,7 +5216,6 @@
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "rPv" = (
 /obj/machinery/door/airlock/engineering{
-	dir = 2;
 	name = "Engine";
 	req_access = list("engineering")
 	},
@@ -5792,9 +5241,6 @@
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "sdV" = (
 /obj/effect/turf_decal/trimline/red/line,
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 8
-	},
 /obj/machinery/light/directional/south,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/security)
@@ -5849,13 +5295,6 @@
 /obj/structure/cable,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
-"sBS" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/light/directional/north,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/yellow/visible,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
 "sDt" = (
 /obj/machinery/light/directional/south,
 /obj/structure/cable/layer1,
@@ -5872,14 +5311,10 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "sFm" = (
-/obj/structure/disposalpipe/segment{
-	dir = 8
-	},
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	dir = 1
-	},
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
+/obj/structure/closet/secure_closet/freezer/meat,
+/obj/effect/turf_decal/tile/neutral/diagonal_edge,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "sOR" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer5,
 /turf/open/floor/iron/textured,
@@ -5890,12 +5325,11 @@
 /turf/open/floor/iron/dark/textured_large,
 /area/shuttle/overmap_ship/celestis/engineering/engines/starboard)
 "tcn" = (
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	dir = 4
+/obj/machinery/door/airlock{
+	name = "Kitchen"
 	},
-/obj/structure/cable,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "tdI" = (
 /obj/structure/cable,
 /obj/machinery/light/floor,
@@ -5908,27 +5342,25 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/brown/visible/layer1,
 /turf/closed/wall/mineral/titanium,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
-"tsI" = (
-/obj/machinery/door/airlock/medical/glass{
-	dir = 1;
-	name = "Infirmary";
-	req_access = list("medical")
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/white,
-/area/shuttle/overmap_ship/celestis/medical)
 "tuu" = (
-/obj/machinery/suit_storage_unit/standard_unit,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/turf/open/floor/iron/dark/textured_large,
-/area/shuttle/overmap_ship/celestis/engineering/engines/port)
-"twX" = (
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	name = "SM scrubber #3"
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer4{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
 	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
+/area/shuttle/overmap_ship/celestis/engineering/engines/port)
+"twX" = (
+/obj/structure/table/reinforced,
+/obj/machinery/door/firedoor,
+/turf/open/floor/iron,
+/area/shuttle/overmap_ship/celestis/crew/law_office)
 "tAr" = (
 /obj/structure/cable,
 /obj/effect/turf_decal/trimline/blue/line{
@@ -5965,9 +5397,7 @@
 /area/shuttle/overmap_ship/celestis/bridge)
 "tDN" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/computer/overmap_planet_survey{
-	dir = 2
-	},
+/obj/machinery/computer/overmap_planet_survey,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/general/science)
 "tJV" = (
@@ -6023,10 +5453,11 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "ugN" = (
+/obj/structure/table,
+/obj/machinery/processor{
+	pixel_y = 12
+	},
 /obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
 "uio" = (
@@ -6043,7 +5474,6 @@
 /obj/effect/turf_decal/trimline/red/filled/warning{
 	dir = 8
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/light_switch{
 	dir = 1;
 	pixel_x = 10;
@@ -6123,32 +5553,12 @@
 	},
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/cargo)
-"viU" = (
-/obj/machinery/vending/boozeomat{
-	pixel_x = 0;
-	pixel_y = -32;
-	density = 0
-	},
-/obj/effect/turf_decal/tile/neutral/diagonal_edge,
-/obj/structure/handrail{
-	dir = 1
-	},
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 4
+"vlW" = (
+/obj/machinery/door/airlock/public{
+	name = "Kitchen"
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/celestis/crew/canteen/kitchen)
-"vlW" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/brown/visible/layer1,
-/obj/effect/turf_decal/tile/yellow{
-	dir = 4
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/yellow/visible,
-/turf/open/floor/iron/textured,
-/area/shuttle/overmap_ship/celestis/engineering/engine)
 "vKC" = (
 /obj/structure/cable,
 /obj/effect/turf_decal/trimline/blue/line{
@@ -6159,8 +5569,6 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/port)
 "vTe" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/celestis/medical)
 "vZB" = (
@@ -6313,13 +5721,12 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "wSh" = (
-/obj/structure/chair/comfy/blue{
+/obj/structure/table,
+/obj/effect/turf_decal/trimline/dark_blue/line{
 	dir = 4
 	},
-/obj/structure/disposalpipe/segment,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/turf/open/floor/iron/smooth,
+/area/shuttle/overmap_ship/celestis/hallway/central)
 "wTX" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/brown/visible/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
@@ -6361,9 +5768,10 @@
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "xmS" = (
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2,
-/turf/open/floor/wood,
-/area/shuttle/overmap_ship/celestis/crew/law_office)
+/obj/machinery/vending/boozeomat,
+/obj/effect/turf_decal/tile/bar/opposingcorners,
+/turf/open/floor/iron,
+/area/space)
 "xwq" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/machinery/camera{
@@ -6453,20 +5861,9 @@
 /turf/open/floor/iron/textured,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "xRF" = (
-/obj/structure/table/glass,
-/obj/item/toy/plush/hampter/medical{
-	pixel_x = -6;
-	pixel_y = 4
-	},
-/obj/item/toy/figure/md{
-	pixel_x = 7;
-	pixel_y = -1
-	},
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	dir = 8
-	},
-/turf/open/floor/iron/white,
-/area/shuttle/overmap_ship/celestis/medical)
+/obj/effect/spawner/holiday/bar_keg,
+/turf/open/floor/iron,
+/area/space)
 "xUj" = (
 /obj/structure/chair/sofa/corp/left{
 	dir = 1
@@ -6486,15 +5883,10 @@
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/celestis/bridge)
 "ycG" = (
-/obj/structure/chair{
-	dir = 1
-	},
+/obj/structure/chair,
 /obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 6
+	dir = 5
 	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/iron/smooth,
 /area/shuttle/overmap_ship/celestis/hallway/central)
 "ydu" = (
@@ -6507,25 +5899,9 @@
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/shuttle/overmap_ship/celestis/engineering/engine)
 "yfJ" = (
-/obj/structure/table,
-/obj/effect/turf_decal/trimline/dark_blue/line{
-	dir = 4
-	},
-/obj/structure/cable,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/item/toy/figure/chef,
-/obj/item/reagent_containers/condiment/saltshaker{
-	desc = "Salt. From space oceans, presumably. A staple of modern medicine.";
-	pixel_x = -8;
-	pixel_y = 9
-	},
-/obj/item/reagent_containers/condiment/peppermill{
-	pixel_x = -8;
-	pixel_y = 0
-	},
-/turf/open/floor/iron/smooth,
-/area/shuttle/overmap_ship/celestis/hallway/central)
+/obj/effect/turf_decal/tile/bar/opposingcorners,
+/turf/open/floor/iron,
+/area/space)
 "yhu" = (
 /obj/machinery/disposal/bin,
 /obj/structure/cable,
@@ -6574,8 +5950,8 @@ aag
 aag
 aag
 alD
-amg
-amg
+ami
+ami
 alD
 "}
 (2,1,1) = {"
@@ -6583,10 +5959,10 @@ aaa
 aai
 aai
 aaa
-aag
+alA
 aaa
-aah
-aah
+aai
+aai
 aaa
 aag
 aag
@@ -6604,8 +5980,8 @@ aag
 aag
 aag
 alD
-amg
-amg
+ami
+ami
 alD
 aag
 alD
@@ -6615,14 +5991,14 @@ alD
 "}
 (3,1,1) = {"
 aaa
-aaj
-aaj
-aaa
-aaa
-aaa
-aai
-aai
-aaa
+aaG
+aaG
+aaG
+aaG
+aaG
+aaG
+aaG
+aaG
 acD
 adc
 aag
@@ -6650,26 +6026,26 @@ alD
 "}
 (4,1,1) = {"
 aaa
-aak
-aaq
-aaE
-aaa
-abd
-abr
-abD
-acb
+aaG
+aaG
+aaG
+aaG
+aaG
+aaG
+aaG
+aaG
 acD
 add
 acD
-aeg
-aeQ
+aeR
+aeR
 acD
 agi
 agi
 agi
 acD
-aeQ
-aeg
+aeR
+ajF
 acD
 akN
 acD
@@ -6687,16 +6063,16 @@ alD
 aaa
 aaa
 aar
-aaF
-hJS
-aaq
-aaq
-aaq
-acc
+aar
+aar
+aar
+aar
+aaa
+aaG
 acD
 tox
 acD
-aeh
+aeR
 aeR
 acD
 acD
@@ -6722,11 +6098,11 @@ alD
 aab
 aaa
 aas
-aaG
-aaG
-aaG
+aeA
+aeA
+aeA
 iAv
-tcn
+aaa
 acd
 acD
 kvM
@@ -6757,12 +6133,12 @@ aab
 aab
 aaa
 aat
-aaG
 fAY
 fAY
-nLE
-kJZ
-cDG
+fAY
+abu
+aar
+abf
 dfV
 cnQ
 aXS
@@ -6791,12 +6167,12 @@ aab
 (8,1,1) = {"
 aac
 aaa
-aaa
-aaa
+aat
+fAY
 dEI
-abf
-abf
-abf
+amg
+acY
+aaq
 abf
 acD
 adh
@@ -6824,15 +6200,15 @@ alD
 aac
 "}
 (9,1,1) = {"
-aad
-aal
-jkA
-aaH
-jkA
-abf
+aab
+aaa
+aat
+fAY
+fAY
+fAY
 abu
-abG
-acf
+aar
+aaG
 acD
 adi
 jwU
@@ -6862,12 +6238,12 @@ aad
 aab
 aaa
 kCt
-aaI
 tuu
-abf
+tuu
+tuu
 cRt
-iOk
-bBC
+aaa
+aaG
 acD
 adj
 jux
@@ -6901,8 +6277,8 @@ aae
 aae
 aae
 aae
-kTd
-abf
+aaa
+aaa
 acD
 adk
 adJ
@@ -6971,7 +6347,7 @@ aaK
 koJ
 dPR
 aae
-tAr
+asY
 aci
 acD
 acD
@@ -6999,15 +6375,15 @@ amL
 aab
 "}
 (14,1,1) = {"
-aae
+aab
 aae
 aay
 aaL
 aaV
 xfJ
 aae
-tAr
-aci
+aaH
+qJB
 acD
 adl
 acD
@@ -7031,7 +6407,7 @@ anp
 anG
 anU
 amL
-amL
+aab
 "}
 (15,1,1) = {"
 aae
@@ -7041,7 +6417,7 @@ aae
 aae
 czR
 aae
-vKC
+aeb
 kYK
 koE
 xwZ
@@ -7212,7 +6588,7 @@ amL
 aae
 aap
 vTe
-tsI
+vTe
 byZ
 oeR
 abx
@@ -7245,9 +6621,9 @@ amL
 "}
 (21,1,1) = {"
 aaf
-aae
-xRF
-aae
+vTe
+vTe
+vTe
 aba
 mBt
 aby
@@ -7274,15 +6650,15 @@ amP
 ane
 anv
 anv
+anv
 anX
-amL
 amN
 "}
 (22,1,1) = {"
-aag
+alA
 aae
 aae
-aae
+vTe
 ntT
 hQp
 abz
@@ -7311,15 +6687,15 @@ anw
 anL
 amL
 amL
-aag
+amL
 "}
 (23,1,1) = {"
 aag
 aag
 aae
-aae
-abc
-abq
+vTe
+vTe
+vTe
 aae
 hKH
 aco
@@ -7351,10 +6727,10 @@ aag
 (24,1,1) = {"
 aag
 aag
-aag
 aae
-aae
-aae
+vTe
+vTe
+vTe
 aae
 dgx
 acp
@@ -7379,20 +6755,20 @@ amL
 amL
 amL
 amL
-aag
+amL
 aag
 aag
 "}
 (25,1,1) = {"
 aag
 aag
-aag
-aag
 aae
-aae
+vTe
+aak
+adZ
 aae
 iyU
-raa
+aij
 acx
 ads
 adr
@@ -7410,24 +6786,24 @@ ads
 acx
 bWV
 pNQ
-amL
-amL
-amL
-aag
-aag
+abA
+hMx
+akj
+akj
+abA
 aag
 aag
 "}
 (26,1,1) = {"
 aag
 aag
-aag
-aag
-aag
 aae
+vTe
+abc
+abq
 abA
 lqN
-sFm
+aij
 acx
 acx
 adP
@@ -7446,25 +6822,25 @@ acx
 dNT
 cwT
 abA
-amL
-aag
-aag
-aag
+acx
+acx
+acx
+abA
 aag
 aag
 "}
 (27,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
+aae
+aae
+aae
+aae
 abA
-jet
-acs
-acP
 acx
+acs
+acv
+acP
 acx
 aez
 aey
@@ -7481,25 +6857,25 @@ acx
 aij
 dbi
 abA
-aag
-aag
-aag
-aag
+acx
+abD
+acx
+abA
 aag
 aag
 "}
 (28,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
-abB
-qQd
-act
-acQ
+alA
+xmS
+yfJ
+yfJ
+axK
 acx
+act
+wSh
+acQ
 acx
 acx
 afk
@@ -7515,23 +6891,23 @@ akY
 acx
 alX
 xHX
-abB
-aag
-aag
-aag
-aag
+acx
+acx
+abD
+acx
+abA
 aag
 aag
 "}
 (29,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
+alA
+abG
+yfJ
+yfJ
 abB
-hWJ
+jet
 acu
 acR
 acR
@@ -7550,29 +6926,29 @@ akZ
 alx
 alY
 xHX
-abB
-aag
-aag
-aag
-aag
+acx
+acx
+acx
+acx
+acx
 aag
 aag
 "}
 (30,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
+alA
+mox
+yfJ
+yfJ
 abB
 jet
+acx
+adQ
 acv
 acP
 acx
-adQ
-aeA
-acP
+acx
 afN
 acx
 aho
@@ -7585,29 +6961,29 @@ ala
 aij
 ala
 xHX
-abB
-aag
-aag
-aag
-aag
+acx
+acx
+qGD
+acx
+abA
 aag
 aag
 "}
 (31,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
-abB
-qQd
+alA
+acB
 yfJ
+yfJ
+abB
+jet
+acx
 ycG
+wSh
+acQ
+acx
 hWJ
-qQd
-cFa
-ycG
 svj
 xUj
 eXk
@@ -7620,22 +6996,22 @@ sgZ
 xHX
 pPk
 nuJ
-abB
-aag
-aag
-aag
-aag
+abA
+acx
+gNF
+acx
+abA
 aag
 aag
 "}
 (32,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
-abA
+alA
+hJS
+yfJ
+yfJ
+abB
 abY
 acx
 acx
@@ -7656,20 +7032,20 @@ aly
 ama
 amE
 abA
-aag
-aag
-aag
-aag
+acx
+acx
+acx
+abA
 aag
 aag
 "}
 (33,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
+alA
+alA
+acA
+alA
 abA
 abZ
 acx
@@ -7689,22 +7065,22 @@ akz
 ald
 acR
 amb
-abZ
+ads
 abA
-aag
-aag
-aag
-aag
+aaj
+adw
+acC
+abA
 aag
 aag
 "}
 (34,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
+alA
+nNQ
+abr
+acz
 abC
 abC
 acy
@@ -7726,27 +7102,27 @@ ajZ
 ajZ
 ajZ
 ajZ
-aag
-aag
-aag
-aag
+abA
+abA
+abA
+abA
 aag
 aag
 "}
 (35,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
-aag
+alA
+xRF
+abr
+qQd
 abC
-acz
+acW
+acU
 acU
 adv
-viU
-abC
+acU
+vlW
 fQI
 afQ
 agF
@@ -7760,9 +7136,9 @@ ale
 ale
 amc
 ajZ
-aag
-aag
-aag
+omr
+omr
+ajZ
 aag
 aag
 aag
@@ -7771,17 +7147,17 @@ aag
 (36,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
-aag
-abC
-acA
+alA
+acf
+abr
+abr
+tcn
+acU
+acU
 acV
-acV
+acU
 ugN
-gNF
+abC
 fQI
 fDc
 agG
@@ -7794,10 +7170,10 @@ rEn
 alf
 alz
 amd
+omr
+omr
+omr
 ajZ
-aag
-aag
-aag
 aag
 aag
 aag
@@ -7806,18 +7182,18 @@ aag
 (37,1,1) = {"
 aag
 aag
-aag
-aag
-aag
-aag
-aag
+alA
+alA
+alA
+alA
 abC
-acB
-acW
-adw
+abd
+acU
+acc
+acU
 qNj
 abC
-acx
+qMt
 dVG
 agH
 ahv
@@ -7830,9 +7206,9 @@ alg
 alg
 ame
 ajZ
-aag
-aag
-aag
+omr
+omr
+ajZ
 aag
 aag
 aag
@@ -7845,13 +7221,13 @@ aag
 aag
 aag
 aag
-aag
-aca
-aca
-aca
-aca
-aca
-aca
+abC
+sFm
+acU
+acU
+acU
+iqx
+abC
 afr
 uzK
 agI
@@ -7865,9 +7241,9 @@ ajz
 ajz
 ajz
 ajz
-aag
-aag
-aag
+ajz
+ajz
+ajz
 aag
 aag
 aag
@@ -7880,13 +7256,13 @@ aag
 aag
 aag
 aag
-aag
-aag
-aca
+abC
+abC
+abC
 acX
 adx
-adW
-ada
+abC
+aeE
 ada
 swk
 agJ
@@ -7897,12 +7273,12 @@ ajx
 ajx
 akD
 alh
-alA
+alC
 ajz
-aag
-aag
-aag
-aag
+npr
+akF
+npr
+ajz
 aag
 aag
 aag
@@ -7916,13 +7292,13 @@ aag
 aag
 aag
 aag
-aag
-aca
-acY
-xmS
-qGD
+alA
+aea
+aea
+aea
+aea
 bFk
-axK
+aca
 mmX
 xHX
 yhu
@@ -7931,13 +7307,13 @@ gxo
 jii
 lzj
 ykC
-npr
+akF
 alB
+akF
+akF
+akF
+akF
 ajz
-aag
-aag
-aag
-aag
 aag
 aag
 aag
@@ -7951,13 +7327,13 @@ aag
 aag
 aag
 aag
-aag
-aca
-acZ
-iOY
-wSh
-qMt
-aca
+alA
+adD
+adD
+adD
+aea
+aea
+aal
 afW
 agL
 lBu
@@ -7966,13 +7342,13 @@ aiM
 ajz
 lrG
 akF
-iqx
+akF
 alC
 ajz
-aag
-aag
-aag
-aag
+aeg
+akF
+aeg
+ajz
 aag
 aag
 aag
@@ -7986,14 +7362,14 @@ aag
 aag
 aag
 aag
-aag
-acC
-ada
-adA
-adZ
-aeI
-aca
-afX
+alA
+aea
+aea
+aea
+aea
+aea
+twX
+afN
 agI
 eXk
 aif
@@ -8004,10 +7380,10 @@ akG
 upr
 ajx
 amf
-aag
-aag
-aag
-aag
+ajz
+ajz
+ajz
+ajz
 aag
 aag
 aag
@@ -8021,14 +7397,14 @@ aag
 aag
 aag
 aag
-aag
-aag
-aca
+alA
+adD
+adD
 adB
 aea
 aeJ
 aca
-afY
+afN
 agM
 pxz
 aib
@@ -8040,7 +7416,7 @@ chx
 ajz
 aag
 aag
-aag
+alA
 aag
 aag
 aag
@@ -8056,14 +7432,14 @@ aag
 aag
 aag
 aag
-aag
-aag
-aca
-adC
-aeb
+alA
+aea
+aea
+aea
+aea
 aeK
 aca
-afN
+afY
 acu
 tdI
 aii
@@ -8075,7 +7451,7 @@ sdV
 ajz
 aag
 aag
-aag
+alA
 aag
 aag
 aag
@@ -8091,11 +7467,11 @@ aag
 aag
 aag
 aag
-aag
-aag
-aca
+alA
 adD
-aec
+adD
+adD
+aea
 aeL
 aca
 afZ
@@ -8110,7 +7486,7 @@ aln
 ajz
 aag
 aag
-aag
+alA
 aag
 aag
 aag
@@ -8126,8 +7502,8 @@ aag
 aag
 aag
 aag
-aag
-aag
+alA
+aca
 adb
 adb
 adb
@@ -8143,9 +7519,9 @@ adb
 adb
 adb
 adb
-aag
-aag
-aag
+alA
+alA
+alA
 aag
 aag
 aag
