@@ -1,3 +1,8 @@
+/datum/controller/subsystem/overmap/proc/replace_test_ship_names(list/saved)
+	. = list("names" = used_away_ship_names, "serial" = away_ship_serial)
+	used_away_ship_names = saved?["names"] || list()
+	away_ship_serial = saved?["serial"] || 0
+
 /// Both pirate pools use one distant, boardable Mule on Cyberiad Overmap.
 /datum/unit_test/overmap_mule/Run()
 	if(SSmapping.current_map?.overmap?["station_id"] != "cyberiad")

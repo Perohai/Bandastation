@@ -62,7 +62,7 @@
 
 /datum/component/automatic_fire/process(seconds_per_tick)
 	if(autofire_stat != AUTOFIRE_STAT_FIRING)
-		STOP_PROCESSING(SSprojectiles, src)
+		STOP_PROCESSING(SSweapon_controls, src)
 		return
 	process_shot()
 
@@ -195,7 +195,7 @@
 	if(!process_shot()) //First shot is processed instantly.
 		return //If it fails, such as when the gun is empty, then there's no need to schedule a second shot.
 
-	START_PROCESSING(SSprojectiles, src)
+	START_PROCESSING(SSweapon_controls, src)
 	RegisterSignal(clicker, COMSIG_CLIENT_MOUSEDRAG, PROC_REF(on_mouse_drag))
 
 	if(autofire_sound_loop)
@@ -213,7 +213,7 @@
 	SIGNAL_HANDLER
 	if(autofire_stat != AUTOFIRE_STAT_FIRING)
 		return
-	STOP_PROCESSING(SSprojectiles, src)
+	STOP_PROCESSING(SSweapon_controls, src)
 	autofire_stat = AUTOFIRE_STAT_ALERT
 	if(clicker)
 		clicker.mouse_override_icon = null
@@ -269,7 +269,7 @@
 		current_windup_reduction = (current_windup_reduction + round(autofire_shot_delay * windup_autofire_reduction_multiplier))
 		timerid = addtimer(CALLBACK(src, PROC_REF(windup_reset), FALSE), windup_spindown, TIMER_UNIQUE|TIMER_OVERRIDE|TIMER_STOPPABLE)
 	if(HAS_TRAIT(shooter, TRAIT_DOUBLE_TAP))
-		next_delay = round(next_delay * 0.5, SSprojectiles.wait)
+		next_delay = round(next_delay * 0.5, SSweapon_controls.wait)
 	COOLDOWN_START(src, next_shot_cd, next_delay)
 	if(SEND_SIGNAL(parent, COMSIG_AUTOFIRE_SHOT, target, shooter, allow_akimbo, mouse_parameters) & COMPONENT_AUTOFIRE_SHOT_SUCCESS)
 		return TRUE
@@ -287,8 +287,6 @@
 /obj/item/gun/proc/on_autofire_start(mob/living/shooter)
 	if(fire_cd || shooter.incapacitated || !can_trigger_gun(shooter))
 		return FALSE
-	if(SEND_SIGNAL(src, COMSIG_GUN_TRY_AUTO_FIRE, shooter) & COMPONENT_CANCEL_GUN_FIRE)
-		return NONE
 	if(!can_shoot())
 		shoot_with_empty_chamber(shooter)
 		return FALSE

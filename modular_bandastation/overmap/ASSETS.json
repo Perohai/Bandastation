@@ -68,9 +68,9 @@
 		},
 		{
 			"path": "modular_bandastation/overmap/docs/comet-ship.png",
-			"sha256": "480728dfb01bf931832ec91ebaf70a3bda785abdacad757ca1d91c13ea2e8f72",
+			"sha256": "667f5337625a148b4346fbd7d6ece9d992fc3be2d55984684e332aa6ad992a77",
 			"license": "CC-BY-SA-3.0",
-			"authors": ["Voidcrew-LRP, Shiptest, Whitesands and TG contributors", "BandaStation contributors"],
+			"authors": ["tgstation contributors", "BandaStation contributors"],
 			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#такси-комета"},
 			"changes": "Full-light BYOND capture of the Comet taxi on the overmap, including the crew."
 		},

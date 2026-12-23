@@ -24,6 +24,8 @@
 	end_overlay = "light_ash"
 
 	area_type = /area
+	// Space areas are shared between z-levels; planetary weather must not overlay them.
+	protected_areas = list(/area/space)
 	target_trait = ZTRAIT_ASHSTORM
 	immunity_type = TRAIT_ASHSTORM_IMMUNE
 	probability = 90

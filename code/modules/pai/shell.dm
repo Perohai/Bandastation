@@ -156,6 +156,8 @@
  * 	FALSE otherwise.
  */
 /mob/living/silicon/pai/proc/fold_out(force = FALSE)
+	if(SEND_SIGNAL(src, COMSIG_PAI_TRY_FOLD_OUT) & COMPONENT_PAI_BLOCK_FOLD_OUT)
+		return FALSE
 	if(holochassis_health < 0)
 		balloon_alert(src, "emitter repair incomplete")
 		return FALSE

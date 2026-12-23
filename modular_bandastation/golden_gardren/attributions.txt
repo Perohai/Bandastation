@@ -1,0 +1,32 @@
+Golden-Gardren artwork and sounds — CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+icons/
+Original mech sprites and action concepts by ZloyPe4eneg.
+Updated graphics use OpenAI ImageGen sketches based on a supplied illustration
+by an unknown artist. The illustration and sketches are not included.
+actions.dmi — mech_ivanov from icons/mob/actions/actions_mecha.dmi,
+recoloured with a cooldown indicator.
+
+sound/
+Transformation, flight and walking effects use the following recordings from
+the project sound directory. Changes include editing, pitch, speed, EQ and
+layering with synthesised engine, resonance and reflection effects.
+
+CC BY-SA 3.0 — https://creativecommons.org/licenses/by-sa/3.0/
+items/modsuit/rigstep_chonk.ogg — majormoth, Aurora (see sound/items/attributions.txt)
+
+CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+machines/crate/crate_close.ogg — lawnjelly https://freesound.org/s/156892/
+
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+misc/metal_creak.ogg — BloodPixelHero, Metal door creak https://freesound.org/s/585323/
+machines/airlock/airlock_latch_hiss.ogg — Usernameis1337 https://freesound.org/s/632755/
+
+CC0 — https://creativecommons.org/publicdomain/zero/1.0/
+effects/heavy_drop1.ogg, effects/heavy_drop2.ogg — Rottako, edited by ArcaneMusic https://freesound.org/s/693581/ https://freesound.org/s/693582/
+effects/node_drilling.ogg — jedg, edited by ArcaneMusic https://freesound.org/s/505826/
+items/handling/materials/metal_pick_up.ogg — Hotlavaman https://freesound.org/s/108673/
+machines/lever/lever_start.ogg, machines/lever/lever_stop.ogg — A_Kuha https://freesound.org/s/676412/
+ambience/earth_rumble/earth_rumble.ogg — uagadugu, Cracking Earthquake https://freesound.org/s/222521/
+items/jet_ignite.ogg, items/jet_active.ogg, items/jet_off.ogg — kyles https://freesound.org/s/453408/

@@ -104,8 +104,7 @@
 	victim.adjust_stamina_loss(victim.max_stamina)
 	victim.stamina_regen_time = previous_regen_time
 	victim.Immobilize(2 SECONDS)
-	victim.apply_damage(40, BRUTE, BODY_ZONE_CHEST)
-	victim.throw_at(get_step(firer, get_dir(firer, victim)), 50, 10)
+	victim.throw_at(get_step(firer, get_dir(firer, victim)), 50, 10, gentle = TRUE)
 
 /obj/projectile/magic/shadow_hand/Destroy()
 	if(!hit)

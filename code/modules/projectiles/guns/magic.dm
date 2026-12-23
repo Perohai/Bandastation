@@ -104,7 +104,7 @@
 	return ..()
 
 /obj/item/gun/magic/can_shoot()
-	return ..() && charges > 0
+	return charges
 
 /obj/item/gun/magic/recharge_newshot()
 	if (!charges || !chambered || chambered.loaded_projectile)

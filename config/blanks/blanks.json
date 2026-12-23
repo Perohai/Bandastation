@@ -362,5 +362,35 @@
 		"name": "Запрос отчёта статуса снабжения станции",
 		"info": "markdown/centcom/nt_centcom_09.md",
 		"required_access": "cent_general"
+	},
+	{
+		"code": "NT-EXP-01",
+		"category": "Экспедиционный корпус",
+		"name": "Манифест миссии",
+		"info": "markdown/expedition/nt_exp_01.md"
+	},
+	{
+		"code": "NT-EXP-02",
+		"category": "Экспедиционный корпус",
+		"name": "Отчет о посещенной планете",
+		"info": "markdown/expedition/nt_exp_02.md"
+	},
+	{
+		"code": "NT-EXP-03",
+		"category": "Экспедиционный корпус",
+		"name": "Рапорт об обнаружении инопланетной фауны",
+		"info": "markdown/expedition/nt_exp_03.md"
+	},
+	{
+		"code": "NT-EXP-04",
+		"category": "Экспедиционный корпус",
+		"name": "Рапорт об обнаружении инопланетной флоры",
+		"info": "markdown/expedition/nt_exp_04.md"
+	},
+	{
+		"code": "NT-EXP-05",
+		"category": "Экспедиционный корпус",
+		"name": "Рапорт о ходе миссии",
+		"info": "markdown/expedition/nt_exp_05.md"
 	}
 ]

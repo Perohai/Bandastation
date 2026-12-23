@@ -11,12 +11,11 @@
 	station = null
 	return ..()
 
-/** Declared port profiles for the three purchasable maps. The native port still validates the loaded hull. */
+/** Declared port profiles for purchasable ships. The native port still validates the loaded hull. */
 /datum/overmap/shuttle_supply/proc/shuttle_offers()
 	var/static/list/offers = list(
 		"cargo" = list("name" = "Грузовой челнок", "price" = 5000, "class" = OVERMAP_SHIP_SMALL, "map" = "_maps/map_files/overmap_ships/cargo_s.dmm", "width" = 7, "height" = 15, "dwidth" = 3, "dheight" = 6),
 		"raven" = list("name" = "Raven", "price" = 15000, "class" = OVERMAP_SHIP_MEDIUM, "map" = "_maps/map_files/overmap_ships/raven.dmm", "width" = 19, "height" = 25, "dwidth" = 0, "dheight" = 10),
-		"pocketrocket" = list("name" = "Pocket Rocket", "price" = 4500, "class" = OVERMAP_SHIP_SMALL, "map" = "_maps/map_files/overmap_ships/pocketrocket.dmm", "width" = 16, "height" = 10, "dwidth" = 0, "dheight" = 2),
 	)
 	return offers
 

@@ -5,7 +5,7 @@
 	faction = FACTION_STATION
 	total_positions = 1
 	spawn_positions = 1
-	required_donator_level = DONATOR_TIER_4
+	required_donator_level = DONATOR_TIER_3
 	donor_unlock_trait = /datum/station_trait/job/bridge_assistant
 	supervisors = "Капитаном, а в ситуациях, не связанных с мостиком, другими главами"
 	minimal_player_age = 7

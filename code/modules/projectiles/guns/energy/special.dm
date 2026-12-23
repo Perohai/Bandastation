@@ -216,16 +216,33 @@
 	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 2.5, /datum/material/bluespace = SHEET_MATERIAL_AMOUNT * 1.5, /datum/material/silver = SHEET_MATERIAL_AMOUNT, /datum/material/diamond = SHEET_MATERIAL_AMOUNT)
 	var/obj/effect/portal/p_blue
 	var/obj/effect/portal/p_orange
-	var/spawn_with_core = FALSE
+	var/firing_core = FALSE
 	gun_flags = NOT_A_REAL_GUN
-
-/obj/item/gun/energy/wormhole_projector/Initialize(mapload)
-	. = ..()
-	AddComponent(/datum/component/anomaly_locked_gun, list(/obj/item/assembly/signaler/anomaly/bluespace), init_core = spawn_with_core)
 
 /obj/item/gun/energy/wormhole_projector/examine(mob/user)
 	. = ..()
 	. += span_notice("<b>Left-click</b> to fire blue wormholes and <b><font color=orange>right-click</font></b> to fire orange wormholes.")
+
+/obj/item/gun/energy/wormhole_projector/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(!istype(tool, /obj/item/assembly/signaler/anomaly/bluespace))
+		return NONE
+	if(firing_core)
+		user.balloon_alert(user, "already has a core!")
+		return ITEM_INTERACT_BLOCKING
+	to_chat(user, span_notice("You insert [tool] into the wormhole projector and the weapon gently hums to life."))
+	firing_core = TRUE
+	playsound(src.loc, 'sound/machines/click.ogg', 50, TRUE)
+	qdel(tool)
+	return ITEM_INTERACT_SUCCESS
+
+/obj/item/gun/energy/wormhole_projector/can_shoot()
+	if(!firing_core)
+		return FALSE
+	return ..()
+
+/obj/item/gun/energy/wormhole_projector/shoot_with_empty_chamber(mob/living/user)
+	. = ..()
+	to_chat(user, span_danger("The display says, 'NO CORE INSTALLED'."))
 
 /obj/item/gun/energy/wormhole_projector/update_icon_state()
 	. = ..()
@@ -295,7 +312,7 @@
 	playsound(new_portal, SFX_PORTAL_CREATED, 50, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 
 /obj/item/gun/energy/wormhole_projector/core_inserted
-	spawn_with_core = TRUE
+	firing_core = TRUE
 
 #undef AMMO_SELECT_BLUE
 #undef AMMO_SELECT_ORANGE
@@ -355,12 +372,26 @@
 		/datum/material/diamond = SHEET_MATERIAL_AMOUNT * 1.5,
 		/datum/material/bluespace = SHEET_MATERIAL_AMOUNT * 1.5,
 	)
-	gun_flags = NOT_A_REAL_GUN
 	var/power = 4
+	var/firing_core = FALSE
+	gun_flags = NOT_A_REAL_GUN
 
-/obj/item/gun/energy/gravity_gun/Initialize(mapload)
-	. = ..()
-	AddComponent(/datum/component/anomaly_locked_gun, list(/obj/item/assembly/signaler/anomaly/grav))
+/obj/item/gun/energy/gravity_gun/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(!istype(tool, /obj/item/assembly/signaler/anomaly/grav))
+		return NONE
+	if(firing_core)
+		user.balloon_alert(user, "already has a core!")
+		return ITEM_INTERACT_BLOCKING
+	to_chat(user, span_notice("You insert [tool] into the gravitational manipulator and the weapon gently hums to life."))
+	firing_core = TRUE
+	playsound(src.loc, 'sound/machines/click.ogg', 50, TRUE)
+	qdel(tool)
+	return ITEM_INTERACT_SUCCESS
+
+/obj/item/gun/energy/gravity_gun/can_shoot()
+	if(!firing_core)
+		return FALSE
+	return ..()
 
 /**
 -----------------Tesla Cannon--------------------------------
@@ -396,7 +427,6 @@ it is often confused with the mech weapon of the same name, since it is a bit mo
 /obj/item/gun/energy/tesla_cannon/Initialize(mapload)
 	. = ..()
 	AddComponent(/datum/component/automatic_fire, autofire_shot_delay =  100 MILLISECONDS, firing_sound_loop = /datum/looping_sound/tesla_cannon)
-	AddComponent(/datum/component/anomaly_locked_gun, list(/obj/item/assembly/signaler/anomaly/flux))
 
 /obj/item/gun/energy/tesla_cannon/can_trigger_gun(mob/living/user, akimbo_usage)
 	if(ready_to_fire)
@@ -511,4 +541,3 @@ it is often confused with the mech weapon of the same name, since it is a bit mo
 /obj/item/gun/energy/photon/Initialize(mapload)
 	. = ..()
 	set_light_on(TRUE) // The gun quite literally shoots mini-suns.
-	AddComponent(/datum/component/anomaly_locked_gun, list(/obj/item/assembly/signaler/anomaly/flux))

@@ -1,0 +1,4 @@
+author: "HijackSpaghetti"
+delete-after: True
+changes:
+  - bugfix: "Исправление ошибки спавна всех эксплореров с хирургическими инструментами.(извиняюсь)"

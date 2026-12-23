@@ -7,8 +7,8 @@
 	icon = 'modular_bandastation/shadow_demon/icons/shadow_demon.dmi'
 	icon_state = "shadow_demon"
 	icon_living = "shadow_demon"
-	maxHealth = 400
-	health = 400
+	maxHealth = 267
+	health = 267
 	max_stamina = 0
 	melee_damage_lower = 30
 	melee_damage_upper = 30

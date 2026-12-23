@@ -580,9 +580,7 @@
 	else if(iscash(tool))
 		return insert_money(tool, user) ? ITEM_INTERACT_SUCCESS : ITEM_INTERACT_BLOCKING
 	else if(istype(tool, /obj/item/storage/bag/money))
-		var/obj/item/storage/bag/money/money_bag = tool
-		var/list/money_contained = money_bag.contents
-		var/money_added = mass_insert_money(money_contained, user)
+		var/money_added = mass_insert_money(tool.contents, user)
 		if(!money_added)
 			return ITEM_INTERACT_BLOCKING
 		to_chat(user, span_notice("Вы вставляете содержимое на карту! Они исчезают в клубах блюспейс-дыма, пополняя счёт на [money_added][MONEY_NAME]. к привязанному аккаунту."))

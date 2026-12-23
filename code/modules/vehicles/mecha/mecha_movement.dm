@@ -66,7 +66,7 @@
 
 /obj/vehicle/sealed/mecha/relaymove(mob/living/user, direction)
 	. = TRUE
-	if(!canmove || !(user in return_drivers()))
+	if(!canmove || !(mecha_control_flags(user) & VEHICLE_CONTROL_DRIVE))
 		return
 	if (!vehicle_move(direction))
 		return

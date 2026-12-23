@@ -405,3 +405,7 @@
 
 /// From /mob/living/proc/cause_hallucination(): (datum/hallucination)
 #define COMSIG_LIVING_HALLUCINATING "living_hallucinating"
+
+/// Before a pAI deploys its holochassis.
+#define COMSIG_PAI_TRY_FOLD_OUT "pai_try_fold_out"
+	#define COMPONENT_PAI_BLOCK_FOLD_OUT (1<<0)

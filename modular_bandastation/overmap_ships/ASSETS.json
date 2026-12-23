@@ -3,36 +3,12 @@
 	"scope": "Maps of ships flown on the space overmap and their liveries and mapper area icons, introduced or modified by the overmap_ships module. Embedded code and existing referenced assets retain their original notices.",
 	"assets": [
 		{
-			"path": "_maps/map_files/overmap_ships/pocketrocket.dmm",
-			"sha256": "7e798eefb65e094e0042da938557460e59c219d86cbac4d3f94570f7cedd6acd",
-			"license": "CC-BY-SA-3.0",
-			"authors": ["Voidcrew-LRP, Shiptest, Whitesands and TG contributors"],
-			"source": {
-				"repository": "Void-Crew/Voidcrew-LRP",
-				"commit": "66c552922bf2a28963c2a8f5d89993623a141a1f",
-				"path": "_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm",
-				"url": "https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm",
-				"sha256": "ae47dacb12e728844a303b5e3eb56687c21bf47152bb8fc8823a3c644f120b8a",
-				"license_policy_url": "https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/README.md"
-			},
-			"changes": "Adapted layout; incompatible entities, area IDs, equipment, loot and inhabitants replaced with local types. Vessel/camp maps have overmap consoles and docking/landing integration.",
-			"byte_identical": false
-		},
-		{
 			"path": "_maps/map_files/overmap_ships/comet.dmm",
-			"sha256": "001f7fb1f2768a0e6dd4f0629db364029ae90cd9252958904c14c34229d1242b",
+			"sha256": "174b5476bf6a0489fde095867ad61a816128ff00a8c6321fbb287ac2602f051b",
 			"license": "CC-BY-SA-3.0",
-			"authors": ["Voidcrew-LRP, Shiptest, Whitesands and TG contributors"],
-			"source": {
-				"repository": "Void-Crew/Voidcrew-LRP",
-				"commit": "66c552922bf2a28963c2a8f5d89993623a141a1f",
-				"path": "_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm",
-				"url": "https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm",
-				"sha256": "ae47dacb12e728844a303b5e3eb56687c21bf47152bb8fc8823a3c644f120b8a",
-				"license_policy_url": "https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/README.md"
-			},
-			"changes": "Passenger conversion of the local Pocket Rocket with crew spawns, seating, cryopod, separate areas, ship identity and Comet taxi livery.",
-			"byte_identical": false
+			"authors": ["BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap_ships/ATTRIBUTION.md#оформление-такси-комета"},
+			"changes": "Original small 15x7 Comet taxi, with six seats, a baggage bay, a flight deck and an engineering bay on a self-contained electrical grid. Uses local machinery, fixtures and shuttle materials."
 		},
 		{
 			"path": "_maps/map_files/overmap_ships/raven.dmm",
@@ -55,11 +31,27 @@
 		},
 		{
 			"path": "modular_bandastation/overmap_ships/icons/comet_livery.dmi",
-			"sha256": "c6f2559ef0f6b852e848763eabc663c30e36526d4ae2ba3c5a0defdc6bd0773d",
+			"sha256": "e8147ec4dd216e34a2f04c3ab1578f237a0ba2ef3379081475e4d418fb48e7ee",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors"],
 			"source": {"attribution": "modular_bandastation/overmap_ships/ATTRIBUTION.md#оформление-такси-комета"},
-			"changes": "Original four-direction hull checks, Cyrillic lettering, shooting star emblems, aisle markings and cabin rug."
+			"changes": "Original directional pixel art for the Comet passenger shuttle with two tapered drive fairings, a compact bridge, recessed mounts, cabin bulkheads, three-section titanium-glass windows in the bridge colours, navigation lights, corporate markings, threshold strips and cargo tie-down markings."
+		},
+		{
+			"path": "modular_bandastation/overmap_ships/icons/comet_airlocks.dmi",
+			"sha256": "0e8037531ea89d3eed891aecf4314c017fabd2696cf89b2386b81cc3fb9f925e",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap_ships/ATTRIBUTION.md#оформление-такси-комета"},
+			"changes": "Original four-direction sliding airlocks with animated leaves, status indicators and maintenance overlays. Used on the two cabin partitions, surface exit and docking hatch of the Comet."
+		},
+		{
+			"path": "modular_bandastation/overmap_ships/icons/comet_drive.dmi",
+			"sha256": "fc70ac6947b08045910c1f0f56ef6531f5b439a47151cf7476f9766622baa7be",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap_ships/ATTRIBUTION.md#оформление-такси-комета"},
+			"changes": "Original paired bluespace drive with four directions and animated twin exhaust masks for three levels of thrust. Each of the two independent drives delivers two units of thrust."
 		},
 		{
 			"path": "modular_bandastation/overmap_ships/icons/raven_areas.dmi",

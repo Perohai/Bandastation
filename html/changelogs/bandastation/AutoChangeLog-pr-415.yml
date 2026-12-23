@@ -1,0 +1,5 @@
+author: "dj-34"
+delete-after: True
+changes:
+  - server: "Удалены 142 файла лишних форковских DM-тестов (включая overmap_nt_patrol, overmap_planet*, overmap_argos, overmap_ship_core), 7 форковских тестов в существующих файлах (включая overmap_nukeops), 57 устаревших скриншотов и 36 форковских TGUI-тестов. Ускорено выполнение оставшихся overmap-тестов полётов и докинга без изменения игрового поведения."
+  - code_imp: "В .AGENTS/VERIFICATION.md добавлено единое требование удалять временные тесты (DM, *.test.ts, *.test.tsx, *.test.js, *.test.jsx) перед коммитом, если они не требуются для постоянного прогона в CI."

@@ -1,0 +1,4 @@
+author: "TheGreatest0pp4i"
+delete-after: True
+changes:
+  - bugfix: "Исправлена ошибка из-за которой КПБ мог стать хаском."

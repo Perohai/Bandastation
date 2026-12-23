@@ -1,0 +1,43 @@
+name: Close PRs with Merge Conflict
+
+on:
+  schedule:
+    - cron: "35 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: merge-conflict-cleanup
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CONFLICT_LABEL: "Merge Conflict"
+  WARN_AFTER_DAYS: 3
+  CLOSE_AFTER_DAYS: 7
+
+jobs:
+  cleanup:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Warn and close PRs with stale merge conflicts
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const path = await import('node:path');
+            const { pathToFileURL } = await import('node:url');
+            const moduleUrl = pathToFileURL(
+              path.join(process.env.GITHUB_WORKSPACE, 'tools/pull_request_hooks/closeMergeConflicts.js'),
+            ).href;
+            const { closeMergeConflicts } = await import(moduleUrl);
+            await closeMergeConflicts({ github, context, core });

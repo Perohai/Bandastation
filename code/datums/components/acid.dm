@@ -13,6 +13,8 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 	var/acid_power
 	/// The volume of acid on the parent [/atom].
 	var/acid_volume
+	/// Portion of the coating that can dissolve blast-resistant walls. Ordinary acid cannot replenish it.
+	var/strong_wall_volume = 0
 	/// The maximum volume of acid on the parent [/atom].
 	var/max_volume = INFINITY
 	/// Used exclusively for melting turfs. TODO: Move integrity to the atom level so that this can be dealt with there.
@@ -125,6 +127,9 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 
 /// Sets the acid volume to a new value. Limits the acid volume by the amount allowed to exist on the parent atom.
 /datum/component/acid/proc/set_volume(new_volume)
+	// Spend the penetrating dose first, even if another reagent has topped up the coating.
+	if(strong_wall_volume && new_volume < acid_volume)
+		strong_wall_volume = max(0, strong_wall_volume - (acid_volume - new_volume))
 	acid_volume = clamp(new_volume, 0, max_volume)
 	if(!acid_volume)
 		qdel(src)
@@ -177,13 +182,10 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 	// Snowflake code for handling acid melting walls.
 	// We really should consider making turfs use atom_integrity, but for now this is just for acids.
 
-	//Strong walls will never get melted
-	if(target_turf.get_explosive_block() >= 2)
-		return
-	//Reinforced floors never get melted
+	// Reinforced floors never melt. A penetrating dose works even on a previously weak coating.
 	if(istype(target_turf, /turf/open/floor/engine))
 		return
-	if(acid_power < ACID_POWER_MELT_TURF)
+	if(!strong_wall_volume && (acid_power < ACID_POWER_MELT_TURF || target_turf.get_explosive_block() >= 2))
 		return
 
 	parent_integrity -= seconds_per_tick

@@ -55,7 +55,7 @@
 		return 80
 	if(pack.type in corporate_pack_types)
 		return 70
-	if(pack.group == "Armory" || pack.group == "Requisitions")
+	if(pack.group == "Armory")
 		return 35
 	if(pack.group == "Security" || pack.group == "Science")
 		return 25
@@ -73,7 +73,6 @@
 		/datum/supply_pack/security/armory/laser,
 		/datum/supply_pack/security/armory/laser_carbine,
 		/datum/supply_pack/security/armory/mechthermal,
-		/datum/supply_pack/security/armory/rnd_locked,
 		/datum/supply_pack/security/armory/ship_ammunition,
 		/datum/supply_pack/security/armory/sledgehammer,
 		/datum/supply_pack/security/armory/thermal,

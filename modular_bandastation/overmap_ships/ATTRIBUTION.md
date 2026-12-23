@@ -12,7 +12,6 @@
 
 | Источник и авторы | Версия и лицензионная политика |
 | --- | --- |
-| Void-Crew/Voidcrew-LRP, участники Voidcrew, Shiptest, Whitesands и TG | [66c552922bf2a28963c2a8f5d89993623a141a1f](https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/README.md#license) |
 | TG, BandaStation и Primera contributors | [65a9bd040b816783f0b6c24ba1e84ee7aab48456](https://github.com/SpaceStation220/Primera/blob/65a9bd040b816783f0b6c24ba1e84ee7aab48456/README.md#license) |
 
 [Полный текст CC BY-SA 3.0](../overmap/LICENSE-ASSETS-CC-BY-SA-3.0.txt),
@@ -23,8 +22,7 @@
 
 | Локальный файл | Источник |
 | --- | --- |
-| `_maps/map_files/overmap_ships/pocketrocket.dmm` | [_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm](https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm) |
-| `_maps/map_files/overmap_ships/comet.dmm` | [_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm](https://github.com/Void-Crew/Voidcrew-LRP/blob/66c552922bf2a28963c2a8f5d89993623a141a1f/_maps/shuttles/shiptest/voidcrew/pocketrocket.dmm) — пассажирская версия Pocket Rocket с местами экипажа, криокапсулой и фирменной раскраской такси «Комета» |
+| [_maps/map_files/overmap_ships/comet.dmm](../../_maps/map_files/overmap_ships/comet.dmm) | Оригинальная карта такси «Комета» для BandaStation. [Планировка и графика](#оформление-такси-комета) |
 | `_maps/map_files/overmap_ships/raven.dmm` | [_maps/shuttles/emergency/emergency_raven.dmm](https://github.com/SpaceStation220/Primera/blob/65a9bd040b816783f0b6c24ba1e84ee7aab48456/_maps/shuttles/emergency/emergency_raven.dmm); переработка: планировка Junkkky, тритиевая камера сгорания и оборудование овермапы |
 
 Несовместимые объекты, механизмы, обитатели и лут заменены местными типами.
@@ -37,11 +35,8 @@ StationTrauma / BandaStation contributors, CC BY-SA 3.0: иконки отсек
 
 ## Оформление такси «Комета»
 
-[Разметка корпуса и салона](icons/comet_livery.dmi) — оригинальные спрайты BandaStation.
-Шашечки, надписи «КОМЕТА» и «ТАКСИ», звезда с хвостом и ковровая дорожка нарисованы
-на пиксельной сетке. Палитра и эмблема согласованы с [формой и пропусками экипажа](../overmap/ATTRIBUTION.md#такси-комета).
-Для каждого фрагмента 32×32 подготовлены четыре направления.
-[Лицензия CC BY-SA 3.0](../overmap/LICENSE-ASSETS-CC-BY-SA-3.0.txt)
+[Карта](../../_maps/map_files/overmap_ships/comet.dmm), [графика корпуса и салона](icons/comet_livery.dmi) и [створки шлюзов](icons/comet_airlocks.dmi) созданы для BandaStation. У корабля штатная навигация овермапы. Однопалубное такси класса S размером 15×7 клеток рассчитано на водителя, бортинженера и шестерых пассажиров. Стыковочный шлюз и выход на поверхность соединены прямым проходом. Рядом с трапом оставлены две клетки для багажа.
 
-[ASSETS.json](ASSETS.json) перечисляет карты кораблей с permalink, коммитами и SHA-256
-исходников и локальных файлов.
+На перегородках у дверей салона висят аварийный и медицинский шкафчики. Инструменты, материалы для ремонта и две запасные гарнитуры лежат в ящике в машинном отделении. Вдоль каждого ряда кресел тянется панорамное окно из трёх секций титанового стекла. У каждой секции своя решётка. Рама вращается вместе со стеклом и исчезает при его демонтаже. На бортовых панелях рядом со шлюзами нанесены название компании и шашечки. Эмблема «Кометы» размещена у рубки. На корме стоят два [спаренных блюспейс-двигателя](icons/comet_drive.dmi) с тягой по 2 единицы. В каждом блоке два сопла и одна плата. Заправка не требуется. У шлюзов и дверей отсеков общая графика створок. Для каждой секции 32×32 подготовлены четыре направления. [Форма и пропуска экипажа](../overmap/ATTRIBUTION.md#такси-комета) используют те же цвета и эмблему.
+
+[Лицензия CC BY-SA 3.0](../overmap/LICENSE-ASSETS-CC-BY-SA-3.0.txt) · [Источники и контрольные суммы](ASSETS.json)

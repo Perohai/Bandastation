@@ -17,6 +17,7 @@
 		TRAIT_REAGENT_IMMUNE,
 		TRAIT_TOXIMMUNE,
 		TRAIT_VIRUSIMMUNE,
+		TRAIT_UNHUSKABLE,
 	)
 	exotic_bloodtype = /datum/blood_type/oil
 	meat = null

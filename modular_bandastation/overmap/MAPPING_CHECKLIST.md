@@ -91,7 +91,7 @@ Construction ship core нужен построенному игроками ко
 
 Это требования к полноценному автономному судну. Loader допускает unmetered areas без генератора, однако такой обход не доказывает готовую электрику.
 
-Источники: [power contract](code/docking/docking_port.dm), [транспондер/платы](code/sensors/transponder.dm), [связь](code/sensors/comms.dm), [питание на примере Pocket Rocket](../overmap_ships/code/pocketrocket.dm).
+Источники: [power contract](code/docking/docking_port.dm), [транспондер/платы](code/sensors/transponder.dm), [связь](code/sensors/comms.dm), [питание отсеков Raven](../overmap_ships/code/raven.dm).
 
 ## Орудие главного калибра
 

@@ -110,37 +110,40 @@
 			g = rgb_list[2]
 			b = rgb_list[3]
 		color_value = rgb(r, g, b, opacity * 255)
-	add_filter("HOLO: Color and Transparent", 1, color_matrix_filter(color_value))
-	// Now we're gonna do a scanline effect
-	// Gonna take this atom and give it a render target, then use it as a source for a filter
-	// (We use an atom because it seems as if setting render_target on an MA is just invalid. I hate this engine)
-	var/atom/movable/scanline = new(null)
-	scanline.icon = 'icons/effects/effects.dmi'
-	scanline.icon_state = "scanline"
-	scanline.appearance_flags |= RESET_TRANSFORM
-	// * so it doesn't render
+	add_filter("HOLO: Color and Transparent", 1, color_matrix_filter(color_value), update = FALSE)
+
+	// Overlays retain a snapshot, so only the hidden render target needs to change per hologram.
+	var/static/image/scanline
+	if(!scanline)
+		scanline = image(icon = 'icons/effects/effects.dmi', icon_state = "scanline", layer = /atom/movable::layer)
+		scanline.plane = /atom/movable::plane
+		scanline.appearance_flags = /atom/movable::appearance_flags | RESET_TRANSFORM
 	var/static/uid_scan = 0
 	scanline.render_target = "*HoloScanline [uid_scan]"
 	uid_scan++
-	// Now we add it as a filter, and overlay the appearance so the render source is always around
 	add_filter("HOLO: Scanline", 2, alpha_mask_filter(render_source = scanline.render_target))
 	add_overlay(scanline)
-	qdel(scanline)
-	// Annd let's make the sucker emissive, so it glows in the dark
+
 	if(!render_target)
 		var/static/uid = 0
 		render_target = "HOLOGRAM [uid]"
 		uid++
-	// I'm using static here to reduce the overhead, it does mean we need to do plane stuff manually tho
-	var/static/atom/movable/render_step/emissive/glow
-	if(!glow)
-		glow = new(null)
-	glow.render_source = render_target
-	SET_PLANE_EXPLICIT(glow, initial(glow.plane), src)
-	// We're creating a render step that copies ourselves, and draws it to the emissive plane
-	// Then we overlay it, and release "ownership" back to this proc, since we get to keep the appearance it generates
-	// We can't just use an MA from the start cause render_source setting starts going fuckey REALLY quick
-	var/mutable_appearance/glow_appearance = new(glow)
+
+	var/mutable_appearance/glow_appearance
+	if(world.byond_build >= 1693)
+		glow_appearance = new()
+		glow_appearance.appearance_flags = /atom/movable/render_step/emissive::appearance_flags
+		glow_appearance.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+		glow_appearance.color = GLOB.emissive_color
+		glow_appearance.render_source = render_target
+	else
+		// Older daemons can lose references when assigning render_source to a mutable appearance.
+		var/static/atom/movable/render_step/emissive/glow
+		if(!glow)
+			glow = new(null)
+		glow.render_source = render_target
+		glow_appearance = new(glow)
+	SET_PLANE_EXPLICIT(glow_appearance, EMISSIVE_PLANE, src)
 	add_overlay(glow_appearance)
 	LAZYADD(update_overlays_on_z, glow_appearance)
 	return glow_appearance

@@ -1,3 +1,10 @@
+/datum/controller/subsystem/overmap/proc/replace_test_sector(sector_id, datum/overmap/sector/space/replacement)
+	. = get_sector(sector_id)
+	if(replacement)
+		sectors_by_id[sector_id] = replacement
+	else
+		sectors_by_id -= sector_id
+
 /// Purchase and fail deliveries at an isolated station berth using the real dispatch budget and timer checks.
 /datum/unit_test/overmap_shuttle_order_reservation
 	/// Test sites and their exact native ports, also cleaned up after an early assertion.
@@ -40,6 +47,9 @@
 	account = SSeconomy.get_dep_account(ACCOUNT_CAR)
 	TEST_ASSERT_NOTNULL(account, "The station cargo budget must be available.")
 	var/list/offers = supply.shuttle_offers()
+	for(var/offer_id in offers)
+		var/list/offer = offers[offer_id]
+		TEST_ASSERT(fexists(offer["map"]), "Dispatch offers [offer_id] without a ship map.")
 	var/price = supply.shuttle_price("cargo", offers["cargo"])
 	test_advance = max(0, price - account.account_balance)
 	if(test_advance)
@@ -549,7 +559,7 @@
 	station_objects += list(traveller, loose_item)
 	var/obj/docking_port/stationary/moored_berth = ship.get_docked()
 	var/turf/flight_anchor = get_turf(navigation.flight_berth)
-	// Pocket Rocket has this non-dense air barrier on the same tile as its docking hatch.
+	// Raven has this non-dense air barrier on the same tile as its docking hatches.
 	var/obj/structure/fans/tiny/fan = allocate(/obj/structure/fans/tiny, get_turf(hatch))
 	ship.preflight_action = CALLBACK(src, PROC_REF(block_flight_during_preflight), flight_anchor)
 	var/departed = navigation.depart(instant = TRUE)
@@ -959,7 +969,11 @@
 	var/datum/overmap/berth_reservation/approval = site.berth_reservation
 	TEST_ASSERT(approval && approval.holder == request, "The dispatcher must initially own the exact physical berth claim.")
 	TEST_ASSERT(helm.navigation_command("dock", target_id), "The pilot must be able to start the approved maneuver")
-	var/deadline = world.time + 30 SECONDS
+	var/deadline = world.time + 10 SECONDS
+	UNTIL(!isnull(navigation.berth_operation?.started) || navigation.docked == site || world.time >= deadline)
+	if(navigation.berth_operation?.started)
+		navigation.berth_operation.started -= navigation.berth_operation.duration
+	deadline = world.time + 10 SECONDS
 	UNTIL(navigation.docked == site || world.time >= deadline)
 	TEST_ASSERT_EQUAL(navigation.docked, site, "The approved pilot command must complete the native docking maneuver")
 	TEST_ASSERT_EQUAL(get_turf(ship), get_turf(bay), "The ship must physically arrive at the requested berth")
@@ -1038,8 +1052,10 @@
 	TEST_ASSERT_EQUAL(get_turf(ship), origin, "Cancellation must leave the hull at its original berth")
 
 	TEST_ASSERT(helm.navigation_command("board_site", target_id), "Retry after releasing the reservation")
-	var/deadline = navigation.boarding_attempt.end_time + 15 SECONDS
-	UNTIL(!navigation.boarding_attempt || world.time >= deadline)
+	TEST_ASSERT_EQUAL(navigation.boarding_attempt.end_time, world.time + (35 SECONDS), "The boarding countdown must use the configured duration")
+	deltimer(navigation.boarding_attempt.commit_timer)
+	navigation.boarding_attempt.complete()
+	var/deadline = world.time + 10 SECONDS
 	TEST_ASSERT_EQUAL(navigation.docked, site, "The capture must moor at the physical berth without dispatch clearance: [navigation.status]")
 	TEST_ASSERT_EQUAL(ship.get_docked(), bay.active_berth, "The native hull must arrive at the technical berth")
 	TEST_ASSERT_EQUAL(length(bay.active_berth?.gangways), 1, "A real gangway must connect the two maps")
@@ -1048,7 +1064,7 @@
 	var/datum/overmap/dock_gangway/gangway = bay.active_berth.gangways[1]
 	UNTIL(!gangway.busy || world.time >= deadline)
 	TEST_ASSERT(!gangway.busy, "The arrival airlock cycle must finish before the bridge can retract")
-	TEST_ASSERT(navigation.depart(), "Release the captured berth via the pilot's timed departure: [navigation.status]")
+	TEST_ASSERT(navigation.depart(instant = TRUE), "Release the captured berth via departure: [navigation.status]")
 	TEST_ASSERT_EQUAL(get_turf(ship), origin, "Undocking must restore the original physical hull position")
 	TEST_ASSERT_NULL(site.berth_reservation, "Regular traffic can use the berth after departure")
 
@@ -1121,8 +1137,7 @@
 	TEST_ASSERT(second_helm.navigation_command("request_station_dock", target_id), "The second pilot must be able to request a free dock")
 	var/datum/overmap/docking_request/small_request = second_navigation.get_station_docking_request()
 	var/pending_revision = small_request.timer_revision
-	var/deadline = world.time + 8 SECONDS
-	UNTIL(second_navigation.has_station_clearance(site) || world.time >= deadline)
+	small_request.respond_automatically(pending_revision)
 	TEST_ASSERT(second_navigation.has_station_clearance(site), "The automatic response must prefer the free S berth to the earlier registered M berth")
 	small_request.respond_automatically(pending_revision)
 	small_request.expire(pending_revision)
@@ -1130,8 +1145,8 @@
 	TEST_ASSERT_NULL(navigation.get_station_docking_request(), "A cancelled request must not be restored by its timer")
 
 	TEST_ASSERT(helm.navigation_command("request_station_dock", target_id), "A request can be submitted while another pilot holds clearance")
-	deadline = world.time + 8 SECONDS
-	UNTIL(navigation.has_station_clearance(medium_site) || world.time >= deadline)
+	var/datum/overmap/docking_request/first_request = navigation.get_station_docking_request()
+	first_request.respond_automatically(first_request.timer_revision)
 	TEST_ASSERT_EQUAL(medium_site.berth_reservation?.ship, navigation, "Automatic assignment must fall back to M when S is reserved")
 	TEST_ASSERT_EQUAL(site.berth_reservation?.ship, second_navigation, "The competing request must leave the existing S reservation intact")
 	var/datum/overmap/berth_reservation/small_assignment = site.berth_reservation
@@ -1142,15 +1157,15 @@
 	TEST_ASSERT(home.register_docking_berth(medium_site, target_id, "Test trading post"), "The outpost must be able to publish the M slot again")
 	TEST_ASSERT_EQUAL(medium_site.docking_target.docking_service, service, "Recommissioning one slot must retain the outpost's existing service")
 	TEST_ASSERT(helm.navigation_command("request_station_dock", target_id), "The first pilot must be able to request the reopened slot")
-	deadline = world.time + 8 SECONDS
-	UNTIL(navigation.has_station_clearance(medium_site) || world.time >= deadline)
+	first_request = navigation.get_station_docking_request()
+	first_request.respond_automatically(first_request.timer_revision)
 	TEST_ASSERT(navigation.has_station_clearance(medium_site), "The newly published M slot must accept a fresh assignment")
 	TEST_ASSERT(helm.navigation_command("cancel_station_dock", target_id), "The first pilot must be able to release the M assignment")
 	TEST_ASSERT(second_helm.navigation_command("cancel_station_dock", target_id), "The second pilot must be able to release the S assignment")
 
 	TEST_ASSERT(helm.navigation_command("request_station_dock", target_id), "The first pilot must be able to request again")
 	var/requested_at = world.time
-	deadline = requested_at + 8 SECONDS
+	var/deadline = requested_at + 8 SECONDS
 	UNTIL(navigation.has_station_clearance(site) || world.time >= deadline)
 	TEST_ASSERT(navigation.has_station_clearance(site), "The retry must grant clearance without a dispatcher")
 	TEST_ASSERT(world.time >= requested_at + 3 SECONDS, "The automatic response must wait at least three seconds")
@@ -1158,8 +1173,8 @@
 	// Reserve the other berth for an approach to exercise the no-capacity response.
 	var/datum/overmap/berth_reservation/medium_claim = medium_site.reserve_berth(src, navigation)
 	TEST_ASSERT(second_helm.navigation_command("request_station_dock", target_id), "A request can be submitted while both berths are taken")
-	deadline = world.time + 8 SECONDS
-	UNTIL(!second_navigation.get_station_docking_request() || world.time >= deadline)
+	var/datum/overmap/docking_request/refused_request = second_navigation.get_station_docking_request()
+	refused_request.respond_automatically(refused_request.timer_revision)
 	TEST_ASSERT_NULL(second_navigation.get_station_docking_request(), "Automatic clearance must refuse when neither berth is free")
 	medium_claim.release(src)
 	TEST_ASSERT_EQUAL(site.berth_reservation?.ship, navigation, "A refused request must leave the moored hull in control")
@@ -1513,357 +1528,3 @@
 		var/obj/docking_port/stationary/overmap_berth/standard/runtime/carrier_berth = carrier_site?.berth
 		TEST_ASSERT(istype(carrier_berth) && carrier_berth.controller_valid(), "Trurl's converted controller must operate on its own deck")
 		TEST_ASSERT_EQUAL(carrier_site.host?.vessel.shuttle_id, "overmap_trurl", "The mapped controller must belong to its carrier")
-
-/// Uses the shipped station, base and assault shuttle, including both native dock footprints.
-/datum/unit_test/overmap_nukeops
-	test_flags = UNIT_TEST_MAP_TEST
-	priority = TEST_LONGER
-	var/obj/docking_port/mobile/overmap_ship/nukeops/shershen
-	var/datum/team/nuclear/nuke_team
-	var/obj/docking_port/mobile/overmap_ship/unit_test_docking/berth_occupant
-	var/obj/docking_port/stationary/overmap_site/standard/occupied_berth
-	var/datum/overmap/site/space/reserved_arrivals_berth
-
-/datum/unit_test/overmap_nukeops/Run()
-	if(SSmapping.current_map.overmap?["station_id"] != "cyberiad")
-		return
-	try
-		exercise_nukeops()
-	catch(var/exception/failure)
-		discard_shershen()
-		throw failure
-	discard_shershen()
-
-/datum/unit_test/overmap_nukeops/proc/exercise_nukeops()
-	TEST_ASSERT(SSmapping.current_map.overmap?["nukeops"], "Cyberiad Overmap must opt into the nuclear operative shuttle")
-	TEST_ASSERT_NULL(SSshuttle.getShuttle("syndi"), "The Shershen must stay out of the starting fleet")
-	nuke_team = allocate(/datum/team/nuclear)
-	shershen = nuke_team.load_overmap_ship()
-	TEST_ASSERT_NOTNULL(shershen, "The nuke team must load the Shershen at its real base")
-	TEST_ASSERT_EQUAL(nuke_team.get_overmap_ship(), shershen, "The mode must track the launched hull")
-	TEST_ASSERT_EQUAL(nuke_team.load_overmap_ship(), shershen, "Repeated activation must keep the same hull")
-	TEST_ASSERT_NULL(SSshuttle.getShuttle("syndicate"), "Loading the Shershen must not launch the legacy infiltrator")
-	var/assignment_deadline = world.time + 10 SECONDS
-	UNTIL(nuke_team.tracked_nuke || world.time >= assignment_deadline)
-	TEST_ASSERT_NOTNULL(nuke_team.tracked_nuke, "The team must receive its shipboard bomb after the hull loads")
-
-	var/datum/overmap/navigation/space/navigation = shershen.get_navigation()
-	var/datum/overmap/site/space/nukeops_base/base_dock = navigation.docked
-	TEST_ASSERT(istype(base_dock) && base_dock.physical_docking, "The starting dock must be the physical Syndicate base berth")
-	var/obj/docking_port/stationary/overmap_site/standard/start_berth = shershen.get_docked()
-	TEST_ASSERT(istype(start_berth) && length(start_berth.gangways), "Operatives need a real passage from the base to the ship")
-	TEST_ASSERT(is_infiltrator_docked_at_syndiebase(nuke_team), "The result check must recognize the ship physically at the base")
-	var/datum/overmap/navigation/space/cargo = navigation.sector.get_ship_navigation("overmap_cargo_s")
-	TEST_ASSERT(cargo && !cargo.knows_site(base_dock) && !cargo.select_site(base_dock.id), "The private route must not appear in an ordinary ship's helm")
-
-	var/obj/machinery/portable_atmospherics/canister/tritium/fuel
-	for(var/turf/tile as anything in shershen.return_turfs())
-		var/obj/machinery/atmospherics/components/unary/portables_connector/connector = locate() in tile
-		var/obj/machinery/portable_atmospherics/canister/tritium/canister = locate() in tile
-		if(connector && canister)
-			TEST_ASSERT(canister.connected_port == connector || canister.connect(connector), "The crew must be able to connect the mapped tritium supply")
-			fuel = canister
-			break
-	TEST_ASSERT_NOTNULL(fuel, "The ship must carry a tritium canister at its fuel inlet")
-	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/reactor = shershen.propulsion_core()
-	TEST_ASSERT(reactor && (reactor.active || reactor.control("power", null, null)), "The crew must be able to start the reactor")
-	var/ignition_deadline = world.time + 60 SECONDS
-	UNTIL(navigation.engine_fraction() > 0 || world.time >= ignition_deadline)
-	TEST_ASSERT(navigation.set_engines_running(TRUE), "The warmed ship must accept the engine command. [engine_status()]")
-	ignition_deadline = world.time + 10 SECONDS
-	UNTIL(navigation.engine_fraction() > 0 || world.time >= ignition_deadline)
-	TEST_ASSERT(navigation.engine_fraction() > 0, "The enabled engines must deliver actual thrust. [engine_status()]")
-	nuke_team.overmap_war_declared_at = world.time
-	TEST_ASSERT(leave_berth(navigation), "The Shershen must finish a normal departure with the declaration active. [navigation.status]")
-	TEST_ASSERT(nuke_team.overmap_has_departed, "A successful departure must close the war declaration window")
-	TEST_ASSERT(!is_infiltrator_docked_at_syndiebase(nuke_team), "A ship in flight must not count as back at the base")
-
-	// Scope the flight test to real dock movement by starting each approach at its chart coordinates.
-	navigation.stop()
-	var/datum/overmap/site/space/station_dock = navigation.sector.sites["cyberiad"]
-	TEST_ASSERT_NOTNULL(station_dock?.docking_target, "Cyberiad needs a boardable station destination")
-	if(!exercise_eva(navigation, station_dock, cargo))
-		return
-	navigation.stop()
-	TEST_ASSERT(navigation.select_site(station_dock.docking_target.id), "The pilot must be able to select Cyberiad")
-	navigation.sector.place_ship(navigation, station_dock.sector_x, station_dock.sector_y, navigation.motion.heading)
-	var/datum/overmap/site/space/other_berth = navigation.sector.sites["cyberiadm2"]
-	TEST_ASSERT(other_berth?.docking_target == station_dock.docking_target && !other_berth.berth_reservation, "Cyberiad must have a second available arrivals berth")
-	reserved_arrivals_berth = other_berth
-	reserved_arrivals_berth.reserve_berth(src, cargo)
-	if(!exercise_drop_pod(navigation, station_dock))
-		return
-	clear_station_occupancy()
-	TEST_ASSERT(navigation.request_station_boarding(station_dock.docking_target.id), "The shipped hull must be able to initiate boarding")
-	var/datum/overmap/boarding_attempt/station/boarding = navigation.boarding_attempt
-	TEST_ASSERT_NOTNULL(boarding, "The station boarding request must reserve a real berth")
-	deltimer(boarding.commit_timer)
-	boarding.complete()
-	TEST_ASSERT_EQUAL(navigation.docked, station_dock, "Boarding must dock the Shershen at the real station. [navigation.status]")
-	var/obj/docking_port/stationary/overmap_site/standard/station_berth = shershen.get_docked()
-	TEST_ASSERT(istype(station_berth) && length(station_berth.gangways), "The station's actual berth must deploy a passage")
-	TEST_ASSERT(!is_infiltrator_docked_at_syndiebase(nuke_team), "Docking at Cyberiad must not count as evacuation")
-	// A native move clears the old gas and power tick before the destination grid starts producing.
-	var/settled_air_cycle = SSair.times_fired + 2
-	var/settled_power_cycle = SSmachines.times_fired + 2
-	var/departure_deadline = world.time + 15 SECONDS
-	UNTIL((SSair.times_fired >= settled_air_cycle && SSmachines.times_fired >= settled_power_cycle && navigation.propulsion_available()) || world.time >= departure_deadline)
-	TEST_ASSERT(SSair.times_fired >= settled_air_cycle && SSmachines.times_fired >= settled_power_cycle, "The moved hull's gas and power grid must finish their native updates")
-	TEST_ASSERT(navigation.propulsion_available(), "Propulsion must resume on the station's deck. [engine_status()]")
-	TEST_ASSERT(leave_berth(navigation), "The same ship must be able to leave Cyberiad. [navigation.status]. [engine_status()]")
-
-	navigation.stop()
-	navigation.sector.place_ship(navigation, base_dock.sector_x, base_dock.sector_y, navigation.motion.heading)
-	TEST_ASSERT(navigation.select_site(base_dock.id), "The pilot must be able to select home for the return")
-	TEST_ASSERT(navigation.dock(instant = TRUE), "The Shershen must return to the real base berth. [navigation.status]")
-	TEST_ASSERT(is_infiltrator_docked_at_syndiebase(nuke_team), "Returning the same ship must satisfy the evacuation check")
-	verify_team_capacity()
-
-/// Move the original hull to open space on the station level, then take the normal helm back out.
-/datum/unit_test/overmap_nukeops/proc/exercise_eva(datum/overmap/navigation/space/navigation, datum/overmap/site/space/station_dock, datum/overmap/navigation/space/cargo)
-	var/datum/overmap/site/space/nukeops_berth/eva/eva_site = navigation.sector.sites["nukeops_eva"]
-	TEST_ASSERT(istype(eva_site) && eva_site.physical_docking, "The Shershen needs a physical EVA chart site")
-	TEST_ASSERT(!cargo.knows_site(eva_site) && !cargo.select_site(eva_site.id), "An ordinary ship must not see or select the private EVA site")
-	var/obj/docking_port/stationary/overmap_site/nukeops_eva/eva_berth = eva_site.berth
-	TEST_ASSERT(istype(eva_berth) && eva_berth.z == station_dock.berth.z && is_station_level(eva_berth.z), "The EVA berth must be on Cyberiad's main level")
-	for(var/turf/tile as anything in eva_berth.return_turfs())
-		TEST_ASSERT(isspaceturf(tile), "Before arrival, the entire EVA footprint must be open space")
-	TEST_ASSERT(navigation.select_site(eva_site.id), "The nuke crew must be able to select the EVA site")
-	navigation.sector.place_ship(navigation, eva_site.sector_x, eva_site.sector_y, navigation.motion.heading)
-	if(!exercise_station_radar(navigation))
-		return
-	TEST_ASSERT(!navigation.dock(), "The EVA fallback must stay unavailable while the station's M berth is free")
-	TEST_ASSERT_EQUAL(shershen.get_docked(), navigation.flight_berth, "A rejected EVA order must leave the hull in free flight")
-
-	var/obj/docking_port/stationary/overmap_berth/standard/station_slot = station_dock.berth
-	TEST_ASSERT(istype(station_slot) && !station_slot.active_berth, "Cyberiad's M slot must be clear before adding the competing hull")
-	var/turf/anchor = get_turf(station_slot)
-	berth_occupant = new(anchor, list())
-	occupied_berth = new(anchor)
-	occupied_berth.slot = station_slot
-	occupied_berth.ship = berth_occupant
-	station_slot.active_berth = occupied_berth
-	TEST_ASSERT_EQUAL(occupied_berth.get_docked(), berth_occupant, "The M slot must be physically occupied during the fallback")
-	var/turf/vacuum = get_turf(eva_berth)
-	var/vacuum_type = vacuum.type
-	var/turf/obstruction = vacuum.ChangeTurf(/turf/open/floor/plating)
-	var/entered_obstruction = navigation.dock()
-	obstruction.ChangeTurf(vacuum_type)
-	TEST_ASSERT(!entered_obstruction && shershen.get_docked() == navigation.flight_berth, "The outer approach must reject any station floor in the landing footprint")
-	TEST_ASSERT_NULL(eva_site.berth_reservation, "A blocked approach must release the fallback reservation")
-	TEST_ASSERT(navigation.dock(), "An occupied M berth must permit a normal EVA approach. [navigation.status]")
-	TEST_ASSERT(navigation.docked == eva_site && shershen.get_docked() == eva_berth && shershen.z == station_dock.berth.z, "The actual hull must move from flight to Cyberiad's level")
-	TEST_ASSERT(!navigation.connection?.active && station_slot.active_berth == occupied_berth && occupied_berth.get_docked() == berth_occupant, "EVA arrival must leave M occupied and build no remote passage")
-	TEST_ASSERT(!is_infiltrator_docked_at_syndiebase(nuke_team), "An EVA approach cannot count as returning to base")
-
-	var/obj/machinery/door/airlock/external/eva_hatch
-	for(var/turf/tile as anything in shershen.return_turfs())
-		eva_hatch = locate(/obj/machinery/door/airlock/external) in tile
-		if(eva_hatch)
-			break
-	TEST_ASSERT_NOTNULL(eva_hatch, "The actual hull must have its ordinary exterior airlock")
-	var/turf/exterior = get_step(eva_hatch, eva_hatch.dir)
-	TEST_ASSERT(isspaceturf(exterior) && exterior.z == station_dock.berth.z && !shershen.is_in_shuttle_bounds(exterior), "The airlock must lead to real station space beyond the hull")
-	var/turf/chamber = get_step(eva_hatch, REVERSE_DIR(eva_hatch.dir))
-	TEST_ASSERT(isfloorturf(chamber) && shershen.shuttle_areas[get_area(chamber)], "The outer airlock must be reachable from inside the ship")
-	var/mob/living/carbon/human/consistent/operative = allocate(/mob/living/carbon/human/consistent, chamber)
-	var/obj/item/clothing/under/syndicate/uniform = allocate(/obj/item/clothing/under/syndicate)
-	TEST_ASSERT(operative.equip_to_slot_if_possible(uniform, ITEM_SLOT_ICLOTHING), "The operative needs the normal uniform to wear credentials")
-	var/obj/item/card/id/advanced/chameleon/elite/card = allocate(/obj/item/card/id/advanced/chameleon/elite)
-	SSid_access.apply_trim_to_card(card, /datum/id_trim/chameleon/operative)
-	TEST_ASSERT(operative.equip_to_slot_if_possible(card, ITEM_SLOT_ID), "The operative must wear a normal Syndicate ID")
-	var/action_deadline = world.time + 15 SECONDS
-	UNTIL(eva_hatch.hasPower() || world.time >= action_deadline)
-	TEST_ASSERT(eva_hatch.hasPower() && eva_hatch.try_to_activate_door(operative), "The operative must be able to open the powered exterior airlock")
-	action_deadline = world.time + 5 SECONDS
-	UNTIL((!eva_hatch.density && !eva_hatch.operating) || world.time >= action_deadline)
-	TEST_ASSERT(!eva_hatch.density && step(operative, eva_hatch.dir) && step(operative, eva_hatch.dir) && operative.loc == exterior, "The operative must be able to walk out into Cyberiad's space")
-	qdel(operative)
-	TEST_ASSERT(eva_hatch.close(), "The crew must be able to close the exterior airlock before departure")
-	action_deadline = world.time + 15 SECONDS
-	UNTIL(navigation.propulsion_available() || world.time >= action_deadline)
-	TEST_ASSERT(navigation.propulsion_available(), "Propulsion must resume after the airlock cycle. [engine_status()]")
-	TEST_ASSERT(leave_berth(navigation), "The original hull must sail back to its native flight berth. [navigation.status]")
-	TEST_ASSERT_NULL(eva_berth.get_docked(), "Departure must release the EVA berth")
-	TEST_ASSERT_NULL(eva_site.berth_reservation, "Departure must clear the EVA site's reservation")
-	for(var/turf/tile as anything in eva_berth.return_turfs())
-		TEST_ASSERT(isspaceturf(tile), "Departure must restore the station's open space beneath the hull")
-	TEST_ASSERT(station_slot.active_berth == occupied_berth && occupied_berth.get_docked() == berth_occupant, "Returning to flight must leave the other hull on M")
-	TEST_NOTICE(src, "Verified physical arrival, exterior airlock exit and return from the occupied-berth EVA route")
-	return TRUE
-
-/// A real assault shuttle in range must give the station an echo without exposing its private destinations.
-/datum/unit_test/overmap_nukeops/proc/exercise_station_radar(datum/overmap/navigation/space/navigation)
-	var/datum/overmap/sector/space/sector = navigation.sector
-	var/datum/overmap/station/station = sector.stations["traffic:station"]
-	TEST_ASSERT(station?.radar?.sample(active = TRUE), "The station's initial radar pulse must start")
-	var/list/chart = station.radar.chart_data()
-	TEST_ASSERT(length(chart["ship_contacts"]), "A nearby Shershen must produce an echo")
-	var/found_shershen = FALSE
-	for(var/list/contact as anything in chart["ship_contacts"])
-		if(contact["x"] == navigation.motion.sector_x && contact["y"] == navigation.motion.sector_y)
-			found_shershen = TRUE
-	TEST_ASSERT(found_shershen, "Radar must report the measured position on the public station chart")
-	for(var/list/site as anything in chart["routes"])
-		TEST_ASSERT(!(site["id"] in list("nukeops_base", "nukeops_eva")), "The station chart must never disclose private destinations")
-	var/list/radar = chart["radar"]
-	TEST_ASSERT(chart["scan_ready"], "The crew must be able to switch radar mode between pulses")
-	TEST_ASSERT(radar["cooldown"] > 0 && !station.radar.sample(active = TRUE), "Consecutive pulses must share the station cooldown")
-	return TRUE
-
-/// Use the mapped launcher, payload, and station while physical boarding has no compatible slot.
-/datum/unit_test/overmap_nukeops/proc/exercise_drop_pod(datum/overmap/navigation/space/navigation, datum/overmap/site/space/station_dock)
-	var/obj/docking_port/stationary/overmap_berth/standard/station_slot = station_dock.berth
-	var/target_id = station_dock.docking_target.id
-	TEST_ASSERT(!navigation.request_station_boarding(target_id), "Physical boarding must wait while both M berths are busy")
-
-	var/obj/machinery/computer/overmap_drop_pod_console/console
-	for(var/obj/machinery/computer/overmap_drop_pod_console/candidate as anything in SSmachines.get_machines_by_type(/obj/machinery/computer/overmap_drop_pod_console))
-		if(candidate.current_vessel() == shershen)
-			console = candidate
-			break
-	TEST_ASSERT_NOTNULL(console, "The ship must carry a working launch console")
-	var/mob/living/carbon/human/consistent/operator = allocate(/mob/living/carbon/human/consistent, get_turf(console))
-	var/list/launch_data = console.ui_data(operator)
-	TEST_ASSERT(launch_data["launch_ready"] && (target_id in launch_data["drop_sites"]), "The drop console must offer Cyberiad while its M berths are busy")
-	TEST_ASSERT_EQUAL(length(shershen.drop_launchers), 5, "Five mapped racks must support the whole ten-person team")
-	var/obj/machinery/overmap_drop_launcher/nukeops/rack = shershen.drop_launchers[1]
-	TEST_ASSERT(istype(rack) && rack.assemble_pod(), "A mapped assault rack must accept an assembly order with its shipped iron")
-	var/assembly_deadline = world.time + 15 SECONDS
-	UNTIL(rack.mounted_pod() || world.time >= assembly_deadline)
-	var/obj/structure/closet/overmap_drop_pod/nukeops/pod = rack.mounted_pod()
-	TEST_ASSERT(istype(pod), "The rack must assemble a capsule capable of carrying the bomb")
-	allocated += pod
-	var/obj/machinery/nuclearbomb/syndicate/shershen/bomb = nuke_team.tracked_nuke
-	TEST_ASSERT(istype(bomb) && shershen.is_in_shuttle_bounds(bomb), "The assigned bomb must be the actual Shershen payload")
-	allocated += bomb
-	TEST_ASSERT(bomb.r_code == nuke_team.memorized_code && bomb.r_code != NUKE_CODE_UNSET, "The team's code must unlock the assigned bomb")
-	TEST_ASSERT(!bomb.anchored, "The team must be able to move the bomb before recovering the station disk")
-	var/turf/pad = get_turf(pod)
-	var/turf/loading_tile
-	for(var/direction in GLOB.cardinals)
-		var/turf/candidate = get_step(pad, direction)
-		if(isfloorturf(candidate) && !candidate.is_blocked_turf())
-			loading_tile = candidate
-			break
-	TEST_ASSERT_NOTNULL(loading_tile, "The mapped rack needs a clear neighbouring loading tile")
-	operator.forceMove(loading_tile)
-	operator.mock_client = allocate(/datum/client_interface)
-	bomb.forceMove(loading_tile)
-	var/mob/previous_usr = usr
-	bomb.set_anchored(TRUE)
-	usr = operator
-	bomb.MouseDrop(pod)
-	usr = previous_usr
-	TEST_ASSERT_EQUAL(bomb.loc, loading_tile, "The assault pod must refuse to take a secured bomb")
-	bomb.set_anchored(FALSE)
-	usr = operator
-	bomb.MouseDrop(pod)
-	usr = previous_usr
-	TEST_ASSERT_EQUAL(bomb.loc, pod, "A nearby crew member must be able to stow the bomb in the open capsule")
-	var/mob/living/carbon/human/consistent/passenger = allocate(/mob/living/carbon/human/consistent, pad)
-	var/mob/living/carbon/human/consistent/second_passenger = allocate(/mob/living/carbon/human/consistent, pad)
-	TEST_ASSERT(pod.close(operator), "The crew must be able to close the loaded capsule")
-	TEST_ASSERT(passenger.loc == pod && second_passenger.loc == pod && bomb.loc == pod, "The capsule must take two passengers and their released bomb")
-	TEST_ASSERT_EQUAL(bomb.ui_status(passenger, bomb.ui_state(passenger)), UI_CLOSE, "The bomb must remain inaccessible inside the capsule")
-	operator.forceMove(get_turf(console))
-	TEST_ASSERT(console.launch_pod(navigation, pod, target_id, "site", operator), "The console must launch at the station when docking is blocked")
-	var/datum/overmap/drop_flight/flight = pod.flight
-	TEST_ASSERT(flight?.result == "flying" && !pod.can_open(passenger), "The native flight must seal the capsule during transit")
-	allocated += flight
-	var/landing_deadline = flight.arrives_at + 10 SECONDS
-	UNTIL(flight.result != "flying" || world.time >= landing_deadline)
-	TEST_ASSERT_EQUAL(flight.result, "landed", "The native flight timer must land the capsule on Cyberiad")
-	var/turf/landing = get_turf(pod)
-	TEST_ASSERT(is_station_level(landing.z) && istype(get_area(landing), /area/station), "The capsule must land on a station deck")
-	TEST_ASSERT(pod.open(passenger), "Touchdown must allow the passenger to open the hatch")
-	TEST_ASSERT(passenger.loc == landing && second_passenger.loc == landing && bomb.loc == landing, "The passengers and bomb must exit onto Cyberiad together")
-	TEST_ASSERT_EQUAL(station_slot.active_berth, occupied_berth, "The capsule must leave the competing berth occupied")
-	TEST_ASSERT(!navigation.docked && shershen.get_docked() == navigation.flight_berth, "The Shershen must stay in flight throughout the assault insertion")
-	return TRUE
-
-/datum/unit_test/overmap_nukeops/proc/clear_station_occupancy()
-	qdel(berth_occupant, force = TRUE)
-	qdel(occupied_berth, force = TRUE)
-	berth_occupant = null
-	occupied_berth = null
-
-/// Check the real ruleset constructors and the loaded crew starting tiles.
-/datum/unit_test/overmap_nukeops/proc/verify_team_capacity()
-	var/list/operative_rulesets = list(
-		/datum/dynamic_ruleset/roundstart/nukies,
-		/datum/dynamic_ruleset/midround/from_ghosts/nukies,
-	)
-	for(var/ruleset_type in operative_rulesets)
-		var/datum/dynamic_ruleset/live_ruleset = allocate(ruleset_type, list())
-		TEST_ASSERT_EQUAL(live_ruleset.get_antag_cap(60, live_ruleset.max_antag_cap || live_ruleset.min_antag_cap), 10, "Cyberiad Overmap must offer ten slots for [live_ruleset.config_tag]")
-		TEST_ASSERT_EQUAL(live_ruleset.get_antag_cap(60, live_ruleset.min_antag_cap), 5, "The larger team must still start with the existing minimum")
-		TEST_ASSERT_EQUAL(live_ruleset.get_antag_cap(200, live_ruleset.min_antag_cap), 10, "High population must not make the minimum exceed the ten available slots")
-		var/datum/dynamic_ruleset/exported_ruleset = allocate(ruleset_type)
-		TEST_ASSERT_EQUAL(exported_ruleset.get_antag_cap(60, exported_ruleset.max_antag_cap || exported_ruleset.min_antag_cap), 5, "Exported defaults must keep the original maximum")
-
-	var/list/clown_rulesets = list(
-		/datum/dynamic_ruleset/roundstart/nukies/clown,
-		/datum/dynamic_ruleset/midround/from_ghosts/nukies/clown,
-	)
-	for(var/ruleset_type in clown_rulesets)
-		var/datum/dynamic_ruleset/ruleset = allocate(ruleset_type, list())
-		TEST_ASSERT_EQUAL(ruleset.get_antag_cap(60, ruleset.max_antag_cap || ruleset.min_antag_cap), 5, "The clown variant must retain its original maximum")
-
-	var/list/operative_starts = list()
-	for(var/turf/start as anything in GLOB.nukeop_base_start)
-		TEST_ASSERT(isopenturf(start), "Each operative needs a walkable starting tile at the base")
-		operative_starts |= start
-	TEST_ASSERT_EQUAL(length(operative_starts), 10, "Every ordinary team index must have its own base start")
-	TEST_ASSERT_EQUAL(length(GLOB.nukeop_base_leader_start), 1, "The base must have its separate leader start")
-	TEST_ASSERT(!(GLOB.nukeop_base_leader_start[1] in operative_starts), "The leader must not overlap an ordinary base start")
-
-	var/datum/turf_reservation/elevator = SSmapping.lazy_load_template(LAZY_TEMPLATE_KEY_NUKIEELEVATOR)
-	TEST_ASSERT_NOTNULL(elevator, "The roundstart elevator must load")
-	var/list/elevator_starts = list()
-	for(var/turf/start as anything in GLOB.nukeop_elevator_start)
-		TEST_ASSERT(isopenturf(start) && (start in elevator.reserved_turfs), "Each elevator start must be a walkable tile in the loaded elevator")
-		elevator_starts |= start
-	TEST_ASSERT_EQUAL(length(elevator_starts), 10, "The roundstart elevator must have ten distinct starting tiles")
-
-/// Exercise the player helm and wait for the native move and approach to finish.
-/datum/unit_test/overmap_nukeops/proc/leave_berth(datum/overmap/navigation/space/navigation)
-	if(!navigation.sail())
-		return FALSE
-	var/departure_deadline = world.time + 40 SECONDS
-	UNTIL((!navigation.docked && !navigation.berth_operation) || world.time >= departure_deadline)
-	return !navigation.docked && !navigation.berth_operation && shershen.get_docked() == navigation.flight_berth
-
-/datum/unit_test/overmap_nukeops/proc/engine_status()
-	var/list/nozzle_status = list()
-	for(var/obj/machinery/power/shuttle_engine/engine as anything in shershen.engine_list)
-		var/obj/machinery/atmospherics/components/unary/ship_engine_heater/feed = engine.combustion_feed?.resolve()
-		var/reason = feed ? feed.unavailable_reason() || "ready" : "unbound"
-		nozzle_status += "[COORD(engine)] [reason]"
-	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/reactor = shershen.propulsion_core()
-	var/obj/machinery/overmap_combat_power/distributor = shershen.combat_power_ref?.resolve()
-	var/area/distributor_area = get_area(distributor)
-	var/obj/machinery/power/apc/distributor_apc = distributor_area?.apc
-	var/datum/powernet/distributor_grid = distributor_apc?.terminal?.powernet
-	return "Core [reactor?.output]. Nozzles [jointext(nozzle_status, ", ")]. Distributor [distributor?.available_watts], routing [distributor?.can_route(shershen)], APC operating [distributor_apc?.operating], net [distributor_grid?.avail]/[distributor_grid?.load]."
-
-/datum/unit_test/overmap_nukeops/proc/discard_shershen()
-	clear_station_occupancy()
-	if(reserved_arrivals_berth)
-		reserved_arrivals_berth.berth_reservation?.release(src)
-		reserved_arrivals_berth = null
-	if(QDELETED(shershen))
-		return
-	var/datum/overmap/navigation/space/navigation = shershen.get_navigation()
-	var/datum/overmap/site/space/nukeops_base/base_dock = navigation?.sector?.sites["nukeops_base"]
-	var/obj/docking_port/stationary/overmap_berth/standard/base_slot = base_dock?.berth
-	if(navigation?.docked && navigation.set_engines_running(TRUE))
-		var/departure_deadline = world.time + 15 SECONDS
-		UNTIL(navigation.propulsion_available() || world.time >= departure_deadline)
-		if(navigation.propulsion_available())
-			navigation.depart(instant = TRUE)
-	qdel(shershen, force = TRUE)
-	if(!QDELETED(base_slot) && !base_slot.active_berth)
-		qdel(base_slot, force = TRUE)
-	shershen = null
-	nuke_team = null

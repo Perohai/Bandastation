@@ -433,8 +433,16 @@
 
 	var/datum/universal_icon/flat = uni_icon('icons/blanks/32x32.dmi', "nothing")
 
-	if(!appearance || appearance.alpha <= 0)
+	if(!appearance)
 		return flat
+
+	// As in getFlatIcon(), a color matrix already computes the output alpha.
+	var/icon_color = appearance.color
+	var/icon_alpha = islist(icon_color) ? 255 : appearance.alpha
+	if(!icon_alpha)
+		return flat
+	if(islist(parentcolor))
+		icon_color = inherit_flat_icon_matrix(icon_color, parentcolor, appearance.appearance_flags)
 
 	if(start)
 		if(!deficon)
@@ -505,8 +513,6 @@
 		if(should_display)
 			// Add the atom's icon itself, without pixel_x/y offsets.
 			copy = image(icon=curicon, icon_state=curstate, layer=appearance.layer, dir=base_icon_dir)
-			copy.color = appearance.color
-			copy.alpha = appearance.alpha
 			copy.blend_mode = curblend
 			layers[copy] = appearance.layer
 
@@ -526,34 +532,20 @@
 		var/addY1 = 0
 		var/addY2 = 0
 
-		if(appearance.color)
-			if(islist(appearance.color))
-				flat.map_colors_inferred(appearance.color)
-			else
-				flat.blend_color(appearance.color, ICON_MULTIPLY)
-
-		if(parentcolor && !(appearance.appearance_flags & RESET_COLOR))
-			if(islist(parentcolor))
-				flat.map_colors_inferred(parentcolor)
-			else
-				flat.blend_color(parentcolor, ICON_MULTIPLY)
-
-		var/next_parentcolor = appearance.color || parentcolor
-
 		for(var/image/layer_image as anything in layers)
-			if(layer_image.alpha == 0)
+			if(layer_image.alpha == 0 && !islist(layer_image.color))
 				continue
 
 			if(layer_image == copy && length("[layer_image.icon]")) // 'layer_image' is an /image based on the object being flattened, and isn't a 'runtime' icon.
 				curblend = BLEND_OVERLAY
 				add = uni_icon(layer_image.icon, layer_image.icon_state, base_icon_dir)
-				if(appearance.color)
-					if(islist(appearance.color))
-						add.map_colors_inferred(appearance.color)
+				if(icon_color)
+					if(islist(icon_color))
+						add.map_colors_inferred(icon_color)
 					else
-						add.blend_color(appearance.color, ICON_MULTIPLY)
+						add.blend_color(icon_color, ICON_MULTIPLY)
 			else // 'layer_image' is an appearance object.
-				add = get_flat_uni_icon(layer_image, curdir, curicon, curstate, curblend, FALSE, next_parentcolor)
+				add = get_flat_uni_icon(layer_image, curdir, curicon, curstate, curblend, FALSE, icon_color)
 			if(!add || !length(add.icon_file))
 				continue
 
@@ -586,22 +578,22 @@
 			// Blend the overlay into the flattened icon
 			flat.blend_icon(add, blendMode2iconMode(curblend), layer_image.pixel_x + layer_image.pixel_w + 2 - flatX1, layer_image.pixel_y + layer_image.pixel_z + 2 - flatY1)
 
-		if(appearance.alpha < 255)
-			flat.blend_color(rgb(255, 255, 255, appearance.alpha), ICON_MULTIPLY)
+		if(icon_alpha < 255)
+			flat.blend_color(rgb(255, 255, 255, icon_alpha), ICON_MULTIPLY)
 
 		return flat
 
 	else if(should_display) // There's no overlays.
 		var/datum/universal_icon/final_icon = uni_icon(curicon, curstate, base_icon_dir)
 
-		if (appearance.alpha < 255)
-			final_icon.blend_color(rgb(255,255,255, appearance.alpha), ICON_MULTIPLY)
+		if(icon_alpha < 255)
+			final_icon.blend_color(rgb(255, 255, 255, icon_alpha), ICON_MULTIPLY)
 
-		if (appearance.color)
-			if (islist(appearance.color))
-				final_icon.map_colors_inferred(appearance.color)
+		if(icon_color)
+			if(islist(icon_color))
+				final_icon.map_colors_inferred(icon_color)
 			else
-				final_icon.blend_color(appearance.color, ICON_MULTIPLY)
+				final_icon.blend_color(icon_color, ICON_MULTIPLY)
 
 		return final_icon
 

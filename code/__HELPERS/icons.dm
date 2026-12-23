@@ -384,6 +384,22 @@ world
 		((hi3 >= 65 ? hi3-55 : hi3-48)<<4) | (lo3 >= 65 ? lo3-55 : lo3-48),
 		((hi4 >= 65 ? hi4-55 : hi4-48)<<4) | (lo4 >= 65 ? lo4-55 : lo4-48))
 
+/// Compose an inherited color matrix with the layer's own tint before either icon renderer draws it.
+/proc/inherit_flat_icon_matrix(layer_color, list/parent_matrix, appearance_flags)
+	if(appearance_flags & RESET_COLOR)
+		return layer_color
+	if(appearance_flags & RESET_ALPHA)
+		// Restore the identity alpha column without modifying the matrix shared with sibling layers.
+		parent_matrix = parent_matrix.Copy()
+		parent_matrix[4] = 0
+		parent_matrix[8] = 0
+		parent_matrix[12] = 0
+		parent_matrix[16] = 1
+		parent_matrix[20] = 0
+	if(!layer_color)
+		return parent_matrix
+	return color_matrix_multiply(color_to_full_rgba_matrix(layer_color), parent_matrix)
+
 /// Create a single [/icon] from a given [/atom] or [/image].
 ///
 /// Very low-performance. Should usually only be used for HTML, where BYOND's
@@ -425,8 +441,16 @@ world
 	var/static/icon/flat_template = icon('icons/blanks/32x32.dmi', "nothing")
 	var/icon/flat = icon(flat_template)
 
-	if(!appearance || appearance.alpha <= 0)
+	if(!appearance)
 		return flat
+
+	// Since 516.1689 alpha reads back one coefficient of the matrix. MapColors handles the entire alpha channel.
+	var/icon_color = appearance.color
+	var/icon_alpha = islist(icon_color) ? 255 : appearance.alpha
+	if(!icon_alpha)
+		return flat
+	if(islist(parentcolor))
+		icon_color = inherit_flat_icon_matrix(icon_color, parentcolor, appearance.appearance_flags)
 
 	if(start)
 		if(!defdir)
@@ -452,6 +476,8 @@ world
 				render_icon = FALSE
 
 	var/base_icon_dir //We'll use this to get the icon state to display if not null BUT NOT pass it to overlays as the dir we have
+	var/icon_width = ICON_SIZE_X
+	var/icon_height = ICON_SIZE_Y
 
 	if(render_icon)
 		//Try to remove/optimize this section if you can, it's a CPU hog.
@@ -463,9 +489,9 @@ world
 				base_icon_dir = SOUTH
 
 		var/list/icon_dimensions = get_icon_dimensions(curicon)
-		var/icon_width = icon_dimensions["width"]
-		var/icon_height = icon_dimensions["height"]
-		if(icon_width != 32 || icon_height != 32)
+		icon_width = icon_dimensions["width"]
+		icon_height = icon_dimensions["height"]
+		if(icon_width != ICON_SIZE_X || icon_height != ICON_SIZE_Y)
 			flat.Scale(icon_width, icon_height)
 
 	if(!base_icon_dir)
@@ -480,8 +506,6 @@ world
 		// Add the atom's icon itself, without pixel_x/y offsets.
 		if(render_icon)
 			copy = image(icon=curicon, icon_state=curstate, layer=appearance.layer, dir=base_icon_dir)
-			copy.color = appearance.color
-			copy.alpha = appearance.alpha
 			copy.blend_mode = curblend
 			layers[copy] = appearance.layer
 
@@ -491,52 +515,48 @@ world
 		var/icon/add // Icon of overlay being added
 
 		var/flatX1 = 1
-		var/flatX2 = flat.Width()
+		var/flatX2 = icon_width
 		var/flatY1 = 1
-		var/flatY2 = flat.Height()
+		var/flatY2 = icon_height
 
 		var/addX1 = 0
 		var/addX2 = 0
 		var/addY1 = 0
 		var/addY2 = 0
 
-		if(appearance.color)
-			if(islist(appearance.color))
-				flat.MapColors(arglist(appearance.color))
-			else
-				flat.Blend(appearance.color, ICON_MULTIPLY)
-
-		if(parentcolor && !(appearance.appearance_flags & RESET_COLOR))
-			if(islist(parentcolor))
-				flat.MapColors(arglist(parentcolor))
-			else
-				flat.Blend(parentcolor, ICON_MULTIPLY)
-
-		var/next_parentcolor = appearance.color || parentcolor
-
+		// Apply the matrix to actual layers only. An alpha offset would make the empty canvas visible.
 		for(var/image/layer_image as anything in layers)
-			if(layer_image.alpha == 0)
+			if(layer_image.alpha == 0 && !islist(layer_image.color))
 				continue
 
 			if(layer_image == copy) // 'layer_image' is an /image based on the object being flattened.
 				curblend = BLEND_OVERLAY
 				add = icon(layer_image.icon, layer_image.icon_state, base_icon_dir)
-				if(appearance.color)
-					if(islist(appearance.color))
-						add.MapColors(arglist(appearance.color))
+				if(icon_color)
+					if(islist(icon_color))
+						add.MapColors(arglist(icon_color))
 					else
-						add.Blend(appearance.color, ICON_MULTIPLY)
+						add.Blend(icon_color, ICON_MULTIPLY)
 			else // 'I' is an appearance object.
-				add = getFlatIcon(image(layer_image), curdir, curicon, curstate, curblend, FALSE, no_anim, next_parentcolor)
+				add = getFlatIcon(image(layer_image), curdir, curicon, curstate, curblend, FALSE, no_anim, icon_color)
 
 			if(!add)
 				continue
 
 			// Find the new dimensions of the flat icon to fit the added overlay
+			// Earlier versions of Size() did not retain the returned vector.
+			#if DM_BUILD >= 1693 && !defined(SPACEMAN_DMM) && !defined(OPENDREAM)
+			var/vector/layer_size = add.Size()
+			var/layer_width = layer_size.x
+			var/layer_height = layer_size.y
+			#else
+			var/layer_width = add.Width()
+			var/layer_height = add.Height()
+			#endif
 			addX1 = min(flatX1, layer_image.pixel_x + layer_image.pixel_w + 1)
-			addX2 = max(flatX2, layer_image.pixel_x + layer_image.pixel_w + add.Width())
+			addX2 = max(flatX2, layer_image.pixel_x + layer_image.pixel_w + layer_width)
 			addY1 = min(flatY1, layer_image.pixel_y + layer_image.pixel_z + 1)
-			addY2 = max(flatY2, layer_image.pixel_y + layer_image.pixel_z + add.Height())
+			addY2 = max(flatY2, layer_image.pixel_y + layer_image.pixel_z + layer_height)
 
 			if (
 				addX1 != flatX1 \
@@ -561,8 +581,8 @@ world
 			flat.Blend(add, blendMode2iconMode(curblend), layer_image.pixel_x + layer_image.pixel_w + 2 - flatX1, layer_image.pixel_y + layer_image.pixel_z + 2 - flatY1)
 
 
-		if(appearance.alpha < 255)
-			flat.Blend(rgb(255, 255, 255, appearance.alpha), ICON_MULTIPLY)
+		if(icon_alpha < 255)
+			flat.Blend(rgb(255, 255, 255, icon_alpha), ICON_MULTIPLY)
 
 		if(no_anim)
 			//Clean up repeated frames
@@ -574,14 +594,14 @@ world
 	else if (render_icon) // There's no overlays.
 		var/icon/final_icon = icon(icon(curicon, curstate, base_icon_dir), "", SOUTH, no_anim ? TRUE : null)
 
-		if (appearance.alpha < 255)
-			final_icon.Blend(rgb(255,255,255, appearance.alpha), ICON_MULTIPLY)
+		if(icon_alpha < 255)
+			final_icon.Blend(rgb(255, 255, 255, icon_alpha), ICON_MULTIPLY)
 
-		if (appearance.color)
-			if (islist(appearance.color))
-				final_icon.MapColors(arglist(appearance.color))
+		if(icon_color)
+			if(islist(icon_color))
+				final_icon.MapColors(arglist(icon_color))
 			else
-				final_icon.Blend(appearance.color, ICON_MULTIPLY)
+				final_icon.Blend(icon_color, ICON_MULTIPLY)
 
 		return final_icon
 

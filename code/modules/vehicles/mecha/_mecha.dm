@@ -49,6 +49,8 @@
 	var/equipment_disabled = FALSE
 	/// Keeps track of the mech's cell
 	var/obj/item/stock_parts/power_store/cell
+	var/factory_cell_type = /obj/item/stock_parts/power_store/cell/high
+	var/removable_cell = TRUE
 	/// Keeps track of the mech's scanning module
 	var/obj/item/stock_parts/scanning_module/scanmod
 	/// Keeps track of the mech's capacitor
@@ -162,6 +164,7 @@
 	var/safety_sound_custom = FALSE
 
 	// Action vars
+	var/equipment_action_control_flag = VEHICLE_CONTROL_SETTINGS
 	/// Ref to any active thrusters we might have
 	var/obj/item/mecha_parts/mecha_equipment/thrusters/active_thrusters
 
@@ -287,7 +290,7 @@
 
 /// Add parts on mech spawning. Skipped in manual construction.
 /obj/vehicle/sealed/mecha/proc/populate_parts()
-	cell = new /obj/item/stock_parts/power_store/cell/high(src)
+	cell = new factory_cell_type(src)
 	scanmod = new /obj/item/stock_parts/scanning_module(src)
 	capacitor = new /obj/item/stock_parts/capacitor(src)
 	servo = new /obj/item/stock_parts/servo(src)
@@ -364,9 +367,8 @@
 	remove_all_equipment_actions(M)
 	return ..()
 
-/// Generates action buttons for all eligible equipment and grants them to the occupant with VEHICLE_CONTROL_SETTINGS flag.
 /obj/vehicle/sealed/mecha/proc/generate_equipment_actions(mob/occupant)
-	if(!(occupant in occupants) || !(occupants[occupant] & VEHICLE_CONTROL_SETTINGS))
+	if(!(occupant in occupants) || !(occupants[occupant] & equipment_action_control_flag))
 		return
 	for(var/obj/item/mecha_parts/mecha_equipment/equipment in flat_equipment)
 		if(!is_equipment_valid_for_action(equipment))
@@ -399,16 +401,12 @@
 	// Use equipment type as actiontype for remove_action_type_from_mob() compatibility
 	occupant_actions[occupant][equipment.type] = action
 
-/**
- * Called when equipment is attached to the mecha.
- * Grants equipment actions to current occupants with VEHICLE_CONTROL_SETTINGS flag.
- */
 /obj/vehicle/sealed/mecha/proc/on_equipment_attach(obj/item/mecha_parts/mecha_equipment/equipment)
 	if(!is_equipment_valid_for_action(equipment))
 		return
 
 	for(var/mob/occupant in occupants)
-		if(!(occupants[occupant] & VEHICLE_CONTROL_SETTINGS))
+		if(!(occupants[occupant] & equipment_action_control_flag))
 			continue
 		grant_equipment_action(occupant, equipment)
 
@@ -604,7 +602,8 @@
 		spark_system.start()
 		var/damage_energy_consumption = 0.005 * STANDARD_CELL_CHARGE * seconds_per_tick
 		use_energy(damage_energy_consumption)
-		cell.maxcharge -= min(damage_energy_consumption, cell.maxcharge)
+		if(!istype(cell, /obj/item/stock_parts/power_store/cell/infinite))
+			cell.maxcharge -= min(damage_energy_consumption, cell.maxcharge)
 
 /obj/vehicle/sealed/mecha/proc/process_cabin_air(seconds_per_tick)
 	if(!(internal_damage & MECHA_INT_TEMP_CONTROL) && cabin_air && cabin_air.return_volume() > 0)
@@ -695,36 +694,27 @@
 	if(internal_damage & MECHA_INT_CONTROL_LOST)
 		target = pick(view(3,target))
 	var/mob/living/livinguser = user
-	if(!(livinguser in return_controllers_with_flag(VEHICLE_CONTROL_EQUIPMENT)))
+	var/control_flags = mecha_control_flags(livinguser)
+	if(!(control_flags & (VEHICLE_CONTROL_EQUIPMENT | VEHICLE_CONTROL_MELEE)))
 		balloon_alert(user, "wrong seat for equipment!")
 		return
 	var/obj/item/mecha_parts/mecha_equipment/selected
-	if(modifiers[BUTTON] == RIGHT_CLICK)
-		selected = equip_by_category[MECHA_R_ARM]
-	else
-		selected = equip_by_category[MECHA_L_ARM]
-	if(selected)
-		if(!Adjacent(target) && (selected.range & MECHA_RANGED))
-			if(HAS_TRAIT(livinguser, TRAIT_PACIFISM) && selected.harmful)
-				to_chat(livinguser, span_warning("You don't want to harm other living beings!"))
-				return
-			if(SEND_SIGNAL(src, COMSIG_MECHA_EQUIPMENT_CLICK, livinguser, target) & COMPONENT_CANCEL_EQUIPMENT_CLICK)
-				return
-			INVOKE_ASYNC(selected, TYPE_PROC_REF(/obj/item/mecha_parts/mecha_equipment, action), user, target, modifiers)
+	if(control_flags & VEHICLE_CONTROL_EQUIPMENT)
+		selected = equip_by_category[modifiers[BUTTON] == RIGHT_CLICK ? MECHA_R_ARM : MECHA_L_ARM]
+	var/adjacent = Adjacent(target)
+	var/attack_range = adjacent ? MECHA_MELEE : MECHA_RANGED
+	if(selected && (selected.range & attack_range))
+		if(selected.harmful && (!adjacent || isliving(target)) && HAS_TRAIT(livinguser, TRAIT_PACIFISM))
+			to_chat(livinguser, span_warning("You don't want to harm other living beings!"))
 			return
-		if(Adjacent(target) && (selected.range & MECHA_MELEE))
-			if(isliving(target) && selected.harmful && HAS_TRAIT(livinguser, TRAIT_PACIFISM))
-				to_chat(livinguser, span_warning("You don't want to harm other living beings!"))
-				return
-			if(SEND_SIGNAL(src, COMSIG_MECHA_EQUIPMENT_CLICK, livinguser, target) & COMPONENT_CANCEL_EQUIPMENT_CLICK)
-				return
-			INVOKE_ASYNC(selected, TYPE_PROC_REF(/obj/item/mecha_parts/mecha_equipment, action), user, target, modifiers)
+		if(SEND_SIGNAL(src, COMSIG_MECHA_EQUIPMENT_CLICK, livinguser, target) & COMPONENT_CANCEL_EQUIPMENT_CLICK)
 			return
-	if(!(livinguser in return_controllers_with_flag(VEHICLE_CONTROL_MELEE)))
+		INVOKE_ASYNC(selected, TYPE_PROC_REF(/obj/item/mecha_parts/mecha_equipment, action), user, target, modifiers)
+		return
+	if(!(control_flags & VEHICLE_CONTROL_MELEE))
 		to_chat(livinguser, span_warning("You're in the wrong seat to interact with your hands."))
 		return
 	var/on_cooldown = TIMER_COOLDOWN_RUNNING(src, COOLDOWN_MECHA_MELEE_ATTACK)
-	var/adjacent = Adjacent(target)
 	if(SEND_SIGNAL(src, COMSIG_MECHA_MELEE_CLICK, livinguser, target, on_cooldown, adjacent) & COMPONENT_CANCEL_MELEE_CLICK)
 		return
 	if(on_cooldown || !adjacent)
@@ -739,6 +729,10 @@
 	SEND_SIGNAL(user, COMSIG_MOB_USED_CLICK_MECH_MELEE, src)
 	if(target.mech_melee_attack(src, user))
 		TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MELEE_ATTACK, melee_cooldown)
+
+/// Control permissions for the current operator. Physical passengers remain in occupants.
+/obj/vehicle/sealed/mecha/proc/mecha_control_flags(mob/user)
+	return LAZYACCESS(occupants, user) || NONE
 
 /obj/vehicle/sealed/mecha/proc/can_interact_with(atom/target, mob/user, list/modifiers)
 	if(completely_disabled || is_currently_ejecting || (mecha_flags & CANNOT_INTERACT))
@@ -836,21 +830,27 @@
 				qdel(removed_gases)
 
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/tank = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
-	for(var/mob/occupant as anything in occupants)
-		var/datum/action/action = locate(/datum/action/vehicle/sealed/mecha/mech_toggle_cabin_seal) in occupant.actions
-		if(!isnull(tank) && cabin_sealed && tank.auto_pressurize_on_seal)
-			if(!tank.active)
-				tank.set_active(TRUE)
-			else
-				action.button_icon_state = "mech_cabin_pressurized"
-				action.build_all_button_icons()
-		else
-			action.button_icon_state = "mech_cabin_[cabin_sealed ? "closed" : "open"]"
-			action.build_all_button_icons()
+	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active)
+		tank.set_active(TRUE)
+	else
+		update_cabin_seal_buttons(tank?.active)
 
+	for(var/mob/occupant as anything in occupants)
 		balloon_alert(occupant, "cabin [cabin_sealed ? "sealed" : "unsealed"]")
 	log_message("Cabin [cabin_sealed ? "sealed" : "unsealed"].", LOG_MECHA)
 	playsound(src, 'sound/machines/airlock/airlock.ogg', 50, TRUE)
+
+/// The tank operator and the pilot controlling the cabin seal can occupy different seats.
+/obj/vehicle/sealed/mecha/proc/update_cabin_seal_buttons(tank_active)
+	var/button_state = "mech_cabin_open"
+	if(cabin_sealed)
+		button_state = tank_active ? "mech_cabin_pressurized" : "mech_cabin_closed"
+	for(var/mob/occupant as anything in occupants)
+		var/datum/action/action = LAZYACCESSASSOC(occupant_actions, occupant, /datum/action/vehicle/sealed/mecha/mech_toggle_cabin_seal)
+		if(!action)
+			continue
+		action.button_icon_state = button_state
+		action.build_all_button_icons()
 
 /// Special light eater handling
 /obj/vehicle/sealed/mecha/proc/on_light_eater(obj/vehicle/sealed/source, datum/light_eater)
@@ -938,13 +938,12 @@
 	playsound(src,'sound/machines/clockcult/brass_skewer.ogg', 40, TRUE)
 	log_message("Toggled lights [(mecha_flags & LIGHTS_ON)?"on":"off"].", LOG_MECHA)
 	for(var/mob/occupant as anything in occupants)
-		var/datum/action/act = locate(/datum/action/vehicle/sealed/mecha/mech_toggle_lights) in occupant.actions
-		if(mecha_flags & LIGHTS_ON)
-			act.button_icon_state = "mech_lights_on"
-		else
-			act.button_icon_state = "mech_lights_off"
 		balloon_alert(occupant, "lights [mecha_flags & LIGHTS_ON ? "on":"off"]")
-		act.build_all_button_icons()
+		var/datum/action/action = LAZYACCESSASSOC(occupant_actions, occupant, /datum/action/vehicle/sealed/mecha/mech_toggle_lights)
+		if(!action)
+			continue
+		action.button_icon_state = (mecha_flags & LIGHTS_ON) ? "mech_lights_on" : "mech_lights_off"
+		action.build_all_button_icons()
 
 /obj/vehicle/sealed/mecha/proc/melee_attack_effect(mob/living/victim, heavy)
 	if(heavy)

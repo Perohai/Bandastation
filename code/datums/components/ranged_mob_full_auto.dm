@@ -143,7 +143,7 @@
 	clicker.mouse_override_icon = 'icons/effects/mouse_pointers/weapon_pointer.dmi'
 	clicker.mouse_pointer_icon = clicker.mouse_override_icon
 
-	START_PROCESSING(SSprojectiles, src)
+	START_PROCESSING(SSweapon_controls, src)
 	RegisterSignal(clicker, COMSIG_CLIENT_MOUSEUP, PROC_REF(on_mouse_up))
 	RegisterSignal(clicker, COMSIG_CLIENT_MOUSEDRAG, PROC_REF(on_mouse_drag))
 
@@ -190,7 +190,7 @@
 	is_firing = FALSE
 	set_target(null)
 	target_loc = null
-	STOP_PROCESSING(SSprojectiles, src)
+	STOP_PROCESSING(SSweapon_controls, src)
 	awaiting_status = AUTOFIRE_MOUSEDOWN
 
 	if (isnull(clicker))

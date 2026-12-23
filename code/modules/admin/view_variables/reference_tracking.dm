@@ -73,6 +73,15 @@ GLOBAL_ALIST_EMPTY(reftracker_skip_typecache_b)
 	SSgarbage.can_fire = TRUE
 	SSgarbage.update_nextfire(reset_time = TRUE)
 
+/// Copy native globals into a regular list for DoSearchVar, skipping unnamed slots in BYOND 516.1693.
+/proc/collect_native_globals()
+	var/list/native_globals = list()
+	for(var/key in global.vars)
+		if(isnull(key))
+			continue
+		native_globals[key] = global.vars[key]
+	return native_globals
+
 /datum/proc/_search_references()
 	log_reftracker("Beginning search for references to a [type], looking for [references_to_clear] refs.")
 
@@ -83,14 +92,7 @@ GLOBAL_ALIST_EMPTY(reftracker_skip_typecache_b)
 	if(src.references_to_clear == 0)
 		return
 
-	//Yes we do actually need to do this. The searcher refuses to read weird lists
-	//And global.vars is a really weird list
-	var/global_vars = list()
-	for(var/key in global.vars)
-		if(isnull(key))
-			continue
-		global_vars[key] = global.vars[key]
-
+	var/list/global_vars = collect_native_globals()
 	DoSearchVar(global_vars, "Native Global", starting_time)
 	log_reftracker("Finished searching native globals")
 	if(src.references_to_clear == 0)

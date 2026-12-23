@@ -300,7 +300,11 @@
 	navigation.discover_site(target)
 	TEST_ASSERT(navigation.select_site(target.id), "Select a different destination while moored")
 	TEST_ASSERT(navigation.engage_autopilot(), "The autopilot must start departure with a planned route")
-	var/deadline = world.time + 35 SECONDS
+	var/deadline = world.time + 15 SECONDS
+	UNTIL((!navigation.docked && !isnull(navigation.berth_operation?.started)) || !navigation.berth_operation || world.time >= deadline)
+	if(navigation.berth_operation?.started)
+		navigation.berth_operation.started -= navigation.berth_operation.duration
+	deadline = world.time + 10 SECONDS
 	UNTIL((!navigation.docked && !navigation.berth_operation) || world.time >= deadline)
 	TEST_ASSERT(!navigation.docked && !navigation.berth_operation, "The departure must complete and release the helm")
 	TEST_ASSERT(navigation.autopilot_is_steering() && navigation.flight_destination() == target, "The selected route must survive automatic departure")

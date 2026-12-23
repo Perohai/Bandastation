@@ -1290,7 +1290,9 @@
 	var/opening_distance = navigation.motion.sector_x != departure_x || navigation.motion.sector_y != departure_y
 	if(planetary || !left_early)
 		navigation.set_engines_running(FALSE)
-	deadline = world.time + 25 SECONDS
+	else if(navigation.berth_operation?.started)
+		navigation.berth_operation.started -= navigation.berth_operation.duration
+	deadline = world.time + 10 SECONDS
 	UNTIL(finished || world.time >= deadline)
 	TEST_ASSERT(finished, "The departure coroutine must finish or safely abort")
 	TEST_ASSERT(left_early, "The native hull must already be in flight space before the departure timer ends")

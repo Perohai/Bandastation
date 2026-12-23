@@ -133,7 +133,7 @@
 	display_order = JOB_DISPLAY_ORDER_DONOR_GUARD
 	total_positions = 1
 	spawn_positions = 1
-	required_donator_level = DONATOR_TIER_3
+	required_donator_level = DONATOR_TIER_2
 	paycheck = PAYCHECK_CREW
 	donor_spawn_landmark = JOB_BARTENDER
 	outfit = /datum/outfit/job/donor/guard
@@ -178,7 +178,7 @@
 	display_order = JOB_DISPLAY_ORDER_DONOR_DEALER
 	total_positions = 2
 	spawn_positions = 2
-	required_donator_level = DONATOR_TIER_4
+	required_donator_level = DONATOR_TIER_3
 	donor_spawn_landmark = JOB_CURATOR
 	outfit = /datum/outfit/job/donor/dealer
 	job_flags = parent_type::job_flags | JOB_ANTAG_PROTECTED

@@ -16,6 +16,7 @@ Options:
 """
 
 import ast
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -45,15 +46,63 @@ STATIC_NODES: dict[str, str] = {
 _CONSUMED_KEYS = frozenset({'type', 'children', 'child', 'decorator', 'behavior', 'vars', 'subtype', 'dm_type', 'bindings'})
 
 
+_CACHE_VERSION = 1
+_COMMENT_RE = re.compile(r'\s*//.*$')
+
+
+def _get_defines_cache_path(repo_root: Path) -> Path | None:
+    default_root = Path(__file__).resolve().parent.parent
+    if repo_root.resolve() != default_root:
+        return None
+    cache_env = os.environ.get('TG_BOOTSTRAP_CACHE')
+    cache_dir = Path(cache_env) if cache_env else (default_root / 'tools' / 'bootstrap' / '.cache')
+    return cache_dir / 'bt_defines_cache.json'
+
+
+def _extract_file_defines(path_str: str) -> list[list[str]]:
+    found: list[list[str]] = []
+    text = Path(path_str).read_text(encoding='utf-8', errors='ignore')
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith('#define '):
+            continue
+        rest = line[len('#define '):]
+        parts = rest.split(None, 1)
+        if len(parts) < 2:
+            continue
+        name, raw = parts[0], _COMMENT_RE.sub('', parts[1].strip()).strip()
+        if raw:
+            found.append([name, raw])
+    return found
+
+
+def _scan_dm_files(root: Path) -> list[tuple[str, str, int, int]]:
+    results: list[tuple[str, str, int, int]] = []
+    root_str = str(root)
+    stack = [root_str]
+    while stack:
+        current = stack.pop()
+        with os.scandir(current) as it:
+            for entry in it:
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(entry.path)
+                elif entry.name.endswith('.dm') and entry.is_file(follow_symlinks=False):
+                    st = entry.stat(follow_symlinks=False)
+                    rel = os.path.relpath(entry.path, root_str).replace('\\', '/')
+                    results.append((rel, entry.path, st.st_mtime_ns, st.st_size))
+    results.sort(key=lambda item: Path(item[1]))
+    return results
+
 
 def parse_defines(repo_root: Path) -> dict:
     """
-    Scan all .dm files under code/__DEFINES/ and resolve every #define to a
-    Python int, float, or str value.
+    Scan all .dm files under code/ and resolve every #define to a Python int,
+    float, or str value.
 
-    Uses multi-pass resolution so that defines referencing other defines work
-    regardless of file or declaration order.  Stops when a full pass makes no
-    new progress.
+    Uses an incremental per-file cache keyed by (mtime_ns, size) under
+    tools/bootstrap/.cache/ so unchanged files do not need to be re-read, and
+    multi-pass resolution so defines referencing other defines work regardless
+    of file or declaration order.
     """
     defines: dict = {
         'TRUE':  1,
@@ -61,24 +110,57 @@ def parse_defines(repo_root: Path) -> dict:
         'null':  None,
     }
 
+    defines_dir = repo_root / 'code'
+    dm_files = _scan_dm_files(defines_dir)
+
+    cache_path = _get_defines_cache_path(repo_root)
+    cached_files: dict = {}
+    if cache_path is not None and cache_path.is_file():
+        try:
+            payload = json.loads(cache_path.read_text(encoding='utf-8'))
+            if isinstance(payload, dict) and payload.get('version') == _CACHE_VERSION and isinstance(payload.get('files'), dict):
+                cached_files = payload['files']
+        except Exception:
+            cached_files = {}
+
+    new_cache_files: dict = {}
+    to_read: list[tuple[str, str, int, int]] = []
+    for rel, path_str, mtime_ns, size in dm_files:
+        cached = cached_files.get(rel)
+        if isinstance(cached, list) and len(cached) == 3 and cached[0] == mtime_ns and cached[1] == size and isinstance(cached[2], list):
+            new_cache_files[rel] = cached
+        else:
+            to_read.append((rel, path_str, mtime_ns, size))
+
+    cache_dirty = bool(to_read) or len(new_cache_files) != len(cached_files)
+    if to_read:
+        with ThreadPoolExecutor(max_workers=32) as executor:
+            extracted_list = list(executor.map(_extract_file_defines, [item[1] for item in to_read]))
+        for (rel, _path_str, mtime_ns, size), extracted in zip(to_read, extracted_list):
+            new_cache_files[rel] = [mtime_ns, size, extracted]
+
+    if cache_path is not None and cache_dirty:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = cache_path.with_suffix(f'.json.{os.getpid()}.tmp')
+            tmp_path.write_text(
+                json.dumps({'version': _CACHE_VERSION, 'files': new_cache_files}, separators=(',', ':')),
+                encoding='utf-8',
+            )
+            tmp_path.replace(cache_path)
+        except OSError:
+            pass
+
     pending: list[tuple[str, str]] = []
     seen_names: set[str] = set(defines)
-    defines_dir = repo_root / 'code'
-    for fpath in sorted(defines_dir.rglob('*.dm')):
-        for line in fpath.read_text(encoding='utf-8', errors='ignore').splitlines():
-            line = line.strip()
-            if not line.startswith('#define '):
-                continue
-            rest = line[len('#define '):]
-            parts = rest.split(None, 1)
-            if len(parts) < 2:
-                continue
-            name, raw = parts[0], parts[1].strip()
-            raw = re.sub(r'\s*//.*$', '', raw).strip()
-            if not raw or name in seen_names:
-                continue  # value-less define or already seen (first wins)
+    for rel, _path_str, _mtime_ns, _size in dm_files:
+        for name, raw in new_cache_files[rel][2]:
+            if name in seen_names:
+                continue  # already seen (first wins)
             seen_names.add(name)
             pending.append((name, raw))
+
+    print(f'  Scanned {len(to_read)}/{len(dm_files)} .dm files (cache hits: {len(dm_files) - len(to_read)}).')
 
     while pending:
         resolved_this_pass = 0
@@ -306,12 +388,16 @@ def main() -> int:
             compiled_text = json.dumps(compiled, separators=(',', ':')) + '\n'
 
             # either write or check depending on flag
+            if compiled_path.exists():
+                with compiled_path.open('r', encoding='utf-8', newline='') as f:
+                    existing = f.read()
+            else:
+                existing = ''
             if check_mode:
-                existing = compiled_path.read_text(encoding='utf-8', newline='') if compiled_path.exists() else ''
                 if existing != compiled_text:
                     print(f'OUT OF DATE: {compiled_path.relative_to(repo_root)}', file=sys.stderr)
                     dirty += 1
-            else:
+            elif existing != compiled_text:
                 compiled_path.parent.mkdir(parents=True, exist_ok=True)
                 compiled_path.write_text(compiled_text, encoding='utf-8', newline='')
 

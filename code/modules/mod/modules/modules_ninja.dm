@@ -389,7 +389,6 @@
 	for(var/design_path in researched_designs - starting_designs)
 		remove_design(design_path)
 	for(var/node_path in researched_nodes - SSresearch.techweb_nodes_starting)
-		node_removed(SSresearch.techweb_nodes[node_path])
 		researched_nodes -= node_path
 		visible_nodes[node_path] = TRUE
 	adjust_all_points(-INFINITY)
