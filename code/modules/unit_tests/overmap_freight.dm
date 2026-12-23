@@ -1199,7 +1199,7 @@
 	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
 	var/turf/pickup = get_step(counter, NORTH)
-	pickup = pickup.ChangeTurf(/turf/open/floor/plating)
+	pickup = pickup.ChangeTurf(/turf/open/floor/plating, pickup.baseturfs, CHANGETURF_NO_AREA_CHANGE)
 	crate.forceMove(pickup)
 	TEST_ASSERT(contract.check_validity(), "A manual shipment awaiting pickup at the source node remains valid.")
 	TEST_ASSERT_EQUAL(contract.status, "active", "Source-node pickup must not fail the contract.")

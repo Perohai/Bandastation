@@ -112,6 +112,8 @@
 
 /obj/machinery/door/firedoor/Destroy()
 	remove_from_areas()
+	affecting_areas = null
+	my_area = null
 	unregister_adjacent_turfs(loc)
 	QDEL_NULL(soundloop)
 	return ..()

@@ -125,9 +125,10 @@
 		return null
 	// Transit across the physically docked node is valid even if its terminal is offline.
 	// Delivery itself still requires the exact terminal area and one-tile proximity.
-	var/obj/docking_port/mobile/other = SSshuttle.get_containing_shuttle(payload)
-	if(other && other != port)
-		return null
+	var/area/tile_area = get_area(tile)
+	for(var/obj/docking_port/mobile/other as anything in SSshuttle.mobile_docking_ports)
+		if(other != port && other.shuttle_areas?[tile_area])
+			return null
 	var/node = sector.trade_outpost_names?["[tile.z]"]
 	return overmap_freight_is_corporation(node) ? node : null
 
