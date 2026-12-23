@@ -658,6 +658,7 @@ ADMIN_VERB(cmd_controller_view_ui, R_SERVER|R_DEBUG, "Controller Overview", "Vie
 	var/sleep_delta = 1
 	var/expected_wake_time
 	var/list/subsystems_to_check
+	var/list/flight_subsystems = list(SSprojectiles)
 
 	//setup the stack overflow detector
 	stack_end_detector = new()
@@ -801,7 +802,29 @@ ADMIN_VERB(cmd_controller_view_ui, R_SERVER|R_DEBUG, "Controller Overview", "Vie
 		check_and_perform_fast_update()
 		var/sleep_duration = world.tick_lag * (processing * sleep_delta)
 		expected_wake_time = world.time + CEILING(sleep_duration, world.tick_lag)
-		sleep(sleep_duration)
+		// During backoff, use spare ticks for flight without changing the next regular wake or advancing the MC.
+		if (sleep_delta > 1 && sleep_duration >= 2 TICKS && (SSprojectiles in tickersubsystems))
+			var/next_full_pass = world.time + sleep_duration
+			while (sleep_duration >= 2 TICKS && SSprojectiles.can_fire > 0)
+				sleep(world.tick_lag)
+				sleep_duration = next_full_pass - world.time
+				if (sleep_duration <= 0 || processing <= 0 || init_stage != init_stage_completed || SSprojectiles.can_fire <= 0)
+					break
+				// The first projectile can arrive during backoff, even if the last pass emptied the queue.
+				if (!length(SSprojectiles.processing))
+					continue
+				if (TICK_USAGE >= TICK_LIMIT_MC)
+					continue
+
+				var/previous_limit = current_ticklimit
+				var/success = CheckQueue(flight_subsystems) > 0 && RunQueue(SSprojectiles) > 0
+				current_ticklimit = previous_limit
+				if (!success)
+					if (!SoftReset(tickersubsystems, runlevel_sorted_subsystems))
+						CRASH("MC: Failed to reset the queue during projectile processing")
+					break
+		if (sleep_duration > 0)
+			sleep(sleep_duration)
 
 // This is what decides if something should run.
 /datum/controller/master/proc/CheckQueue(list/subsystemstocheck)
@@ -839,7 +862,8 @@ ADMIN_VERB(cmd_controller_view_ui, R_SERVER|R_DEBUG, "Controller Overview", "Vie
 
 /// RunQueue - Run thru the queue of subsystems to run, running them while balancing out their allocated tick precentage
 /// Returns 0 if runtimed, a negitive number for logic errors, and a positive number if the operation completed without errors
-/datum/controller/master/proc/RunQueue()
+/// With only_ticker, spend at most the spare MC budget on that ticker and leave the rest of the queue intact.
+/datum/controller/master/proc/RunQueue(datum/controller/subsystem/only_ticker)
 	. = 0
 	var/datum/controller/subsystem/queue_node
 	var/queue_node_flags
@@ -858,10 +882,16 @@ ADMIN_VERB(cmd_controller_view_ui, R_SERVER|R_DEBUG, "Controller Overview", "Vie
 	while (ran && queue_head && TICK_USAGE < TICK_LIMIT_MC)
 		ran = FALSE
 		bg_calc = FALSE
-		current_tick_budget = queue_priority_count
-		queue_node = queue_head
+		if (only_ticker)
+			if (!(only_ticker.ss_flags & SS_TICKER) || (only_ticker.state != SS_QUEUED && only_ticker.state != SS_PAUSED))
+				break
+			current_tick_budget = only_ticker.queued_priority
+			queue_node = only_ticker
+		else
+			current_tick_budget = queue_priority_count
+			queue_node = queue_head
 		while (queue_node)
-			if (ran && TICK_USAGE > TICK_LIMIT_RUNNING)
+			if (ran && (only_ticker || TICK_USAGE > TICK_LIMIT_RUNNING))
 				break
 			queue_node_flags = queue_node.ss_flags
 			queue_node_priority = queue_node.queued_priority
@@ -883,7 +913,7 @@ ADMIN_VERB(cmd_controller_view_ui, R_SERVER|R_DEBUG, "Controller Overview", "Vie
 				bg_calc = FALSE
 
 
-			tick_remaining = TICK_LIMIT_RUNNING - TICK_USAGE
+			tick_remaining = (only_ticker ? TICK_LIMIT_MC : TICK_LIMIT_RUNNING) - TICK_USAGE
 
 			if (queue_node_priority >= 0 && current_tick_budget > 0 && current_tick_budget >= queue_node_priority)
 				//Give the subsystem a precentage of the remaining tick based on the remaining priority

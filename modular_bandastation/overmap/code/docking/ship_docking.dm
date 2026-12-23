@@ -257,6 +257,8 @@
 	var/second_revision
 	/// Whether a safe cooperative disconnect has started.
 	var/closing = FALSE
+	/// Start time of the active hold window, when waiting through a timed manoeuvre.
+	var/hold_started
 	/// Voluntary cast-off owns one flight operation, including the native relocation.
 	var/datum/overmap/operation/berth/departure/departure
 
@@ -332,17 +334,17 @@
 
 /** Hold the pair through a manoeuvre; fails as soon as the pair is gone or `still_valid` does. */
 /datum/overmap/ship_docking/proc/hold(datum/callback/still_valid, duration = OVERMAP_SPACE_MOORING_TIME)
-	var/started = world.time
-	while(world.time - started < duration)
+	hold_started = world.time
+	while(world.time - hold_started < duration)
 		sleep(1 SECONDS)
 		if(QDELETED(src) || !still_valid.Invoke())
 			return FALSE
 	return TRUE
 
 /** Bring consenting hulls alongside and deploy the same pressure collar used for boarding. */
-/datum/overmap/ship_docking/proc/connect()
+/datum/overmap/ship_docking/proc/connect(instant = FALSE)
 	first.status = second.status = "Стыковочный манёвр: сближение шлюзов"
-	if(!hold(CALLBACK(src, PROC_REF(current))))
+	if(!instant && !hold(CALLBACK(src, PROC_REF(current))))
 		if(!QDELETED(src))
 			qdel(src)
 		return FALSE

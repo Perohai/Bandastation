@@ -1,0 +1,4 @@
+author: "LiquidPotroh"
+delete-after: True
+changes:
+  - bugfix: "Исправлено появление планетарных погодных эффектов в открытом космосе станции."

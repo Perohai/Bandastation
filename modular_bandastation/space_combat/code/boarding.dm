@@ -278,7 +278,7 @@
 	var/order = ++release_order
 	var/revision = departing.control_revision
 	announce_release("[departing.vessel.name] готовится разорвать абордажный захват. До разъединения [OVERMAP_BOARDING_RELEASE_TIME / (1 SECONDS)] с.", 'sound/machines/warning-buzzer.ogg')
-	while(world.time < release_at)
+	while(!instant && world.time < release_at)
 		sleep(min(1 SECONDS, release_at - world.time))
 		if(QDELETED(src) || release_helm != departing || order != release_order)
 			return FALSE

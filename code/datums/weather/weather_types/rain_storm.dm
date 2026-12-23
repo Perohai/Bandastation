@@ -26,6 +26,8 @@
 	thunder_color = null
 
 	area_type = /area
+	// Space areas are shared between z-levels; planetary weather must not overlay them.
+	protected_areas = list(/area/space)
 	target_trait = ZTRAIT_RAINSTORM
 	immunity_type = TRAIT_RAINSTORM_IMMUNE
 	probability = 90

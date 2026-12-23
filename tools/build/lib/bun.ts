@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import Juke from '../juke/index.js';
 
-let hasInstallFolder = false;
+const ensuredInstallFolders = new Set<string>();
 
 export function bun(dir: string, ...args: any[]): Promise<Juke.ExecReturn> {
-  if (!hasInstallFolder) {
+  if (!ensuredInstallFolders.has(dir)) {
     mkdirSync(`${dir}/node_modules/`, { recursive: true });
-    hasInstallFolder = true;
+    ensuredInstallFolders.add(dir);
   }
 
   return Juke.exec('bun', [...args.filter((arg) => typeof arg === 'string')], {

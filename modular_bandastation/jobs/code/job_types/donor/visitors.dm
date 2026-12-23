@@ -87,7 +87,7 @@
 	title = "Migrant"
 	alternate_titles = list("Мигрант", "Переселенец")
 	description = "Вы недавно прибыли на станцию. Подыщите работу, заведите знакомства и решите, хотите ли здесь остаться."
-	required_donator_level = DONATOR_TIER_2
+	required_donator_level = DONATOR_TIER_1
 	config_tag = "MIGRANT"
 	display_order = JOB_DISPLAY_ORDER_DONOR_MIGRANT
 	total_positions = 2
@@ -118,7 +118,7 @@
 
 /datum/job/donor/representative
 	abstract_type = /datum/job/donor/representative
-	required_donator_level = DONATOR_TIER_4
+	required_donator_level = DONATOR_TIER_3
 	total_positions = 1
 	spawn_positions = 1
 	departments_list = list(/datum/job_department/nanotrasen_representation)

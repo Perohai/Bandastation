@@ -21,6 +21,8 @@
 	end_sound_vol = /datum/looping_sound/snowstorm::volume + 10
 
 	area_type = /area
+	// Space areas are shared between z-levels; planetary weather must not overlay them.
+	protected_areas = list(/area/space)
 	target_trait = ZTRAIT_SNOWSTORM
 
 	immunity_type = TRAIT_SNOWSTORM_IMMUNE

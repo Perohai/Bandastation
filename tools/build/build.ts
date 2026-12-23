@@ -9,6 +9,7 @@
 
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import Bun from 'bun';
 import Juke, { type ExecutionContext } from './juke/index.js';
 import { bun } from './lib/bun';
@@ -86,6 +87,11 @@ export const SkipIconCutter = new Juke.Parameter({
   name: 'skip-icon-cutter',
 });
 
+export const ReuseRscParameter = new Juke.Parameter({
+  type: 'boolean',
+  name: 'reuse-rsc',
+});
+
 export const WarningParameter = new Juke.Parameter({
   type: 'string[]',
   alias: 'W',
@@ -117,17 +123,265 @@ export const CutterTarget = new Juke.Target({
   },
 });
 
-// BANDASTATION EDIT START: merge split ru_names.toml fragments before compiling DM
+let cachedRuNameInputs: string[] | null = null;
+function getRuNameInputs(): string[] {
+  if (cachedRuNameInputs === null) {
+    const inputs: string[] = [];
+    const walk = (dir: string) => {
+      inputs.push(dir);
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.isFile() && entry.name.endsWith('.toml')) {
+          inputs.push(full);
+        }
+      }
+    };
+    walk('modular_bandastation/translations/public/ru_names');
+    cachedRuNameInputs = inputs;
+  }
+  return cachedRuNameInputs;
+}
+
+type PackageManifest = {
+  workspaces?: string[] | { packages?: string[] };
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+};
+
+function readPackageManifest(packageJsonPath: string): PackageManifest {
+  return JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8')) as PackageManifest;
+}
+
+function getWorkspaceManifestPaths(packageJsonPath: string): string[] {
+  const normalizedRoot = packageJsonPath.replace(/\\/g, '/');
+  const rootDir = path.posix.dirname(normalizedRoot);
+  const rootPkg = readPackageManifest(normalizedRoot);
+  const workspaceGlobs = Array.isArray(rootPkg.workspaces)
+    ? rootPkg.workspaces
+    : (rootPkg.workspaces?.packages ?? []);
+  const manifests = new Set<string>([normalizedRoot]);
+  const exclusions: Bun.Glob[] = [];
+
+  for (const rawPattern of workspaceGlobs) {
+    const pattern = rawPattern.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (!pattern) {
+      continue;
+    }
+    if (pattern.startsWith('!')) {
+      const inner = pattern.slice(1).replace(/\/+$/, '');
+      if (inner) {
+        exclusions.push(
+          new Bun.Glob(path.posix.join(rootDir, inner, 'package.json')),
+        );
+      }
+      continue;
+    }
+    for (const match of Juke.glob(
+      path.posix.join(rootDir, pattern, 'package.json'),
+    )) {
+      manifests.add(match.replace(/\\/g, '/'));
+    }
+  }
+
+  return [...manifests]
+    .filter(
+      (manifest) =>
+        manifest === normalizedRoot || !exclusions.some((g) => g.match(manifest)),
+    )
+    .sort();
+}
+
+function hasAllDeclaredPackages(
+  packageJsonPath: string,
+  nodeModulesDir: string,
+  manifests: string[],
+): boolean {
+  const rootDir = path.posix.dirname(packageJsonPath.replace(/\\/g, '/'));
+  const hoistedCache = new Map<string, boolean>();
+  for (const manifest of manifests) {
+    const pkgDir = path.posix.dirname(manifest);
+    const pkg = readPackageManifest(manifest);
+    const names = new Set([
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.devDependencies ?? {}),
+    ]);
+    for (const name of names) {
+      let hoistedOk = hoistedCache.get(name);
+      if (hoistedOk === undefined) {
+        hoistedOk = fs.existsSync(`${nodeModulesDir}/${name}/package.json`);
+        hoistedCache.set(name, hoistedOk);
+      }
+      if (hoistedOk) {
+        continue;
+      }
+      if (
+        pkgDir === rootDir ||
+        !fs.existsSync(`${pkgDir}/node_modules/${name}/package.json`)
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function isNodeModulesStampValid(
+  stampPath: string,
+  packageJsonPath: string,
+  lockPath: string,
+  nodeModulesDir: string,
+): boolean {
+  try {
+    const stamp = JSON.parse(fs.readFileSync(stampPath, 'utf-8')) as {
+      lockMtimeMs?: number;
+      lockSize?: number;
+      entryCount?: number;
+      manifests?: string[];
+    };
+    const lockStat = fs.statSync(lockPath);
+    if (
+      stamp.lockMtimeMs !== lockStat.mtimeMs ||
+      stamp.lockSize !== lockStat.size
+    ) {
+      return false;
+    }
+    const entries = fs
+      .readdirSync(nodeModulesDir)
+      .filter((name) => !name.startsWith('.juke-'));
+    if (entries.length !== stamp.entryCount) {
+      return false;
+    }
+    const manifests = getWorkspaceManifestPaths(packageJsonPath);
+    if (
+      !Array.isArray(stamp.manifests) ||
+      stamp.manifests.length !== manifests.length ||
+      !stamp.manifests.every((manifest, idx) => manifest === manifests[idx])
+    ) {
+      return false;
+    }
+    return hasAllDeclaredPackages(packageJsonPath, nodeModulesDir, manifests);
+  } catch {
+    return false;
+  }
+}
+
+function writeNodeModulesStamp(
+  stampPath: string,
+  packageJsonPath: string,
+  lockPath: string,
+  nodeModulesDir: string,
+): void {
+  const lockStat = fs.statSync(lockPath);
+  const entryCount = fs
+    .readdirSync(nodeModulesDir)
+    .filter((name) => !name.startsWith('.juke-')).length;
+  const manifests = getWorkspaceManifestPaths(packageJsonPath);
+  fs.writeFileSync(
+    stampPath,
+    JSON.stringify({
+      lockMtimeMs: lockStat.mtimeMs,
+      lockSize: lockStat.size,
+      entryCount,
+      manifests,
+    }),
+  );
+}
+
+let cachedIconCutterConfigs: string[] | null = null;
+function getIconCutterConfigs(): string[] {
+  if (cachedIconCutterConfigs === null) {
+    const configs: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (
+          entry.isFile() &&
+          (entry.name.endsWith('.png.toml') || entry.name.endsWith('.dmi.toml'))
+        ) {
+          configs.push(full);
+        }
+      }
+    };
+    walk('icons');
+    cachedIconCutterConfigs = configs;
+  }
+  return cachedIconCutterConfigs;
+}
+
+let cachedBtSources: string[] | null = null;
+function getBtSources(): string[] {
+  if (cachedBtSources === null) {
+    cachedBtSources = Juke.glob('code/**/*.bt.json');
+  }
+  return cachedBtSources;
+}
+
+let cachedBtCompanionDms: string[] | null = null;
+function getBtCompanionDms(): string[] {
+  if (cachedBtCompanionDms === null) {
+    const dirs = new Set<string>();
+    for (const file of getBtSources()) {
+      const idx = file.lastIndexOf('/');
+      if (idx !== -1) {
+        dirs.add(file.slice(0, idx));
+      }
+    }
+    const dmFiles: string[] = [];
+    for (const dir of dirs) {
+      try {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (entry.isFile() && entry.name.endsWith('.dm')) {
+            dmFiles.push(`${dir}/${entry.name}`);
+          }
+        }
+      } catch {}
+    }
+    cachedBtCompanionDms = dmFiles;
+  }
+  return cachedBtCompanionDms;
+}
+
+function getModularDmInputs(): string[] {
+  const inputs: string[] = [];
+  const walkExcludingRuNames = (dir: string, skipPath: string) => {
+    inputs.push(dir);
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (rel === skipPath) {
+        continue;
+      }
+      if (entry.isDirectory()) {
+        if (skipPath.startsWith(`${rel}/`)) {
+          walkExcludingRuNames(rel, skipPath);
+        } else {
+          inputs.push(`${rel}/**`);
+        }
+      } else if (entry.isFile()) {
+        inputs.push(rel);
+      }
+    }
+  };
+  walkExcludingRuNames(
+    'modular_bandastation',
+    'modular_bandastation/translations/public/ru_names',
+  );
+  return inputs;
+}
+
 export const RuNamesMergeTarget = new Juke.Target({
-  inputs: [
+  inputs: () => [
     'tools/translations/merge_ru_names.py',
     'tools/translations/ru_names_header.toml',
-    'modular_bandastation/translations/public/ru_names',
-    'modular_bandastation/translations/public/ru_names/**/*.toml',
+    ...getRuNameInputs(),
   ],
   outputs: ['modular_bandastation/translations/public/ru_names.toml'],
   executes: async () => {
-    const python = process.platform === 'win32' ? 'tools/bootstrap/python.bat' : 'python3';
+    const python =
+      process.platform === 'win32' ? 'tools/bootstrap/python.bat' : 'python3';
     await Juke.exec(python, [
       'tools/translations/merge_ru_names.py',
       'tools/translations/ru_names_header.toml',
@@ -136,38 +390,24 @@ export const RuNamesMergeTarget = new Juke.Target({
     ]);
   },
 });
-// BANDASTATION EDIT END
 
 export const IconCutterTarget = new Juke.Target({
   parameters: [ForceRecutParameter],
   dependsOn: () => [CutterTarget],
   inputs: () => {
-    const standard_inputs = [
-      `icons/**/*.png.toml`,
-      `icons/**/*.dmi.toml`,
-      `cutter_templates/**/*.toml`,
-      cutter_path,
-    ];
-    // Alright we're gonna search out any existing toml files and convert
-    // them to their matching .dmi or .png file
-    const existing_configs = [
-      ...Juke.glob(`icons/**/*.png.toml`),
-      ...Juke.glob(`icons/**/*.dmi.toml`),
-    ];
+    const existing_configs = getIconCutterConfigs();
     return [
-      ...standard_inputs,
+      'cutter_templates/**/*.toml',
+      cutter_path,
+      ...existing_configs,
       ...existing_configs.map((file) => file.replace('.toml', '')),
     ];
   },
   outputs: ({ get }) => {
     if (get(ForceRecutParameter)) return [];
-    const folders = [
-      ...Juke.glob(`icons/**/*.png.toml`),
-      ...Juke.glob(`icons/**/*.dmi.toml`),
-    ];
-    return folders
-      .map((file) => file.replace(`.png.toml`, '.dmi'))
-      .map((file) => file.replace(`.dmi.toml`, '.png'));
+    return getIconCutterConfigs()
+      .map((file) => file.replace('.png.toml', '.dmi'))
+      .map((file) => file.replace('.dmi.toml', '.png'));
   },
   executes: async () => {
     await Juke.exec(cutter_path, [
@@ -197,19 +437,20 @@ export const DmMapsIncludeTarget = new Juke.Target({
 });
 
 export const BehaviorTreeCompilerTarget = new Juke.Target({
-  inputs: [
-    'code/**/*.bt.json',
-    'code/__DEFINES/**/*.dm',
+  inputs: () => [
     'tools/build_bt.py',
+    ...getBtSources(),
+    ...getBtCompanionDms(),
+    'code/__DEFINES/**/*.dm',
   ],
   outputs: () => {
-    return Juke.glob('code/**/*.bt.json').map((file) => {
+    return getBtSources().map((file) => {
       const rel = file.replace(/\.bt\.json$/, '');
       return `build/behavior_trees/${rel}.bt.compiled.json`;
     });
   },
   executes: async () => {
-    const suffix = process.platform == 'win32' ? '.bat' : '';
+    const suffix = process.platform === 'win32' ? '.bat' : '';
     await Juke.exec(`tools/bootstrap/python${suffix}`, ['tools/build_bt.py']);
   },
 });
@@ -229,6 +470,11 @@ export const DmTarget = new Juke.Target({
     BehaviorTreeCompilerTarget,
   ],
   inputs: ({ get }) => [
+    `${DME_NAME}.dme`,
+    'modular_bandastation/modular_bandastation.dme',
+    'modular_bandastation/translations/public/ru_names.toml',
+    'tgui/public/tgui.html',
+    NamedVersionFile,
     '_maps/map_files/generic/**',
     '_maps/**/*.dm',
     get(DefineParameter).includes('ALL_MAPS') && '_maps/map_files/**/*.dmm',
@@ -236,11 +482,8 @@ export const DmTarget = new Juke.Target({
     'html/**',
     'icons/**',
     'interface/**',
-    'modular_bandastation/**', // BANDASTATION ADDITION - Making the CBT work
+    ...getModularDmInputs(),
     'sound/**',
-    'tgui/public/tgui.html',
-    `${DME_NAME}.dme`,
-    NamedVersionFile,
   ],
   outputs: async ({ get }) => {
     if (get(DmVersionParameter) || await defineParametersChanged(get(DefineParameter))) {
@@ -266,6 +509,9 @@ async function runTemporaryWorld(
   // Keep relative includes working without sharing files with other test runners.
   const base = `${DME_NAME}-${randomUUID()}.test`;
   fs.copyFileSync(`${DME_NAME}.dme`, `${base}.dme`, fs.constants.COPYFILE_EXCL);
+  if (get(ReuseRscParameter) && fs.existsSync(`${DME_NAME}.rsc`)) {
+    fs.copyFileSync(`${DME_NAME}.rsc`, `${base}.rsc`);
+  }
   try {
     await DreamMaker(`${base}.dme`, {
       defines: ['CBT', mode, ...get(DefineParameter)],
@@ -310,6 +556,7 @@ export const DmTestTarget = new Juke.Target({
     DmVersionParameter,
     WarningParameter,
     NoWarningParameter,
+    ReuseRscParameter,
   ],
   dependsOn: ({ get }) => [
     RuNamesMergeTarget,
@@ -334,6 +581,7 @@ export const AutowikiTarget = new Juke.Target({
     DmVersionParameter,
     WarningParameter,
     NoWarningParameter,
+    ReuseRscParameter,
   ],
   dependsOn: ({ get }) => [
     RuNamesMergeTarget, // BANDASTATION EDIT: Merge ru_names
@@ -350,19 +598,58 @@ export const AutowikiTarget = new Juke.Target({
   },
 });
 
+const BUN_STAMP_PATH = 'tgui/node_modules/.juke-bun-stamp';
+const BIOME_STAMP_PATH = 'node_modules/.juke-biome-stamp';
+
 export const BunTarget = new Juke.Target({
   parameters: [CiParameter],
-  inputs: ['tgui/**/package.json'],
-  executes: () => {
-    return bun('./tgui', 'install', '--frozen-lockfile', '--ignore-scripts');
+  inputs: () => [
+    'tgui/bun.lock',
+    ...getWorkspaceManifestPaths('tgui/package.json'),
+  ],
+  outputs: ({ get }) =>
+    !get(CiParameter) &&
+    isNodeModulesStampValid(
+      BUN_STAMP_PATH,
+      'tgui/package.json',
+      'tgui/bun.lock',
+      'tgui/node_modules',
+    )
+      ? [BUN_STAMP_PATH]
+      : [],
+  executes: async () => {
+    await bun('./tgui', 'install', '--frozen-lockfile', '--ignore-scripts');
+    writeNodeModulesStamp(
+      BUN_STAMP_PATH,
+      'tgui/package.json',
+      'tgui/bun.lock',
+      'tgui/node_modules',
+    );
   },
 });
 
 export const BiomeInstallTarget = new Juke.Target({
+  parameters: [CiParameter],
   dependsOn: [BunTarget],
   inputs: ['package.json', 'bun.lock'],
-  executes: () => {
-    return bun('.', 'install');
+  outputs: ({ get }) =>
+    !get(CiParameter) &&
+    isNodeModulesStampValid(
+      BIOME_STAMP_PATH,
+      'package.json',
+      'bun.lock',
+      'node_modules',
+    )
+      ? [BIOME_STAMP_PATH]
+      : [],
+  executes: async () => {
+    await bun('.', 'install');
+    writeNodeModulesStamp(
+      BIOME_STAMP_PATH,
+      'package.json',
+      'bun.lock',
+      'node_modules',
+    );
   },
 });
 
