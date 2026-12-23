@@ -149,6 +149,7 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera/xray, 0)
 	cancelCameraAlarm()
 	if(isarea(myarea))
 		LAZYREMOVE(myarea.cameras, src)
+	myarea = null
 	QDEL_NULL(alarm_manager)
 	QDEL_NULL(last_shown_paper)
 	QDEL_NULL(xray_module)
