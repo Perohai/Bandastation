@@ -61,9 +61,7 @@
 	var/paused = FALSE
 	/// Last time the projectile moved, used for lag compensation if SSprojectiles starts chugging
 	VAR_PRIVATE/last_projectile_move = 0
-	/// Last time the projectile was processed, also used for lag compensation
-	VAR_PRIVATE/last_process = 0
-	/// How many pixels we missed last tick due to lag or speed cap
+	/// Fractional pixels and movement left over after the tick's distance or time budget ran out.
 	VAR_PRIVATE/overrun = 0
 	/// Projectile's movement vector - this caches sine/cosine of our angle to cut down on trig calculations
 	var/datum/vector/movement_vector
@@ -102,7 +100,7 @@
 	/// If objects are below this layer, we pass through them
 	var/hit_threshhold = PROJECTILE_HIT_THRESHHOLD_LAYER
 
-	/// How many tiles we pass in a single SSprojectiles tick
+	/// Tiles per decisecond at the default SSprojectiles pixel scale.
 	var/speed = 1.25
 
 	/// The current angle of the projectile. Initially null, so if the arg is missing from [/fire()], we can calculate it from firer and target as fallback.
@@ -234,8 +232,7 @@
 	var/log_override = FALSE
 	/// If true, the projectile won't cause any logging whatsoever. Used for hallucinations and shit.
 	var/do_not_log = FALSE
-	/// Turf that we have registered connect_loc signal - this is done for performance, as we're moving ~a dozen turfs per tick
-	/// and registering and unregistering signal for every single one of them is stupid. Unregistering the signal from the correct turf in case we get moved by smth else is important
+	/// Turf watching for incoming targets between updates. Null while we resolve our own movement.
 	var/turf/last_tick_turf
 	/// Remaining pixel movement last tick - used for precise range calculations
 	var/pixels_moved_last_tile = 0
@@ -282,7 +279,8 @@
 /obj/projectile/Destroy()
 	if (hitscan)
 		generate_hitscan_tracers()
-	STOP_PROCESSING(SSprojectiles, src)
+	if(datum_flags & DF_ISPROCESSING)
+		STOP_PROCESSING(SSprojectiles, src)
 	firer = null
 	fired_from = null
 	original = null
@@ -598,7 +596,7 @@
 	if((bumped?.flags_1 & ON_BORDER_1) && can_hit_target(bumped, original == bumped, TRUE, TRUE))
 		return bumped
 	// 2. original
-	if(can_hit_target(original, TRUE, FALSE, original == bumped))
+	if(original && can_hit_target(original, TRUE, FALSE, original == bumped))
 		return original
 	var/list/atom/considering = list()  // let's define this ONCE
 	// 3. mobs
@@ -609,6 +607,9 @@
 		return pick(considering)
 	// 4. objs and other dense things
 	for(var/atom/potential_target as anything in our_turf)
+		// Floor clutter cannot intercept a hit unless it was clicked or actually stopped the move.
+		if(!potential_target.density && potential_target != original && potential_target != bumped && !isliving(potential_target))
+			continue
 		if(can_hit_target(potential_target, potential_target == original, TRUE, potential_target == bumped))
 			considering += potential_target
 	if(length(considering))
@@ -677,24 +678,14 @@
 			return FALSE
 	return TRUE
 
-/**
- * Scans if we should hit something on the turf we just moved to if we haven't already
- *
- * This proc is a little high in overhead but allows us to not snowflake CanPass in living and other things.
- */
+/// Check the clicked target first, then mobs that could be hit without a Bump.
 /obj/projectile/proc/scan_moved_turf()
-	// Optimally, we scan: mobs --> objs --> turf for impact
-	// but, overhead is a thing and 2 for loops every time it moves is a no-go.
-	// realistically, since we already do select_target in impact, we can not do that
-	// and hope projectiles get refactored again in the future to have a less stupid impact detection system
-	// that hopefully won't also involve a ton of overhead
-	if(can_hit_target(original, TRUE, FALSE))
-		impact(original) // try to hit thing clicked on
+	// Some can_hit_target overrides resolve an entire ship's position before checking the target's turf.
+	if(original && (original.loc == loc || original == loc) && can_hit_target(original, TRUE, FALSE))
+		impact(original)
 		return
-	// else, try to hit mobs
-	// because if we impacted original and pierced we'll already have select target'd and hit everything else we should be hitting
-	for(var/mob/potential_target in loc) // so I guess we're STILL doing a for loop of mobs because living movement would otherwise have snowflake code for projectile CanPass
-		// so the snowflake vs performance is pretty arguable here
+	// impact() handles any further targets on this turf after piercing.
+	for(var/mob/potential_target in loc)
 		if(can_hit_target(potential_target, potential_target == original, TRUE))
 			impact(potential_target)
 			break
@@ -704,8 +695,19 @@
  */
 /obj/projectile/proc/on_entered(datum/source, atom/movable/entered_atom)
 	SIGNAL_HANDLER
+	if(!entered_atom || source != last_tick_turf)
+		return
+	// Other projectiles and effects often arrive in groups. Only a direct target can be a non-dense non-living atom.
+	if(!entered_atom.density && entered_atom != original && !isliving(entered_atom))
+		return
 	if(can_hit_target(entered_atom, direct_target = (entered_atom == original)))
 		impact(entered_atom)
+
+/// Non-dense projectiles pass each other by default. Keep the full Cross chain if either has signal listeners.
+/obj/projectile/Cross(atom/movable/crossed_atom)
+	if(!density && !_listen_lookup && isprojectile(crossed_atom) && !crossed_atom._listen_lookup)
+		return TRUE
+	return ..()
 
 /**
  * Projectile can pass through
@@ -767,6 +769,10 @@
 
 /obj/projectile/Process_Spacemove(movement_dir = 0, continuous_move = FALSE)
 	return TRUE //Bullets don't drift in space
+
+/// Skip the per-tile drift calculation. Only the projectile's movement vector drives its flight.
+/obj/projectile/newtonian_move(inertia_angle, instant = FALSE, start_delay = 0, drift_force = 1 NEWTONS, controlled_cap = null, force_loop = TRUE)
+	return FALSE
 
 /obj/projectile/proc/fire(fire_angle, atom/direct_target)
 	LAZYINITLIST(impacted)
@@ -866,14 +872,10 @@
 		return TRUE
 	return ..()
 
-/*
- * Projectile's process calculates the amount of pixels that it needs to move per tick and calls moveloop processing
- * There is a strict cap on how many pixels it can move in a tick to prevent them from turning into hitscans during lag
- * Path that the projectile could not finish would be stored in the overrun variable to be processed next tick
+/**
+ * Advance by elapsed world time, carrying unused distance forward without skipping collisions during lag.
  */
-
 /obj/projectile/process()
-	last_process = world.time
 	if(!loc || !fired || !movement_vector)
 		fired = FALSE
 		return PROCESS_KILL
@@ -891,42 +893,38 @@
 
 	if(paused || !isturf(loc))
 		// Compensates for pausing, so it doesn't become a hitscan projectile when unpaused from charged up ticks.
-		last_projectile_move = last_process
+		last_projectile_move = world.time
 		return
 
 	if (hitscan)
 		process_hitscan()
 		return
 
-	// Calculates how many pixels should be moved this tick, including overrun debt from the previous tick
 	var/elapsed_time = world.time - last_projectile_move
-	var/pixels_to_move = elapsed_time * SSprojectiles.pixels_per_decisecond * speed + overrun
-	overrun = 0
-
-	if (pixels_to_move > SSprojectiles.max_pixels_per_tick)
-		overrun = pixels_to_move - SSprojectiles.max_pixels_per_tick
-		pixels_to_move = SSprojectiles.max_pixels_per_tick
-
-	overrun += MODULUS(pixels_to_move, 1)
-	pixels_to_move = floor(pixels_to_move)
+	var/pixels_due = elapsed_time * SSprojectiles.pixels_per_decisecond * speed + overrun
+	var/pixels_to_move = floor(min(pixels_due, SSprojectiles.max_pixels_per_tick))
+	overrun = min(pixels_due - pixels_to_move, SSprojectiles.max_pixels_per_tick)
 	SEND_SIGNAL(src, COMSIG_PROJECTILE_BEFORE_MOVE)
 
-	// Registering turf entries is done here instead of a connect_loc because else it could be called multiple times per tick and waste performance
-	if (last_tick_turf)
-		UnregisterSignal(last_tick_turf, COMSIG_ATOM_ENTERED)
-
+	// Suspend the listener during movement, but reuse it if a partial step ends on the same turf.
+	var/turf/previous_turf = last_tick_turf
+	last_tick_turf = null
 	process_movement(pixels_to_move)
+	if(QDELETED(src))
+		return
 
-	if (!QDELETED(src) && !deletion_queued && isturf(loc))
-		RegisterSignal(loc, COMSIG_ATOM_ENTERED, PROC_REF(on_entered))
+	if(!deletion_queued && isturf(loc))
 		last_tick_turf = loc
+	if(previous_turf == last_tick_turf)
+		return
+	if(previous_turf)
+		UnregisterSignal(previous_turf, COMSIG_ATOM_ENTERED)
+	if(last_tick_turf)
+		RegisterSignal(last_tick_turf, COMSIG_ATOM_ENTERED, PROC_REF(on_entered))
 
-/*
- * Main projectile movement cycle.
- * Normal behavior moves projectiles in a straight line through tiles, but it gets trickier with homing.
- * Every pixels_per_decisecond we will stop and call process_homing(), which while a bit rough, does not have a significant performance impact
- * This proc needs to be very performant, so do not add overridable logic that can be handled in homing or animations here.
- * Return is how many tiles we've actually passed (or attempted to pass, if we ended up on a half-move)
+/**
+ * Advance to each tile boundary in order, allowing impacts and homing to change the next segment.
+ * Returns the number of segments processed, including a partial final step.
  *
  * pixels_to_move determines how many pixels the projectile should move
  * hitscan prevents animation logic from running
@@ -939,35 +937,24 @@
 	var/movements_done = 0
 	last_projectile_move = world.time
 	while (pixels_to_move > 0 && isturf(loc) && !QDELETED(src) && !deletion_queued)
-		// Because pixel_x/y represents offset and not actual visual position of the projectile, we add 16 pixels to each and cut the excess because projectiles are not meant to be highly offset by default
-		var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
-		if(pixel_x_actual > ICON_SIZE_X)
-			pixel_x_actual = pixel_x_actual % ICON_SIZE_X
-
-		var/pixel_y_actual = pixel_y + ICON_SIZE_Y / 2
-		if(pixel_y_actual > ICON_SIZE_Y)
-			pixel_y_actual = pixel_y_actual % ICON_SIZE_Y
-
-		var/distance_to_border = INFINITY
-		// What distances do we need to move to hit the horizontal/vertical turf border
+		// A step can change the angle. Read the vector once per segment, before any movement callbacks.
+		var/vector_x = movement_vector.pixel_x
+		var/vector_y = movement_vector.pixel_y
 		var/x_to_border = INFINITY
 		var/y_to_border = INFINITY
-		// If we're moving strictly up/down/left/right then one of these can be 0 and produce div by zero
-		if (movement_vector.pixel_x)
-			var/x_border_dist = -pixel_x_actual
-			if (movement_vector.pixel_x > 0)
-				x_border_dist = ICON_SIZE_X - pixel_x_actual
-			x_to_border = x_border_dist / movement_vector.pixel_x
-			distance_to_border = x_to_border
+		// Pixel offsets are relative to the center of the tile. A stationary axis has no border to cross.
+		if(vector_x)
+			var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
+			if(pixel_x_actual > ICON_SIZE_X)
+				pixel_x_actual %= ICON_SIZE_X
+			x_to_border = (vector_x > 0 ? ICON_SIZE_X - pixel_x_actual : -pixel_x_actual) / vector_x
+		if(vector_y)
+			var/pixel_y_actual = pixel_y + ICON_SIZE_Y / 2
+			if(pixel_y_actual > ICON_SIZE_Y)
+				pixel_y_actual %= ICON_SIZE_Y
+			y_to_border = (vector_y > 0 ? ICON_SIZE_Y - pixel_y_actual : -pixel_y_actual) / vector_y
 
-		if (movement_vector.pixel_y)
-			var/y_border_dist = -pixel_y_actual
-			if (movement_vector.pixel_y > 0)
-				y_border_dist = ICON_SIZE_Y - pixel_y_actual
-			y_to_border = y_border_dist / movement_vector.pixel_y
-			distance_to_border = min(distance_to_border, y_to_border)
-
-		// Something went extremely wrong
+		var/distance_to_border = min(x_to_border, y_to_border)
 		if (distance_to_border == INFINITY)
 			stack_trace("WARNING: Projectile had an empty movement vector and tried to process")
 			qdel(src)
@@ -979,13 +966,13 @@
 			distance_to_move = SSprojectiles.pixels_per_decisecond
 
 		// Figure out if we move to the next turf and if so, what its positioning relatively to us is
-		var/x_shift = distance_to_move >= x_to_border ? sign(movement_vector.pixel_x) : 0
-		var/y_shift = distance_to_move >= y_to_border ? sign(movement_vector.pixel_y) : 0
+		var/x_shift = distance_to_move >= x_to_border ? sign(vector_x) : 0
+		var/y_shift = distance_to_move >= y_to_border ? sign(vector_y) : 0
 		var/moving_turfs = x_shift || y_shift
 		// Calculate where in the turf we will be when we cross the edge.
 		// This is a projectile variable because its also used in hit VFX
-		entry_x = pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X
-		entry_y = pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y
+		entry_x = pixel_x + vector_x * distance_to_move - x_shift * ICON_SIZE_X
+		entry_y = pixel_y + vector_y * distance_to_move - y_shift * ICON_SIZE_Y
 		var/delete_distance = 0
 
 		if (moving_turfs)
@@ -1050,29 +1037,31 @@
 			return movements_done
 
 		pixels_to_move -= distance_to_move
+		var/defer_movement = pixels_to_move > 0 && !paused && TICK_CHECK
 		// animate() instantly changes pixel_x/y values and just interpolates them client-side so next loop processes properly
 		if (hitscan)
 			pixel_x = entry_x
 			pixel_y = entry_y
 		else
 			// We need to shift back to the tile we were on before moving
-			pixel_x -= x_shift * ICON_SIZE_X
-			pixel_y -= y_shift * ICON_SIZE_Y
+			if(x_shift)
+				pixel_x -= x_shift * ICON_SIZE_X
+			if(y_shift)
+				pixel_y -= y_shift * ICON_SIZE_Y
 			if (!move_animate(entry_x, entry_y))
-				animate(src, pixel_x = entry_x, pixel_y = entry_y, time = world.tick_lag * distance_to_move / total_move_distance, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
+				// If we stop at this boundary, use the rest of the tick for the last visible segment.
+				var/animate_distance = defer_movement ? distance_to_move + pixels_to_move : distance_to_move
+				animate(src, pixel_x = entry_x, pixel_y = entry_y, time = world.tick_lag * animate_distance / total_move_distance, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
 
 		// Homing caps our movement speed per loop while leaving per tick speed intact, so we can just call process_homing every loop here
 		if (homing)
 			process_homing()
 
-		// We've hit a timestop field, abort any remaining movement
-		if (paused)
+		if (paused || pixels_to_move <= 0)
 			return movements_done
 
-		// Prevents long-range high-speed projectiles from ruining the server performance by moving 100 tiles per tick when subsystem is set to a high cap
-		if (TICK_CHECK)
-			// If we ran out of time, add whatever distance we're yet to pass to overrun debt to be processed next tick and break the loop
-			overrun += pixels_to_move
+		if (defer_movement)
+			overrun = min(overrun + pixels_to_move, SSprojectiles.max_pixels_per_tick)
 			return movements_done
 
 		if (tile_limit && moving_turfs)
@@ -1089,10 +1078,10 @@
 /obj/projectile/proc/process_homing()
 	if(!homing_target)
 		return
-	var/datum/point/new_point = RETURN_PRECISE_POINT(homing_target)
-	new_point.pixel_x += homing_offset_x
-	new_point.pixel_y += homing_offset_y
-	var/new_angle = closer_angle_difference(angle, angle_between_points(RETURN_PRECISE_POINT(src), new_point))
+	// Use the same absolute pixel coordinates as angle_between_points without allocating two points per segment.
+	var/delta_x = (homing_target.x * ICON_SIZE_X + (homing_target.pixel_x + homing_offset_x)) - (x * ICON_SIZE_X + pixel_x)
+	var/delta_y = (homing_target.y * ICON_SIZE_Y + (homing_target.pixel_y + homing_offset_y)) - (y * ICON_SIZE_Y + pixel_y)
+	var/new_angle = closer_angle_difference(angle, ATAN2(delta_y, delta_x))
 	set_angle(angle + clamp(new_angle, -homing_turn_speed, homing_turn_speed))
 
 /// Attempts to force the projectile to move until the subsystem runs out of processing time, the projectile impacts something or gets frozen by timestop

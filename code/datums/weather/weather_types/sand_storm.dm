@@ -18,6 +18,8 @@
 	end_overlay = "dust_med"
 
 	area_type = /area
+	// Space areas are shared between z-levels; planetary weather must not overlay them.
+	protected_areas = list(/area/space)
 	target_trait = ZTRAIT_SANDSTORM
 	immunity_type = TRAIT_SANDSTORM_IMMUNE
 	probability = 90

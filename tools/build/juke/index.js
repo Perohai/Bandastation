@@ -4677,16 +4677,147 @@ var parseArgs = (args, parameters) => {
 // pnp:/Users/style/Documents/Projects/juke-build/src/fs.ts
 var import_fs3 = __toModule(require("fs"));
 var import_glob = __toModule(require_glob());
+var statCache = new Map();
+var clearStatCache = () => {
+  statCache.clear();
+  cachedGitDirtyFiles = null;
+};
+var hasGlobMeta = (pattern) => pattern.includes("*") || pattern.includes("?") || pattern.includes("[") || pattern.includes("{") || pattern.includes("+(");
+var hasUnsupportedExtglob = (pattern) => pattern.includes("!(") || pattern.includes("@(") || pattern.includes("?(") || pattern.includes("*(") || pattern.endsWith("/") || pattern.endsWith("\\");
+var normalizeBunGlob = (pattern) => pattern.replace(/\\/g, "/").replace(/\+\(([^)]+)\)/g, (_, inner) => `{${inner.replace(/\|/g, ",")}}`);
+var canUseBunGlob = () => typeof globalThis.Bun !== "undefined" && typeof globalThis.Bun.Glob === "function";
+var cachedGitDirtyFiles = null;
+var getGitDirtyFiles = () => {
+  if (cachedGitDirtyFiles !== null) {
+    return cachedGitDirtyFiles;
+  }
+  try {
+    const res = (0, import_child_process.spawnSync)("git", ["-c", "core.quotepath=false", "status", "--porcelain", "-uall"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"]
+    });
+    if (res.status !== 0 || typeof res.stdout !== "string") {
+      cachedGitDirtyFiles = [];
+      return cachedGitDirtyFiles;
+    }
+    const files = [];
+    for (const rawLine of res.stdout.split(/\r?\n/)) {
+      if (rawLine.length < 4) {
+        continue;
+      }
+      let entry = rawLine.slice(3);
+      const arrowIdx = entry.indexOf(" -> ");
+      if (arrowIdx !== -1) {
+        entry = entry.slice(arrowIdx + 4);
+      }
+      if (entry.length >= 2 && entry.startsWith("\"") && entry.endsWith("\"")) {
+        entry = entry.slice(1, -1);
+      }
+      files.push(entry.replace(/\\/g, "/"));
+    }
+    cachedGitDirtyFiles = files;
+  } catch {
+    cachedGitDirtyFiles = [];
+  }
+  return cachedGitDirtyFiles;
+};
+var fastGlobSync = (globPath) => {
+  if (!hasGlobMeta(globPath)) {
+    return import_fs3.default.existsSync(globPath) ? [globPath.replace(/\\/g, "/")] : [];
+  }
+  if (canUseBunGlob() && !hasUnsupportedExtglob(globPath)) {
+    const normalized = normalizeBunGlob(globPath);
+    const globber = new globalThis.Bun.Glob(normalized);
+    const matches = [];
+    const seenBase = new Set();
+    if (normalized === "**") {
+      matches.push(".");
+      seenBase.add(".");
+    } else if (normalized.endsWith("/**")) {
+      const basePattern = normalized.slice(0, -3);
+      if (basePattern) {
+        const baseMatches = hasGlobMeta(basePattern)
+          ? fastGlobSync(basePattern)
+          : (import_fs3.default.existsSync(basePattern) ? [basePattern] : []);
+        for (const basePath of baseMatches) {
+          try {
+            if (import_fs3.default.statSync(basePath).isDirectory() && !seenBase.has(basePath)) {
+              matches.push(basePath);
+              seenBase.add(basePath);
+            }
+          } catch {
+          }
+        }
+      }
+    }
+    for (const entry of globber.scanSync({ onlyFiles: false, dot: false })) {
+      const normalizedEntry = process.platform === "win32" ? entry.replace(/\\/g, "/") : entry;
+      if (!seenBase.has(normalizedEntry)) {
+        matches.push(normalizedEntry);
+      }
+    }
+    return matches;
+  }
+  const unsafePaths = import_glob.glob.sync(globPath, {
+    strict: false,
+    silent: true
+  });
+  const safePaths = [];
+  for (const path2 of unsafePaths) {
+    try {
+      import_fs3.default.lstatSync(path2);
+      safePaths.push(path2);
+    } catch {
+    }
+  }
+  return safePaths;
+};
+var findNewerInPaths = async (paths, targetMtime) => {
+  const concurrency = 32;
+  let nextIdx = 0;
+  let foundNewer = null;
+  const worker = async () => {
+    while (foundNewer === null) {
+      const idx = nextIdx++;
+      if (idx >= paths.length) {
+        break;
+      }
+      const p = paths[idx];
+      let stat;
+      if (statCache.has(p)) {
+        stat = statCache.get(p);
+      } else {
+        try {
+          stat = await import_fs3.default.promises.stat(p);
+        } catch {
+          stat = null;
+        }
+        statCache.set(p, stat);
+      }
+      if (stat && stat.mtime > targetMtime) {
+        foundNewer = p;
+        break;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, paths.length) }, () => worker()));
+  return foundNewer;
+};
 var File = class {
   constructor(path2) {
     this.path = path2;
   }
   get stat() {
     if (this._stat === void 0) {
-      try {
-        this._stat = import_fs3.default.statSync(this.path);
-      } catch {
-        this._stat = null;
+      if (statCache.has(this.path)) {
+        this._stat = statCache.get(this.path);
+      } else {
+        try {
+          this._stat = import_fs3.default.statSync(this.path);
+        } catch {
+          this._stat = null;
+        }
+        statCache.set(this.path, this._stat);
       }
     }
     return this._stat;
@@ -4702,8 +4833,11 @@ var File = class {
     try {
       import_fs3.default.utimesSync(this.path, time, time);
     } catch (err) {
+      import_fs3.default.mkdirSync(import_path.default.dirname(this.path), { recursive: true });
       import_fs3.default.closeSync(import_fs3.default.openSync(this.path, "w"));
     }
+    this._stat = void 0;
+    statCache.delete(this.path);
   }
 };
 var Glob = class {
@@ -4712,10 +4846,7 @@ var Glob = class {
     this.path = path2;
   }
   toFiles() {
-    const paths = import_glob.glob.sync(this.path, {
-      strict: false,
-      silent: true
-    });
+    const paths = fastGlobSync(this.path);
     return paths.map((path2) => new File(path2)).filter((file) => file.exists());
   }
 };
@@ -4750,19 +4881,7 @@ var compareFiles = (sources, targets) => {
   return false;
 };
 var glob = (globPath) => {
-  const unsafePaths = import_glob.glob.sync(globPath, {
-    strict: false,
-    silent: true
-  });
-  const safePaths = [];
-  for (const path2 of unsafePaths) {
-    try {
-      import_fs3.default.lstatSync(path2);
-      safePaths.push(path2);
-    } catch {
-    }
-  }
-  return safePaths;
+  return fastGlobSync(globPath);
 };
 var rm = (path2, options = {}) => {
   for (const p of glob(path2)) {
@@ -4968,15 +5087,96 @@ var Worker = class {
       this.debugLog("Needs rebuild based on onlyWhen condition");
     }
     this.debugLog("Comparing inputs and outputs");
-    const fileMapper = async (fileIo) => {
+    const resolvePaths = async (fileIo) => {
       const optionalPaths = (typeof fileIo === "function" ? await fileIo(this.context) : fileIo) || [];
-      const paths = optionalPaths.filter((path2) => typeof path2 === "string");
-      return paths.flatMap((path2) => path2.includes("*") ? new Glob(path2).toFiles() : new File(path2));
+      return optionalPaths.filter((path2) => typeof path2 === "string");
     };
-    const inputs = await fileMapper(this.target.inputs);
-    const outputs = await fileMapper(this.target.outputs);
-    if (inputs.length > 0) {
-      const needsRebuild = compareFiles(inputs, outputs);
+    const rawOutputs = await resolvePaths(this.target.outputs);
+    const outputs = rawOutputs.flatMap((path2) => hasGlobMeta(path2) ? new Glob(path2).toFiles() : new File(path2));
+    const hasDeclaredInputs = typeof this.target.inputs === "function" || (Array.isArray(this.target.inputs) && this.target.inputs.length > 0);
+    if (hasDeclaredInputs) {
+      let needsRebuild = false;
+      if (outputs.length === 0) {
+        needsRebuild = "no targets were specified";
+      } else {
+        let bestTarget = null;
+        for (const file of outputs) {
+          if (!file.exists()) {
+            needsRebuild = `target '${file.path}' is missing`;
+            break;
+          }
+          if (!bestTarget || file.mtime < bestTarget.mtime) {
+            bestTarget = file;
+          }
+        }
+        if (!needsRebuild) {
+          const rawInputs = await resolvePaths(this.target.inputs);
+          if (rawInputs.length === 0) {
+            needsRebuild = "nothing to compare";
+            this.debugLog("Nothing to compare");
+          } else {
+            const literalInputs = [];
+            const globInputs = [];
+            for (const path2 of rawInputs) {
+              if (hasGlobMeta(path2)) {
+                globInputs.push(path2);
+              } else {
+                literalInputs.push(path2);
+              }
+            }
+            if (literalInputs.length > 32) {
+              const newer = await findNewerInPaths(literalInputs, bestTarget.mtime);
+              if (newer !== null) {
+                needsRebuild = `source '${newer}' is newer than target '${bestTarget.path}'`;
+              }
+            } else {
+              for (const path2 of literalInputs) {
+                const file = new File(path2);
+                if (file.exists() && file.mtime > bestTarget.mtime) {
+                  needsRebuild = `source '${file.path}' is newer than target '${bestTarget.path}'`;
+                  break;
+                }
+              }
+            }
+            if (!needsRebuild && globInputs.length > 0 && canUseBunGlob()) {
+              const dirtyFiles = getGitDirtyFiles();
+              if (dirtyFiles.length > 0) {
+                const matchers = globInputs.filter((g) => !hasUnsupportedExtglob(g)).map((g) => new globalThis.Bun.Glob(normalizeBunGlob(g)));
+                for (const dirtyPath of dirtyFiles) {
+                  if (matchers.some((m) => m.match(dirtyPath))) {
+                    const file = new File(dirtyPath);
+                    if (file.exists()) {
+                      if (file.mtime > bestTarget.mtime) {
+                        needsRebuild = `source '${dirtyPath}' is newer than target '${bestTarget.path}'`;
+                        break;
+                      }
+                    } else {
+                      const parentDir = new File(import_path.default.dirname(dirtyPath));
+                      if (parentDir.exists() && parentDir.mtime > bestTarget.mtime) {
+                        needsRebuild = `directory '${parentDir.path}' is newer than target '${bestTarget.path}'`;
+                        break;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            if (!needsRebuild && globInputs.length > 0) {
+              for (const pattern of globInputs) {
+                const paths = fastGlobSync(pattern);
+                if (paths.length === 0) {
+                  continue;
+                }
+                const newer = await findNewerInPaths(paths, bestTarget.mtime);
+                if (newer !== null) {
+                  needsRebuild = `source '${newer}' is newer than target '${bestTarget.path}'`;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
       if (!needsRebuild) {
         logger.info(`Skipping '${nameStr}' (up to date)`);
         this.emitter.emit("finish");
@@ -4999,6 +5199,7 @@ var Worker = class {
       try {
         await this.target.executes(this.context);
       } catch (err) {
+        clearStatCache();
         const time2 = (Date.now() - startedAt) / 1e3 + "s";
         const timeStr2 = import_chalk3.default.magenta(time2);
         if (err instanceof ExitCode) {
@@ -5011,6 +5212,7 @@ var Worker = class {
         this.emitter.emit("fail");
         return;
       }
+      clearStatCache();
       const time = (Date.now() - startedAt) / 1e3 + "s";
       const timeStr = import_chalk3.default.magenta(time);
       logger.action(`Finished '${nameStr}' in ${timeStr}`);
@@ -5019,6 +5221,7 @@ var Worker = class {
       for (const file of outputs) {
         file.touch();
       }
+      clearStatCache();
     }
     this.emitter.emit("finish");
   }

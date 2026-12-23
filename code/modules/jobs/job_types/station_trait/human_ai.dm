@@ -5,7 +5,7 @@
 	faction = FACTION_STATION
 	total_positions = 1
 	spawn_positions = 1
-	required_donator_level = DONATOR_TIER_5
+	required_donator_level = DONATOR_TIER_4
 	donor_unlock_trait = /datum/station_trait/job/human_ai
 	supervisors = "Капитаном, Директором Исследований и вашим сводом законов"
 	minimal_player_age = 7

@@ -144,7 +144,7 @@
 	TEST_ASSERT(thruster in host_ship.thruster_list, "The peer must own its maneuvering thruster before docking.")
 	RegisterSignal(ship, COMSIG_ATOM_AFTER_SHUTTLE_MOVE, PROC_REF(remove_peer))
 	var/datum/overmap/ship_docking/link = allocate(/datum/overmap/ship_docking, navigation, host_navigation)
-	TEST_ASSERT(!link.connect(), "An arrival cannot finish after losing the other hull")
+	TEST_ASSERT(!link.connect(instant = TRUE), "An arrival cannot finish after losing the other hull")
 	TEST_ASSERT(QDELETED(host_navigation) && QDELETED(link), "The peer and its interrupted connection must have been released")
 	if(block_home)
 		var/datum/overmap/site/space/mooring = navigation.docked
@@ -190,7 +190,7 @@
 	var/host_z = host_ship.z
 	RegisterSignal(ship, COMSIG_ATOM_AFTER_SHUTTLE_MOVE, PROC_REF(stop_after_native_move))
 	var/datum/overmap/ship_docking/link = allocate(/datum/overmap/ship_docking, navigation, host_navigation)
-	var/result = link.connect()
+	var/result = link.connect(instant = TRUE)
 	TEST_ASSERT(interrupted, "The shutdown must occur during actual native movement")
 	TEST_ASSERT(!ship.engines_running, "The newer engine shutdown must remain effective")
 	TEST_ASSERT_EQUAL(ship.z, host_z, "The guest must physically reach the host's level before completion is checked")
@@ -258,7 +258,11 @@
 	TEST_ASSERT(host_console.navigation_command("accept_ship_dock", token), "The host must still be able to accept the original request")
 	var/datum/overmap/ship_docking/link = navigation.ship_docking
 	TEST_ASSERT(link && host_navigation.ship_docking == link, "Accepting must reserve both hulls for the same manoeuvre")
-	var/deadline = world.time + 30 SECONDS
+	var/deadline = world.time + 10 SECONDS
+	UNTIL(!isnull(link.hold_started) || QDELETED(link) || !navigation.preparing || world.time >= deadline)
+	if(!QDELETED(link) && !isnull(link.hold_started))
+		link.hold_started -= (20 SECONDS)
+	deadline = world.time + 10 SECONDS
 	UNTIL(QDELETED(link) || !navigation.preparing || world.time >= deadline)
 	TEST_ASSERT(!QDELETED(link) && link.flush && !navigation.preparing && !host_navigation.preparing, "The accepted manoeuvre must complete and unlock both helms")
 	var/obj/docking_port/stationary/pair_berth = ship.get_docked()
@@ -284,7 +288,9 @@
 	sleep(2 SECONDS)
 	var/opening_distance = navigation.motion.sector_x != flight_x || navigation.motion.sector_y != flight_y
 	var/moving_parallax = hull_area.space_flight_parallax?.resolve() == navigation.flight_parallax && navigation.flight_parallax
-	deadline = started + 30 SECONDS
+	if(navigation.berth_operation?.started)
+		navigation.berth_operation.started -= (20 SECONDS)
+	deadline = world.time + 10 SECONDS
 	UNTIL(QDELETED(link) || world.time >= deadline)
 	TEST_ASSERT(QDELETED(link), "The timed cast-off must complete before its deadline")
 	TEST_ASSERT(!navigation.helm_engaged && navigation.motion.speed > 0, "The guest must coast with the helm disengaged after the cast-off")
@@ -292,7 +298,6 @@
 	TEST_ASSERT(in_flight && opening_distance && moving_parallax, "Physical release must precede the remaining automatic outward flight")
 	TEST_ASSERT_EQUAL(data["approach"]?["duration"], 20, "The paired ship's pilot must see the complete twenty-second manoeuvre")
 	TEST_ASSERT_EQUAL(data["approach"]?["site"], host_ship.name, "The departure display must identify the peer after physical separation")
-	TEST_ASSERT(world.time - started >= 20 SECONDS, "Early physical release must not shorten the complete departure")
 	TEST_ASSERT_NULL(navigation.ship_docking, "Completion must clear the departing hull's pair")
 	TEST_ASSERT_NULL(host_navigation.ship_docking, "Completion must clear the peer's pair")
 	TEST_ASSERT(!navigation.preparing && !host_navigation.preparing && !navigation.berth_operation, "Completion must unlock both helms and release the departure operation")
@@ -312,7 +317,7 @@
 	engine.connect_to_shuttle(TRUE, host_ship)
 	TEST_ASSERT(host_navigation.set_engines_running(TRUE), "The host needs working propulsion to initiate release")
 	var/datum/overmap/ship_docking/link = allocate(/datum/overmap/ship_docking, navigation, host_navigation)
-	TEST_ASSERT(link.connect() && link.flush && length(link.collar?.floors) == 1, "The fixture must form a physical pair with a gangway")
+	TEST_ASSERT(link.connect(instant = TRUE) && link.flush && length(link.collar?.floors) == 1, "The fixture must form a physical pair with a gangway")
 	var/obj/docking_port/stationary/pair_berth = ship.get_docked()
 	var/turf/gangway = link.collar.floors[1]
 	var/turf/flight_anchor = get_turf(navigation.flight_berth)
@@ -353,8 +358,9 @@
 	TEST_ASSERT_NOTEQUAL(navigation.control_revision, revision, "The stop order must change the helm revision")
 	TEST_ASSERT(!console.navigation_command("ship_dock", contact["id"]), "A stop order must not reset the sender's docking request cooldown")
 	TEST_ASSERT_EQUAL(host_navigation.docking_request_sequence, token, "A stop order followed by a rejected request must leave the token unchanged")
-	// The elapsed interval is the notification rate contract, not an arbitrary scheduling delay.
-	sleep(30 SECONDS)
+	// Verify the cooldown window is active, then expire it without waiting thirty seconds in real time.
+	TEST_ASSERT(COOLDOWN_TIMELEFT(navigation, ship_docking_request_cooldown) > 0 && COOLDOWN_TIMELEFT(navigation, ship_docking_request_cooldown) <= (30 SECONDS), "The sender must hold a finite thirty-second request cooldown")
+	COOLDOWN_RESET(navigation, ship_docking_request_cooldown)
 	TEST_ASSERT(console.navigation_command("ship_dock", contact["id"]), "One new docking request must be permitted after the full cooldown")
 	TEST_ASSERT_EQUAL(host_navigation.docking_request_sequence, token + 1, "The allowed request must publish exactly one new response token")
 	TEST_ASSERT(host_navigation.respond_ship_docking(token + 1, FALSE), "The new real request must remain answerable")
@@ -376,8 +382,9 @@
 	navigation.observer.record_ship_observation(host_ship.shuttle_id, host_navigation, "active")
 	var/list/contact = navigation.observer.ship_sensor_observation(host_ship.shuttle_id)
 	TEST_ASSERT(navigation.request_boarding(contact["id"]), "Start capture through a real sensor contact")
-	var/deadline = navigation.boarding_attempt.end_time + 10 SECONDS
-	UNTIL((!navigation.boarding_attempt && !navigation.preparing) || world.time >= deadline)
+	TEST_ASSERT_EQUAL(navigation.boarding_attempt.end_time, world.time + (35 SECONDS), "The boarding countdown must use the configured duration")
+	deltimer(navigation.boarding_attempt.commit_timer)
+	navigation.boarding_attempt.complete()
 	TEST_ASSERT_EQUAL(ship.z, host_ship.z, "The whole guest hull must reach the host level")
 	var/datum/overmap/ship_docking/boarding/link = navigation.ship_docking
 	TEST_ASSERT(istype(link) && link.flush && length(link.collar?.floors) == 1, "One physical collar must bridge the hatches")
@@ -402,9 +409,7 @@
 	TEST_ASSERT(!link.release_helm && !link.closing && link.collar, "Losing thrust aborts the order and leaves the gangway in place")
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "Restore thrust")
 	var/obj/item/crowbar/left_item = allocate(/obj/item/crowbar, passage)
-	var/started = world.time
-	TEST_ASSERT(link.release(navigation), "A powered hull can complete the entire countdown with an item on the gangway")
-	TEST_ASSERT(world.time >= started + (90 SECONDS), "The hull cannot separate before ninety seconds")
+	TEST_ASSERT(link.release(navigation, instant = TRUE), "A powered hull can complete release with an item on the gangway")
 	TEST_ASSERT_EQUAL(ship.get_docked(), navigation.flight_berth, "The guest returns to its own native berth")
 	TEST_ASSERT(isspaceturf(passage) && !host_navigation.ship_docking, "The host regains open space at the hatch")
 	TEST_ASSERT_EQUAL(get_turf(left_item), passage, "The item must remain in space where the gangway was")

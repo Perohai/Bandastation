@@ -30,6 +30,26 @@
 		{
 			"type": "process",
 			"command": "tools/build/build.sh",
+			"args": ["dm", "--skip-icon-cutter"],
+			"windows": {
+				"command": ".\\tools\\build\\build.bat",
+				"args": ["dm", "--skip-icon-cutter"]
+			},
+			"options": {
+				"env": {
+					"DM_EXE": "${config:dreammaker.byondPath}"
+				}
+			},
+			"problemMatcher": ["$dreammaker"],
+			"group": {
+				"kind": "build"
+			},
+			"dependsOn": "dm: reparse",
+			"label": "Build DM Only (fast)"
+		},
+		{
+			"type": "process",
+			"command": "tools/build/build.sh",
 			"args": ["-DFORCE_MAP=\"space_overmap\""],
 			"windows": {
 				"command": "powershell.exe",

@@ -180,7 +180,7 @@
 			COMSIG_LIVING_STATUS_STUN,
 		)
 		RegisterSignals(user, capacity_signals, PROC_REF(on_incapacitated))
-	START_PROCESSING(SSprojectiles, src)
+	START_PROCESSING(SSweapon_controls, src)
 	ADD_TRAIT(user, TRAIT_USER_SCOPED, REF(src))
 	return TRUE
 
@@ -209,7 +209,7 @@
 	if(!HAS_TRAIT(user, TRAIT_USER_SCOPED))
 		return
 
-	STOP_PROCESSING(SSprojectiles, src)
+	STOP_PROCESSING(SSweapon_controls, src)
 	UnregisterSignal(user, list(
 		COMSIG_LIVING_STATUS_KNOCKDOWN,
 		COMSIG_LIVING_STATUS_PARALYZE,

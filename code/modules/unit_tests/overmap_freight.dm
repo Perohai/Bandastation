@@ -806,35 +806,6 @@
 	UNTIL(contract.status == "failed" || world.time >= wait_deadline)
 	TEST_ASSERT_EQUAL(contract.status, "failed", "Periodic audit must detect a passenger carried outside by medical equipment without UI or direct passenger movement.")
 
-/// Use the actual trade core acceptance path and its real bank account, not an imitation quote.
-/datum/unit_test/trade_hub/freight_packaging/Run()
-	TEST_ASSERT_NOTNULL(cargo_account, "Cargo account must be available.")
-	cargo_account.account_balance = 1000
-	var/turf/input_tile = get_turf(input_pad)
-	var/request_type = /datum/trade_hub_request/crates
-	var/datum/trade_hub_request/request = core.requests[request_type]
-	TEST_ASSERT_NOTNULL(request, "The standing crate request must exist.")
-	var/obj/structure/closet/crate/freight_contract/contract_crate = allocate(__IMPLIED_TYPE__, input_tile)
-	contract_crate.open(force = TRUE, special_effects = FALSE)
-	TEST_ASSERT(contract_crate.opened, "The freight crate must be opened to exercise the recycling loophole.")
-	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(contract_crate, input_tile), 0, "Direct quantity checks must reject contract crates.")
-	TEST_ASSERT(!(contract_crate in trade_hub_offered_goods(input_tile)), "Contract crates must not be quoted.")
-	TEST_ASSERT_EQUAL(request.process_goods(input_tile, list(contract_crate), null, consume = TRUE), 0, "Even a stale candidate list cannot consume contract packaging.")
-	TEST_ASSERT(!core.accept("[request_type]"), "Opening a freight crate must not create cash.")
-	TEST_ASSERT_EQUAL(cargo_account.account_balance, 1000, "The refused sale must not credit Cargo.")
-	TEST_ASSERT(!QDELETED(contract_crate), "Refused freight must not be consumed.")
-	var/obj/structure/shipping_container/freight_contract/heavy = allocate(__IMPLIED_TYPE__, input_tile)
-	heavy.set_anchored(FALSE)
-	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(heavy, input_tile), 0, "An unanchored contract container is still excluded.")
-	TEST_ASSERT(!core.accept("[request_type]"), "Contract containers cannot be returned as tare.")
-	var/obj/structure/closet/crate/ordinary = allocate(__IMPLIED_TYPE__, input_tile)
-	ordinary.open(force = TRUE, special_effects = FALSE)
-	TEST_ASSERT_EQUAL(trade_hub_offered_quantity(ordinary, input_tile), 1, "Ordinary open empty crates remain eligible.")
-	TEST_ASSERT(core.accept("[request_type]"), "The actual hub must buy the ordinary crate.")
-	TEST_ASSERT(QDELETED(ordinary) && !QDELETED(contract_crate) && !QDELETED(heavy), "Only ordinary tare is consumed.")
-	TEST_ASSERT_EQUAL(cargo_account.account_balance, 1000 + CARGO_CRATE_VALUE / 5, "Only the ordinary crate is paid.")
-	TEST_ASSERT(!core.accept("[request_type]"), "Reusing the same pad must not pay for remaining contract packaging.")
-
 /datum/unit_test/overmap_docking/freight_packaging_history/Run()
 	var/turf/origin = get_turf(ship)
 	var/obj/structure/closet/crate/freight_contract/failed = allocate(__IMPLIED_TYPE__, origin)

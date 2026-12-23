@@ -28,7 +28,8 @@ SUBSYSTEM_DEF(processing)
 		else if(thing.process(wait * 0.1) == PROCESS_KILL)
 			// fully stop so that a future START_PROCESSING will work
 			STOP_PROCESSING(src, thing)
-		if (MC_TICK_CHECK)
+		// Pausing after the last item would spend the next pass resuming an empty queue.
+		if(current_run.len && MC_TICK_CHECK)
 			return
 
 

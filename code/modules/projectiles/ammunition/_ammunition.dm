@@ -51,6 +51,16 @@
 	name = "spent bullet casing"
 	loaded_projectile = null
 
+/// Avoid a full passability check per spent casing on a crowded turf. Preserve custom movement and signals.
+/obj/item/ammo_casing/Cross(atom/movable/crossed_atom)
+	if(loaded_projectile || density || _listen_lookup?[COMSIG_MOVABLE_CROSS] || _listen_lookup?[COMSIG_ATOM_TRIED_PASS])
+		return ..()
+	if(crossed_atom._listen_lookup?[COMSIG_MOVABLE_CROSS_OVER])
+		return ..()
+	if(crossed_atom.generic_canpass || (isprojectile(crossed_atom) && !crossed_atom._listen_lookup?[COMSIG_MOVABLE_CAN_PASS_THROUGH]))
+		return TRUE
+	return ..()
+
 /obj/item/ammo_casing/Initialize(mapload)
 	. = ..()
 	if(projectile_type)
