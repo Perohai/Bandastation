@@ -1190,18 +1190,16 @@
 /// Destination-only off-hull validity failed such contracts immediately at acceptance.
 /datum/unit_test/overmap_docking/freight_manual_source_pickup/Run()
 	var/datum/overmap/ship/entity = ship.overmap_ship
-	var/turf/origin = get_step(ship, NORTH)
-	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
-	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Donk Co.", "Ol Corp", "crate", 500, crate)
-	contract.manual_transport = TRUE
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The fixture ship must dock at the source node.")
 	var/datum/overmap/sector/space/sector = navigation.sector
 	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
 	var/turf/pickup = get_step(counter, NORTH)
 	pickup = pickup.ChangeTurf(/turf/open/floor/plating, pickup.baseturfs, CHANGETURF_NO_AREA_CHANGE)
-	crate.forceMove(pickup)
-	TEST_ASSERT(contract.check_validity(), "A manual shipment awaiting pickup at the source node remains valid.")
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, pickup)
+	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, entity, sector, "Donk Co.", "Ol Corp", "crate", 500, crate)
+	contract.manual_transport = TRUE
+	TEST_ASSERT(contract.check_validity(), "A manual shipment awaiting pickup at the source node remains valid ([contract.status]: [contract.failure_reason]).")
 	TEST_ASSERT_EQUAL(contract.status, "active", "Source-node pickup must not fail the contract.")
 
 /// A cuffed hostile passenger can be surrendered at the destination terminal without a detention area.
