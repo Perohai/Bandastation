@@ -208,6 +208,8 @@
 	return definition?["brand"]
 
 /obj/structure/closet/crate/freight_contract/proc/mark_sender(sender)
+	if(contraband_marked)
+		return
 	var/brand = overmap_freight_brand(sender)
 	if(!brand)
 		return
@@ -238,12 +240,16 @@
 			tile.MakeSlippery(TURF_WET_WATER, min_wet_time = 30 SECONDS, wet_time_to_add = 5 SECONDS)
 			playsound(src, 'sound/effects/bubbles/bubbles.ogg', 45, TRUE)
 
-/// Only a breach of an active consignment releases merchandise. Never roll on deletion or handoff.
+/// Only physical damage releases concealed goods. Deletion and delivery never generate loot.
 /obj/structure/closet/crate/freight_contract/bust_open()
 	clear_freight_late_delivery()
 	var/datum/overmap_freight_contract/contract = freight_contract_ref?.resolve()
 	var/turf/drop_tile = get_turf(src)
 	var/sender
+	var/hidden_item
+	if(contraband_type && drop_tile && !seal_broken && !broken && !opened && !contract?.settling)
+		hidden_item = contraband_type
+		contraband_type = null
 	if(drop_tile && !seal_broken && !broken && !opened && contract && !contract.accepting && !contract.settling)
 		if(contract.status == FREIGHT_CONTRACT_ACTIVE && contract.payload_ref?.resolve() == src && world.time < contract.deadline)
 			seal_broken = TRUE
@@ -253,6 +259,10 @@
 				else
 					sender = contract.source_name
 	. = ..()
+	if(hidden_item)
+		var/obj/item/loot = new hidden_item(drop_tile)
+		ADD_TRAIT(loot, TRAIT_CONTRABAND, INNATE_TRAIT)
+		return
 	if(!sender)
 		return
 	var/list/definition = overmap_freight_sender(sender)
@@ -412,6 +422,8 @@
 
 /obj/structure/closet/crate/freight_contract/examine(mob/user)
 	. = ..()
+	if(contraband_marked)
+		. += span_warning("Красная лента опечатывает обнаруженный в ящике тайник.")
 	if(freight_late_delivery)
 		var/datum/weakref/owner_ref = freight_late_delivery["ship"]
 		if(owner_ref?.resolve() && freight_late_intact())

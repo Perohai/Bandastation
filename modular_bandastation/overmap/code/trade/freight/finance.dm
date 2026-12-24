@@ -142,9 +142,6 @@
 	ship.record_freight_passenger_review(src)
 	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
 	ship.notify_freight_crew("Оценка поездки: [rating_label]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр. Долг по корректировкам: [account.account_debt] кр.")
-	var/mob/living/passenger = payload_ref?.resolve()
-	if(passenger?.client)
-		to_chat(passenger, span_notice("Поездка завершена. [rating_label]. Перевозчику выплачено [reward] кр."))
 	return TRUE
 
 /// Wait briefly for the exact reviewer to reconnect, never follow the key into a new character.
@@ -157,8 +154,8 @@
 		sleep(2 SECONDS)
 	return FALSE
 
-/// The trip has settled. The reviewer may stay at the hub or return to observing.
-/datum/overmap_freight_contract/proc/collect_trip_review_after_delivery(mob/reviewer, passenger_key)
+/// Keep feedback tied to the observer created at handoff.
+/datum/overmap_freight_contract/proc/collect_trip_review_after_delivery(mob/dead/observer/reviewer, passenger_key)
 	if(!passenger_key || status != FREIGHT_CONTRACT_COMPLETED || trip_rating_locked)
 		return FALSE
 	var/reconnect_deadline = world.time + (2 MINUTES)
@@ -183,6 +180,8 @@
 		return FALSE
 	if(!reviewer?.client || reviewer.ckey != passenger_key)
 		return TRUE
+	var/rating_label = trip_rating ? "[trip_rating]/5" : "без оценки"
+	to_chat(reviewer, span_notice("Поездка завершена. [rating_label]. Перевозчику выплачено [reward] кр."))
 	review = request_trip_review(reviewer)
 	if(QDELETED(src) || !length(review) || QDELETED(reviewer) || reviewer.ckey != passenger_key)
 		return TRUE

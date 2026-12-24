@@ -91,9 +91,7 @@ export function ManifestEntry({
         )}
 
         {contract.status === 'active' && !!contract.settling && (
-          <NoticeBox>
-            Сдача выполняется. Для пассажира может ожидаться подтверждение.
-          </NoticeBox>
+          <NoticeBox>Сдача выполняется.</NoticeBox>
         )}
         {contract.status === 'active' &&
           !contract.settling &&
@@ -137,7 +135,7 @@ export function ManifestEntry({
                 ? contract.awaitingReview
                   ? 'Отзыв ещё не получен'
                   : `Оценка: ${contract.rating ? `${contract.rating}/5` : 'без оценки'}`
-                : 'Оценка появится после успешной высадки. Она влияет на итоговую выплату и репутацию.'}
+                : 'После высадки пассажир вернётся в наблюдатели и сможет оценить поездку. Оценка влияет на выплату и репутацию.'}
             </Box>
           )}
         {contract.status !== 'active' && (
@@ -160,7 +158,7 @@ export function ManifestEntry({
             {contract.rewardPaid
               ? (contract.detentionBonus || 0) > 0
                 ? `Опасный пассажир задержан. Тариф: ${contract.reward} кр. + премия за задержание: ${contract.detentionBonus} кр. (50% тарифа).`
-                : `Поездка закрыта без оценки. ${contract.failure_reason || 'Поездка закрыта без согласия'}. Выплачено ${contract.reward} кр.`
+                : `${contract.failure_reason || 'Поездка закрыта без оценки'}. Выплачено ${contract.reward} кр.`
               : `Перевозка прекращена. ${contract.failure_reason || 'Контракт закрыт'}. Без выплаты.`}
           </Box>
         ) : contract.status === 'failed' ? (

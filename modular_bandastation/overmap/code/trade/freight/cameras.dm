@@ -131,18 +131,31 @@
 		var/position = !offset ? "Выбранная клетка" : (offset == 1 ? "Средняя клетка" : "Правая клетка")
 		if(!overmap_freight_camera_covers(part, hull, camera, fresh, sight_tiles))
 			return "[position] за пределами обзора грузовой камеры."
-		if(!overmap_freight_clear_tile(part, except_payload))
+		if(!overmap_freight_clear_tile(part, except_payload, allow_fixtures = TRUE))
 			return "[position] занята или не подходит для погрузки."
 	return null
 
-/// Strictly empty floor. Effects and the remote eye are not freight.
-/proc/overmap_freight_clear_tile(turf/tile, atom/movable/except_payload)
+/// Camera loading can share floor space with fixed wall, ceiling and underfloor equipment.
+/proc/overmap_freight_clear_tile(turf/tile, atom/movable/except_payload, allow_fixtures = FALSE)
+	var/static/list/fixtures = typecacheof(list(
+		/obj/machinery/light,
+		/obj/machinery/camera,
+		/obj/machinery/airalarm,
+		/obj/machinery/firealarm,
+		/obj/machinery/power/apc,
+		/obj/machinery/power/terminal,
+		/obj/machinery/atmospherics/components/unary/vent_pump,
+		/obj/machinery/atmospherics/components/unary/vent_scrubber,
+		/obj/structure/sign,
+	))
 	if(!istype(tile, /turf/open/floor) || tile.density)
 		return FALSE
 	for(var/atom/movable/occupant as anything in tile)
 		if(occupant == except_payload)
 			continue
 		if(istype(occupant, /mob/eye) || iseffect(occupant) || isobserver(occupant) || istype(occupant, /obj/structure/cable) || (istype(occupant, /obj/machinery/atmospherics/pipe) && !occupant.density))
+			continue
+		if(allow_fixtures && !occupant.density && occupant.anchored && is_type_in_typecache(occupant, fixtures))
 			continue
 		if(ismob(occupant) || isobj(occupant))
 			return FALSE

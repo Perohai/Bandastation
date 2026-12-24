@@ -138,7 +138,7 @@
 	)
 	var/list/steps = list()
 	if(ship?.freight_current_outpost() == destination_name)
-		steps += "Вы прибыли. Встаньте рядом с торговым терминалом узла и попросите экипаж оформить высадку. Вы сами решаете, остаться на узле или завершить роль."
+		steps += "Вы прибыли. Встаньте рядом с торговым терминалом узла и попросите экипаж оформить высадку."
 	else
 		var/on_hull = ship && freight_payload_on_hull(passenger, ship.port)
 		if(ship && !on_hull)
@@ -146,11 +146,12 @@
 			if(ship.away_ship_name)
 				boarding_target = "судна «[ship.away_ship_name]»"
 			steps += "До вылета поднимитесь на борт [boarding_target]. Попросите экипаж показать пассажирскую зону."
-			steps += "Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."
 		else if(ship)
-			steps += "Оставайтесь на борту до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."
+			steps += "Оставайтесь на борту до отстыковки."
 		else
-			steps += "Поднимитесь на корабль до отстыковки. В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки. После высадки вы сможете оценить обслуживание и оставить отзыв экипажу."
+			steps += "Поднимитесь на корабль до отстыковки."
+		steps += "В пункте назначения самостоятельно выйдите к грузовому терминалу узла для завершения поездки."
+	steps += "После высадки роль завершится. Вы вернётесь в наблюдатели и сможете оценить поездку и оставить отзыв экипажу."
 	steps += "Ваша именная карта открывает двери пассажирских зон."
 	if(witnessed_shipment)
 		steps += "Подписан акт осмотра [witnessed_shipment]."
@@ -167,7 +168,7 @@
 		return
 	to_chat(passenger, markup)
 
-/datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE)
+/datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE, special_role)
 	if(QDELETED(src) || QDELETED(passenger) || !passenger.mind || status != FREIGHT_CONTRACT_ACTIVE)
 		return
 	passenger_title = offer["shipment"]
@@ -189,6 +190,9 @@
 				else
 					if(prob(15))
 						new /obj/item/taperecorder/freight(civilian.back)
+		return
+	if(hostile && (special_role == ROLE_CULTIST || special_role == ROLE_BLOOD_WORM))
+		assign_freight_infiltrator(passenger, special_role)
 		return
 	var/datum/antagonist/freight_agent/agent = new
 	var/list/operations = list("records")
@@ -244,6 +248,37 @@
 			agent.pack_luggage(traveller.back)
 		covert_action = new(src)
 		covert_action.Grant(passenger)
+
+/// Only the interior of the two passenger carriers extends the normal scribing and spirit rules.
+/proc/is_freight_cult_deck(area/shuttle/overmap_ship/deck)
+	return (istype(deck, /area/shuttle/overmap_ship/hermes) || istype(deck, /area/shuttle/overmap_ship/mule)) && !deck.vacuum_by_design
+
+/// The passenger joins the station antagonist team with its existing objectives.
+/datum/overmap_freight_contract/proc/assign_freight_infiltrator(mob/living/carbon/human/passenger, special_role)
+	if(!istype(passenger) || !passenger.client || !passenger.mind || payload_ref?.resolve() != passenger || status != FREIGHT_CONTRACT_ACTIVE)
+		return
+	var/datum/mind/volunteer = passenger.mind
+	switch(special_role)
+		if(ROLE_CULTIST)
+			var/datum/antagonist/cult/cultist = new
+			cultist.give_equipment = TRUE
+			if(volunteer.add_antag_datum(cultist))
+				hostile_passenger = TRUE
+
+		if(ROLE_BLOOD_WORM)
+			if(!CAN_HAVE_BLOOD(passenger))
+				return
+			// The ticket and contract follow the human host. Leaving it kills the host
+			// and closes the transport, while the player continues as the worm.
+			var/mob/living/basic/blood_worm/hatchling/worm = new(get_turf(passenger))
+			volunteer.transfer_to(worm)
+			if(!volunteer.add_antag_datum(/datum/antagonist/blood_worm/infestation))
+				volunteer.transfer_to(passenger)
+				qdel(worm)
+				return
+			hostile_passenger = TRUE
+			worm.enter_host(passenger, silent = TRUE, gain_progress = FALSE)
+			to_chat(passenger, span_userdanger("Вы кровяной червь в теле пассажира. Используйте корабль, чтобы проникнуть на станцию. Покиньте носителя до сдачи у терминала, иначе ваша роль завершится вместе с рейсом."))
 
 /datum/antagonist/freight_agent
 	name = "Агент конкурента"

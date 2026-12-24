@@ -156,6 +156,7 @@
 #define FREIGHT_REPUTATION_NEUTRAL_MIN 40
 #define FREIGHT_REPUTATION_SUCCESS 10
 #define FREIGHT_REPUTATION_FAILURE 15
+#define FREIGHT_PATROL_BOUNTY 2000
 #define FREIGHT_PASSENGER_REPUTATION_FAILURE 25
 #define FREIGHT_EXPRESS_CHANCE 25
 /// Express passenger bookings skip document checks, so covert agents volunteer more often.

@@ -93,11 +93,14 @@
 					contract.freight_paperwork_task = offer["paperwork"]
 					contract.create_freight_manifest()
 				if(passenger)
-					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey, reservation["hostile"])
+					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey, reservation["hostile"], reservation["special_role"])
 				else
 					if(kind == FREIGHT_KIND_CRATE)
 						var/obj/structure/closet/crate/freight_contract/crate = payload
-						crate.pack_sender_trap(freight_reputation_for(source_name))
+						if(terms["contraband"])
+							crate.pack_contraband()
+						else
+							crate.pack_sender_trap(freight_reputation_for(source_name))
 					contract.plan_incident()
 				var/crew_message = "[contract.operation_id] · [contract.payload_name]. Контейнер в трюме. В пункте назначения выберите его камерой и откройте манифест."
 				if(passenger)
@@ -211,7 +214,7 @@
 	var/datum/mind/chosen_mind
 	var/chosen_key
 	if(kind == FREIGHT_KIND_PASSENGER)
-		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Рейс [source_name] → [destination_name], до [offer["durationMinutes"]] мин. Принять место пассажира? При включённой роли предателя возможна тайная задача против экипажа.", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир грузового контракта")
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Рейс [source_name] → [destination_name], до [offer["durationMinutes"]] мин. Принять место пассажира? После высадки вы вернётесь в наблюдатели. Возможны тайные роли по вашим настройкам (предатель, культист, кровяной червь).", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир грузового контракта")
 		var/list/eligible = list()
 		// The polling subsystem has already enforced ghost-role preferences and bans.
 		// Do not filter by prior participation in the current round.
@@ -230,9 +233,19 @@
 		if(offer["express"])
 			risk[1] += FREIGHT_EXPRESS_AGENT_CHANCE_BONUS
 		var/roll = rand(1, 100)
-		if(roll <= risk[1] + risk[2] && SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
-			reservation["undercover"] = chosen_key
-			reservation["hostile"] = roll <= risk[2]
+		if(roll <= risk[1] + risk[2])
+			var/list/roles = list()
+			if(SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
+				roles += ROLE_TRAITOR
+			if(roll <= risk[2])
+				if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_CULTIST, ROLE_CULTIST, null))
+					roles += ROLE_CULTIST
+				if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_BLOOD_WORM, ROLE_BLOOD_WORM, null))
+					roles += ROLE_BLOOD_WORM
+			if(length(roles))
+				reservation["undercover"] = chosen_key
+				reservation["hostile"] = roll <= risk[2]
+				reservation["special_role"] = pick(roles)
 	if(QDELETED(src) || !freight_reservation_valid(session, user, navigation, sector, offer, reservation))
 		return FALSE
 	var/atom/movable/payload

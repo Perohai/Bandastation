@@ -1,0 +1,17 @@
+["freight contraband scanner"]
+nominative = "сканер контрабанды"
+genitive = "сканера контрабанды"
+dative = "сканеру контрабанды"
+accusative = "сканер контрабанды"
+instrumental = "сканером контрабанды"
+prepositional = "сканере контрабанды"
+gender = "male"
+
+["freight inspection kit"]
+nominative = "комплект таможенного досмотра"
+genitive = "комплекта таможенного досмотра"
+dative = "комплекту таможенного досмотра"
+accusative = "комплект таможенного досмотра"
+instrumental = "комплектом таможенного досмотра"
+prepositional = "комплекте таможенного досмотра"
+gender = "male"

@@ -566,14 +566,14 @@
 	return account
 
 /// Post sale income once and record the actual credited amount, including debt collection.
-/obj/machinery/trade_hub_core/proc/post_ship_sale(datum/overmap/ship/ship, datum/bank_account/account, mob/user, goods, amount)
+/obj/machinery/trade_hub_core/proc/post_ship_sale(datum/overmap/ship/ship, datum/bank_account/account, mob/user, goods, amount, operation = "trade")
 	var/balance_before = account.account_balance
 	var/debt_before = account.account_debt
-	if(!account.adjust_money(amount, "Торговый узел [hub_id]: [goods]", "trade", user.real_name, name, ship.port.name))
+	if(!account.adjust_money(amount, "Торговый узел [hub_id]: [goods]", operation, user.real_name, name, ship.port.name))
 		return FALSE
 	ship.record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
-		"type" = "trade",
+		"type" = operation,
 		"contract" = goods,
 		"source" = "[name] · [user.real_name]",
 		"destination" = ship.port.name,

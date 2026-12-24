@@ -363,13 +363,13 @@
 			"benefit" = "Ящики, контейнеры и пассажиры.", "unlock" = "специализированные контейнеры"),
 		list("name" = "Надёжный партнёр", "slots" = 4, "next" = 80,
 			"services" = list(FREIGHT_KIND_CRATE, "specialist", FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
-			"benefit" = "Спецконтейнеры с заданием на оформление.", "unlock" = "редкие грузы и VIP-рейсы"),
+			"benefit" = "Спецконтейнеры с заданием на оформление.", "unlock" = "редкие грузы, контрабанда и VIP-рейсы"),
 		list("name" = "Приоритетный партнёр", "slots" = 5, "next" = 100,
-			"services" = list("rare", "vip", "specialist", FREIGHT_KIND_CRATE, FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
-			"benefit" = "Редкие грузы, VIP-рейсы и спецконтейнеры.", "unlock" = "стратегический рейс"),
+			"services" = list("contraband", "rare", "vip", "specialist", FREIGHT_KIND_CRATE, FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
+			"benefit" = "Редкие грузы, VIP-рейсы, спецконтейнеры и контрабанда.", "unlock" = "стратегический рейс"),
 		list("name" = "Стратегический партнёр", "slots" = 5,
-			"services" = list("strategic", "rare", "vip", "specialist", FREIGHT_KIND_CRATE, FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
-			"benefit" = "Срочный корпоративный рейс открывает приоритетную выдачу заказов."),
+			"services" = list("strategic", "contraband", "rare", "vip", "specialist", FREIGHT_KIND_CRATE, FREIGHT_KIND_PASSENGER, FREIGHT_KIND_HEAVY),
+			"benefit" = "Доступна контрабанда. Стратегический рейс открывает приоритетную выдачу заказов."),
 	)
 	for(var/list/grade as anything in grades)
 		if(isnull(grade["next"]) || reputation < grade["next"])
@@ -387,6 +387,7 @@
 		FREIGHT_KIND_HEAVY = list("kind" = FREIGHT_KIND_HEAVY, "delta" = 0),
 		FREIGHT_KIND_PASSENGER = list("kind" = FREIGHT_KIND_PASSENGER, "delta" = 0),
 		"specialist" = list("kind" = FREIGHT_KIND_HEAVY, "label" = "Спецзаказ", "delta" = 280),
+		"contraband" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Контрабанда · штраф за провал ×1,5", "delta" = 900, "contraband" = TRUE),
 		"rare" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Редкий груз", "delta" = 350),
 		"vip" = list("kind" = FREIGHT_KIND_PASSENGER, "label" = "VIP", "delta" = 280, "express" = FALSE),
 		"strategic" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Стратегический рейс", "delta" = 525, "express" = TRUE, "charter" = TRUE),

@@ -107,6 +107,7 @@
 #include "code/trade/freight/cargo_problems.dm"
 #include "code/trade/freight/console.dm"
 #include "code/trade/freight/contract.dm"
+#include "code/trade/freight/contraband.dm"
 #include "code/trade/freight/delivery.dm"
 #include "code/trade/freight/finance.dm"
 #include "code/trade/ship_bank.dm"

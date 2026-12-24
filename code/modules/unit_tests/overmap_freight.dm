@@ -259,6 +259,33 @@
 	body.death()
 	TEST_ASSERT(freight_observer_available(ghost), "A dead former body must not block a passenger role.")
 
+/// A paid trip releases the player before they rate it, even when the rating is poor.
+/datum/unit_test/overmap_docking/freight_passenger_observer/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/trip = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	var/opening = entity.get_freight_account().account_balance
+	TEST_ASSERT_NULL(trip.end_passenger_role(), "An unpaid trip must not end the role.")
+	TEST_ASSERT(!QDELETED(passenger), "The passenger remains until settlement succeeds.")
+	trip.settling = TRUE
+	TEST_ASSERT(trip.complete(TRUE), "The ship receives the fare before disembarkation.")
+	passenger.key = "FreightObserverTest"
+	var/passenger_key = passenger.ckey
+	var/mob/dead/observer/reviewer = trip.end_passenger_role()
+	if(!QDELETED(passenger))
+		passenger.key = null
+	TEST_ASSERT_NOTNULL(reviewer, "The passenger becomes an observer.")
+	allocated += reviewer
+	var/reviewer_key = reviewer.ckey
+	reviewer.key = null
+	TEST_ASSERT_EQUAL(reviewer_key, passenger_key, "The original player owns the observer.")
+	TEST_ASSERT(!reviewer.can_reenter_corpse && QDELETED(passenger), "The delivered body is removed and cannot be re-entered.")
+	TEST_ASSERT(trip.apply_trip_review(2, null), "A two-star review works after the passenger is removed.")
+	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, opening + 640, "Two stars pay 80% of the fare.")
+	TEST_ASSERT(!trip.apply_trip_review(5, null), "A second rating cannot adjust the fare again.")
+	TEST_ASSERT_NULL(trip.end_passenger_role(), "The same trip cannot create a second observer.")
+
 /// A delayed review replaces only the standing actually credited at handoff.
 /datum/unit_test/overmap_docking/freight_review_cap/Run()
 	ship.freight_carrier = TRUE
@@ -1243,7 +1270,7 @@
 	TEST_ASSERT(contract.check_validity(), "The prisoner is not failed by the ordinary delivery deadline.")
 	TEST_ASSERT(entity.manual_freight_hostile_surrender_valid(contract, terminal), "A live cuffed prisoner at the destination terminal is eligible for surrender.")
 	var/mob/living/carbon/human/consistent/operator = allocate(/mob/living/carbon/human/consistent, get_turf(ship))
-	TEST_ASSERT(entity.finish_hostile_prisoner_handoff(operator, contract, terminal, null, passenger, entity.manual_freight_context(TRUE)), "The trade terminal accepts the cuffed prisoner.")
+	TEST_ASSERT(entity.finish_hostile_prisoner_handoff(operator, contract, terminal, null, entity.manual_freight_context(TRUE)), "The trade terminal accepts the cuffed prisoner.")
 	TEST_ASSERT(QDELETED(passenger), "A surrendered prisoner is removed only after the paid handoff succeeds.")
 	TEST_ASSERT_EQUAL(contract.status, "neutralized", "Surrender neutralizes the hostile contract.")
 	TEST_ASSERT(contract.reward_paid, "Arresting and surrendering the hostile passenger pays the full fare.")
@@ -1343,10 +1370,10 @@
 	TEST_ASSERT(contract.public_handoff_ready() && contract.manual_passenger_handoff_ready(), "A hidden hostile passenger shares the public handoff path.")
 	var/balance_before = entity.get_freight_account().account_balance
 	contract.settling = TRUE
-	TEST_ASSERT(entity.settle_unconsented_passenger(contract, passenger, "Пассажир не подтвердил прибытие"), "A disconnected hidden hostile passenger settles neutrally like a civilian.")
+	TEST_ASSERT(entity.finish_manual_passenger_delivery(null, contract, null, null, passenger, null), "A disconnected hidden hostile passenger settles neutrally like a civilian.")
 	TEST_ASSERT_EQUAL(contract.status, "neutralized", "Neutral settlement closes the transport without revealing the role.")
 	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, balance_before + 800, "Neutral settlement pays the ordinary fare.")
-	TEST_ASSERT(!QDELETED(passenger), "Neutral closure must not remove the hidden passenger.")
+	TEST_ASSERT(QDELETED(passenger), "Paid handoff removes the disconnected passenger without revealing the hidden role.")
 	TEST_ASSERT(!contract.detention_bonus_paid && !agent.arrival.completed, "The hidden role objective and detention reward stay server-side.")
 
 /datum/unit_test/overmap_docking/freight_ship_pass/Run()
@@ -1411,10 +1438,11 @@
 	var/opening = entity.get_freight_account().account_balance
 	lead.settling = TRUE
 	next_trip.settling = TRUE
-	TEST_ASSERT(entity.settle_unconsented_passenger(lead, first, "No response"), "Neutral handoff settles.")
+	TEST_ASSERT(entity.settle_unrated_passenger(lead, first), "Neutral handoff settles.")
+	TEST_ASSERT(QDELETED(first) && lead.trip_rating_locked, "An unrated handoff removes the passenger and closes feedback.")
 	TEST_ASSERT(next_trip.route_bonus_pending, "Neutral handoff unlocks the companion fare.")
-	TEST_ASSERT(entity.settle_unconsented_passenger(next_trip, second, "Stayed"), "The companion can also stay.")
-	TEST_ASSERT(!entity.settle_unconsented_passenger(next_trip, second, "Retry"), "No double payment.")
+	TEST_ASSERT(entity.settle_unrated_passenger(next_trip, second), "The companion also disembarks without a rating.")
+	TEST_ASSERT(!entity.settle_unrated_passenger(next_trip, second), "No double payment.")
 	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, opening + 1050, "Exactly one route bonus.")
 	TEST_ASSERT_EQUAL(entity.freight_passenger_neutralized, 2, "Both journeys counted exactly once.")
 
@@ -1440,7 +1468,7 @@
 	detained.hostile_passenger = TRUE
 	var/opening_balance = entity.get_freight_account().account_balance
 	lead.settling = TRUE
-	TEST_ASSERT(entity.settle_unconsented_passenger(lead, first, "No response"), "The first companion journey settles.")
+	TEST_ASSERT(entity.settle_unrated_passenger(lead, first), "The first companion journey settles.")
 	TEST_ASSERT(detained.route_bonus_pending, "Delivering cargo first grants the later detention fare its companion bonus.")
 	detained.settling = TRUE
 	TEST_ASSERT(detained.neutralize_hostile("Detained", 0.5), "The detained passenger still receives the arrest payout.")
@@ -1458,7 +1486,7 @@
 	TEST_ASSERT(next_hostile.neutralize_hostile("Detained first", 0.5), "The arrested passenger can settle before the companion trip.")
 	TEST_ASSERT(next_normal.route_bonus_pending, "A detention payout unlocks the next active trip to the same node.")
 	next_normal.settling = TRUE
-	TEST_ASSERT(entity.settle_unconsented_passenger(next_normal, third, "Stayed"), "The following companion trip settles.")
+	TEST_ASSERT(entity.settle_unrated_passenger(next_normal, third), "The following companion trip settles.")
 	TEST_ASSERT_EQUAL(next_normal.route_bonus, 50, "Settling the detention trip first still pays the following companion bonus.")
 	TEST_ASSERT_EQUAL(next_normal.reward, 550, "The companion payout retains the supplement on the next trip.")
 	TEST_ASSERT_EQUAL(entity.get_freight_account().account_balance, after_first_pair + 1750, "Both settlement orders yield the same total payout.")

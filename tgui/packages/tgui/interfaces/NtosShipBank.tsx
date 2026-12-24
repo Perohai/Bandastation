@@ -58,6 +58,7 @@ type Data = {
 const operations: Record<string, string> = {
   income: 'Оплата контракта',
   trade: 'Продажа товаров',
+  customs: 'Вознаграждение за изъятие контрабанды',
   freight_late: 'Поздняя сдача груза',
   detention_bonus: 'Премия за задержание',
   freight_rating: 'Корректировка тарифа',
