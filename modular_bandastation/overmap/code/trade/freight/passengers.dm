@@ -5,7 +5,7 @@
 	if(!length(pool))
 		return null
 	// Shared traveller participates in the same no-repeat rotation as local profiles.
-	pool = pool + list("Пассажир-алкоголик" = list("label", "Везёте бар в рюкзаке. Соберите у попутчиков тосты для каждого порта и предложите желающим по стаканчику.", "outfit" = /datum/outfit/freight_passenger/drinker))
+	pool = pool + list("Пассажир-алкоголик" = list("label", "Вы уже слегка навеселе и зависите от алкоголя. В рюкзаке целый бар, два стакана и арахис. Соберите у попутчиков тосты для каждого порта и предложите желающим по стаканчику.", "outfit" = /datum/outfit/freight_passenger/drinker))
 	if(isnull(title))
 		if(islist(remaining_titles))
 			if(!length(remaining_titles))
@@ -64,6 +64,8 @@
 		/obj/item/reagent_containers/cup/glass/bottle/vodka = 1,
 		/obj/item/reagent_containers/cup/glass/bottle/whiskey = 1,
 		/obj/item/reagent_containers/cup/glass/bottle/wine = 1,
+		/obj/item/reagent_containers/cup/glass/drinkingglass = 2,
+		/obj/item/food/peanuts = 1,
 	)
 
 /datum/outfit/freight_passenger/clown
@@ -197,6 +199,10 @@
 /datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE, special_role)
 	if(QDELETED(src) || QDELETED(passenger) || !passenger.mind || status != FREIGHT_CONTRACT_ACTIVE)
 		return
+	// The outfit is equipped before the volunteer takes control and has a mind.
+	if(offer["outfit"] == /datum/outfit/freight_passenger/drinker)
+		passenger.set_drunk_effect(5)
+		passenger.mind.add_addiction_points(/datum/addiction/alcohol, MAX_ADDICTION_POINTS)
 	passenger_title = offer["shipment"]
 	passenger_specialty = offer["specialty"]
 	passenger_brief = offer["brief"]

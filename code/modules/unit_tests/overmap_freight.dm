@@ -14,7 +14,7 @@
 	TEST_ASSERT(!overmap_freight_passenger_air_safe(air), "Normal total pressure cannot hide oxygen deficiency.")
 
 /// Every sender's full rotation includes a local entertainer and a traveller with a stocked bar.
-/datum/unit_test/freight_passenger_luggage/Run()
+/datum/unit_test/overmap_docking/freight_passenger_luggage/Run()
 	var/list/props = list()
 	for(var/corporation in overmap_freight_catalog())
 		var/list/remaining = list()
@@ -34,12 +34,25 @@
 		TEST_ASSERT(clown && drinker && ispath(clown["prop"], /obj/item), "Missing special passenger for [corporation].")
 		TEST_ASSERT(!(clown["prop"] in props), "Each clown should have a distinct prop.")
 		props += clown["prop"]
-	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
-	passenger.equipOutfit(/datum/outfit/freight_passenger/drinker)
+	var/list/offer = freight_passenger_profile("Nanotrasen", "Пассажир-алкоголик")
+	offer["shipment"] = offer["title"]
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	passenger.equipOutfit(freight_passenger_outfit("Nanotrasen", offer))
+	passenger.mind_initialize()
+	var/datum/overmap_freight_contract/trip = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	trip.brief_passenger(passenger, offer, FALSE)
+	TEST_ASSERT(istype(passenger.has_status_effect(/datum/status_effect/inebriated), /datum/status_effect/inebriated/tipsy), "The drinker should start slightly tipsy.")
+	TEST_ASSERT(/datum/addiction/alcohol in passenger.mind.active_addictions, "The drinker should start with alcohol addiction.")
 	var/bottles = 0
 	for(var/obj/item/reagent_containers/cup/glass/bottle/bottle in passenger.back)
 		bottles++
 	TEST_ASSERT_EQUAL(bottles, 6, "The traveller should have six bottles in their backpack.")
+	var/empty_glasses = 0
+	for(var/obj/item/reagent_containers/cup/glass/drinkingglass/glass in passenger.back)
+		if(!glass.reagents.total_volume)
+			empty_glasses++
+	TEST_ASSERT_EQUAL(empty_glasses, 2, "The drinker should have two empty glasses.")
+	TEST_ASSERT(locate(/obj/item/food/peanuts) in passenger.back, "The drinker should have a snack.")
 	TEST_ASSERT(istype(passenger.wear_id, /obj/item/card/id/advanced/freight_passenger), "Special passengers still need a cabin pass.")
 
 /// A mark must be real, on board, unique and still present until the objective is met.
