@@ -184,18 +184,18 @@
 	TEST_ASSERT(!entity.freight_board("Nanotrasen"), "Bank access does not enable freight.")
 
 /// Paying a bonus must resolve the recipient's account independently of any borrowed card.
-/datum/unit_test/overmap_carrier_multideck/freight_bonus/Run()
-	host_ship.ship_bank = TRUE
-	var/datum/overmap/ship/entity = host_ship.overmap_ship
-	var/turf/lower = get_turf(host_ship)
-	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, lower)
+/datum/unit_test/overmap_docking/freight_bonus/Run()
+	ship.ship_bank = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/origin = get_turf(ship)
+	var/mob/living/carbon/human/consistent/crew = allocate(__IMPLIED_TYPE__, origin)
 	crew.mind_initialize()
-	host_ship.record_away_crew(crew.mind)
+	ship.record_away_crew(crew.mind)
 	crew.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_commander))
 	var/datum/bank_account/remote/ship_account = entity.get_freight_account()
 	TEST_ASSERT_NOTNULL(ship_account, "The ship account was not created for its first financial read.")
 	ship_account.account_balance = 1234
-	var/obj/item/card/id/advanced/captain_id = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/item/card/id/advanced/captain_id = allocate(__IMPLIED_TYPE__, origin)
 	crew.equip_to_slot_or_del(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
 	TEST_ASSERT(crew.equip_to_slot_if_possible(captain_id, ITEM_SLOT_ID), "The test captain needs an ID card for personal banking.")
 	TEST_ASSERT(!crew.account_id, "The test captain starts without a paycheck-created personal account.")
@@ -206,10 +206,10 @@
 	TEST_ASSERT_EQUAL(captain_id.registered_account, personal_account, "The new personal account is linked to the captain's ID card.")
 	TEST_ASSERT_EQUAL(personal_account.account_balance, 100, "The captain receives the bonus into their own account.")
 	TEST_ASSERT_EQUAL(ship_account.account_balance, 1134, "The ship account is debited exactly once.")
-	var/mob/living/carbon/human/consistent/no_id_captain = allocate(__IMPLIED_TYPE__, lower)
+	var/mob/living/carbon/human/consistent/no_id_captain = allocate(__IMPLIED_TYPE__, origin)
 	no_id_captain.mind_initialize()
 	no_id_captain.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/nt_patrol_commander))
-	host_ship.record_away_crew(no_id_captain.mind)
+	ship.record_away_crew(no_id_captain.mind)
 	TEST_ASSERT(!no_id_captain.account_id && !no_id_captain.wear_id, "The second captain starts without a personal account or equipped ID.")
 	var/saved_balance = ship_account.account_balance
 	ship_account.account_balance = 0
@@ -222,9 +222,9 @@
 	allocated += no_id_personal
 	TEST_ASSERT_EQUAL(no_id_personal.account_balance, 100, "The no-ID captain receives the bonus into their personal account.")
 	TEST_ASSERT_EQUAL(ship_account.account_balance, 1034, "The no-ID self-payment debits the ship account exactly once.")
-	var/mob/living/carbon/human/consistent/foreign_card_recipient = allocate(__IMPLIED_TYPE__, lower)
+	var/mob/living/carbon/human/consistent/foreign_card_recipient = allocate(__IMPLIED_TYPE__, origin)
 	foreign_card_recipient.mind_initialize()
-	var/obj/item/card/id/advanced/foreign_card = allocate(__IMPLIED_TYPE__, lower)
+	var/obj/item/card/id/advanced/foreign_card = allocate(__IMPLIED_TYPE__, origin)
 	foreign_card.set_account(personal_account)
 	foreign_card_recipient.equip_to_slot_or_del(allocate(/obj/item/clothing/under/color/grey), ITEM_SLOT_ICLOTHING)
 	TEST_ASSERT(foreign_card_recipient.equip_to_slot_if_possible(foreign_card, ITEM_SLOT_ID), "The recipient wears another crew member's card.")
