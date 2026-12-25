@@ -48,8 +48,8 @@
 		bottles++
 	TEST_ASSERT_EQUAL(bottles, 6, "The traveller should have six bottles in their backpack.")
 	var/empty_glasses = 0
-	for(var/obj/item/reagent_containers/cup/glass/drinkingglass/glass in passenger.back)
-		if(!glass.reagents.total_volume)
+	for(var/obj/item/reagent_containers/cup/glass/drinkingglass/glass_item in passenger.back)
+		if(!glass_item.reagents.total_volume)
 			empty_glasses++
 	TEST_ASSERT_EQUAL(empty_glasses, 2, "The drinker should have two empty glasses.")
 	TEST_ASSERT(locate(/obj/item/food/peanuts) in passenger.back, "The drinker should have a snack.")
