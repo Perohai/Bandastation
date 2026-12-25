@@ -139,6 +139,9 @@
 /datum/overmap/sector/space/proc/trade_report_for(mob/user)
 	if(isnull(trade_report))
 		return null
+	// A refreshed sector without trade outposts has no local terminals to authorize.
+	if(!length(trade_report))
+		return list()
 	var/list/department_hubs = list()
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
 		if(!trade_outpost_names["[terminal.z]"] || trade_hub_cargo_payment_reason(user, terminal))

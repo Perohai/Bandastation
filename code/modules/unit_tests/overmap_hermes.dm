@@ -97,7 +97,7 @@
 	trader_session.status = UI_INTERACTIVE
 	TEST_ASSERT(trader_app.ui_act("refresh", list(), trader_session), "The trader monitor refreshes the ship's sector report.")
 	trader_data = trader_app.ui_data(crew)
-	TEST_ASSERT(islist(trader_data["hubs"]), "The refreshed report is returned to the trader PDA.")
+	TEST_ASSERT(islist(trader_data["hubs"]) && !length(trader_data["hubs"]), "A sector without outposts returns an empty report on the trader PDA.")
 	TEST_ASSERT_EQUAL(trader_data["age_seconds"], 0, "The refreshed report is immediately current.")
 	TEST_ASSERT_EQUAL(trader_data["refresh_seconds"], 300, "The shared sector report keeps its five-minute cooldown.")
 
