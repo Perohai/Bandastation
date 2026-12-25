@@ -1,3 +1,5 @@
+#define ACCESS_HERMES "hermes"
+#define ACCESS_HERMES_ARMORY "hermes_armory"
 #define ACCESS_HERMES_ENGINEER "hermes_engineer"
 
 /// Astronomical units per sector unit, for crew-facing distances.
