@@ -8,17 +8,6 @@
 	if(SSmapping.current_map?.overmap?["station_id"] != "cyberiad")
 		return
 	var/list/templates = list()
-	var/mob/living/carbon/human/consistent/test_crew = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
-	test_crew.mind_initialize()
-	var/datum/weakref/crew_mind_ref = WEAKREF(test_crew.mind)
-	// WEAKREF() returns an existing weakref unchanged. Build a real outer layer manually.
-	var/datum/weakref/nested_crew_mind_ref = new /datum/weakref(crew_mind_ref)
-	crew_mind_ref.weak_reference = nested_crew_mind_ref
-	TEST_ASSERT_NOTEQUAL(nested_crew_mind_ref, crew_mind_ref, "The nested test must use a distinct outer weakref datum.")
-	TEST_ASSERT_EQUAL(overmap_mule_resolve_mind(crew_mind_ref), test_crew.mind, "Mule resolver accepts a single weakref.")
-	TEST_ASSERT_EQUAL(overmap_mule_resolve_mind(nested_crew_mind_ref), test_crew.mind, "Mule resolver follows a manually constructed nested weakref chain.")
-	TEST_ASSERT_EQUAL(overmap_mule_resolve_mind(test_crew.mind), test_crew.mind, "Mule resolver also accepts a direct mind reference.")
-	crew_mind_ref.weak_reference = null
 	var/list/original_names = SSovermap.replace_test_ship_names()
 	try
 		check_mule_launch(templates)

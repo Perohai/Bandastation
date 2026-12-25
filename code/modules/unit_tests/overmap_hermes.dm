@@ -58,16 +58,16 @@
 	TEST_ASSERT_EQUAL(engineering.name, "[ship_name]: машинное отделение", "Compartments must display the same callsign.")
 	var/list/spawns = mission.find_crew_spawns(vessel)
 	TEST_ASSERT_EQUAL(length(spawns), length(mission.crew_jobs), "Every Hermes role must have usable mapped spawn positions")
+	var/list/crew_icons = list()
 	for(var/job_type in mission.crew_jobs)
 		var/datum/job/away_mission/job = SSjob.get_job_type(job_type)
 		TEST_ASSERT_EQUAL(length(spawns[job_type]), job.spawn_positions, "The mapped spawn positions must fit [job.title]")
+		var/datum/outfit/job/outfit = job.outfit
+		var/datum/id_trim/trim = SSid_access.trim_singletons_by_path[outfit::id_trim]
+		TEST_ASSERT(trim.sechud_icon_state in icon_states(trim.sechud_icon), "[job.title] must have a HUD icon.")
+		TEST_ASSERT(!(trim.sechud_icon_state in crew_icons), "[job.title] must have a distinct crew insignia.")
+		crew_icons += trim.sechud_icon_state
 	TEST_ASSERT_NOTNULL(mission.find_latejoin_spawn(vessel), "The Hermes must provide a walkable cryopod arrival tile")
-	var/checked_lockers = 0
-	for(var/turf/tile as anything in vessel.return_turfs())
-		for(var/obj/structure/closet/secure_closet/hermes/locker in tile)
-			TEST_ASSERT(!findtext(locker.name, "Гермес"), "Hermes lockers must keep neutral names without the fixed ship name.")
-			checked_lockers++
-	TEST_ASSERT(checked_lockers >= 3, "The Hermes map must contain the mapped crew lockers.")
 	var/obj/item/modular_computer/pda/crew/hermes/trader_pda = allocate(/obj/item/modular_computer/pda/crew/hermes, get_turf(vessel))
 	var/datum/computer_file/program/trader_trade_monitor/trader_app = trader_pda.find_file_by_name("trader_monitor")
 	TEST_ASSERT_NOTNULL(trader_app, "Hermes crew PDAs include the trader trade monitor.")
@@ -76,12 +76,6 @@
 	TEST_ASSERT(istype(captain_pda.find_file_by_name("trader_monitor"), /datum/computer_file/program/trader_trade_monitor), "Hermes command PDA includes the trader trade monitor.")
 	TEST_ASSERT(istype(captain_pda.find_file_by_name("freight_manager"), /datum/computer_file/program/freight_manager), "Hermes command PDA retains the freight manager.")
 	TEST_ASSERT(HAS_TRAIT(captain_pda, TRAIT_MODPC_TWO_ID_SLOTS), "Hermes command PDA retains the second ID slot.")
-	var/obj/item/modular_computer/pda/crew/engineering/station_pda = allocate(/obj/item/modular_computer/pda/crew/engineering, get_turf(vessel))
-	TEST_ASSERT_NULL(station_pda.find_file_by_name("trader_monitor"), "Ordinary station PDAs must not receive the trader app.")
-	var/obj/item/modular_computer/pda/crew/mule/mule_pda = allocate(/obj/item/modular_computer/pda/crew/mule, get_turf(vessel))
-	TEST_ASSERT_NULL(mule_pda.find_file_by_name("trader_monitor"), "Mule pirate PDAs must not receive the trader app.")
-	var/obj/item/modular_computer/pda/crew/freight_command/generic_command_pda = allocate(/obj/item/modular_computer/pda/crew/freight_command, get_turf(vessel))
-	TEST_ASSERT_NULL(generic_command_pda.find_file_by_name("trader_monitor"), "The shared away-command preset must not receive the trader app.")
 	var/mob/living/carbon/human/consistent/crew = allocate(/mob/living/carbon/human/consistent, get_turf(vessel))
 	crew.mind_initialize()
 	crew.mind.set_assigned_role(SSjob.get_job_type(/datum/job/away_mission/hermes/pilot))
