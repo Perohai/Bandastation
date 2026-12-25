@@ -12,7 +12,7 @@
 	var/datum/mind/member = freight_resolve_crew_mind(member_id)
 	if(!member)
 		return FALSE
-	var/list/financial = list("FINANCE_VIEW", "PURCHASE")
+	var/list/financial = FREIGHT_BANK_PERMISSIONS
 	var/list/scope = bank ? financial : (freight_delegable_permissions() - financial)
 	if(length(requested) > length(scope) || length(requested - scope))
 		return FALSE
@@ -78,7 +78,7 @@
 		return
 	var/mob/living/carbon/human/living_user = ui.user
 	var/datum/overmap/ship/ship = bank_ship(living_user)
-	if(!ship || !computer.enabled || computer.active_program != src || !living_user.client || living_user.incapacitated || !ship.freight_is_captain(living_user.mind))
+	if(!ship || !computer.enabled || computer.active_program != src || !living_user.client || living_user.incapacitated)
 		return FALSE
 	switch(action)
 		if("set_payroll")
@@ -97,9 +97,9 @@
 			return TRUE
 	return FALSE
 
-/// Debit only the commander's own registered account, never a card inserted into the PDA.
+/// Debit only the operator's own registered account, never a card inserted into the PDA.
 /datum/overmap/ship/proc/deposit_ship_funds(mob/living/carbon/human/operator, amount)
-	if(!istype(operator) || !operator.account_id || !freight_is_captain(operator.mind) || operator.mind.current != operator || !isnum(amount) || !IS_FINITE(amount) || amount <= 0 || amount != round(amount))
+	if(!istype(operator) || !operator.account_id || !freight_has_permission(operator.mind, "FINANCE_VIEW") || operator.mind.current != operator || !isnum(amount) || !IS_FINITE(amount) || amount <= 0 || amount != round(amount))
 		return FALSE
 	var/datum/bank_account/personal = SSeconomy.bank_accounts_by_id["[operator.account_id]"]
 	var/datum/bank_account/remote/account = get_freight_account()

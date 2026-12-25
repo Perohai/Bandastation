@@ -4,6 +4,8 @@
 	var/list/pool = definition?["passengers"]
 	if(!length(pool))
 		return null
+	// Shared traveller participates in the same no-repeat rotation as local profiles.
+	pool = pool + list("Пассажир-алкоголик" = list("label", "Везёте бар в рюкзаке. Соберите у попутчиков тосты для каждого порта и предложите желающим по стаканчику.", "outfit" = /datum/outfit/freight_passenger/drinker))
 	if(isnull(title))
 		if(islist(remaining_titles))
 			if(!length(remaining_titles))
@@ -15,7 +17,7 @@
 	var/list/profile = pool[title]
 	if(!length(profile))
 		return null
-	return list("title" = title, "specialty" = profile[1], "brief" = profile[2])
+	return list("title" = title, "specialty" = profile[1], "brief" = profile[2], "outfit" = profile["outfit"], "prop" = profile["prop"])
 
 /datum/outfit/freight_passenger/post_equip(mob/living/carbon/human/user, visuals_only = FALSE)
 	. = ..()
@@ -54,7 +56,31 @@
 	backpack_contents = list(/obj/item/camera = 1, /obj/item/pen = 1)
 	uniform = /obj/item/clothing/under/color/brown
 
-/proc/freight_passenger_outfit(corporation)
+/datum/outfit/freight_passenger/drinker
+	uniform = /obj/item/clothing/under/color/brown
+	backpack_contents = list(
+		/obj/item/reagent_containers/cup/glass/bottle/beer = 2,
+		/obj/item/reagent_containers/cup/glass/bottle/rum = 1,
+		/obj/item/reagent_containers/cup/glass/bottle/vodka = 1,
+		/obj/item/reagent_containers/cup/glass/bottle/whiskey = 1,
+		/obj/item/reagent_containers/cup/glass/bottle/wine = 1,
+	)
+
+/datum/outfit/freight_passenger/clown
+	uniform = /obj/item/clothing/under/rank/civilian/clown
+	mask = /obj/item/clothing/mask/gas/clown_hat
+	shoes = /obj/item/clothing/shoes/clown_shoes
+	back = /obj/item/storage/backpack/clown
+	backpack_contents = list(
+		/obj/item/bikehorn = 1,
+		/obj/item/food/grown/banana = 2,
+		/obj/item/food/pie/cream = 1,
+		/obj/item/toy/waterballoon = 2,
+	)
+
+/proc/freight_passenger_outfit(corporation, list/offer)
+	if(offer?["outfit"])
+		return offer["outfit"]
 	var/list/definition = overmap_freight_sender(corporation)
 	return definition?["outfit"] || /datum/outfit/freight_passenger/traveller
 
@@ -195,7 +221,7 @@
 		assign_freight_infiltrator(passenger, special_role)
 		return
 	var/datum/antagonist/freight_agent/agent = new
-	var/list/operations = list("records")
+	var/list/operations = list("records", "vandalism")
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(ship)
 		for(var/datum/mind/member as anything in ship.freight_crew_minds())
@@ -213,6 +239,8 @@
 	agent.mission = new /datum/objective
 	agent.mission.owner = passenger.mind
 	switch(agent.operation)
+		if("vandalism")
+			agent.mission.explanation_text = "Испачкайте корабль как можно сильнее. Покройте мусором и краской хотя бы [FREIGHT_MESS_GOAL] разных клеток пола одновременно. В рюкзаке есть мусорные гранаты и распылитель краски."
 		if("courier")
 			agent.mission.explanation_text = "Возьмите интервью у одного члена экипажа на борту. Запишите четыре ответа, затем передайте запись через «Тайное поручение» у навигационной консоли или грузовой камеры в полёте."
 		if("survey")
@@ -297,9 +325,15 @@
 	var/question_until = 0
 	var/last_answer_at = 0
 	var/last_question_hash
+	/// Weak references follow decals during shuttle movement without keeping cleaned stains alive.
+	var/list/vandalism
 
 /datum/antagonist/freight_agent/proc/pack_luggage(obj/item/bag)
 	switch(operation)
+		if("vandalism")
+			new /obj/item/reagent_containers/spray/freight_paint(bag)
+			for(var/index in 1 to 3)
+				new /obj/item/grenade/freight_litter(bag)
 		if("identity", "courier")
 			new /obj/item/taperecorder/freight(bag)
 		if("murder", "hijack")
@@ -393,7 +427,9 @@
 		owner.announce_objectives()
 		return
 	to_chat(owner.current, span_userdanger("Вы агент конкурента. Ваше задание ограничено этим рейсом. Сохраните прикрытие."))
-	if(operation in list("identity", "courier"))
+	if(operation == "vandalism")
+		to_chat(owner.current, span_notice("Разбросайте мусор по отсекам и распылите краску на пол. Уборка уменьшает прогресс. Нажмите «Тайное поручение», чтобы проверить результат."))
+	else if(operation in list("identity", "courier"))
 		to_chat(owner.current, span_notice(interview_hint()))
 	else
 		to_chat(owner.current, span_notice("После отстыковки подойдите к цели и нажмите «Тайное поручение». Не двигайтесь 8 секунд. Экипаж может заметить ваши действия."))
@@ -428,6 +464,9 @@
 			to_chat(user, span_notice(agent.mission.explanation_text))
 		return
 	if(agent.mission.completed)
+		return
+	if(agent.operation == "vandalism")
+		contract.record_passenger_mess(user, null, show_progress = TRUE)
 		return
 	if(!agent.first_recorded && (agent.operation in list("identity", "courier")))
 		to_chat(user, span_notice(agent.interview_hint()))

@@ -75,7 +75,7 @@
 /datum/overmap/ship/proc/freight_delegable_permissions()
 	var/list/allowed = list("VIEW", "DELIVER")
 	if(port?.has_ship_bank())
-		allowed += list("FINANCE_VIEW", "PURCHASE")
+		allowed += FREIGHT_BANK_PERMISSIONS
 	if(port?.freight_carrier)
 		allowed += "ACCEPT"
 	return allowed
@@ -88,8 +88,7 @@
 		return freight_delegable_permissions() + "MANAGE_ACCESS"
 	var/list/entry = freight_access[REF(mind)]
 	if(!entry)
-		// Full order access by default so a captainless crew can still book, deliver and buy; captains can revoke per member.
-		return freight_delegable_permissions() - "FINANCE_VIEW"
+		return freight_delegable_permissions()
 	var/datum/weakref/mind_ref = entry["mind_ref"]
 	if(!mind_ref || mind_ref.resolve() != mind)
 		return list()
@@ -99,9 +98,10 @@
 /datum/overmap/ship/proc/freight_has_permission(datum/mind/mind, permission)
 	return permission in freight_permissions_for(mind)
 
-/// The access page is visible only to the current ship commander.
+/// Payroll operators need the roster, but only the commander may see or change grants.
 /datum/overmap/ship/proc/freight_access_data(datum/mind/viewer, bank = FALSE)
-	if(!freight_is_captain(viewer))
+	var/commander = freight_is_captain(viewer)
+	if(!commander && !(bank && freight_has_permission(viewer, "PAYROLL")))
 		return null
 	freight_share_total()
 	var/list/members = list()
@@ -116,26 +116,27 @@
 		var/member_role = mind.assigned_role?.title
 		if(!member_role)
 			member_role = "Без должности"
-		var/list/member_permissions = freight_permissions_for(mind)
 		var/list/member = list(
 			"id" = REF(mind),
 			"name" = member_name,
 			"role" = member_role,
 			"status" = status,
 			"isCaptain" = freight_is_captain(mind),
-			"permissions" = bank ? (member_permissions & list("FINANCE_VIEW", "PURCHASE")) : (member_permissions - list("FINANCE_VIEW", "PURCHASE")),
 		)
+		if(commander)
+			var/list/member_permissions = freight_permissions_for(mind)
+			member["permissions"] = bank ? (member_permissions & FREIGHT_BANK_PERMISSIONS) : (member_permissions - FREIGHT_BANK_PERMISSIONS)
 		if(bank)
 			member["payable"] = ishuman(current) && current.stat != DEAD
 			member["share"] = max(0, freight_shares[WEAKREF(mind)])
 		members += list(member)
 	if(bank)
-		return list("members" = members, "budget" = freight_payroll_budget, "budgetPercent" = freight_payroll_percent)
+		return list("members" = members, "canManageAccess" = commander, "budget" = freight_payroll_budget, "budgetPercent" = freight_payroll_percent)
 	var/list/history = list()
 	for(var/list/entry as anything in freight_access_history)
 		var/list/change = entry.Copy()
-		var/list/before = change["before"] - list("FINANCE_VIEW", "PURCHASE")
-		var/list/after = change["after"] - list("FINANCE_VIEW", "PURCHASE")
+		var/list/before = change["before"] - FREIGHT_BANK_PERMISSIONS
+		var/list/after = change["after"] - FREIGHT_BANK_PERMISSIONS
 		if(length(before) == length(after) && !length(before - after))
 			continue
 		change["before"] = before
@@ -163,6 +164,8 @@
 			return FALSE
 		if(!(permission in permissions))
 			permissions += permission
+	if(("PAYROLL" in permissions) && !("FINANCE_VIEW" in permissions))
+		return FALSE
 	if((("ACCEPT" in permissions) || ("DELIVER" in permissions)) && !("VIEW" in permissions))
 		return FALSE
 	var/list/previous = freight_permissions_for(target)
@@ -203,10 +206,10 @@
 		target_program.queue_freight_refresh()
 	notify_freight_crew("[event]: [notification_actor_name] изменил права доступа для [notification_target_name].", "MANAGE_ACCESS")
 	if(("PURCHASE" in permissions) && !("PURCHASE" in old_permissions))
-		notify_freight_member(target, "Капитан разрешил вам оплачивать товары на торговых узлах со счёта корабля. Выберите счёт корабля в терминале после стыковки.", "PURCHASE")
+		notify_freight_member(target, "Капитан разрешил вам покупать и продавать товары через счёт корабля. При стыковке терминал выберет этот счёт автоматически.", "PURCHASE")
 	else if(("PURCHASE" in old_permissions) && !("PURCHASE" in permissions))
 		if(target.current)
-			to_chat(target.current, span_notice("Капитан отозвал ваше право на закупки со счёта корабля."))
+			to_chat(target.current, span_notice("Капитан отозвал ваше право на торговлю через счёт корабля."))
 	else if(freight_has_permission(target, "VIEW"))
 		notify_freight_member(target, "Капитан изменил ваши разрешения корабельной логистики.", "VIEW")
 	return TRUE

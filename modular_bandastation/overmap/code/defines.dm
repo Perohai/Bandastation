@@ -173,8 +173,12 @@
 /// Delay before a consumed board slot is refilled with the next candidate.
 #define FREIGHT_BOARD_REFILL_MIN (1 MINUTES)
 #define FREIGHT_BOARD_REFILL_MAX (5 MINUTES)
+/// Bank permissions must never be overwritten by the logistics app.
+#define FREIGHT_BANK_PERMISSIONS list("FINANCE_VIEW", "PAYROLL", "PURCHASE")
 /// Ship-wide cooldown between taking freight orders.
 #define FREIGHT_OFFER_ACCEPT_COOLDOWN (5 SECONDS)
+/// Simultaneous floor markings required for the minor vandalism objective.
+#define FREIGHT_MESS_GOAL 18
 #define FREIGHT_AUDIT_INTERVAL (2 SECONDS)
 /// Starting number of simultaneous contracts (including reservations) and the progression ceiling.
 #define FREIGHT_BASE_ACTIVE_CONTRACTS 4

@@ -13,6 +13,67 @@
 	air.moles[/datum/gas/nitrogen] = 99
 	TEST_ASSERT(!overmap_freight_passenger_air_safe(air), "Normal total pressure cannot hide oxygen deficiency.")
 
+/// Every sender's full rotation includes a local entertainer and a traveller with a stocked bar.
+/datum/unit_test/freight_passenger_luggage/Run()
+	var/list/props = list()
+	for(var/corporation in overmap_freight_catalog())
+		var/list/remaining = list()
+		var/list/seen = list()
+		var/list/clown
+		var/list/drinker
+		do
+			var/list/profile = freight_passenger_profile(corporation, remaining_titles = remaining)
+			TEST_ASSERT(!(profile["title"] in seen), "Duplicate passenger during the [corporation] rotation.")
+			seen += profile["title"]
+			switch(freight_passenger_outfit(corporation, profile))
+				if(/datum/outfit/freight_passenger/clown)
+					clown = profile
+				if(/datum/outfit/freight_passenger/drinker)
+					drinker = profile
+		while(length(remaining))
+		TEST_ASSERT(clown && drinker && ispath(clown["prop"], /obj/item), "Missing special passenger for [corporation].")
+		TEST_ASSERT(!(clown["prop"] in props), "Each clown should have a distinct prop.")
+		props += clown["prop"]
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
+	passenger.equipOutfit(/datum/outfit/freight_passenger/drinker)
+	var/bottles = 0
+	for(var/obj/item/reagent_containers/cup/glass/bottle/bottle in passenger.back)
+		bottles++
+	TEST_ASSERT_EQUAL(bottles, 6, "The traveller should have six bottles in their backpack.")
+	TEST_ASSERT(istype(passenger.wear_id, /obj/item/card/id/advanced/freight_passenger), "Special passengers still need a cabin pass.")
+
+/// A mark must be real, on board, unique and still present until the objective is met.
+/datum/unit_test/overmap_docking/freight_vandalism/Run()
+	var/turf/origin = get_turf(ship)
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, origin)
+	passenger.mind_initialize()
+	var/datum/overmap_freight_contract/trip = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
+	var/datum/antagonist/freight_agent/agent = allocate(__IMPLIED_TYPE__)
+	agent.owner = passenger.mind
+	agent.operation = "vandalism"
+	agent.mission = new /datum/objective
+	trip.passenger_agent = WEAKREF(agent)
+	var/obj/item/storage/backpack/bag = allocate(__IMPLIED_TYPE__, passenger)
+	agent.pack_luggage(bag)
+	var/obj/item/reagent_containers/spray/freight_paint/sprayer = locate() in bag
+	TEST_ASSERT_NOTNULL(sprayer, "The agent needs paint.")
+	sprayer.forceMove(origin)
+	sprayer.spray(origin, passenger)
+	sprayer.spray(origin, passenger)
+	TEST_ASSERT_EQUAL(length(agent.vandalism), 1, "Painting one tile twice must not advance the objective.")
+	var/obj/effect/decal/cleanable/crayon/mark = locate() in origin
+	qdel(mark)
+	trip.record_passenger_mess(passenger, null, show_progress = TRUE)
+	TEST_ASSERT(!length(agent.vandalism) && !agent.mission.completed, "Cleaning the floor removes progress.")
+	var/obj/item/grenade/freight_litter/grenade = locate() in bag
+	TEST_ASSERT_NOTNULL(grenade, "The agent needs a litter grenade.")
+	grenade.forceMove(origin)
+	grenade.arm_grenade(passenger)
+	grenade.detonate()
+	TEST_ASSERT(QDELETED(grenade) && length(agent.vandalism) > 1, "A grenade scatters real, removable litter across several tiles.")
+	for(var/datum/weakref/mark_ref as anything in agent.vandalism)
+		qdel(mark_ref.resolve())
+
 /// Regression coverage for freight payload identity, seals and multi-tile occupancy.
 /datum/unit_test/overmap_freight/Run()
 	var/turf/origin = run_loc_floor_bottom_left
@@ -359,13 +420,15 @@
 		list("crate", "recovery"),
 		list("crate", "heavy", "passenger"),
 		list("crate", "specialist", "passenger", "heavy"),
-		list("rare", "vip", "specialist", "crate", "passenger", "heavy"),
-		list("strategic", "rare", "vip", "specialist", "crate", "passenger", "heavy"),
+		list("contraband", "rare", "vip", "specialist", "crate", "passenger", "heavy"),
+		list("strategic", "contraband", "rare", "vip", "specialist", "crate", "passenger", "heavy"),
 	)
 	for(var/standing in list(100, 99, 80, 79, 60, 59, 40, 39, 20, 19, 0))
 		entity.freight_reputation["Nanotrasen"] = standing
 		var/list/visible = entity.visible_freight_offers("Nanotrasen", routes)
 		var/list/services = expected[1 + round(standing / 20)]
+		var/list/grade = overmap_freight_grade(standing)
+		TEST_ASSERT_EQUAL(("contraband" in grade["services"]), standing >= 80, "Contraband unlocks at 80 standing.")
 		TEST_ASSERT_EQUAL(length(visible), min(5, 1 + round(standing / 20)), "Wrong board size at [standing].")
 		for(var/list/offer as anything in visible)
 			TEST_ASSERT(offer["service"] in services, "Wrong service at [standing].")
@@ -502,8 +565,9 @@
 	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", basic, origin), "A second operation cannot take a reserved tile.")
 	TEST_ASSERT(entity.reserve_freight_offer("Nanotrasen", basic, other), "Ordinary freight at another tile remains independent.")
 	TEST_ASSERT_EQUAL(length(entity.freight_reservations), 2, "Both reservations count toward the ship limit.")
+	entity.freight_reservations[passenger_offer["id"]]["no_volunteers"] = TRUE
 	entity.release_freight_offer(passenger_offer["id"], FALSE)
-	TEST_ASSERT(!entity.freight_pending && entity.freight_passenger_retry_at > world.time, "Failed passenger polls receive a separate cooldown.")
+	TEST_ASSERT(!entity.freight_pending && entity.freight_passenger_retry_at == world.time + (1 MINUTES), "Failed passenger polls receive a separate cooldown.")
 	TEST_ASSERT(!entity.reserve_freight_offer("Nanotrasen", passenger_offer, origin), "The passenger cooldown prevents spam.")
 	var/list/old_reservation = entity.freight_reservations[basic["id"]]
 	var/old_token = old_reservation["token"]
@@ -1095,6 +1159,7 @@
 	discard_unowned_freight_payload(body)
 	TEST_ASSERT(QDELETED(body) && (offer in pool) && !board["used"], "Failed acceptance removes only the unowned body and keeps the offer.")
 	TEST_ASSERT(!entity.freight_pending && !length(entity.freight_reservations), "All reservation resources are released.")
+	TEST_ASSERT(entity.freight_passenger_retry_at < world.time + (1 MINUTES), "A technical failure must not impose a full poll cooldown.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 50, "Uncommitted acceptance cannot penalize reputation.")
 
 /datum/unit_test/overmap_docking/freight_cancelled_relocation
@@ -1229,6 +1294,28 @@
 	TEST_ASSERT(contract.check_validity(), "A manual shipment awaiting pickup at the source node remains valid ([contract.status]: [contract.failure_reason]).")
 	TEST_ASSERT_EQUAL(contract.status, "active", "Source-node pickup must not fail the contract.")
 
+/// A passenger reservation may move to another safe tile, but never onto a different order.
+/datum/unit_test/overmap_docking/freight_passenger_placement/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/turf/counter = space.bottom_left_turfs[reservation_decks]
+	var/obj/machinery/computer/trade_hub/terminal = allocate(__IMPLIED_TYPE__, counter)
+	var/turf/original = get_step(counter, NORTH)
+	var/turf/alternate = get_step(counter, EAST)
+	for(var/turf/tile as anything in list(original, alternate))
+		var/turf/open/floor/floor = tile.ChangeTurf(/turf/open/floor/plating, flags = CHANGETURF_NO_AREA_CHANGE)
+		floor.air.temperature = 293
+		floor.air.moles[/datum/gas/oxygen] = 22
+		floor.air.moles[/datum/gas/nitrogen] = 82
+	var/list/offer = list("id" = "boarding", "kind" = "passenger", "slot" = "1")
+	TEST_ASSERT(entity.reserve_freight_offer("Donk Co.", offer, original, TRUE), "The first safe tile should be reserved.")
+	allocate(/obj/item/pen, original)
+	TEST_ASSERT_EQUAL(entity.manual_freight_spawn_tile("passenger", terminal, "boarding"), alternate, "An occupied tile must not waste a volunteer.")
+	TEST_ASSERT(entity.reserve_freight_offer("Donk Co.", list("id" = "cargo", "kind" = "crate", "slot" = "2"), alternate, TRUE), "The other operation can reserve the alternate tile.")
+	TEST_ASSERT_NULL(entity.manual_freight_spawn_tile("passenger", terminal, "boarding"), "Never use another order's reservation.")
+	entity.release_freight_offer("boarding", FALSE)
+	entity.release_freight_offer("cargo", FALSE)
+
 /// A cuffed hostile passenger can be surrendered at the destination terminal without a detention area.
 /datum/unit_test/overmap_docking/freight_manual_hostile_surrender/Run()
 	ship.freight_carrier = TRUE
@@ -1243,9 +1330,13 @@
 	TEST_ASSERT_EQUAL(contract.deadline - world.time, 40 MINUTES, "Standard passenger contracts have a forty-minute deadline.")
 	TEST_ASSERT(contract.hostile_is_detained(passenger), "Handcuffs detain the passenger without a special area.")
 	TEST_ASSERT(contract.check_validity(), "A cuffed prisoner remains a valid live contract aboard the ship.")
+	// The fixture has no walls. Secure the passenger against pressure changes during native docking.
+	var/obj/structure/chair/seat = allocate(__IMPLIED_TYPE__, origin)
+	TEST_ASSERT(seat.buckle_mob(passenger, force = TRUE), "The prisoner must remain aboard during the manoeuvre.")
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The fixture requires propulsion.")
 	TEST_ASSERT(navigation.dock(instant = TRUE, station_authorized = TRUE), "The ship must dock at the destination.")
-	TEST_ASSERT_EQUAL(contract.status, "active", "Docking alone must not surrender a cuffed passenger.")
+	TEST_ASSERT_EQUAL(contract.status, "active", "Docking alone must not surrender a cuffed passenger ([contract.failure_reason]).")
+	seat.unbuckle_mob(passenger, force = TRUE)
 	var/datum/overmap/sector/space/sector = navigation.sector
 	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
@@ -1317,7 +1408,15 @@
 	device.forceMove(member)
 	TEST_ASSERT_NULL(bank.bank_ship(member), "Possession of a crew PDA does not grant station staff access.")
 	ship.record_away_crew(member.mind)
-	TEST_ASSERT_NULL(entity.freight_finance_data(member.mind), "Ordinary crew cannot read the ledger.")
+	TEST_ASSERT_NOTNULL(entity.freight_finance_data(member.mind), "Registered crew can read the ledger by default.")
+	var/list/payroll = entity.freight_access_data(member.mind, bank = TRUE)
+	TEST_ASSERT(payroll && !payroll["canManageAccess"] && !payroll["members"][1]["permissions"], "Payroll does not expose permission controls or grants.")
+	TEST_ASSERT(entity.configure_freight_payroll(member.mind, null, 250), "Crew can configure payroll by default.")
+	TEST_ASSERT(!entity.set_ship_permissions(member.mind, REF(captain.mind), list(), TRUE), "Only the commander can change bank rights.")
+	TEST_ASSERT(entity.set_ship_permissions(captain.mind, REF(member.mind), list(), TRUE), "The captain may revoke all banking rights.")
+	TEST_ASSERT_NULL(entity.freight_finance_data(member.mind), "Revocation hides the ledger.")
+	TEST_ASSERT(!entity.pay_freight_bonus(member.mind, REF(captain.mind), 100), "Revocation blocks payouts.")
+	TEST_ASSERT(!entity.set_ship_permissions(captain.mind, REF(member.mind), list("PAYROLL"), TRUE), "Payroll requires ledger access.")
 	TEST_ASSERT(!entity.set_ship_permissions(captain.mind, REF(member.mind), list("FINANCE_VIEW"), FALSE), "Logistics cannot grant financial rights.")
 	TEST_ASSERT(entity.set_ship_permissions(captain.mind, REF(member.mind), list("FINANCE_VIEW"), TRUE), "The commander can delegate bank viewing.")
 	TEST_ASSERT(entity.set_ship_permissions(captain.mind, REF(member.mind), list(), FALSE), "Logistics can be revoked separately.")

@@ -332,7 +332,7 @@
 		"decks" = decks,
 		"outpost" = source_name,
 		"connectionStatus" = length(nodes) ? "Связь установлена: [length(nodes)] торговых узлов" : "Нет торговых узлов в радиусе связи",
-		"permissions" = permissions - list("FINANCE_VIEW", "PURCHASE"),
+		"permissions" = permissions - FREIGHT_BANK_PERMISSIONS,
 		"canAccept" = can_accept,
 		"onHull" = overmap_freight_user_on_hull(living_user, ship.port),
 		"canDeliver" = can_deliver,

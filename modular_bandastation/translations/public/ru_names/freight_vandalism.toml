@@ -1,0 +1,17 @@
+["litter grenade"]
+nominative = "мусорная граната"
+genitive = "мусорной гранаты"
+dative = "мусорной гранате"
+accusative = "мусорную гранату"
+instrumental = "мусорной гранатой"
+prepositional = "мусорной гранате"
+gender = "female"
+
+["rainbow paint sprayer"]
+nominative = "распылитель радужной краски"
+genitive = "распылителя радужной краски"
+dative = "распылителю радужной краски"
+accusative = "распылитель радужной краски"
+instrumental = "распылителем радужной краски"
+prepositional = "распылителе радужной краски"
+gender = "male"

@@ -33,6 +33,7 @@
       ]
     },
     "access": {
+      "canManageAccess": true,
       "members": [
         {
           "id": "mind_captain",
@@ -43,10 +44,8 @@
           "share": 50,
           "isCaptain": true,
           "permissions": [
-            "VIEW",
-            "ACCEPT",
-            "DELIVER",
             "FINANCE_VIEW",
+            "PAYROLL",
             "PURCHASE"
           ]
         },
@@ -59,8 +58,8 @@
           "share": 50,
           "isCaptain": false,
           "permissions": [
-            "VIEW",
             "FINANCE_VIEW",
+            "PAYROLL",
             "PURCHASE"
           ]
         }

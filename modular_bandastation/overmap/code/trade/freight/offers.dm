@@ -220,6 +220,8 @@
 			"shipment" = shipment,
 			"brief" = profile?["brief"],
 			"specialty" = profile?["specialty"],
+			"outfit" = profile?["outfit"],
+			"prop" = profile?["prop"],
 			"express" = express,
 			"durationMinutes" = overmap_freight_contract_duration(kind, express) / (1 MINUTES),
 			"distance" = distance,
@@ -336,7 +338,8 @@
 	if(reservation["kind"] == FREIGHT_KIND_PASSENGER)
 		freight_pending = FALSE
 		if(!success)
-			freight_passenger_retry_at = world.time + (1 MINUTES)
+			// Only an unanswered poll needs the long anti-spam delay.
+			freight_passenger_retry_at = world.time + (reservation["no_volunteers"] ? (1 MINUTES) : FREIGHT_OFFER_ACCEPT_COOLDOWN)
 			// Preserve the same offer through the retry window if its own lifetime elapsed during polling.
 			var/list/board = freight_offer_boards[reservation["source"]]
 			var/retry_expiry = freight_passenger_retry_at + FREIGHT_OFFER_REFRESH

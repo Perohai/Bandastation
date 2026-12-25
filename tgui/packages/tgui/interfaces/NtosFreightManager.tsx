@@ -601,8 +601,8 @@ export const NtosFreightManager = () => {
       {!!activeMember && !activeMember.isCaptain && (
         <Section title={`Изменить права: ${activeMember.name}`}>
           <Box color="label">
-            Право на закупки позволяет потратить весь доступный остаток на
-            товары в узле стыковки. Премии выдаёт только капитан.
+            Для приёма и сдачи заказов нужен просмотр. Если его отключить,
+            оба права будут отозваны.
           </Box>
           <Stack mt={1} wrap>
             {(['VIEW', 'ACCEPT', 'DELIVER'] as const)
@@ -643,8 +643,8 @@ export const NtosFreightManager = () => {
           </Stack>
           <Section title="Готовые профили">
             <Box color="label">
-              Профиль заменяет только права логистики. Правами на просмотр счёта
-              и закупки капитан управляет в приложении «Банк корабля».
+              Профиль заменяет только права логистики. Права на просмотр счёта,
+              выплаты и торговлю капитан меняет в приложении «Банк корабля».
             </Box>
             <Stack mt={1} wrap>
               {data.access?.profiles.map((profile) => (

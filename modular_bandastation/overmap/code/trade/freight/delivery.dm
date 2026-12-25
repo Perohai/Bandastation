@@ -161,12 +161,12 @@
 		return FALSE
 	return !SSshuttle.get_containing_shuttle(tile)
 
-/datum/overmap/ship/proc/manual_freight_spawn_tile(kind, obj/machinery/computer/trade_hub/resolved_terminal)
+/datum/overmap/ship/proc/manual_freight_spawn_tile(kind, obj/machinery/computer/trade_hub/resolved_terminal, except_id)
 	var/obj/machinery/computer/trade_hub/terminal = resolved_terminal ? resolved_terminal : manual_freight_terminal()
 	if(!terminal)
 		return null
 	for(var/turf/tile in range(1, terminal))
-		if(manual_freight_spawn_valid(tile, kind, resolved_terminal = terminal))
+		if(manual_freight_spawn_valid(tile, kind, except_id, resolved_terminal = terminal))
 			return tile
 	return null
 

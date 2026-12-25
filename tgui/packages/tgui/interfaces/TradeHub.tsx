@@ -142,7 +142,9 @@ export function TradeHub() {
     reward_market,
   } = data;
   const [tab, setTab] = useState<Tab>('buy');
-  const [selectedShip, setSelectedShip] = useState<string | null>(null);
+  const [selectedShip, setSelectedShip] = useState<string | null>(
+    data.ship_id ?? null,
+  );
   const [selectedPayment, setPayment] = useState<'cash' | 'cargo' | 'personal'>(
     data.cargo_access ? 'cargo' : 'cash',
   );

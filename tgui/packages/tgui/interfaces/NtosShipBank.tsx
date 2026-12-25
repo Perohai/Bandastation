@@ -38,7 +38,7 @@ type CrewMember = {
   payable: boolean;
   share: number;
   isCaptain: boolean;
-  permissions: string[];
+  permissions?: string[];
 };
 
 type Data = {
@@ -50,6 +50,7 @@ type Data = {
   finance?: { balance: number; debt: number; history: FinanceEntry[] } | null;
   access?: {
     members: CrewMember[];
+    canManageAccess: boolean;
     budget: number;
     budgetPercent: number;
   } | null;
@@ -67,7 +68,12 @@ const operations: Record<string, string> = {
   purchase: 'Закупка',
   deposit: 'Пополнение',
 };
-const pages = ['Выписка', 'Зарплаты', 'Премии', 'Доступ'];
+const pages = ['Выписка', 'Зарплаты', 'Премии'];
+const permissions = {
+  FINANCE_VIEW: 'Просмотр',
+  PAYROLL: 'Выплаты',
+  PURCHASE: 'Торговля',
+};
 const credits = (value: number) => value.toLocaleString('ru-RU') + ' кр.';
 
 export function NtosShipBank() {
@@ -101,7 +107,8 @@ export function NtosShipBank() {
   );
 
   const deposit = Math.min(amount, data.personal || 0);
-  const selected = data.access ? page : 0;
+  const tabs = data.access?.canManageAccess ? [...pages, 'Доступ'] : pages;
+  const selected = data.access && page < tabs.length ? page : 0;
   const debt = data.finance?.debt || 0;
   return (
     <NtosWindow width={720} height={620}>
@@ -139,7 +146,7 @@ export function NtosShipBank() {
             ) : (
               <Box color="label" mb={1}>
                 <Icon name={data.buyer ? 'unlock' : 'lock'} />{' '}
-                {data.buyer ? 'Закупки разрешены' : 'Без права закупок'}
+                {data.buyer ? 'Торговля разрешена' : 'Без права на торговлю'}
               </Box>
             )}
             {!!debt && (
@@ -155,7 +162,7 @@ export function NtosShipBank() {
             )}
             {!!data.access && (
               <Tabs>
-                {pages.map((label, i) => (
+                {tabs.map((label, i) => (
                   <Tabs.Tab
                     key={label}
                     selected={selected === i}
@@ -166,7 +173,7 @@ export function NtosShipBank() {
                 ))}
               </Tabs>
             )}
-            {selected === 0 && !!data.access && (
+            {selected === 0 && !!data.finance && (
               <Section title="Пополнение с личного счёта">
                 <Stack wrap align="center">
                   <Stack.Item grow>
@@ -412,9 +419,9 @@ export function NtosShipBank() {
             {selected === 3 && (
               <Section title="Права экипажа">
                 <Box color="label" mb={2}>
-                  Просмотр открывает баланс и выписку. Закупки позволяют
-                  оплачивать товары на узлах. Зарплаты и премии назначает
-                  командир.
+                  Просмотр открывает выписку и пополнение. Для зарплат и премий
+                  нужны просмотр и выплаты. Торговля разрешает покупки и продажи
+                  через счёт корабля.
                 </Box>
                 {accessMembers
                   .filter((member) => !member.isCaptain)
@@ -426,24 +433,31 @@ export function NtosShipBank() {
                           {member.role} · {member.status}
                         </Box>
                       </Stack.Item>
-                      {['FINANCE_VIEW', 'PURCHASE'].map((key) => {
-                        const enabled = member.permissions.includes(key);
+                      {Object.entries(permissions).map(([key, label]) => {
+                        const granted = member.permissions || [];
+                        const enabled = granted.includes(key);
                         return (
                           <Stack.Item key={key}>
                             <Button.Checkbox
                               checked={enabled}
+                              disabled={
+                                key === 'PAYROLL' &&
+                                !granted.includes('FINANCE_VIEW')
+                              }
                               onClick={() =>
                                 act('set_access', {
                                   member: member.id,
                                   permissions: enabled
-                                    ? member.permissions.filter(
-                                        (p) => p !== key,
+                                    ? granted.filter(
+                                        (p) =>
+                                          p !== key &&
+                                          !(key === 'FINANCE_VIEW' && p === 'PAYROLL'),
                                       )
-                                    : [...member.permissions, key],
+                                    : [...granted, key],
                                 })
                               }
                             >
-                              {key === 'PURCHASE' ? 'Закупки' : 'Просмотр'}
+                              {label}
                             </Button.Checkbox>
                           </Stack.Item>
                         );

@@ -110,7 +110,7 @@
 		var/collect_now = min(-payment_delta, max(0, account.account_balance))
 		if(collect_now && !account.adjust_money(-collect_now, reason, "freight_rating", null, source_name, destination_name, rating_operation_id))
 			collect_now = 0
-		// Keep the unpaid part even when the captain already distributed the fare.
+		// Keep the unpaid part even when the crew already distributed the fare.
 		account.account_debt += -payment_delta - collect_now
 	else if(payment_delta > 0)
 		account.adjust_money(payment_delta, reason, "freight_rating", null, source_name, destination_name, rating_operation_id)
@@ -265,7 +265,7 @@
 	return total
 
 /datum/overmap/ship/proc/configure_freight_payroll(datum/mind/actor, member_id, value, mode)
-	if(!port?.has_ship_bank() || !freight_is_captain(actor) || !isnum(value) || !IS_FINITE(value))
+	if(!port?.has_ship_bank() || !freight_has_permission(actor, "PAYROLL") || !isnum(value) || !IS_FINITE(value))
 		return FALSE
 	if(mode == "percent")
 		if(!isnull(member_id) || value < 1 || value > 100 || value != round(value))
@@ -328,9 +328,9 @@
 		if(amount > 0 && !transfer_freight_pay(member, amount))
 			notify_freight_crew("Не удалось перечислить зарплату сотруднику [member.current?.real_name].", "MANAGE_ACCESS")
 
-/// The captain chooses a crew member, never an arbitrary bank account or a card.
+/// The payroll operator chooses a crew member, never an arbitrary bank account or a card.
 /datum/overmap/ship/proc/pay_freight_bonus(datum/mind/actor, member_id, amount)
-	if(!freight_is_captain(actor) || !isnum(amount) || !(amount in list(100, 250, 500)))
+	if(!freight_has_permission(actor, "PAYROLL") || !isnum(amount) || !(amount in list(100, 250, 500)))
 		return FALSE
 	// The UI balance is only a snapshot. Validate against the live ship account below instead:
 	// a previous bonus can make the snapshot stale without making this payment invalid.

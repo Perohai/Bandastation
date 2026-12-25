@@ -118,6 +118,7 @@
 #include "code/trade/freight/catalog.dm"
 #include "code/trade/freight/offers.dm"
 #include "code/trade/freight/passengers.dm"
+#include "code/trade/freight/vandalism.dm"
 #include "code/trade/freight/payloads.dm"
 #include "code/trade/freight/routes.dm"
 #include "code/trade/freight/session.dm"

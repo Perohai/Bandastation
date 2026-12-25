@@ -180,7 +180,8 @@
 /// Both sides of spawning must validate the same reservation, operator and physical route.
 /datum/overmap/ship/proc/freight_reservation_valid(datum/freight_operation_session/session, mob/living/user, datum/overmap/navigation/space/nav, datum/overmap/sector/space/sector, list/offer, list/reservation, atom/movable/except_payload)
 	var/offer_id = offer["id"]
-	if(freight_reservations[offer_id] != reservation || !freight_offer_cooldown_ready())
+	// The poll already reserved a slot before yielding. A later cargo order must not cancel boarding.
+	if(freight_reservations[offer_id] != reservation || (offer["kind"] != FREIGHT_KIND_PASSENGER && !freight_offer_cooldown_ready()))
 		return FALSE
 	if(QDELETED(nav) || nav != navigation || nav.vessel != port || nav.sector != sector)
 		return FALSE
@@ -214,39 +215,62 @@
 	var/datum/mind/chosen_mind
 	var/chosen_key
 	if(kind == FREIGHT_KIND_PASSENGER)
+		to_chat(user, span_notice("Идёт опрос пассажиров. Не закрывайте программу или консоль в течение 20 секунд."))
 		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Рейс [source_name] → [destination_name], до [offer["durationMinutes"]] мин. Принять место пассажира? После высадки вы вернётесь в наблюдатели. Возможны тайные роли по вашим настройкам (предатель, культист, кровяной червь).", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир грузового контракта")
-		var/list/eligible = list()
-		// The polling subsystem has already enforced ghost-role preferences and bans.
-		// Do not filter by prior participation in the current round.
-		for(var/mob/dead/observer/ghost in candidates)
-			if(!freight_volunteer_matches(ghost, ghost.ckey, ghost.mind))
+		// Ban lookups can yield. Finish them before spawning and try the other volunteers
+		// if the selected ghost disconnects or takes a different role meanwhile.
+		var/volunteered = FALSE
+		while(length(candidates))
+			chosen = pick_n_take(candidates)
+			if(QDELETED(chosen))
 				continue
-			eligible += ghost
-		if(!length(eligible))
-			if(user?.client)
-				to_chat(user, span_warning("Пассажир не подтвердил посадку. Бронь сохранена. Повторите запрос через минуту."))
-			return FALSE
-		chosen = pick(eligible)
-		chosen_mind = chosen.mind
-		chosen_key = chosen.ckey
-		var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
-		if(offer["express"])
-			risk[1] += FREIGHT_EXPRESS_AGENT_CHANCE_BONUS
-		var/roll = rand(1, 100)
-		if(roll <= risk[1] + risk[2])
+			chosen_mind = chosen.mind
+			chosen_key = chosen.ckey
+			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind) || !SSpolling.is_eligible(chosen, null, ROLE_GHOST_ROLE, null))
+				continue
+			if(QDELETED(src) || freight_reservations[offer_id] != reservation)
+				return FALSE
+			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind))
+				continue
+			var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
+			if(offer["express"])
+				risk[1] += FREIGHT_EXPRESS_AGENT_CHANCE_BONUS
 			var/list/roles = list()
-			if(SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
-				roles += ROLE_TRAITOR
-			if(roll <= risk[2])
-				if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_CULTIST, ROLE_CULTIST, null))
-					roles += ROLE_CULTIST
-				if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_BLOOD_WORM, ROLE_BLOOD_WORM, null))
-					roles += ROLE_BLOOD_WORM
+			var/roll = rand(1, 100)
+			if(roll <= risk[1] + risk[2])
+				if(SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
+					roles += ROLE_TRAITOR
+				if(roll <= risk[2])
+					if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_CULTIST, ROLE_CULTIST, null))
+						roles += ROLE_CULTIST
+					if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_BLOOD_WORM, ROLE_BLOOD_WORM, null))
+						roles += ROLE_BLOOD_WORM
+			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind))
+				continue
 			if(length(roles))
 				reservation["undercover"] = chosen_key
 				reservation["hostile"] = roll <= risk[2]
 				reservation["special_role"] = pick(roles)
+			volunteered = TRUE
+			break
+		if(QDELETED(src) || freight_reservations[offer_id] != reservation)
+			return FALSE
+		if(!volunteered)
+			reservation["no_volunteers"] = TRUE
+			if(user?.client)
+				to_chat(user, span_warning("Нет доступных добровольцев. Предложение сохранено. Повторите запрос через минуту."))
+			return FALSE
+		// The original tile may have become occupied during the poll.
+		var/obj/machinery/computer/trade_hub/terminal = manual_freight_terminal(TRUE)
+		tile = terminal ? manual_freight_spawn_tile(kind, terminal, offer_id) : null
+		if(!tile)
+			if(user?.client)
+				to_chat(user, span_warning("Посадка отменена. Проверьте стыковку и освободите безопасную клетку у терминала."))
+			return FALSE
+		reservation["tile"] = tile
 	if(QDELETED(src) || !freight_reservation_valid(session, user, navigation, sector, offer, reservation))
+		if(kind == FREIGHT_KIND_PASSENGER && user?.client)
+			to_chat(user, span_warning("Посадка отменена. Проверьте права, стыковку и маршрут. Держите программу или консоль открытой до конца опроса."))
 		return FALSE
 	var/atom/movable/payload
 	var/success = FALSE
@@ -257,11 +281,10 @@
 			var/mob/living/carbon/human/passenger = new(tile)
 			payload = passenger
 			passenger.fully_replace_character_name(newname = passenger.generate_random_mob_name())
-			passenger.equipOutfit(freight_passenger_outfit(source_name))
-			// Ban checks can yield. Finish them before the final route and reservation checks.
-			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind) || !SSpolling.is_eligible(chosen, null, ROLE_GHOST_ROLE, null))
-				discard_unowned_freight_payload(payload)
-				return FALSE
+			passenger.equipOutfit(freight_passenger_outfit(source_name, offer))
+			var/prop = offer["prop"]
+			if(prop && passenger.back)
+				new prop(passenger.back)
 		else
 			var/list/definition = overmap_freight_kind_data(kind)
 			var/payload_type = definition?["payload_type"]
