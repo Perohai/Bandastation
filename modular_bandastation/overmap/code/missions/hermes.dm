@@ -171,6 +171,8 @@
 /obj/item/card/id/advanced/hermes
 	desc = "Служебная ID-карта экипажа торгового корабля класса «Гермес»."
 
+#define HERMES_HUD 'modular_bandastation/overmap/icons/hermes_hud.dmi'
+
 /datum/id_trim/hermes
 	assignment = "Торговый корабль класса «Гермес»"
 	department_color = COLOR_COMMAND_BLUE
@@ -179,29 +181,36 @@
 
 /datum/id_trim/hermes/captain
 	assignment = /datum/job/away_mission/hermes/captain::title
-	sechud_icon_state = SECHUD_CAPTAIN
+	sechud_icon = HERMES_HUD
+	sechud_icon_state = "hermes_captain"
 	access = list(ACCESS_HERMES, ACCESS_HERMES_ARMORY)
 
 /datum/id_trim/hermes/pilot
 	assignment = /datum/job/away_mission/hermes/pilot::title
-	sechud_icon_state = SECHUD_CENTCOM
+	sechud_icon = HERMES_HUD
+	sechud_icon_state = "hermes_pilot"
 
 /datum/id_trim/hermes/engineer
 	assignment = /datum/job/away_mission/hermes/engineer::title
 	subdepartment_color = COLOR_ENGINEERING_ORANGE
-	sechud_icon_state = SECHUD_STATION_ENGINEER
+	sechud_icon = HERMES_HUD
+	sechud_icon_state = "hermes_engineer"
 	access = list(ACCESS_HERMES, ACCESS_HERMES_ENGINEER)
 
 /datum/id_trim/hermes/loader
 	assignment = /datum/job/away_mission/hermes/loader::title
 	subdepartment_color = COLOR_CARGO_BROWN
-	sechud_icon_state = SECHUD_CARGO_TECHNICIAN
+	sechud_icon = HERMES_HUD
+	sechud_icon_state = "hermes_loader"
 
 /datum/id_trim/hermes/security
 	assignment = /datum/job/away_mission/hermes/security::title
 	subdepartment_color = COLOR_CENTCOM_BLUE
-	sechud_icon_state = SECHUD_BLUESHIELD
+	sechud_icon = HERMES_HUD
+	sechud_icon_state = "hermes_security"
 	access = list(ACCESS_HERMES, ACCESS_HERMES_ARMORY)
+
+#undef HERMES_HUD
 
 /obj/item/modular_computer/pda/crew/hermes
 	starting_programs = list(

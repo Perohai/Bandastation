@@ -1833,6 +1833,14 @@
 			"changes": "Hermes crew caps in inventory and worn directions."
 		},
 		{
+			"path": "modular_bandastation/overmap/icons/hermes_hud.dmi",
+			"sha256": "20b1771824e8650e0de747484240fed7c948013b5213dd65058cc4851b0c2e0e",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["BandaStation contributors"],
+			"source": {"attribution": "modular_bandastation/overmap/ATTRIBUTION.md#перевозки-и-гермес"},
+			"changes": "Original 8x8 security HUD insignia for the five Hermes crew roles in 32x32 frames."
+		},
+		{
 			"path": "modular_bandastation/overmap/icons/hermes_furniture.dmi",
 			"sha256": "dfd211546804aa47f560e7c2942a73261444fad49d2a5d2fc86671af47bd4711",
 			"license": "CC-BY-SA-3.0",
