@@ -183,7 +183,10 @@
 			distances = freight_distances(corporation)
 		var/service = pick(available)
 		var/destination = pick(destinations)
-		var/list/terms = overmap_freight_service(service)
+		var/passenger_fare
+		if(service == FREIGHT_KIND_PASSENGER)
+			passenger_fare = pick_weight(list("standard" = 50, "unchecked" = 25, "rowdy" = 20, "danger" = 5))
+		var/list/terms = overmap_freight_service(service, passenger_fare)
 		var/kind = terms["kind"]
 		var/distance = distances[destination] || 0
 		var/list/profile
@@ -215,6 +218,7 @@
 			"destination" = destination,
 			"kind" = kind,
 			"service" = service,
+			"passenger_fare" = passenger_fare,
 			"source" = corporation,
 			"kindLabel" = overmap_freight_kind_label(kind),
 			"shipment" = shipment,
@@ -242,7 +246,8 @@
 	for(var/field in list("id", "destination", "kind", "kindLabel", "shipment", "express", "durationMinutes", "distance", "reward"))
 		result[field] = offer[field]
 	result["paperwork"] = offer["paperwork"] ? overmap_freight_paperwork_label(offer["paperwork"]) : null
-	var/list/terms = overmap_freight_service(offer["service"])
+	var/list/terms = overmap_freight_service(offer["service"], offer["passenger_fare"])
+	result["escortNotice"] = terms["escort"]
 	result["serviceLabel"] = terms["label"]
 	result["awardsCharter"] = terms["charter"] && !freight_charters[offer["source"]]
 	result["serviceDelta"] = terms["delta"]
@@ -383,16 +388,24 @@
 	return grade["slots"]
 
 /// Service changes the quote, never the payload's physical kind or its handling rules.
-/proc/overmap_freight_service(service)
+/proc/overmap_freight_service(service, passenger_fare)
+	// All premiums are relative to 560 credits. Express already adds 50% to the quote.
+	if(service == FREIGHT_KIND_PASSENGER)
+		var/static/list/fares = list(
+			"standard" = list("kind" = FREIGHT_KIND_PASSENGER, "delta" = 0, "express" = FALSE, "rowdy" = 15, "agent" = 20, "hostile" = 5),
+			"unchecked" = list("kind" = FREIGHT_KIND_PASSENGER, "delta" = 0, "express" = TRUE, "rowdy" = 25, "agent" = 30, "hostile" = 15, "escort" = "Документы не проверены. Рекомендуется охрана. Срочность +50%."),
+			"rowdy" = list("kind" = FREIGHT_KIND_PASSENGER, "label" = "Буйный пассажир", "delta" = 420, "express" = FALSE, "rowdy" = 55, "agent" = 20, "hostile" = 15, "escort" = "Буйный пассажир · +75%. На прошлых рейсах были жалобы. Возможен конфликт с экипажем."),
+			"danger" = list("kind" = FREIGHT_KIND_PASSENGER, "label" = "Особо опасный рейс", "delta" = 840, "express" = FALSE, "rowdy" = 20, "agent" = 30, "hostile" = 40, "escort" = "Особо опасный рейс · +150%. Данные засекречены. Рекомендуется вооружённая охрана."),
+		)
+		return fares[passenger_fare || "standard"]
 	var/static/list/terms = list(
 		"recovery" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Базовый груз", "delta" = -140, "express" = FALSE),
 		FREIGHT_KIND_CRATE = list("kind" = FREIGHT_KIND_CRATE, "delta" = 0),
 		FREIGHT_KIND_HEAVY = list("kind" = FREIGHT_KIND_HEAVY, "delta" = 0),
-		FREIGHT_KIND_PASSENGER = list("kind" = FREIGHT_KIND_PASSENGER, "delta" = 0),
 		"specialist" = list("kind" = FREIGHT_KIND_HEAVY, "label" = "Спецзаказ", "delta" = 280),
 		"contraband" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Контрабанда · штраф за провал ×1,5", "delta" = 900, "contraband" = TRUE),
 		"rare" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Редкий груз", "delta" = 350),
-		"vip" = list("kind" = FREIGHT_KIND_PASSENGER, "label" = "VIP", "delta" = 280, "express" = FALSE),
+		"vip" = list("kind" = FREIGHT_KIND_PASSENGER, "label" = "VIP", "delta" = 280, "express" = FALSE, "rowdy" = 10, "agent" = 20, "hostile" = 5),
 		"strategic" = list("kind" = FREIGHT_KIND_CRATE, "label" = "Стратегический рейс", "delta" = 525, "express" = TRUE, "charter" = TRUE),
 	)
 	return terms[service]
@@ -460,14 +473,12 @@
 	// Three stars and an unrated trip have the same baseline.
 	return 5
 
-/// Mutually exclusive percentages for covert agents and rare violent criminals.
-/proc/overmap_freight_passenger_risk(standing)
-	if(standing >= 80)
-		return list(5, 1)
-	if(standing >= 60)
-		return list(10, 2)
-	if(standing >= 40)
-		return list(20, 3)
-	if(standing >= 20)
-		return list(30, 4)
-	return list(40, 5)
+/// The fare is fixed before polling. The identity is rolled privately for an eligible volunteer.
+/proc/overmap_freight_passenger_role(list/terms, roll)
+	if(roll <= terms["hostile"])
+		return "hostile"
+	if(roll <= terms["hostile"] + terms["agent"])
+		return "agent"
+	if(roll <= terms["hostile"] + terms["agent"] + terms["rowdy"])
+		return "rowdy"
+	return "civilian"

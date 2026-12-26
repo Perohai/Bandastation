@@ -227,7 +227,11 @@
 		return
 	if(hostile_passenger)
 		update_hostile_objective()
-	if(incident || incident_roll_pending)
+	else if(passenger_agent)
+		var/datum/antagonist/freight_agent/rowdy/troublemaker = passenger_agent.resolve()
+		if(istype(troublemaker) && !troublemaker.mission.completed)
+			troublemaker.check_antics(src)
+	if(kind != FREIGHT_KIND_PASSENGER && !incident_report)
 		process_incident()
 		if(status != FREIGHT_CONTRACT_ACTIVE)
 			return
@@ -260,7 +264,7 @@
 		deltimer(audit_timer)
 		audit_timer = null
 	if(payload)
-		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED))
+		UnregisterSignal(payload, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED, COMSIG_LIVING_DEATH, COMSIG_ATOM_INTEGRITY_CHANGED, COMSIG_LIVING_DISARM_HIT))
 	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
 		var/atom/movable/holder = holder_ref?.resolve()
 		if(holder)

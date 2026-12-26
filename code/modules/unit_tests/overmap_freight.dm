@@ -251,7 +251,14 @@
 	TEST_ASSERT(entity.commit_freight_payload(navigation.sector, "Nanotrasen", offer, origin, token, crate), "The shipment must commit before sabotage is rolled.")
 	entity.release_freight_offer(offer["id"], TRUE, token)
 	var/datum/overmap_freight_contract/contract = crate.freight_contract_ref?.resolve()
-	TEST_ASSERT(crate.sender_trap in list("leak", "smoke"), "A sender at zero standing always replaces the merchandise.")
+	TEST_ASSERT_EQUAL(freight_trap_chance(0, 3), 30, "Even the most hostile sender has a 30% cap.")
+	TEST_ASSERT_EQUAL(freight_trap_chance(20, 3), 15, "The risk should decrease linearly.")
+	TEST_ASSERT_EQUAL(freight_trap_chance(40, 3), 0, "Neutral senders never rig a crate.")
+	TEST_ASSERT_EQUAL(freight_trap_chance(0, 2), 6, "The sender trap must respect a crew of two.")
+	TEST_ASSERT_EQUAL(freight_trap_chance(20, 1), 3, "A solo pilot gets the same reduction.")
+	if(!crate.sender_trap)
+		crate.sender_trap = "leak"
+	TEST_ASSERT(crate.sender_trap in list("leak", "smoke"), "Only an eligible trap can replace the shipment.")
 	TEST_ASSERT(!contract.incident_deadline && contract.incident_roll_pending, "No alarm runs at the berth.")
 	entity.freight_reputation["Nanotrasen"] = 50
 	TEST_ASSERT(contract.roll_cargo_incident(), "Improving standing cannot reroll an issued shipment.")
@@ -267,3 +274,77 @@
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Donk Co."), 50, "The destination is unaffected.")
 	TEST_ASSERT_EQUAL(entity.freight_passenger_standing, 50, "Passenger reviews are independent.")
 	qdel(crate)
+
+/// Exhaust the actual roll space, including both sides of every threshold.
+/datum/unit_test/freight_incident_rates/Run()
+	for(var/crew_count in 0 to 4)
+		for(var/legs in 0 to 3)
+			var/list/rates = list("major" = 0, "minor" = 0, "bonus" = 0)
+			for(var/roll in 1 to 100)
+				var/tier = overmap_freight_incident_tier(roll, legs, crew_count)
+				if(tier)
+					rates[tier]++
+			TEST_ASSERT_EQUAL(rates["major"], crew_count < 3 ? 1 : 5, "Only staffing affects the major share.")
+			TEST_ASSERT_EQUAL(rates["bonus"], 5, "The telemetry and surplus share is fixed.")
+			var/expected_minor = legs == 0 ? 35 : (legs == 1 ? 45 : 60)
+			TEST_ASSERT_EQUAL(rates["minor"], crew_count < 3 ? 7 : expected_minor, "Incorrect quiet-leg adjustment for [crew_count] crew after [legs] legs.")
+	var/list/crates = freight_incident_pool("major", TRUE, FALSE)
+	var/list/heavy = freight_incident_pool("major", FALSE, FALSE)
+	for(var/id in list("fugitive", "stowaway", "cryo", "monkeys", "spiders", "organism", "cache"))
+		TEST_ASSERT(crates[id] && !heavy[id], "A crate occupant or cache must never spawn from a heavy container.")
+
+/datum/unit_test/overmap_docking/freight_alarm_limits/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/first = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	entity.freight_departed("Nanotrasen")
+	entity.freight_arrived("Nanotrasen")
+	TEST_ASSERT_EQUAL(entity.freight_quiet_legs, 0, "Returning to the same berth must not charge the quiet-leg bonus.")
+	entity.freight_departed("Nanotrasen")
+	TEST_ASSERT_EQUAL(entity.freight_leg_crew, 0, "The unmanned fixture has no online crew.")
+	entity.freight_arrived("Donk Co.")
+	TEST_ASSERT_EQUAL(entity.freight_quiet_legs, 0, "Short-handed legs do not build up the guarantee.")
+	for(var/index in 1 to 3)
+		entity.freight_departed("Nanotrasen")
+		entity.freight_leg_crew = 3
+		entity.freight_arrived("Donk Co.")
+		entity.freight_arrived("Donk Co.")
+	TEST_ASSERT_EQUAL(entity.freight_quiet_legs, 3, "Each completed crossing counts once.")
+	entity.freight_departed("Donk Co.")
+	entity.freight_leg_crew = 2
+	first.process_incident()
+	TEST_ASSERT(!first.incident_deadline, "A previously earned guarantee cannot force an alarm on two crew.")
+	entity.freight_arrived("Nanotrasen")
+	entity.freight_departed("Nanotrasen")
+	entity.freight_leg_crew = 3
+	first.process_incident()
+	TEST_ASSERT(first.incident_deadline, "A quiet streak must trigger on the next flight even on carried cargo.")
+	TEST_ASSERT_EQUAL(entity.freight_quiet_legs, 0, "An actual alarm resets the streak.")
+	TEST_ASSERT(!entity.freight_alarm_available(), "Alarms cannot start back to back.")
+	entity.freight_next_alarm = 0
+	var/obj/structure/closet/crate/freight_contract/other = allocate(__IMPLIED_TYPE__, get_step(ship, NORTH))
+	var/datum/overmap_freight_contract/second = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, other)
+	second.incident = "fire"
+	second.process_incident()
+	TEST_ASSERT(second.incident_deadline && second.packing_fire, "A second alarm can start when spacing permits.")
+	entity.freight_next_alarm = 0
+	TEST_ASSERT(!entity.freight_alarm_available(), "Two unresolved alarms must block a third.")
+	other.extinguish()
+	second.process_incident()
+	TEST_ASSERT(!second.incident_deadline && !second.packing_fire && entity.freight_alarm_available(), "An extinguisher clears the alarm and frees a slot.")
+	TEST_ASSERT_EQUAL(second.reward, 500, "Extinguished cargo keeps its tariff.")
+	entity.freight_arrived("Donk Co.")
+	TEST_ASSERT_EQUAL(entity.freight_quiet_legs, 0, "A flight with resolved incidents is not quiet.")
+
+/datum/unit_test/overmap_docking/freight_cache_settlement/Run()
+	var/turf/origin = get_turf(ship)
+	var/obj/structure/closet/crate/freight_contract/crate = allocate(__IMPLIED_TYPE__, origin)
+	var/datum/overmap_freight_contract/trip = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
+	trip.incident = "cache"
+	trip.process_incident()
+	TEST_ASSERT(trip.incident_deadline, "A customs choice must keep the cargo pending.")
+	trip.resolve_incident(TRUE)
+	trip.resolve_incident(TRUE)
+	TEST_ASSERT_EQUAL(trip.reward, 600, "Declaring contraband grants exactly one premium.")
+	TEST_ASSERT(!trip.incident_deadline && !crate.seal_broken, "Inspecting the exterior pocket preserves the seal.")

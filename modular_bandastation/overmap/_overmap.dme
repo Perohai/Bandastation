@@ -119,6 +119,7 @@
 #include "code/trade/freight/passengers.dm"
 #include "code/trade/freight/payloads.dm"
 #include "code/trade/freight/routes.dm"
+#include "code/trade/freight/rowdy.dm"
 #include "code/trade/freight/session.dm"
 #include "code/trade/freight/ship.dm"
 #include "code/trade/freight/vandalism.dm"

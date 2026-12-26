@@ -32,8 +32,8 @@
 	var/index = pool.Find(offer)
 	if(!index || !freight_service_available(source_name, offer))
 		return FALSE
-	var/list/terms = overmap_freight_service(offer["service"])
-	if(!terms || terms["kind"] != kind || reservation["express"] != !!offer["express"] || offer["reward"] != freight_quote(kind, reservation["express"], offer["distance"]) + terms["delta"])
+	var/list/terms = overmap_freight_service(offer["service"], offer["passenger_fare"])
+	if(!terms || terms["kind"] != kind || (kind == FREIGHT_KIND_PASSENGER && !!terms["express"] != !!offer["express"]) || reservation["express"] != !!offer["express"] || offer["reward"] != freight_quote(kind, reservation["express"], offer["distance"]) + terms["delta"])
 		return FALSE
 	var/list/kind_definition = overmap_freight_kind_data(kind)
 	if(!kind_definition || !istype(payload, kind_definition["payload_type"]))
@@ -93,14 +93,14 @@
 					contract.freight_paperwork_task = offer["paperwork"]
 					contract.create_freight_manifest()
 				if(passenger)
-					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey, reservation["hostile"], reservation["special_role"])
+					INVOKE_ASYNC(contract, TYPE_PROC_REF(/datum/overmap_freight_contract, brief_passenger), passenger, offer, reservation["undercover"] == passenger.ckey && !!passenger.ckey, reservation["hostile"], reservation["special_role"], reservation["rowdy"])
 				else
 					if(kind == FREIGHT_KIND_CRATE)
 						var/obj/structure/closet/crate/freight_contract/crate = payload
 						if(terms["contraband"])
 							crate.pack_contraband()
 						else
-							crate.pack_sender_trap(freight_reputation_for(source_name))
+							crate.pack_sender_trap(freight_reputation_for(source_name), freight_active_crew_count(aboard_only = FALSE))
 					contract.plan_incident()
 				var/crew_message = "[contract.operation_id] · [contract.payload_name]. Контейнер в трюме. В пункте назначения выберите его камерой и откройте манифест."
 				if(passenger)
@@ -216,7 +216,7 @@
 	var/chosen_key
 	if(kind == FREIGHT_KIND_PASSENGER)
 		to_chat(user, span_notice("Идёт опрос пассажиров. Не закрывайте программу или консоль в течение 20 секунд."))
-		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Рейс [source_name] → [destination_name], до [offer["durationMinutes"]] мин. Принять место пассажира? После высадки вы вернётесь в наблюдатели. Возможны тайные роли по вашим настройкам (предатель, культист, кровяной червь).", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир грузового контракта")
+		var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(question = "[offer["shipment"]]. Рейс [source_name] → [destination_name], до [offer["durationMinutes"]] мин. Принять место пассажира? После высадки вы вернётесь в наблюдатели. Возможны роль дебошира или агента (предатель), культиста или кровяного червя по вашим настройкам.", check_jobban = ROLE_GHOST_ROLE, poll_time = 20 SECONDS, role_name_text = "Пассажир грузового контракта")
 		// Ban lookups can yield. Finish them before spawning and try the other volunteers
 		// if the selected ghost disconnects or takes a different role meanwhile.
 		var/volunteered = FALSE
@@ -232,15 +232,13 @@
 				return FALSE
 			if(!freight_volunteer_matches(chosen, chosen_key, chosen_mind))
 				continue
-			var/list/risk = overmap_freight_passenger_risk(freight_passenger_standing)
-			if(offer["express"])
-				risk[1] += FREIGHT_EXPRESS_AGENT_CHANCE_BONUS
+			var/list/terms = overmap_freight_service(offer["service"], offer["passenger_fare"])
+			var/role_kind = overmap_freight_passenger_role(terms, rand(1, 100))
 			var/list/roles = list()
-			var/roll = rand(1, 100)
-			if(roll <= risk[1] + risk[2])
+			if(role_kind != "civilian")
 				if(SSpolling.is_eligible(chosen, ROLE_TRAITOR, ROLE_TRAITOR, null))
 					roles += ROLE_TRAITOR
-				if(roll <= risk[2])
+				if(role_kind == "hostile")
 					if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_CULTIST, ROLE_CULTIST, null))
 						roles += ROLE_CULTIST
 					if(freight_volunteer_matches(chosen, chosen_key, chosen_mind) && SSpolling.is_eligible(chosen, ROLE_BLOOD_WORM, ROLE_BLOOD_WORM, null))
@@ -249,7 +247,8 @@
 				continue
 			if(length(roles))
 				reservation["undercover"] = chosen_key
-				reservation["hostile"] = roll <= risk[2]
+				reservation["hostile"] = role_kind == "hostile"
+				reservation["rowdy"] = role_kind == "rowdy"
 				reservation["special_role"] = pick(roles)
 			volunteered = TRUE
 			break

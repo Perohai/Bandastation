@@ -716,6 +716,7 @@
 		lot.deadline = INFINITY
 		lot.shipment_name = job.shipment_name
 		lot.flight_remaining = job.flight_remaining
+		lot.incident_report = job.incident_report
 		lot.incident = pending_incident
 		lot.incident_roll_pending = pending_roll
 		lot.freight_waybill_number = job.freight_waybill_number

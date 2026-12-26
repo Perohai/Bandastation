@@ -161,8 +161,6 @@
 #define FREIGHT_PATROL_BOUNTY 2000
 #define FREIGHT_PASSENGER_REPUTATION_FAILURE 25
 #define FREIGHT_EXPRESS_CHANCE 25
-/// Express passenger bookings skip document checks, so covert agents volunteer more often.
-#define FREIGHT_EXPRESS_AGENT_CHANCE_BONUS 15
 #define FREIGHT_ROUTE_BONUS 50
 #define FREIGHT_DISTANCE_STEP 600
 #define FREIGHT_DISTANCE_MAX_STEPS 4
@@ -193,16 +191,17 @@
 /// Passenger contracts get more time for manual boarding and terminal handoff.
 #define FREIGHT_PASSENGER_STANDARD_DURATION (40 MINUTES)
 #define FREIGHT_PASSENGER_EXPRESS_DURATION (20 MINUTES)
-/// Event roll uses 1000 slots: 2% major, 20% minor, 1.5% positive telemetry.
-#define FREIGHT_INCIDENT_ROLL_RANGE 1000
-#define FREIGHT_INCIDENT_CHANCE 30
+/// One percentile roll per consignment. Quiet legs only expand the minor tier.
+#define FREIGHT_MAJOR_CHANCE 5
+#define FREIGHT_BONUS_CHANCE 5
+#define FREIGHT_MINOR_CHANCE 35
+#define FREIGHT_FULL_CREW_MIN 3
+#define FREIGHT_SMALL_CREW_DIVISOR 5
 #define FREIGHT_STOWAWAY_POLL_TIME (20 SECONDS)
-#define FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS 20
-#define FREIGHT_MINOR_INCIDENT_ROLL_SLOTS 200
-#define FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS 15
-/// Delay after takeoff, measured only while the payload is aboard and the ship is in free flight.
-#define FREIGHT_INCIDENT_DELAY_MIN (1 MINUTES)
-#define FREIGHT_INCIDENT_DELAY_MAX (3 MINUTES)
+#define FREIGHT_INCIDENT_DELAY_MIN (15 SECONDS)
+#define FREIGHT_INCIDENT_DELAY_MAX (75 SECONDS)
+#define FREIGHT_INCIDENT_SPACING (30 SECONDS)
+#define FREIGHT_MAX_ALARMS 2
 /// Standing loss for failing one minor cargo minigame.
 #define FREIGHT_MINIGAME_REPUTATION_PENALTY 3
 

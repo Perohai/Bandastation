@@ -217,9 +217,13 @@
 	desc = "[initial(desc)] Отправитель — [sender]."
 	update_appearance()
 
+/proc/freight_trap_chance(standing, crew_count)
+	var/cap = crew_count < FREIGHT_FULL_CREW_MIN ? 30 / FREIGHT_SMALL_CREW_DIVISOR : 30
+	return cap * clamp(1 - standing / FREIGHT_REPUTATION_NEUTRAL_MIN, 0, 1)
+
 /// Roll once on committed issuance. At 40 standing the sender trusts the ship again.
-/obj/structure/closet/crate/freight_contract/proc/pack_sender_trap(standing)
-	if(standing < FREIGHT_REPUTATION_NEUTRAL_MIN && rand(1, FREIGHT_REPUTATION_NEUTRAL_MIN) > standing)
+/obj/structure/closet/crate/freight_contract/proc/pack_sender_trap(standing, crew_count)
+	if(prob(freight_trap_chance(standing, crew_count)))
 		sender_trap = pick("smoke", "leak")
 
 /// The caller must have claimed the active contract's failure before releasing anything.

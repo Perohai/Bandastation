@@ -56,18 +56,45 @@
 	puddle.MakeSlippery(TURF_WET_WATER, min_wet_time = 30 SECONDS, wet_time_to_add = 5 SECONDS)
 	playsound(payload, 'sound/effects/bubbles/bubbles.ogg', 45, TRUE)
 
-/// The stowaway is a free civilian role. Never replace a player with an unattended human.
+/datum/overmap_freight_contract/proc/douse_packing(atom/source)
+	SIGNAL_HANDLER
+	if(incident == "fire" && world.time < incident_deadline)
+		fire_extinguished = TRUE
+
+/datum/overmap_freight_contract/proc/release_freight_animals(event_kind, atom/movable/payload, datum/overmap/ship/ship, count)
+	var/list/tiles = cargo_exits(payload, ship)
+	for(var/index in 1 to min(count, length(tiles)))
+		var/turf/open/tile = pick_n_take(tiles)
+		switch(event_kind)
+			if("monkeys")
+				new /mob/living/carbon/human/species/monkey(tile, null, TRUE)
+			if("spiders")
+				new /mob/living/basic/spider/maintenance(tile)
+			if("organism")
+				new /mob/living/basic/slime(tile)
+
+/// The true identity of an occupant is private until someone takes the role.
 /datum/overmap_freight_contract/proc/invite_stowaway()
 	var/atom/movable/payload = payload_ref?.resolve()
-	if(!payload || incident != "stowaway")
+	var/occupant = incident
+	if(!payload || !(occupant in list("stowaway", "cryo", "fugitive")))
 		return
 	payload.Shake(duration = 1 SECONDS)
 	playsound(payload, 'sound/effects/glass/glassknock.ogg', 65, TRUE)
+	var/title = "Пьяный безбилетник"
+	var/prompt = "После попойки вы очнулись в ящике на пути в [destination_name]. Сыграть пьяного безбилетника? Мирная роль."
+	if(occupant == "fugitive")
+		title = "Беглец"
+		prompt = "Вы в розыске. У вас пистолет, патруль получит ваши приметы. Скройтесь от правосудия. Сыграть беглеца?"
+	else if(occupant == "cryo")
+		title = "Пассажир криокапсулы"
+		prompt = "После долгого криосна вы проснулись в грузовом отсеке. Сыграть мирного пассажира?"
 	var/list/mob/dead/observer/candidates = SSpolling.poll_ghost_candidates(
-		question = "После попойки вы очнулись в ящике на пути в [destination_name]. Сыграть пьяного безбилетника? Мирная роль.",
+		question = prompt,
+		role = occupant == "fugitive" ? ROLE_TRAITOR : null,
 		check_jobban = ROLE_GHOST_ROLE,
 		poll_time = FREIGHT_STOWAWAY_POLL_TIME,
-		role_name_text = "Пьяный безбилетник",
+		role_name_text = title,
 	)
 	var/mob/dead/observer/ghost
 	var/chosen_key
@@ -78,10 +105,14 @@
 			continue
 		chosen_key = candidate.ckey
 		chosen_mind = candidate.mind
-		if(SSpolling.is_eligible(candidate, null, ROLE_GHOST_ROLE, null) && freight_volunteer_matches(candidate, chosen_key, chosen_mind))
+		if(!SSpolling.is_eligible(candidate, null, ROLE_GHOST_ROLE, null) || !freight_volunteer_matches(candidate, chosen_key, chosen_mind))
+			continue
+		if(occupant == "fugitive" && !SSpolling.is_eligible(candidate, ROLE_TRAITOR, ROLE_TRAITOR, null))
+			continue
+		if(freight_volunteer_matches(candidate, chosen_key, chosen_mind))
 			ghost = candidate
 			break
-	if(QDELETED(src) || incident != "stowaway" || !incident_deadline || !check_validity())
+	if(QDELETED(src) || incident != occupant || !incident_deadline || !check_validity())
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	if(!ship || QDELETED(ship.port) || payload_ref?.resolve() != payload)
@@ -102,24 +133,83 @@
 	update_freight_manifest_incident_notice("Инцидент завершён.")
 	incident = null
 	incident_deadline = null
-	incident_report = "Стук утих. Внутри перекатываются пустые бутылки."
+	incident_report = ghost ? "Из отсека вышел человек. Пломба цела." : "Отсек пуст. Пломба цела."
 	if(!ghost)
 		return
-	var/mob/living/carbon/human/drunk = new(exit_tile)
-	drunk.fully_replace_character_name(newname = drunk.generate_random_mob_name())
-	drunk.equipOutfit(/datum/outfit/freight_passenger)
-	drunk.set_drunk_effect(45)
+	var/mob/living/carbon/human/traveller = new(exit_tile)
+	var/description
+	if(occupant == "fugitive")
+		description = disguise_freight_fugitive(traveller)
+	traveller.fully_replace_character_name(newname = traveller.generate_random_mob_name())
+	traveller.equipOutfit(/datum/outfit/freight_passenger)
+	if(occupant == "stowaway")
+		traveller.set_drunk_effect(45)
 	if(!freight_volunteer_matches(ghost, chosen_key, chosen_mind))
-		discard_unowned_freight_payload(drunk)
+		discard_unowned_freight_payload(traveller)
 		return
-	register_freight_protected_passenger(drunk)
-	drunk.PossessByPlayer(chosen_key)
-	if(!drunk.key)
-		discard_unowned_freight_payload(drunk)
+	register_freight_protected_passenger(traveller)
+	traveller.PossessByPlayer(chosen_key)
+	if(!traveller.key)
+		discard_unowned_freight_payload(traveller)
+		return
+	if(occupant == "fugitive")
+		if(!traveller.mind)
+			traveller.mind_initialize()
+		traveller.mind?.add_antag_datum(/datum/antagonist/freight_fugitive)
+		if(!QDELETED(traveller) && traveller.mind?.has_antag_datum(/datum/antagonist/freight_fugitive))
+			new /obj/item/gun/ballistic/automatic/pistol/m1911(traveller.back || exit_tile)
+			send_freight_warrant(traveller, description)
+		return
+	if(occupant == "cryo")
+		to_chat(traveller, span_notice("Вы проснулись после многолетнего криосна. Узнайте, какой сейчас год, и договоритесь о высадке. Вы мирный пассажир."))
 		return
 	if(QDELETED(src) || status != FREIGHT_CONTRACT_ACTIVE)
 		return
 	incident_report = "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела."
-	drunk.visible_message(span_warning(incident_report))
+	traveller.visible_message(span_warning(incident_report))
 	var/memory = pick("Вы поспорили, что сможете бесплатно добраться до [destination_name].", "Последнее, что вы помните — прятки с грузчиками.", "Вы искали туалет в баре и перепутали двери.")
-	to_chat(drunk, span_notice("[memory] Вы мирный безбилетник. Объяснитесь с экипажем и договоритесь о высадке."))
+	to_chat(traveller, span_notice("[memory] Вы мирный безбилетник. Объяснитесь с экипажем и договоритесь о высадке."))
+
+/datum/antagonist/freight_fugitive
+	name = "Беглец"
+	roundend_category = "Беглецы"
+	jobban_flag = ROLE_TRAITOR
+	show_in_antagpanel = FALSE
+
+/datum/antagonist/freight_fugitive/on_gain()
+	var/datum/objective/escape = new /datum/objective/survive/freight_fugitive
+	escape.owner = owner
+	escape.explanation_text = "Доживите до конца смены на свободе. Избегайте задержания патрулём."
+	objectives += escape
+	return ..()
+
+/datum/objective/survive/freight_fugitive
+	admin_grantable = FALSE
+
+/datum/objective/survive/freight_fugitive/check_completion()
+	var/mob/living/carbon/suspect = owner?.current
+	return ..() && istype(suspect) && !suspect.handcuffed
+
+/datum/antagonist/freight_fugitive/greet()
+	to_chat(owner.current, span_userdanger("Вы в розыске. Патруль получит ваши приметы. В рюкзаке пистолет. Ваша цель — скрыться, у вас нет задания убивать экипаж."))
+	owner.announce_objectives()
+
+/// Pick visible features and their Russian descriptions together.
+/proc/disguise_freight_fugitive(mob/living/carbon/human/suspect)
+	var/static/list/styles = list("Crewcut" = "ёжик", "Mohawk" = "ирокез", "Ponytail" = "хвост", "Afro" = "афро", "Bedhead" = "взъерошенные волосы")
+	var/static/list/colors = list("#a44122" = "рыжий", "#402b21" = "каштановый", "#e3c377" = "светло-русый", "#222222" = "чёрный", "#bfbfbf" = "седой")
+	var/style = pick(styles)
+	var/color = pick(colors)
+	suspect.age = rand(23, 57)
+	suspect.set_haircolor(color, update = FALSE)
+	suspect.set_hairstyle(style)
+	return "Причёска — [styles[style]]. Цвет волос — [colors[color]]."
+
+/// No tracking data, transport, origin or destination belongs in this bulletin.
+/proc/send_freight_warrant(mob/living/carbon/human/suspect, description)
+	var/obj/item/paper/warrant = new(null)
+	var/sex = suspect.gender == FEMALE ? "женский" : "мужской"
+	warrant.add_raw_text("<h2>Розыск · патруль НТ</h2>В системе разыскивается [html_encode(suspect.real_name)].<br>Пол — [sex]. Возраст — [suspect.age].<br>[html_encode(description)]<br>Одежда — серый комбинезон и чёрная обувь. Может быть вооружён.", advanced_html = TRUE)
+	warrant.update_appearance()
+	if(!send_fax_to_area(warrant, /area/shuttle/overmap_ship/nt_patrol/bridge, "Служба розыска НТ"))
+		qdel(warrant)

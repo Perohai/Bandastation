@@ -79,6 +79,9 @@
 		return FALSE
 	navigation.advance()
 	claim?.release(navigation)
+	if(navigation.vessel?.freight_carrier && site.berth)
+		var/datum/overmap/sector/space/freight_sector = navigation.sector
+		navigation.vessel.overmap_ship?.freight_departed(freight_sector?.trade_outpost_names?["[site.berth.z]"])
 	navigation.docked = null
 	navigation.vessel?.overmap_ship?.ship_ui_changed("freight")
 	navigation.update_parallax()

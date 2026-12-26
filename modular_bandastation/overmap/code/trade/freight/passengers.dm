@@ -196,7 +196,7 @@
 		return
 	to_chat(passenger, markup)
 
-/datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE, special_role)
+/datum/overmap_freight_contract/proc/brief_passenger(mob/living/passenger, list/offer, undercover, hostile = FALSE, special_role, rowdy = FALSE)
 	if(QDELETED(src) || QDELETED(passenger) || !passenger.mind || status != FREIGHT_CONTRACT_ACTIVE)
 		return
 	// The outfit is equipped before the volunteer takes control and has a mind.
@@ -225,6 +225,9 @@
 		return
 	if(hostile && (special_role == ROLE_CULTIST || special_role == ROLE_BLOOD_WORM))
 		assign_freight_infiltrator(passenger, special_role)
+		return
+	if(rowdy)
+		assign_rowdy_passenger(passenger)
 		return
 	var/datum/antagonist/freight_agent/agent = new
 	var/list/operations = list("records", "vandalism")
@@ -274,6 +277,9 @@
 		agent.arrival.explanation_text = "После выполнения главной цели покиньте судно живым на любом действующем торговом узле."
 	agent.arrival.owner = passenger.mind
 	agent.objectives += list(agent.mission, agent.arrival)
+	give_freight_agent(passenger, agent)
+
+/datum/overmap_freight_contract/proc/give_freight_agent(mob/living/passenger, datum/antagonist/freight_agent/agent)
 	if(passenger.mind.add_antag_datum(agent) && !QDELETED(src) && status == FREIGHT_CONTRACT_ACTIVE && !QDELETED(passenger))
 		passenger_agent = WEAKREF(agent)
 		hostile_passenger = agent.hostile
@@ -473,6 +479,9 @@
 		return
 	if(agent.operation == "vandalism")
 		contract.record_passenger_mess(user, null, show_progress = TRUE)
+		return
+	if(istype(agent, /datum/antagonist/freight_agent/rowdy))
+		to_chat(user, span_notice(agent.mission.explanation_text))
 		return
 	if(!agent.first_recorded && (agent.operation in list("identity", "courier")))
 		to_chat(user, span_notice(agent.interview_hint()))

@@ -147,6 +147,9 @@
 				navigation.status = "Стыковка не выполнена: переход перекрыт"
 		return FALSE
 	navigation.docked = site
+	if(navigation.vessel?.freight_carrier && site.berth)
+		var/datum/overmap/sector/space/freight_sector = navigation.sector
+		navigation.vessel.overmap_ship?.freight_arrived(freight_sector?.trade_outpost_names?["[site.berth.z]"])
 	navigation.vessel?.overmap_ship?.ship_ui_changed("freight")
 	if(site.host)
 		navigation.carrier_heading_offset = WRAP(navigation.motion.heading - site.host.motion.heading, 0, 360)

@@ -149,6 +149,7 @@
 			"expressBonus" = freight_quote(contract.kind, contract.express) - overmap_freight_reward(contract.kind),
 			"quoted" = contract.quoted_reward,
 			"serviceLabel" = contract.service_terms?["label"],
+			"escortNotice" = contract.service_terms?["escort"],
 			"serviceDelta" = contract.service_terms?["delta"],
 			"paperworkDelta" = active ? display_reward - contract.reward : contract.paperwork_delta,
 			"invoiceDelta" = contract.invoice_delta,

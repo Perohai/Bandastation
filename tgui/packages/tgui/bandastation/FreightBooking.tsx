@@ -4,6 +4,7 @@ import { FreightIcon, FreightRoute } from './FreightArt';
 
 type ServiceTerms = {
   serviceLabel?: string;
+  escortNotice?: string | null;
   serviceDelta?: number;
 };
 
@@ -45,14 +46,13 @@ type Props = {
   accept: () => void;
 };
 
-function requiresEscort({ kind, express }: { kind: string; express: boolean }) {
-  return kind === 'passenger' && !!express;
-}
-
-function EscortNotice() {
+function EscortNotice({ escortNotice }: ServiceTerms) {
+  if (!escortNotice) {
+    return null;
+  }
   return (
     <Box bold color="orange">
-      Документы не проверены. Рекомендуется охрана.
+      <Icon name="user-shield" /> {escortNotice}
     </Box>
   );
 }
@@ -114,7 +114,7 @@ export function FreightTicket({
         {!!offer.paperwork && (
           <Box>По желанию · {offer.paperwork} (+5%, ошибка −5%)</Box>
         )}
-        {requiresEscort(offer) && <EscortNotice />}
+        <EscortNotice {...offer} />
         {children}
       </div>
       <div className="FreightRow FreightTicket__foot">
@@ -156,7 +156,7 @@ export function FreightTicket({
 function FreightBooking({ offer, disabled, accept }: Props) {
   const content =
     offer.kind === 'passenger' ? 'Взять пассажира' : 'Принять заказ';
-  if (requiresEscort(offer)) {
+  if (offer.escortNotice) {
     return (
       <Button.Confirm
         className="FreightPrimary"
@@ -216,7 +216,7 @@ export function FreightReceipt({
           происшествие
         </Box>
       )}
-      {active && requiresEscort(contract) && <EscortNotice />}
+      {active && <EscortNotice {...contract} />}
       <details className="FreightHelp">
         <summary>Расчёт тарифа</summary>
         Ставка {base}

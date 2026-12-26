@@ -37,6 +37,18 @@
 		freight_roster_until = world.time + FREIGHT_CREW_CACHE_TTL
 	return freight_roster_cache.Copy()
 
+/// At the counter crew can be ashore loading crates. Once underway only count hands on this hull.
+/datum/overmap/ship/proc/freight_active_crew_count(aboard_only = TRUE)
+	var/active = 0
+	for(var/datum/mind/member as anything in freight_crew_minds(TRUE))
+		var/mob/living/crew = member.current
+		if(!istype(crew) || !crew.client || crew.stat != STABLE)
+			continue
+		if(aboard_only && !freight_payload_on_hull(crew, port))
+			continue
+		active++
+	return active
+
 /datum/overmap/ship/proc/freight_resolve_crew_mind(member_id)
 	if(!istext(member_id))
 		return null

@@ -28,8 +28,44 @@
 			"description" = "Крысы прогрызли обшивку! Alt+ЛКМ — закрыть дыру, пока не разбежались остальные.",
 		),
 		"stowaway" = list(
+			"tier" = "major", "weight" = 4, "crate_only" = TRUE,
+			"description" = "Изнутри стучат и просят выпустить. Освободите место рядом с ящиком. Не срывайте пломбу!",
+		),
+		"monkeys" = list(
+			"tier" = "major", "weight" = 2, "crate_only" = TRUE,
+			"description" = "Из клетки сбежала обезьяна! Alt+ЛКМ — закрыть защёлку, пока не выбрались остальные.",
+		),
+		"spiders" = list(
+			"tier" = "major", "weight" = 2, "crate_only" = TRUE,
+			"description" = "В обшивке паучье гнездо! Alt+ЛКМ — заклеить щель.",
+		),
+		"organism" = list(
+			"tier" = "major", "weight" = 1, "crate_only" = TRUE,
+			"description" = "Биоконтейнер треснул. Alt+ЛКМ — герметизировать колбу, пока образец не выбрался.",
+		),
+		"fire" = list(
+			"tier" = "major", "weight" = 2,
+			"description" = "Горит упаковка! Потушите груз огнетушителем, иначе потеряем 40% оплаты.",
+		),
+		"radiation" = list(
+			"tier" = "major", "weight" = 2,
+			"description" = "Трещина в радиационной защите! Alt+ЛКМ — опустить защитный экран. При отказе защиты произойдёт выброс.",
+		),
+		"cryo" = list(
+			"tier" = "major", "weight" = 2, "crate_only" = TRUE,
+			"description" = "Вскрывается криокапсула! Освободите место рядом с ящиком.",
+		),
+		"fugitive" = list(
 			"tier" = "major", "weight" = 2, "crate_only" = TRUE,
 			"description" = "Изнутри стучат и просят выпустить. Освободите место рядом с ящиком. Не срывайте пломбу!",
+		),
+		"cache" = list(
+			"tier" = "major", "weight" = 2, "crate_only" = TRUE,
+			"description" = "В наружном кармане контрабанда. Alt+ЛКМ — задекларировать или забрать. Без ответа карман опечатают.",
+		),
+		"surplus" = list(
+			"tier" = "bonus", "weight" = 1,
+			"description" = "Ошибка комплектации! Отправитель разрешил забрать лишний комплект. Alt+ЛКМ — снять его с упаковки.",
 		),
 		"leak" = list(
 			"tier" = "minor", "weight" = 5,

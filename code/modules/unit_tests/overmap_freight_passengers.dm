@@ -410,3 +410,51 @@
 	TEST_ASSERT_NULL(get_turf(passenger), "A real hull occupant is stowed with the retired vessel.")
 	TEST_ASSERT_NULL(origin.get_ship_navigation(ship_id), "The retired hull disappears from the departure map.")
 	TEST_ASSERT_NULL(destination.get_ship_navigation(ship_id), "The retired hull must not appear in another playable system.")
+
+/// The public fare sets the odds, never the passenger title or rating.
+/datum/unit_test/overmap_docking/freight_passenger_fares/Run()
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/list/expected = list(
+		"standard" = list(60, 15, 20, 5, 560),
+		"vip" = list(65, 10, 20, 5, 840),
+		"unchecked" = list(30, 25, 30, 15, 840),
+		"rowdy" = list(10, 55, 20, 15, 980),
+		"danger" = list(10, 20, 30, 40, 1400),
+	)
+	for(var/fare in expected)
+		var/service = fare == "vip" ? "vip" : "passenger"
+		var/list/terms = overmap_freight_service(service, fare)
+		var/list/rates = list("civilian" = 0, "rowdy" = 0, "agent" = 0, "hostile" = 0)
+		for(var/roll in 1 to 100)
+			rates[overmap_freight_passenger_role(terms, roll)]++
+		var/list/target = expected[fare]
+		for(var/index in 1 to 4)
+			TEST_ASSERT_EQUAL(rates[rates[index]], target[index], "Wrong passenger odds for [fare].")
+		var/quote = freight_quote("passenger", terms["express"]) + terms["delta"]
+		TEST_ASSERT_EQUAL(quote, target[5], "Risk premium must apply exactly once.")
+		var/list/offer = list("kind" = "passenger", "service" = service, "passenger_fare" = fare, "reward" = quote, "express" = terms["express"], "hostile" = TRUE)
+		var/list/public_data = entity.public_freight_offer(offer)
+		TEST_ASSERT_EQUAL(!!public_data["escortNotice"], (fare in list("rowdy", "danger", "unchecked")), "Warn before booking risky passengers.")
+		TEST_ASSERT(!public_data["hostile"] && !public_data["passenger_fare"], "Do not leak the role or server-side roll table.")
+
+/// A rowdy passenger can want handcuffs without becoming a bounty or failing the fare.
+/datum/unit_test/overmap_docking/freight_rowdy_cuffs/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/mob/living/carbon/human/consistent/passenger = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	passenger.mind_initialize()
+	var/datum/overmap_freight_contract/trip = allocate(__IMPLIED_TYPE__, entity, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 980, passenger)
+	var/datum/antagonist/freight_agent/rowdy/agent = allocate(__IMPLIED_TYPE__)
+	agent.owner = passenger.mind
+	agent.operation = "cuffs"
+	agent.mission = new /datum/objective
+	agent.arrival = new /datum/objective
+	trip.passenger_agent = WEAKREF(agent)
+	trip.audit()
+	TEST_ASSERT(!agent.mission.completed, "Boarding alone cannot complete the stunt.")
+	var/obj/item/restraints/handcuffs/cuffs = allocate(__IMPLIED_TYPE__, passenger)
+	passenger.set_handcuffed(cuffs)
+	trip.audit()
+	TEST_ASSERT(agent.mission.completed && !agent.arrival.completed, "The audit must credit the restrained passenger without needing an action.")
+	TEST_ASSERT(!trip.hostile_is_detained(passenger) && !trip.detention_bonus_amount, "A rowdy ticket is not grounds for a bounty.")
+	TEST_ASSERT_EQUAL(entity.freight_active_crew_count(), 0, "Passengers are never crew.")

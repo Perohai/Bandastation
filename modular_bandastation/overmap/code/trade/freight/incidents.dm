@@ -3,17 +3,66 @@
 	var/list/definition = overmap_freight_sender(source_name)
 	return !!definition?["cold_chain"]
 
-/// Convert a 1..1000 roll into mutually exclusive cargo-event tiers.
-/proc/overmap_freight_incident_tier(roll)
-	if(!isnum(roll) || roll < 1 || roll > FREIGHT_INCIDENT_ROLL_RANGE)
+/// Keep the positive share constant. Short-handed crews never accrue extra bad rolls.
+/proc/overmap_freight_incident_tier(roll, quiet_legs, crew_count)
+	if(!isnum(roll) || roll < 1 || roll > 100)
 		return null
-	if(roll <= FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS)
+	var/major = FREIGHT_MAJOR_CHANCE
+	var/minor = FREIGHT_MINOR_CHANCE
+	if(crew_count < FREIGHT_FULL_CREW_MIN)
+		major /= FREIGHT_SMALL_CREW_DIVISOR
+		minor /= FREIGHT_SMALL_CREW_DIVISOR
+	else if(quiet_legs >= 2)
+		minor += 25
+	else if(quiet_legs == 1)
+		minor += 10
+	if(roll <= major)
 		return "major"
-	if(roll <= FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS)
-		return "minor"
-	if(roll <= FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS + FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS)
+	if(roll <= major + FREIGHT_BONUS_CHANCE)
 		return "bonus"
+	if(roll <= major + FREIGHT_BONUS_CHANCE + minor)
+		return "minor"
 	return null
+
+/datum/overmap/ship
+	var/freight_quiet_legs = 0
+	var/freight_leg_origin
+	/// Snapshot once at departure. A passenger joining or a crew disconnect cannot reroll cargo.
+	var/freight_leg_crew
+	var/freight_leg_alarm = FALSE
+
+/datum/overmap/ship/proc/has_freight_cargo()
+	for(var/datum/overmap_freight_contract/load as anything in freight_contracts)
+		if(load.status == FREIGHT_CONTRACT_ACTIVE && !load.accepting && load.kind != FREIGHT_KIND_PASSENGER && freight_payload_on_hull(load.payload_ref?.resolve(), port))
+			return TRUE
+	return FALSE
+
+/// Count the voyage once per hull, even if the crew carries several consignments.
+/datum/overmap/ship/proc/freight_departed(node)
+	freight_leg_crew = freight_active_crew_count()
+	if(!node || !has_freight_cargo())
+		freight_leg_origin = null
+		return
+	freight_leg_origin = node
+	freight_leg_alarm = FALSE
+
+/datum/overmap/ship/proc/freight_arrived(node)
+	if(!node || !freight_leg_origin)
+		return
+	if(node != freight_leg_origin && freight_leg_crew >= FREIGHT_FULL_CREW_MIN && !freight_leg_alarm && has_freight_cargo())
+		freight_quiet_legs = min(3, freight_quiet_legs + 1)
+	freight_leg_origin = null
+
+/datum/overmap/ship/proc/freight_alarm_available()
+	if(world.time < freight_next_alarm)
+		return FALSE
+	var/active = 0
+	for(var/datum/overmap_freight_contract/load as anything in freight_contracts)
+		if(load.status == FREIGHT_CONTRACT_ACTIVE && load.incident_deadline)
+			active++
+			if(active >= FREIGHT_MAX_ALARMS)
+				return FALSE
+	return TRUE
 
 /// The roll is armed at acceptance, but occurs only after takeoff with the payload aboard.
 /datum/overmap_freight_contract
@@ -28,6 +77,8 @@
 	var/incident_report
 	var/incident_original_color
 	var/incident_visual_active = FALSE
+	var/fire_extinguished = FALSE
+	var/mutable_appearance/packing_fire
 
 
 /// Apply a container-only visual warning without exposing the incident type in chat.
@@ -45,6 +96,10 @@
 		return
 	if(!incident_visual_active)
 		return
+	if(packing_fire)
+		UnregisterSignal(payload, COMSIG_ATOM_EXTINGUISH)
+		payload.cut_overlay(packing_fire)
+		packing_fire = null
 	payload.color = incident_original_color
 	incident_original_color = null
 	incident_visual_active = FALSE
@@ -88,11 +143,16 @@
 	return TRUE
 
 /datum/overmap_freight_contract/proc/pick_random_cargo_incident()
-	if(!prob(FREIGHT_INCIDENT_CHANCE))
+	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	if(!ship)
 		return FALSE
-	// Once triggered, preserve the existing major/minor/bonus proportions.
-	var/tier_weight_total = FREIGHT_MAJOR_INCIDENT_ROLL_SLOTS + FREIGHT_MINOR_INCIDENT_ROLL_SLOTS + FREIGHT_SAMPLE_INCIDENT_ROLL_SLOTS
-	var/tier = overmap_freight_incident_tier(rand(1, tier_weight_total))
+	var/crew_count = isnull(ship.freight_leg_crew) ? ship.freight_active_crew_count() : ship.freight_leg_crew
+	var/tier = overmap_freight_incident_tier(rand(1, 100), ship.freight_quiet_legs, crew_count)
+	if(!tier)
+		return FALSE
+	return pick_freight_event(tier)
+
+/datum/overmap_freight_contract/proc/pick_freight_event(tier)
 	var/list/kind_definition = overmap_freight_kind_data(kind)
 	var/list/weights = freight_incident_pool(tier, kind_definition?["crate_incidents"], overmap_freight_has_cold_chain(source_name))
 	if(!length(weights))
@@ -108,33 +168,37 @@
 	return event?["description"]
 
 /datum/overmap_freight_contract/proc/process_incident()
-	if((!incident && !incident_roll_pending) || settling || status != FREIGHT_CONTRACT_ACTIVE)
+	if(settling || status != FREIGHT_CONTRACT_ACTIVE || kind == FREIGHT_KIND_PASSENGER || incident_report)
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(!ship || !payload || ship.navigation?.relocating)
 		return
-	var/flying = ship.navigation?.manual_helm_available()
-	if(!incident)
-		if(!incident_roll_pending || !flying || !freight_payload_on_hull(payload, ship.port))
-			return
-		incident_roll_pending = FALSE
-		if(!roll_cargo_incident())
-			return
 	if(!incident_deadline)
-		if(!flying || !freight_payload_on_hull(payload, ship.port))
+		var/guaranteed = ship.freight_quiet_legs >= 3 && ship.freight_leg_crew >= FREIGHT_FULL_CREW_MIN && ship.freight_leg_origin && !ship.freight_leg_alarm
+		if(!incident && !incident_roll_pending && !guaranteed)
 			return
-		flight_remaining -= FREIGHT_AUDIT_INTERVAL
-		if(flight_remaining > 0)
+		if(!ship.navigation?.manual_helm_available() || !freight_payload_on_hull(payload, ship.port))
 			return
-		// A second shipment may need attention, but never start both clocks together.
-		if(world.time < ship.freight_next_alarm)
+		if(incident_roll_pending)
+			incident_roll_pending = FALSE
+			roll_cargo_incident()
+		// After three quiet voyages start one alarm immediately, including on carried-over cargo.
+		if(!incident && !guaranteed)
 			return
-		ship.freight_next_alarm = world.time + (25 SECONDS)
+		if(incident)
+			flight_remaining -= FREIGHT_AUDIT_INTERVAL
+		if((!guaranteed && flight_remaining > 0) || !ship.freight_alarm_available())
+			return
+		if(!incident)
+			incident = pick_freight_event("minor")
+		ship.freight_quiet_legs = 0
+		ship.freight_leg_alarm = TRUE
+		ship.freight_next_alarm = world.time + FREIGHT_INCIDENT_SPACING
 		var/duration = 60 SECONDS
 		if(incident == "rats" || incident == "leak")
 			duration = 30 SECONDS
-		else if(incident == "stowaway")
+		else if(incident in list("stowaway", "cryo", "fugitive"))
 			// Polling returns only after its full duration, on a later subsystem tick.
 			duration = FREIGHT_STOWAWAY_POLL_TIME + (5 SECONDS)
 		else if(incident == "cascade" || incident == "flood")
@@ -147,11 +211,13 @@
 		log_game("Freight incident [incident] on [ship.port] ([operation_id]) at [AREACOORD(payload)].")
 		set_freight_incident_visual(payload, TRUE)
 		update_freight_manifest_incident_notice()
-		var/signal_name = (incident == "sample" || incident == "calibration") ? "Запрос телеметрии" : "Требуется осмотр"
+		var/signal_name = (incident == "sample" || incident == "calibration") ? "Запрос телеметрии." : "Требуется осмотр."
+		if(incident in list("fire", "radiation", "surplus", "cache", "monkeys", "spiders", "organism", "cryo", "stowaway", "fugitive"))
+			signal_name = incident_description()
 		var/obj/structure/closet/crate/freight_contract/crate_payload = payload
 		if(istype(crate_payload) && crate_payload.sender_trap)
-			signal_name = "Обнаружены следы подмены груза отправителем [source_name]. Требуется осмотр"
-		var/dispatch_message = "Трюм · [freight_waybill_number || operation_id] · [payload_name]. [signal_name]. Осталось [duration / (1 SECONDS)] с."
+			signal_name = "Обнаружены следы подмены груза отправителем [source_name]. Требуется осмотр."
+		var/dispatch_message = "Трюм · [freight_waybill_number || operation_id] · [payload_name]. [signal_name] Осталось [duration / (1 SECONDS)] с."
 		ship.notify_freight_crew(dispatch_message, dispatch = TRUE)
 		for(var/datum/overmap_freight_contract/trip as anything in ship.freight_contracts)
 			if(trip.kind != FREIGHT_KIND_PASSENGER || trip.status != FREIGHT_CONTRACT_ACTIVE || trip.passenger_specialty != incident)
@@ -166,15 +232,25 @@
 			if("rats")
 				next_alarm = world.time + (10 SECONDS)
 				release_freight_rats(payload, ship, 1)
-			if("stowaway")
+			if("stowaway", "cryo", "fugitive")
 				INVOKE_ASYNC(src, PROC_REF(invite_stowaway))
+			if("monkeys", "spiders")
+				release_freight_animals(incident, payload, ship, 1)
+			if("fire")
+				// Only the wrapping burns. Damage to the sealed crate would fail the contract immediately.
+				packing_fire = GLOB.fire_overlay
+				payload.add_overlay(packing_fire)
+				RegisterSignal(payload, COMSIG_ATOM_EXTINGUISH, PROC_REF(douse_packing))
 	// The crate owns its countdown. A stalled poll must still expire after relocation.
 	if(incident == "ticking")
+		return
+	if(incident == "fire" && fire_extinguished)
+		resolve_incident(TRUE)
 		return
 	if(world.time >= incident_deadline)
 		resolve_incident(FALSE)
 		return
-	if(incident == "stowaway")
+	if(incident in list("stowaway", "cryo", "fugitive"))
 		return
 	if(incident == "vents" || incident == "fragile")
 		check_cargo_placement(payload, ship)
@@ -205,10 +281,17 @@
 	var/event_kind = incident
 	var/previous_reward = reward
 	set_freight_incident_visual(payload, FALSE)
-	update_freight_manifest_incident_notice(emergency ? "Проблема устранена аварийным способом." : success ? "Проблема устранена." : "Проблема не устранена.")
+	var/result = emergency ? "Проблема устранена аварийным способом." : success ? "Проблема устранена." : "Проблема не устранена."
+	if(event_kind == "cache")
+		result = emergency ? "Незаявленный товар изъят экипажем." : success ? "Тайник задекларирован." : "Тайник опечатан до приёмки."
+	update_freight_manifest_incident_notice(result)
 	incident = null
 	incident_deadline = null
-	if(emergency && event_kind == "cold")
+	if(event_kind == "cache" && emergency)
+		var/goods = pick(/obj/item/card/emag, /obj/item/grenade/empgrenade, /obj/item/gun/ballistic/automatic/pistol)
+		new goods(get_turf(payload))
+		incident_report = "Содержимое тайника извлечено. Тариф без премии."
+	else if(emergency && event_kind == "cold")
 		reward = round(reward * 0.85)
 		incident_report = "Тёплая секция изолирована. Удержано 15%."
 	else if(emergency && event_kind == "battery")
@@ -218,7 +301,14 @@
 		reward = round(reward * 0.75)
 		incident_report = "Аварийный сброс. Потеряно 25% оплаты."
 	else if(success)
-		if(event_kind == "calibration")
+		if(event_kind == "surplus")
+			var/extra = pick(/obj/item/mod/module/jetpack, /obj/item/mod/module/magboot, /obj/item/mod/module/storage/large_capacity)
+			new extra(get_turf(payload))
+			incident_report = "Лишний модуль MOD снят с упаковки."
+		else if(event_kind == "cache")
+			reward += round(reward * 0.2)
+			incident_report = "Таможня опечатала тайник. За декларацию начислена премия 20%."
+		else if(event_kind == "calibration")
 			reward += round(reward * 0.15)
 			incident_report = "Оба замера приняты. Начислена премия 15%."
 		else if(event_kind == "sample")
@@ -267,8 +357,23 @@
 			if("cold")
 				reward = round(reward * 0.5)
 				incident_report = "Часть груза разморожена. Оплата снижена вдвое."
-			if("stowaway")
-				incident_report = "Окно помощи закрылось до выхода безбилетника."
+			if("fire")
+				reward = round(reward * 0.6)
+				incident_report = "Упаковка выгорела. Удержано 40% оплаты."
+			if("radiation")
+				if(freight_payload_on_hull(payload, ship.port))
+					radiation_pulse(payload, max_range = 3, threshold = 0.3)
+				incident_report = "Аварийный экран закрылся после выброса. Проверьте дозиметры."
+			if("monkeys", "spiders", "organism")
+				if(freight_payload_on_hull(payload, ship.port))
+					release_freight_animals(event_kind, payload, ship, event_kind == "organism" ? 1 : 2)
+				incident_report = "Живой груз на свободе. Осмотрите трюм."
+			if("cache")
+				incident_report = "Тайник опечатан до сдачи груза."
+			if("surplus")
+				incident_report = "Дополнительный комплект остался у отправителя."
+			if("stowaway", "cryo", "fugitive")
+				incident_report = "Отсек закрылся. Никто не вышел."
 			if("sample")
 				incident_report = "Окно телеметрии закрыто. Оплата без премии."
 			else
@@ -295,7 +400,7 @@
 /datum/overmap_freight_contract/proc/respond_to_incident(mob/user, atom/movable/payload)
 	if(!incident_deadline || payload_ref?.resolve() != payload || !isliving(user) || !incident_operator_authorized(user) || !user.can_perform_action(payload) || !user.Adjacent(payload))
 		return
-	if(incident in list("ticking", "stowaway", "vents", "fragile"))
+	if(incident in list("ticking", "stowaway", "cryo", "fugitive", "fire", "vents", "fragile"))
 		to_chat(user, span_warning(incident_description()))
 		return
 	if(world.time >= incident_deadline)
@@ -314,6 +419,15 @@
 			resolve_incident(TRUE)
 		else if(answer)
 			to_chat(user, span_warning("Номер не совпал. Осмотрите груз и попробуйте ещё раз."))
+		return
+	if(event_kind == "cache")
+		var/choice = tgui_alert(user, "Задекларируйте находку за 20% премии или заберите содержимое без премии.", "Незаявленный груз", list("Декларация", "Забрать", "Отмена"), timeout = 15 SECONDS, force_tgui = TRUE)
+		if(QDELETED(src) || QDELETED(payload) || QDELETED(user) || incident != event_kind || !incident_deadline || world.time >= incident_deadline || payload_ref?.resolve() != payload || !incident_operator_authorized(user) || !user.Adjacent(payload) || !user.can_perform_action(payload))
+			return
+		if(choice == "Декларация")
+			resolve_incident(TRUE)
+		else if(choice == "Забрать")
+			resolve_incident(TRUE, emergency = TRUE)
 		return
 	var/emergency = FALSE
 	if(incident == "calibration" && secured_at && world.time < secured_at + (10 SECONDS))
