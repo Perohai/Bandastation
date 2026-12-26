@@ -56,11 +56,11 @@
 /datum/overmap/ship/proc/freight_alarm_available()
 	if(world.time < freight_next_alarm)
 		return FALSE
-	var/active = 0
+	var/active_alarm_count = 0
 	for(var/datum/overmap_freight_contract/load as anything in freight_contracts)
 		if(load.status == FREIGHT_CONTRACT_ACTIVE && load.incident_deadline)
-			active++
-			if(active >= FREIGHT_MAX_ALARMS)
+			active_alarm_count++
+			if(active_alarm_count >= FREIGHT_MAX_ALARMS)
 				return FALSE
 	return TRUE
 
