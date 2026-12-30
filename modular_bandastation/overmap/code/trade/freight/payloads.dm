@@ -16,31 +16,39 @@
 			UnregisterSignal(holder, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
 	freight_passenger_holder_refs = null
 
+/// Compare only the identities of subscribed holders, not their current physical state.
+/proc/freight_holder_chain_unchanged(list/old_holders, list/new_holders)
+	if(length(old_holders) != length(new_holders))
+		return FALSE
+	for(var/index in 1 to length(new_holders))
+		if(old_holders[index] != new_holders[index])
+			return FALSE
+	return TRUE
+
 /// Watch the passenger, every movable container holding it, and its originating hull.
 /mob/living/proc/refresh_freight_passenger_movement_tracking()
-	stop_freight_passenger_movement_tracking()
 	if(!freight_contract_passenger)
+		stop_freight_passenger_movement_tracking()
 		return
-	freight_passenger_holder_refs = list()
-	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
-	RegisterSignal(src, COMSIG_QDELETING, PROC_REF(freight_passenger_deleted))
-	freight_passenger_holder_refs += WEAKREF(src)
+	var/list/new_holders = list(WEAKREF(src))
 	var/atom/current_location = loc
 	while(ismovable(current_location))
 		var/atom/movable/holder = current_location
-		RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
-		freight_passenger_holder_refs += WEAKREF(holder)
+		new_holders |= WEAKREF(holder)
 		current_location = holder.loc
 	var/obj/docking_port/mobile/overmap_ship/hull = freight_passenger_ship_ref?.resolve()
 	if(!QDELETED(hull))
-		var/hull_already_tracked = FALSE
-		for(var/datum/weakref/holder_ref as anything in freight_passenger_holder_refs)
-			if(holder_ref?.resolve() == hull)
-				hull_already_tracked = TRUE
-				break
-		if(!hull_already_tracked)
-			RegisterSignal(hull, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
-			freight_passenger_holder_refs += WEAKREF(hull)
+		new_holders |= WEAKREF(hull)
+	if(freight_holder_chain_unchanged(freight_passenger_holder_refs, new_holders))
+		return
+	stop_freight_passenger_movement_tracking()
+	freight_passenger_holder_refs = new_holders
+	RegisterSignal(src, COMSIG_QDELETING, PROC_REF(freight_passenger_deleted))
+	for(var/datum/weakref/holder_ref as anything in new_holders)
+		var/atom/movable/holder = holder_ref?.resolve()
+		if(holder)
+			RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(freight_passenger_moved))
+	if(!QDELETED(hull))
 		RegisterSignal(hull, COMSIG_QDELETING, PROC_REF(freight_passenger_hull_deleted))
 
 /// Apply the contract-active OR still-on-origin-hull rule without periodic polling.
@@ -884,22 +892,28 @@
 		to_chat(user, span_warning("Ошибка оформления. При доставке будет удержано 5% тарифа; контракт остаётся действительным."))
 	return TRUE
 
-/// Stamp the attached receipt in place; delivered cargo keeps its manifest.
+/// Stamp the actual receipt and return the document action, not the pre-settlement audit status.
 /datum/overmap_freight_contract/proc/stamp_freight_delivery_manifest(manifest_status)
 	var/atom/movable/payload = payload_ref?.resolve()
 	if(QDELETED(payload))
-		return
+		return "unavailable"
+	var/reattached = FALSE
+	var/duplicate_created = FALSE
 	// A detached but still-valid waybill is the same document, not a reason to issue a duplicate.
 	if(manifest_status == "missing" && reattach_latest_freight_manifest())
 		var/obj/item/paper/fluff/jobs/cargo/manifest/freight/restored_document = attached_freight_manifest()
-		manifest_status = restored_document.freight_reissued ? "duplicate" : freight_invoice_corrected ? "corrected" : "original"
+		if(!QDELETED(restored_document))
+			reattached = TRUE
+			manifest_status = restored_document.freight_reissued ? "duplicate" : freight_invoice_corrected ? "corrected" : "original"
 	// Never authenticate invalid printed fields. Produce a marked official receipt
 	// instead, preserving the original paper and the pre-replacement audit result.
-	if(!(manifest_status in list("original", "corrected", "duplicate")) && !restore_freight_manifest())
-		return
+	if(!(manifest_status in list("original", "corrected", "duplicate")))
+		if(!restore_freight_manifest())
+			return "unavailable"
+		duplicate_created = TRUE
 	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/document = attached_freight_manifest()
 	if(!freight_manifest_matches(document))
-		return
+		return "unavailable"
 	var/document_result
 	switch(manifest_status)
 		if("original")
@@ -916,6 +930,13 @@
 			document_result = "реквизиты не совпали; оформлен дубликат"
 	document.add_raw_text("<hr/><b>Отметка получателя:</b> доставка принята. [server_timestamp(ic_time = TRUE)] ([round_timestamp()]). Документы: [document_result]. Итоговый тариф: [reward] кр.", advanced_html = TRUE)
 	document.update_appearance()
+	if(duplicate_created)
+		return "duplicate_created"
+	if(document.freight_reissued)
+		return "duplicate_existing"
+	if(reattached)
+		return "reattached_original"
+	return manifest_status
 
 /datum/outfit/freight_passenger
 	name = "Civilian freight passenger"

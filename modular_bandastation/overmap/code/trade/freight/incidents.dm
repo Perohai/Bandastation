@@ -272,7 +272,9 @@
 
 /// Claim the event before notifications, deletion or effects can invoke other handlers.
 /datum/overmap_freight_contract/proc/resolve_incident(success, emergency = FALSE)
-	if(!incident_deadline || status != FREIGHT_CONTRACT_ACTIVE || settling || !check_validity())
+	// A possession callback may run login/logout before the caller can determine ownership.
+	// Only that final handoff is protected; the ghost poll itself still expires normally.
+	if(stowaway_transfer_pending || !incident_deadline || status != FREIGHT_CONTRACT_ACTIVE || settling || !check_validity())
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
 	var/atom/movable/payload = payload_ref?.resolve()

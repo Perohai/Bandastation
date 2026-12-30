@@ -120,6 +120,8 @@
 /obj/item/storage/wallet/GetAccess()
 	. = LAZYLEN(combined_access) ? combined_access : ..()
 	for(var/obj/item/card/id/card in contents)
+		if(!card.freight_pass_hull && !card.freight_guest_pass)
+			continue
 		var/list/grants = card.active_freight_access()
 		if(grants)
 			. = (. || list()) | grants

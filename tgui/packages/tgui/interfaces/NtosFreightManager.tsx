@@ -502,7 +502,12 @@ export const NtosFreightManager = () => {
           <Stack.Item>
             <Button
               icon="video"
-              disabled={!data.canAccept && !data.canDeliver}
+              disabled={!data.onHull || (!data.canAccept && !data.canDeliver)}
+              tooltip={
+                !data.onHull
+                  ? 'Необходимо находиться на борту корабля.'
+                  : undefined
+              }
               onClick={() => act('activate_camera', { z })}
             >
               Активировать

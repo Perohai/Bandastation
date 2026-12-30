@@ -1,11 +1,15 @@
 /// Delay between requests for a fresh station-sector trade report.
 #define SECTOR_TRADE_REPORT_INTERVAL (5 MINUTES)
+/// Maximum age of an unchanged private display projection.
+#define SECTOR_TRADE_PROJECTION_INTERVAL (3 SECONDS)
 
 /datum/overmap/sector/space
 	/// Last collected trade report, shared by the station's consoles.
 	var/list/trade_report
 	/// World time at which the last report was collected.
 	var/trade_report_at
+	/// Increment for each newly collected shared snapshot.
+	var/trade_report_revision = 0
 
 /// Fixed items in one shipment. For generated assortments the supplier description is the manifest.
 /datum/supply_pack/proc/trade_manifest(list/demand, list/matches)
@@ -133,15 +137,17 @@
 		manifest["matches"] = matches
 	trade_report = hubs
 	trade_report_at = world.time
+	trade_report_revision++
 	return TRUE
 
-/** Apply current operator credentials to a private copy of the last sector snapshot. */
-/datum/overmap/sector/space/proc/trade_report_for(mob/user)
-	if(isnull(trade_report))
-		return null
-	// A refreshed sector without trade outposts has no local terminals to authorize.
+/// Collect live display eligibility before building rich rows. Never use this context for a purchase.
+/// The key stores values only, not references to another viewer's private report.
+/datum/overmap/sector/space/proc/trade_report_projection_context(mob/user)
+	var/list/key = list(REF(src), trade_report_revision, trade_report_at, isnull(trade_report), user ? REF(user) : null, user?.mind ? REF(user.mind) : null, user?.mind?.assigned_role?.type)
+	var/list/rows = list()
+	var/list/context = list("key" = key, "rows" = rows)
 	if(!length(trade_report))
-		return list()
+		return context
 	var/list/department_hubs = list()
 	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
 		if(!trade_outpost_names["[terminal.z]"] || trade_hub_cargo_payment_reason(user, terminal))
@@ -151,7 +157,10 @@
 			department_hubs[core] = TRUE
 
 	var/list/personal_access = trade_hub_cash_access(user)
-	var/list/hubs = list()
+	// Null access and an empty access list have different meanings to can_trade_pack().
+	key += list(isnull(personal_access), length(personal_access))
+	for(var/access_value in personal_access)
+		key += list(access_value)
 	for(var/list/snapshot as anything in trade_report)
 		var/datum/weakref/core_ref = snapshot["core"]
 		var/obj/machinery/trade_hub_core/core = core_ref.resolve()
@@ -159,12 +168,33 @@
 			continue
 		var/reputation = core.get_reputation(user)
 		var/list/access = department_hubs[core] ? null : personal_access
-		var/list/offers = list()
+		var/list/visible_packs = list()
 		var/list/stock = snapshot["offers"]
 		for(var/pack_id in stock)
 			var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_id]
-			if(!(pack_id in core.stock) || !core.can_trade_pack(pack, access, reputation))
-				continue
+			if((pack_id in core.stock) && core.can_trade_pack(pack, access, reputation))
+				visible_packs += pack_id
+		// Check the actual eligible set, not just the ID: live pack unlock flags can change.
+		key += list(REF(core), reputation, !!department_hubs[core], length(visible_packs))
+		key += visible_packs
+		rows += list(list("snapshot" = snapshot, "core" = core, "reputation" = reputation, "visible_packs" = visible_packs))
+	return context
+
+/** Apply current operator credentials to a private copy of the last sector snapshot. */
+/datum/overmap/sector/space/proc/trade_report_for(mob/user, list/context)
+	if(isnull(trade_report))
+		return null
+	if(!context)
+		context = trade_report_projection_context(user)
+	var/list/hubs = list()
+	for(var/list/row as anything in context["rows"])
+		var/list/snapshot = row["snapshot"]
+		var/obj/machinery/trade_hub_core/core = row["core"]
+		var/reputation = row["reputation"]
+		var/list/offers = list()
+		var/list/stock = snapshot["offers"]
+		for(var/pack_id in row["visible_packs"])
+			var/datum/supply_pack/pack = SSshuttle.trade_hub_supply_packs[pack_id]
 			var/list/offer = stock[pack_id]
 			var/list/manifest = offer["manifest"]
 			offers += list(list(
@@ -186,6 +216,50 @@
 			"offers" = offers, "requests" = requests,
 		))
 	return hubs
+
+/datum/tgui
+	/// Last eligibility key sent to this window only. No cached authorization or shared private rows.
+	var/list/sector_trade_projection_key
+	var/sector_trade_projection_until = 0
+
+/datum/tgui/proc/reset_sector_trade_projection()
+	sector_trade_projection_key = null
+	sector_trade_projection_until = 0
+
+/datum/tgui/proc/sector_trade_projection_matches(list/key)
+	if(!sector_trade_projection_key || length(sector_trade_projection_key) != length(key))
+		return FALSE
+	for(var/index in 1 to length(key))
+		if(sector_trade_projection_key[index] != key[index])
+			return FALSE
+	return TRUE
+
+/// Normal ticks still check live access, reputation and the eligible offer set.
+/// Only rich report rows have a slower fallback; countdown metadata remains independent.
+/datum/overmap/sector/space/proc/trade_report_view_data(mob/user, datum/tgui/ui, can_refresh)
+	var/list/data = list(
+		"denied" = FALSE,
+		"sector" = name,
+		"can_refresh" = can_refresh,
+		"age_seconds" = isnull(trade_report_at) ? null : floor((world.time - trade_report_at) / (1 SECONDS)),
+		"refresh_seconds" = isnull(trade_report_at) ? 0 : max(0, ceil((trade_report_at + SECTOR_TRADE_REPORT_INTERVAL - world.time) / (1 SECONDS))),
+	)
+	var/list/context = trade_report_projection_context(user)
+	var/list/key = context["key"]
+	key += list(can_refresh)
+	// Initial payload is sent before SStgui.on_open registers the window.
+	if(!ui || !ui.initialized || world.time >= ui.sector_trade_projection_until || !ui.sector_trade_projection_matches(key))
+		data["hubs"] = trade_report_for(user, context)
+		if(ui && ui.initialized)
+			ui.sector_trade_projection_key = key
+			ui.sector_trade_projection_until = world.time + SECTOR_TRADE_PROJECTION_INTERVAL
+	// When unchanged, omit hubs: the TGUI backend preserves the last array on a partial update.
+	return data
+
+/// Explicitly replace the previous projection; TGUI updates shallow-merge their data.
+/proc/empty_sector_trade_report(datum/tgui/ui, denied = FALSE)
+	ui?.reset_sector_trade_projection()
+	return list("denied" = denied, "sector" = null, "hubs" = null, "can_refresh" = FALSE, "age_seconds" = null, "refresh_seconds" = 0)
 
 /** Board used to repair or rebuild the station's trade monitor. */
 /obj/item/circuitboard/computer/sector_trade_monitor
@@ -233,18 +307,20 @@
 	return overmap_console_status(user, ..())
 
 /obj/machinery/computer/sector_trade_monitor/ui_data(mob/user)
+	var/datum/tgui/ui = SStgui.get_open_ui(user, src)
 	var/status = ui_status(user, ui_state(user))
 	if(status < UI_UPDATE)
-		return list()
+		return empty_sector_trade_report(ui, TRUE)
 	var/datum/overmap/sector/space/sector = resolve_station_sector()
-	var/report_at = sector?.trade_report_at
-	return list(
-		"sector" = sector?.name,
-		"hubs" = sector?.trade_report_for(user),
-		"can_refresh" = status == UI_INTERACTIVE && allowed(user),
-		"age_seconds" = isnull(report_at) ? null : floor((world.time - report_at) / (1 SECONDS)),
-		"refresh_seconds" = isnull(report_at) ? 0 : max(0, ceil((report_at + SECTOR_TRADE_REPORT_INTERVAL - world.time) / (1 SECONDS))),
-	)
+	if(!sector)
+		return empty_sector_trade_report(ui)
+	return sector.trade_report_view_data(user, ui, status == UI_INTERACTIVE && allowed(user))
+
+/obj/machinery/computer/sector_trade_monitor/ui_static_data(mob/user)
+	// A full TGUI refresh can rebuild the frontend store. Force a complete next data update.
+	var/datum/tgui/ui = SStgui.get_open_ui(user, src)
+	ui?.reset_sector_trade_projection()
+	return ..()
 
 /obj/machinery/computer/sector_trade_monitor/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if(..())
@@ -291,19 +367,21 @@
 		return FALSE
 	return ..()
 
+/datum/computer_file/program/trader_trade_monitor/ui_interact(mob/user, datum/tgui/ui)
+	// Reused PDA windows may have displayed another app since the last projection.
+	ui?.reset_sector_trade_projection()
+
+/datum/computer_file/program/trader_trade_monitor/ui_static_data(mob/user)
+	var/datum/tgui/ui = SStgui.get_open_ui(user, computer)
+	ui?.reset_sector_trade_projection()
+	return ..()
+
 /datum/computer_file/program/trader_trade_monitor/ui_data(mob/user)
+	var/datum/tgui/ui = SStgui.get_open_ui(user, computer)
 	var/datum/overmap/sector/space/sector = active_trade_sector(user)
 	if(!sector)
-		return list("denied" = TRUE)
-	var/report_at = sector.trade_report_at
-	return list(
-		"denied" = FALSE,
-		"sector" = sector.name,
-		"hubs" = sector.trade_report_for(user),
-		"can_refresh" = TRUE,
-		"age_seconds" = isnull(report_at) ? null : floor((world.time - report_at) / (1 SECONDS)),
-		"refresh_seconds" = isnull(report_at) ? 0 : max(0, ceil((report_at + SECTOR_TRADE_REPORT_INTERVAL - world.time) / (1 SECONDS))),
-	)
+		return empty_sector_trade_report(ui, TRUE)
+	return sector.trade_report_view_data(user, ui, TRUE)
 
 /datum/computer_file/program/trader_trade_monitor/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
@@ -317,4 +395,5 @@
 	sector.refresh_trade_report()
 	return TRUE
 
+#undef SECTOR_TRADE_PROJECTION_INTERVAL
 #undef SECTOR_TRADE_REPORT_INTERVAL

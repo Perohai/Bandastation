@@ -12,8 +12,10 @@
 /datum/mind
 	/// Crew-owned freight hull, independent of the body's physical location.
 	var/datum/weakref/freight_hull_ref
-	/// Active Freight Manager program, used for notifications without scanning PDA inventories.
+	/// Active Freight Manager program; this reference belongs to its UI session.
 	var/datum/weakref/freight_manager_program_ref
+	/// Last verified notification endpoint, independent of the active application.
+	var/datum/weakref/freight_notification_program_ref
 
 /proc/overmap_freight_user_on_hull(mob/living/user, obj/docking_port/mobile/overmap_ship/hull)
 	if(QDELETED(user) || QDELETED(hull))
@@ -58,7 +60,11 @@
 	var/datum/weakref/viewer_ref
 	var/refresh_queued = FALSE
 	var/refresh_needed = FALSE
-	var/alert_queued = FALSE
+	/// Permissions of coalesced events, rechecked at delivery rather than retained as authorization.
+	var/list/freight_alert_requirements = list()
+	var/datum/weakref/notification_mind_ref
+	var/datum/weakref/notification_ship_ref
+	var/datum/weakref/notification_device_ref
 	var/active_page = "overview"
 	var/datum/weakref/ship_ref
 	/// The mapped native console owns the remote eye and operation session.
@@ -67,6 +73,7 @@
 	var/list/visible_decks = list()
 
 /datum/computer_file/program/freight_manager/Destroy()
+	clear_notification_binding()
 	clear_mind_program_ref(viewer_ref?.resolve())
 	release_application_session()
 	return ..()
@@ -97,6 +104,7 @@
 	if(!ship || !ship.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	user.mind.freight_manager_program_ref = WEAKREF(src)
+	bind_notification_recipient(user, ship)
 	ship_ref = WEAKREF(ship)
 	RegisterSignal(ship, COMSIG_QDELETING, PROC_REF(bound_ship_deleted))
 	if(active_page == "camera")
@@ -111,6 +119,54 @@
 	visible_decks.Cut()
 	UnregisterSignal(source, COMSIG_QDELETING)
 	queue_freight_refresh()
+
+/// Notification delivery owns no UI session and never follows a device outside the recipient's inventory.
+/datum/computer_file/program/freight_manager/proc/notification_device_valid(mob/living/user, datum/overmap/ship/ship)
+	if(QDELETED(src) || QDELETED(user) || !istype(user) || QDELETED(user.mind) || user.mind.current != user || user.stat == DEAD || QDELETED(ship) || !ship.is_registered() || QDELETED(computer))
+		return FALSE
+	if(!(src in computer.stored_files) || !ship.freight_has_permission(user.mind, "VIEW"))
+		return FALSE
+	// A PDA in a bag is carried; a PDA belonging to another enclosed mob is not.
+	var/atom/holder = computer.loc
+	while(ismovable(holder) && !ismob(holder))
+		holder = holder.loc
+	return holder == user
+
+/datum/computer_file/program/freight_manager/proc/notification_binding_valid(datum/overmap/ship/ship, datum/mind/recipient)
+	return !QDELETED(recipient) && notification_mind_ref?.resolve() == recipient && notification_ship_ref?.resolve() == ship && notification_device_ref?.resolve() == computer && notification_device_valid(recipient.current, ship)
+
+/datum/computer_file/program/freight_manager/proc/clear_notification_binding()
+	var/datum/mind/recipient = notification_mind_ref?.resolve()
+	if(recipient && IS_WEAKREF_OF(src, recipient.freight_notification_program_ref))
+		recipient.freight_notification_program_ref = null
+	notification_mind_ref = null
+	notification_ship_ref = null
+	notification_device_ref = null
+	freight_alert_requirements.Cut()
+	alert_pending = FALSE
+
+/// The last accessible installed program is a lookup hint, not a permission grant.
+/datum/computer_file/program/freight_manager/proc/bind_notification_recipient(mob/living/user, datum/overmap/ship/ship)
+	if(!notification_device_valid(user, ship))
+		return FALSE
+	var/datum/mind/recipient = user.mind
+	if(!notification_binding_valid(ship, recipient))
+		clear_notification_binding()
+	var/datum/computer_file/program/freight_manager/previous = recipient.freight_notification_program_ref?.resolve()
+	if(previous && previous != src && previous.notification_mind_ref?.resolve() == recipient)
+		previous.clear_notification_binding()
+	notification_mind_ref = WEAKREF(recipient)
+	notification_ship_ref = WEAKREF(ship)
+	notification_device_ref = WEAKREF(computer)
+	recipient.freight_notification_program_ref = WEAKREF(src)
+	return TRUE
+
+/datum/computer_file/program/freight_manager/on_install(datum/computer_file/source, obj/item/modular_computer/computer_installing, mob/user)
+	. = ..()
+	if(isliving(user))
+		var/mob/living/recipient = user
+		var/obj/docking_port/mobile/overmap_ship/hull = overmap_freight_hull_for_user(recipient)
+		bind_notification_recipient(recipient, hull?.overmap_ship)
 
 /// Camera discovery is explicit; the mapped console is shared by local and PDA operators.
 /datum/computer_file/program/freight_manager/proc/activate_native_camera(mob/living/user, deck_z)
@@ -214,7 +270,7 @@
 	if(ship_ui_scope == "freight")
 		if(interface == "FreightContracts")
 			delay = 2 SECONDS
-		var/shows_deadline = (showing_manifest || interface == "FreightContracts") && ship.active_freight_contract_count()
+		var/shows_deadline = showing_manifest && ship.active_freight_contract_count()
 		if(shows_deadline || world.time < ship.freight_next_offer || world.time < ship.freight_passenger_retry_at)
 			delay = 1 SECONDS
 	// Opening the manifest or accepting an order can shorten an existing idle timer.
@@ -381,7 +437,7 @@
 		if("refresh_cameras")
 			if(active_page != "camera")
 				return FALSE
-			visible_decks = ship.get_freight_camera_decks("freight")
+			visible_decks = ship.get_freight_camera_decks("freight", TRUE)
 			return TRUE
 		if("activate_camera")
 			if(active_page != "camera")
@@ -436,10 +492,16 @@
 	release_application_session()
 	return ..()
 
+/// Queue only the generic device alert; dispatch permissions are checked again on flush.
+/datum/computer_file/program/freight_manager/proc/queue_freight_alert(datum/overmap/ship/ship, datum/mind/recipient, required_permission, crew_scope)
+	if(!notification_binding_valid(ship, recipient) || !recipient.current?.client || !computer.enabled || !ship.freight_notification_allowed(recipient, required_permission, crew_scope))
+		return FALSE
+	freight_alert_requirements["[required_permission]#[crew_scope]"] = list("permission" = required_permission, "scope" = crew_scope)
+	queue_freight_refresh()
+	return TRUE
+
 /// Merge out-of-band events for this device. Ordinary actions already refresh through TGUI.
-/datum/computer_file/program/freight_manager/proc/queue_freight_refresh(alert = FALSE)
-	if(alert)
-		alert_queued = TRUE
+/datum/computer_file/program/freight_manager/proc/queue_freight_refresh()
 	refresh_needed = TRUE
 	if(refresh_queued)
 		return
@@ -448,13 +510,25 @@
 
 /datum/computer_file/program/freight_manager/proc/flush_freight_refresh()
 	refresh_queued = FALSE
-	var/play_alert = alert_queued
-	alert_queued = FALSE
-	if(QDELETED(computer) || !computer.enabled || computer.active_program != src || !viewer_ref?.resolve())
-		return
-	if(play_alert)
-		computer.alert_call(src, "Новое событие корабельной логистики.")
-	if(refresh_needed)
+	var/list/requirements = freight_alert_requirements
+	freight_alert_requirements = list()
+	if(length(requirements))
+		var/datum/mind/recipient = notification_mind_ref?.resolve()
+		var/datum/overmap/ship/ship = notification_ship_ref?.resolve()
+		if(!notification_binding_valid(ship, recipient))
+			clear_notification_binding()
+		else if(recipient.current?.client && computer.enabled)
+			for(var/key in requirements)
+				var/list/requirement = requirements[key]
+				if(!ship.freight_notification_allowed(recipient, requirement["permission"], requirement["scope"]))
+					continue
+				// Highlighting follows the standard program convention even when sound is muted.
+				alert_pending = TRUE
+				computer.alert_call(src, "Новое событие корабельной логистики.")
+				break
+	// A closed or background application receives the alert without opening any window.
+	// Active windows must also refresh when an access change denies their current viewer.
+	if(refresh_needed && !QDELETED(computer) && computer.enabled && computer.active_program == src && viewer_ref?.resolve())
 		SStgui.update_uis(computer)
 
 /// Patrol crew use a dedicated non-carrier preset; the ship bank is installed on assignment when the hull enables it.

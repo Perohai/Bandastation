@@ -196,6 +196,10 @@
 	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "passenger", 800, passenger)
 	passenger.forceMove(inner)
 	TEST_ASSERT(contract.check_validity(), "A nested passenger is still physically aboard.")
+	var/list/holders = contract.payload_holder_refs
+	contract.refresh_payload_holder_signals()
+	TEST_ASSERT_EQUAL(contract.payload_holder_refs, holders, "Refreshing the same ancestry must preserve the subscriptions.")
+	TEST_ASSERT_EQUAL(length(holders), 2, "Both enclosing containers must be tracked.")
 	var/datum/export_report/filtered = export_item_and_contents(outer, ignore_typecache = typecacheof(inner.type, only_root_path = TRUE))
 	allocated += filtered
 	TEST_ASSERT(!length(filtered.total_value) && !QDELETED(outer) && inner.loc == outer, "Ignoring a nested container for pricing must not hide its passenger.")
@@ -207,6 +211,10 @@
 	TEST_ASSERT(!length(actual.total_value) && !QDELETED(outer) && !QDELETED(inner) && !QDELETED(passenger), "Recursive sale must neither pay nor delete a passenger through an ancestor.")
 	contract.fail("Test terminal state")
 	qdel(contract)
+	var/list/protection_holders = passenger.freight_passenger_holder_refs
+	passenger.refresh_freight_passenger_movement_tracking()
+	TEST_ASSERT_EQUAL(passenger.freight_passenger_holder_refs, protection_holders, "An unchanged protected-passenger chain must not churn subscriptions.")
+	TEST_ASSERT_EQUAL(length(protection_holders), 4, "The passenger, both holders and original hull must remain subscribed.")
 	var/datum/export_report/single = export_single_item(outer, delete_unsold = TRUE, export_markets = list(EXPORT_MARKET_STATION, EXPORT_MARKET_PIRACY))
 	allocated += single
 	TEST_ASSERT(!length(single.total_value) && passenger.loc == inner && inner.loc == outer && !QDELETED(outer), "Single-object export must also protect nested passengers after history removal.")
@@ -235,6 +243,15 @@
 	var/datum/export_report/report = export_item_and_contents(crate, delete_unsold = TRUE)
 	allocated += report
 	TEST_ASSERT(!QDELETED(crate) && !QDELETED(document) && document.loc == crate, "Export preserves the crate and its waybill.")
+	document.forceMove(get_turf(crate))
+	TEST_ASSERT_EQUAL(contract.freight_manifest_status(), "missing", "A detached waybill is missing at the audit boundary.")
+	TEST_ASSERT_EQUAL(contract.stamp_freight_delivery_manifest("missing"), "reattached_original", "An intact waybill on the cargo turf must not produce a duplicate notice.")
+	TEST_ASSERT_EQUAL(contract.attached_freight_manifest(), document, "The original is restored and stamped in place.")
+	qdel(document)
+	TEST_ASSERT_EQUAL(contract.stamp_freight_delivery_manifest("missing"), "duplicate_created", "A genuinely lost waybill needs a new official duplicate.")
+	var/obj/item/paper/fluff/jobs/cargo/manifest/freight/duplicate = contract.attached_freight_manifest()
+	TEST_ASSERT(!QDELETED(duplicate) && duplicate.freight_reissued, "The replacement is explicitly marked as a duplicate.")
+	TEST_ASSERT_EQUAL(contract.stamp_freight_delivery_manifest("duplicate"), "duplicate_existing", "An existing duplicate must not be announced as newly issued.")
 
 /// A sender can replace the loot before takeoff, but neither the destination nor passengers can.
 /datum/unit_test/overmap_docking/freight_sender_trap/Run()
@@ -348,3 +365,42 @@
 	trip.resolve_incident(TRUE)
 	TEST_ASSERT_EQUAL(trip.reward, 600, "Declaring contraband grants exactly one premium.")
 	TEST_ASSERT(!trip.incident_deadline && !crate.seal_broken, "Inspecting the exterior pocket preserves the seal.")
+
+
+/datum/unit_test/freight_trade_pad_display/Run()
+	var/turf/tile = run_loc_floor_bottom_left
+	var/obj/machinery/trade_hub_core/core = allocate(__IMPLIED_TYPE__, tile)
+	var/obj/machinery/trade_hub_pad/input/pad = allocate(__IMPLIED_TYPE__, tile)
+	var/obj/item/bounty_cube/cube = allocate(__IMPLIED_TYPE__, tile)
+	var/obj/item/bounty_cube/zero_cube = allocate(__IMPLIED_TYPE__, tile)
+	var/obj/item/paper/unrelated = allocate(__IMPLIED_TYPE__, tile)
+	cube.bounty_value = 100
+	cube.speed_bonus = 0
+	zero_cube.bounty_value = 0
+	zero_cube.speed_bonus = 0
+	var/list/snapshot = core.trade_pad_snapshot(pad)
+	var/list/protected_cache = snapshot["protected"]
+	var/list/base_prices = snapshot["reward_base_prices"]
+	var/list/first = core.get_reward_buyback(tile, "bounty_cube", 100, protected_cache, base_prices)
+	TEST_ASSERT_EQUAL(first[cube], 100, "Positive reward is appraised once per snapshot.")
+	TEST_ASSERT(zero_cube in base_prices, "Zero reward base must be memoized.")
+	TEST_ASSERT(!(unrelated in protected_cache), "Unrelated type does not need recursive protection checks.")
+	cube.bounty_value = 200
+	zero_cube.bounty_value = 300
+	var/list/second = core.get_reward_buyback(tile, "bounty_cube", 150, protected_cache, base_prices)
+	TEST_ASSERT_EQUAL(second[cube], 150, "Viewer rate multiplies the same cached base.")
+	TEST_ASSERT(!(zero_cube in second), "Zero remains memoized in this display generation.")
+	var/list/fresh = core.get_reward_buyback(tile, "bounty_cube", 100)
+	TEST_ASSERT_EQUAL(fresh[cube], 200, "Fresh sale appraisal cannot use the preview cache.")
+	TEST_ASSERT_EQUAL(fresh[zero_cube], 300, "Fresh sale appraises previously zero base.")
+	var/idle_timer = core.trade_pad_snapshot_idle_timer
+	core.trade_pad_snapshot_until = world.time
+	var/list/rebuilt = core.trade_pad_snapshot(pad)
+	TEST_ASSERT(rebuilt != snapshot && !length(rebuilt["reward_base_prices"]), "TTL rebuild creates a new appraisal generation.")
+	TEST_ASSERT_EQUAL(core.trade_pad_snapshot_idle_timer, idle_timer, "Quiet refresh retains the one idle timer.")
+	cube.forceMove(get_step(tile, EAST))
+	TEST_ASSERT_NULL(core.trade_pad_snapshot, "Leaving the input dirties display immediately.")
+	core.trade_pad_snapshot(pad)
+	TEST_ASSERT(!(WEAKREF(cube) in core.trade_pad_snapshot_watchers), "Detached items are removed from tracked set on rebuild.")
+	qdel(pad)
+	TEST_ASSERT(!length(core.trade_pad_snapshot_watchers) && !core.trade_pad_snapshot_idle_timer, "Deleted pad tears down watchers and idle timer.")

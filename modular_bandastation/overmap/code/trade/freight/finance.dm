@@ -21,8 +21,37 @@
 	if(. && amount > 0 && account_debt > 0 && account_balance > 0)
 		pay_debt(min(account_debt, account_balance))
 
+/// Return operation-local financial facts independently of the capped ledger history.
+/// An omitted receipt preserves the existing boolean settlement API.
+/datum/overmap/ship/proc/write_freight_payment_receipt(list/payment_receipt, gross, posted_amount, debt_collected)
+	if(!islist(payment_receipt))
+		return
+	payment_receipt["gross"] = gross
+	payment_receipt["posted_amount"] = posted_amount
+	payment_receipt["debt_collected"] = debt_collected
+
+/// Only recipients with current financial permission receive debt and balance details.
+/datum/overmap/ship/proc/freight_payment_notice(message, list/payment_receipt, datum/mind/recipient)
+	if(!islist(payment_receipt) || isnull(payment_receipt["gross"]) || !freight_has_permission(recipient, "FINANCE_VIEW"))
+		return message
+	return "[message] Изменение остатка: [payment_receipt["posted_amount"]] кр.; погашение долга: [payment_receipt["debt_collected"]] кр."
+
+/// Deliver one notice per recipient while preserving the existing dispatch audience.
+/datum/overmap/ship/proc/notify_freight_payment(message, list/payment_receipt, mob/living/operator, dispatch = TRUE, operator_direct = FALSE)
+	if(operator?.client)
+		var/operator_message = freight_payment_notice(message, payment_receipt, operator.mind)
+		if(operator_direct || !notify_freight_member(operator.mind, operator_message))
+			to_chat(operator, span_notice(operator_message))
+	ship_ui_changed("freight")
+	for(var/datum/mind/crew_mind as anything in freight_crew_minds())
+		if(crew_mind == operator?.mind)
+			continue
+		if(!freight_is_captain(crew_mind) && (!dispatch || !(freight_has_permission(crew_mind, "ACCEPT") || freight_has_permission(crew_mind, "DELIVER"))))
+			continue
+		notify_freight_member(crew_mind, freight_payment_notice(message, payment_receipt, crew_mind), "VIEW", dispatch ? "dispatch" : "captain")
+
 /// Credit one completed contract exactly once and append the ship-specific finance ledger.
-/datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract, detention_bonus_amount = 0)
+/datum/overmap/ship/proc/pay_freight_contract(datum/overmap_freight_contract/contract, detention_bonus_amount = 0, list/payment_receipt)
 	if(QDELETED(contract) || contract.status != FREIGHT_CONTRACT_ACTIVE || !contract.settling || contract.ship_ref?.resolve() != src || !IS_FINITE(contract.reward) || contract.reward <= 0 || !IS_FINITE(detention_bonus_amount) || detention_bonus_amount < 0)
 		return FALSE
 	var/operation_id = contract.operation_id
@@ -44,6 +73,7 @@
 	contract.detention_bonus_paid = !!detention_bonus_amount
 	var/debt_collected = previous_debt - account.account_debt
 	var/balance_change = account.account_balance - previous_balance
+	write_freight_payment_receipt(payment_receipt, total_amount, balance_change, debt_collected)
 	var/single_entry = !detention_bonus_amount
 	var/base_debt_collected = min(amount, debt_collected)
 	var/base_posted_amount = amount - base_debt_collected
@@ -122,6 +152,8 @@
 	if(standing_delta)
 		reputation_delta += ship.adjust_passenger_standing(standing_delta, "Оценка поездки [rating_label]", null, FALSE)
 	// The original delivery entry is immutable; the rating has its own operation.
+	var/list/payment_receipt = list()
+	ship.write_freight_payment_receipt(payment_receipt, payment_delta, account.account_balance - previous_balance, max(0, previous_debt - account.account_debt))
 	ship.record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
 		"type" = "freight_rating",
@@ -141,7 +173,7 @@
 	))
 	ship.record_freight_passenger_review(src)
 	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
-	ship.notify_freight_crew("Оценка поездки: [rating_label]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр. Долг по корректировкам: [account.account_debt] кр.")
+	ship.notify_freight_payment("Оценка поездки: [rating_label]. Пассажирская репутация: [standing_label]. Исходный тариф [fare_before_rating] кр., итоговый тариф [reward] кр.", payment_receipt, dispatch = FALSE)
 	return TRUE
 
 /// Wait briefly for the exact reviewer to reconnect, never follow the key into a new character.
@@ -181,7 +213,7 @@
 	if(!reviewer?.client || reviewer.ckey != passenger_key)
 		return TRUE
 	var/rating_label = trip_rating ? "[trip_rating]/5" : "без оценки"
-	to_chat(reviewer, span_notice("Поездка завершена. [rating_label]. Перевозчику выплачено [reward] кр."))
+	to_chat(reviewer, span_notice("Поездка завершена. [rating_label]. Итоговый тариф перевозчика: [reward] кр."))
 	review = request_trip_review(reviewer)
 	if(QDELETED(src) || !length(review) || QDELETED(reviewer) || reviewer.ckey != passenger_key)
 		return TRUE

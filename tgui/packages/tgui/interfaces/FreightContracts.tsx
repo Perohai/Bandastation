@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Box, Button, NoticeBox, Section } from 'tgui-core/components';
 import { useBackend } from '../backend';
 import { FreightContent, FreightIcon } from '../bandastation/FreightArt';
@@ -8,6 +7,7 @@ import { Window } from '../layouts';
 
 type Data = {
   boarding?: string;
+  page?: 'offers' | 'manifest';
   generation?: number;
   capacity?: boolean;
   canRedirect?: boolean;
@@ -38,7 +38,6 @@ type Data = {
 
 export const FreightContracts = () => {
   const { act, data } = useBackend<Data>();
-  const [selectedTab, setTab] = useState<'offers' | 'manifest'>('offers');
   const {
     outpost,
     tile,
@@ -56,7 +55,7 @@ export const FreightContracts = () => {
     canDeliver,
     carrier,
   } = data;
-  const tab = carrier ? selectedTab : 'manifest';
+  const tab = carrier ? (data.page ?? 'offers') : 'manifest';
   if (data.boarding) {
     return (
       <Window width={520} height={560} title="Перенаправление груза">
@@ -201,17 +200,27 @@ export const FreightContracts = () => {
             <Button
               icon="box"
               selected={tab === 'offers'}
-              onClick={() => setTab('offers')}
+              onClick={() =>
+                act('select_page', {
+                  page: 'offers',
+                  generation: data.generation,
+                })
+              }
             >
-              Заказы · {offers.length}
+              Заказы{tab === 'offers' ? ` · ${offers.length}` : ''}
             </Button>
           )}
           <Button
             icon="clipboard-list"
             selected={tab === 'manifest'}
-            onClick={() => setTab('manifest')}
+            onClick={() =>
+              act('select_page', {
+                page: 'manifest',
+                generation: data.generation,
+              })
+            }
           >
-            Манифест · {contracts.length}
+            Манифест{tab === 'manifest' ? ` · ${contracts.length}` : ''}
           </Button>
           <Button icon="chart-line" onClick={() => act('reputation')}>
             Репутация

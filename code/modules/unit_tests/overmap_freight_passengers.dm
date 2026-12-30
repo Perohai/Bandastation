@@ -168,6 +168,10 @@
 	var/datum/overmap_freight_contract/contract = allocate(__IMPLIED_TYPE__, ship.overmap_ship, navigation.sector, "Nanotrasen", "Donk Co.", "crate", 500, crate)
 	contract.incident = "stowaway"
 	contract.incident_deadline = world.time
+	contract.stowaway_transfer_pending = TRUE
+	contract.process_incident()
+	TEST_ASSERT(contract.incident, "A possession callback must not be reported as a missed volunteer before ownership is known.")
+	contract.stowaway_transfer_pending = FALSE
 	navigation.relocating = TRUE
 	contract.process_incident()
 	navigation.relocating = FALSE
@@ -175,6 +179,29 @@
 	contract.process_incident()
 	TEST_ASSERT(!contract.incident && !contract.incident_deadline, "The first stable audit must release delivery even if the poll already returned.")
 	TEST_ASSERT_EQUAL(contract.status, "active", "A missed volunteer does not fail the delivery.")
+	// Exercise the final ownership-backed commit without requiring a real ghost client.
+	contract.incident = "cryo"
+	contract.incident_deadline = world.time + (5 SECONDS)
+	var/expiry = contract.incident_deadline
+	var/list/claim = list()
+	contract.stowaway_claim = claim
+	var/mob/living/carbon/human/consistent/body = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	body.mind_initialize()
+	TEST_ASSERT(!freight_stowaway_possessed(body, "freightstowawaytest"), "An unowned new body is not a successful handoff.")
+	TEST_ASSERT(!contract.finish_stowaway_incident(crate, "cryo", expiry, list(), body, "freightstowawaytest"), "A different claim cannot publish the result.")
+	TEST_ASSERT(contract.finish_stowaway_incident(crate, "cryo", expiry, claim, body, "freightstowawaytest"), "A failed handoff closes neutrally.")
+	TEST_ASSERT_EQUAL(contract.incident_report, "Отсек пуст. Пломба цела.", "Do not announce an occupant if ownership has not transferred.")
+	contract.incident = "cryo"
+	contract.incident_deadline = expiry
+	contract.stowaway_claim = list()
+	body.mind.key = "FreightStowawayTest"
+	var/owned = freight_stowaway_possessed(body, "freightstowawaytest")
+	var/result = contract.finish_stowaway_incident(crate, "cryo", expiry, contract.stowaway_claim, body, "freightstowawaytest")
+	body.mind.key = null
+	TEST_ASSERT(owned, "A matching mind and current body prove ownership even without a connected client.")
+	TEST_ASSERT(result, "A confirmed owner closes the incident.")
+	TEST_ASSERT_EQUAL(contract.incident_report, "Из отсека вышел человек. Пломба цела.", "Only the confirmed owner produces a successful report.")
+	TEST_ASSERT(!contract.finish_stowaway_incident(crate, "cryo", expiry, contract.stowaway_claim, body, "freightstowawaytest"), "The same incident cannot commit twice.")
 
 /// A cuffed hostile passenger can be surrendered at the destination terminal without a detention area.
 /datum/unit_test/overmap_docking/freight_manual_hostile_surrender/Run()
@@ -211,6 +238,12 @@
 	var/turf/drop_tile = get_step(counter, NORTH)
 	TEST_ASSERT_NOTNULL(drop_tile, "The terminal needs a free adjacent floor tile.")
 	drop_tile = drop_tile.ChangeTurf(/turf/open/floor/plating, drop_tile.baseturfs, CHANGETURF_NO_AREA_CHANGE)
+	passenger.forceMove(drop_tile)
+	var/list/terminal_context = entity.manual_freight_context(TRUE)
+	TEST_ASSERT(entity.freight_payload_at_desk(passenger, terminal, terminal_context), "A passenger on the adjacent terminal floor is physically present.")
+	var/obj/structure/closet/carrier = allocate(__IMPLIED_TYPE__, drop_tile)
+	passenger.forceMove(carrier)
+	TEST_ASSERT(!entity.freight_payload_at_desk(passenger, terminal, terminal_context), "Nesting the same passenger in a nearby holder is not a floor handoff.")
 	passenger.forceMove(drop_tile)
 	passenger.set_handcuffed(null)
 	TEST_ASSERT(!entity.manual_freight_hostile_surrender_valid(contract, terminal), "An uncuffed hostile passenger cannot be surrendered as a prisoner.")

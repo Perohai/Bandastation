@@ -92,7 +92,8 @@
 	// Consume the cargo before bank signals can trigger a second claim.
 	var/hidden_item = crate.contraband_type
 	crate.contraband_type = null
-	if(!core.post_ship_sale(src, account, operator, crate.name, FREIGHT_PATROL_BOUNTY, "customs"))
+	var/list/payment_receipt = list()
+	if(!core.post_ship_sale(src, account, operator, crate.name, FREIGHT_PATROL_BOUNTY, "customs", payment_receipt))
 		crate.contraband_type = hidden_item
 		return FALSE
 	var/datum/overmap_freight_contract/trip = crate.freight_contract_ref?.resolve()
@@ -101,7 +102,6 @@
 	crate.clear_freight_late_delivery()
 	log_game("[key_name(operator)] surrendered [crate.name] ([hidden_item]) to Nanotrasen for [FREIGHT_PATROL_BOUNTY] credits on [port.name].")
 	qdel(crate)
-	var/receipt = "Таможенная служба НТ приняла опечатанный груз. На счёт корабля «[port.name]» перечислено [FREIGHT_PATROL_BOUNTY] кр."
-	to_chat(operator, span_notice(receipt))
-	notify_freight_crew(receipt, "VIEW", operator.mind, TRUE)
+	var/receipt = "Таможенная служба НТ приняла опечатанный груз. Премия кораблю «[port.name]»: [payment_receipt["gross"]] кр."
+	notify_freight_payment(receipt, payment_receipt, operator, operator_direct = TRUE)
 	return TRUE

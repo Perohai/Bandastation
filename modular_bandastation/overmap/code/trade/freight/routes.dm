@@ -12,7 +12,8 @@
 	return physical_berth == navigation.docked.berth && physical_berth?.get_docked() == hull
 
 /// Resolve a unique core. Cached display lookups expire; critical actions bypass the cache.
-/proc/overmap_freight_core_at_level(level, fresh = FALSE)
+/// A supplied candidate list contains the complete synchronous registry slice for this level.
+/proc/overmap_freight_core_at_level(level, fresh = FALSE, list/core_candidates = null)
 	if(!level)
 		return null
 	var/static/list/cache = list()
@@ -29,7 +30,9 @@
 	entry = list("until" = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL)
 	cache[cache_key] = entry
 	var/obj/machinery/trade_hub_core/found
-	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
+	if(isnull(core_candidates))
+		core_candidates = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core)
+	for(var/obj/machinery/trade_hub_core/core as anything in core_candidates)
 		if(QDELETED(core) || core.z != level)
 			continue
 		if(found)
@@ -40,10 +43,11 @@
 	return found
 
 /// Resolve the unique terminal connected to the unique core. No core means no valid terminal.
-/proc/overmap_freight_terminal_at_level(level, fresh = FALSE, obj/machinery/trade_hub_core/resolved_core = null)
+/// Synchronous callers can supply the complete same-level registry slices to reuse a fresh scan.
+/proc/overmap_freight_terminal_at_level(level, fresh = FALSE, obj/machinery/trade_hub_core/resolved_core = null, list/terminal_candidates = null, list/core_candidates = null)
 	var/obj/machinery/trade_hub_core/core = resolved_core
 	if(!core)
-		core = overmap_freight_core_at_level(level, fresh)
+		core = overmap_freight_core_at_level(level, fresh, core_candidates)
 	if(QDELETED(core) || core.z != level)
 		return null
 	var/static/list/cache = list()
@@ -60,8 +64,10 @@
 	entry = list("until" = world.time + FREIGHT_INFRASTRUCTURE_CACHE_TTL)
 	cache[cache_key] = entry
 	var/obj/machinery/computer/trade_hub/found
-	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
-		if(QDELETED(terminal) || terminal.z != level || terminal.get_core() != core)
+	if(isnull(terminal_candidates))
+		terminal_candidates = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub)
+	for(var/obj/machinery/computer/trade_hub/terminal as anything in terminal_candidates)
+		if(QDELETED(terminal) || terminal.z != level || terminal.get_core(core_candidates) != core)
 			continue
 		if(found)
 			return null
@@ -81,6 +87,40 @@
 	if(QDELETED(terminal) || terminal.get_core() != core)
 		return null
 	return list("core" = core, "terminal" = terminal)
+
+/// Group the current machine registries once for a synchronous fresh route pass.
+/// Never retain this index across a poll or any other yielding operation.
+/proc/overmap_freight_fresh_infrastructure_by_level(list/levels)
+	var/list/infrastructure = list()
+	if(!length(levels))
+		return infrastructure
+	var/list/cores_by_level = list()
+	var/list/terminals_by_level = list()
+	for(var/level_key in levels)
+		cores_by_level[level_key] = list()
+		terminals_by_level[level_key] = list()
+	for(var/obj/machinery/trade_hub_core/core as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
+		if(!core)
+			continue
+		var/list/cores = cores_by_level["[core.z]"]
+		if(islist(cores))
+			cores += core
+	for(var/obj/machinery/computer/trade_hub/terminal as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/trade_hub))
+		if(QDELETED(terminal))
+			continue
+		var/list/terminals = terminals_by_level["[terminal.z]"]
+		if(islist(terminals))
+			terminals += terminal
+	for(var/level_key in levels)
+		var/level = text2num(level_key)
+		var/list/cores = cores_by_level[level_key]
+		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(level, TRUE, cores)
+		if(QDELETED(core))
+			continue
+		var/obj/machinery/computer/trade_hub/terminal = overmap_freight_terminal_at_level(level, TRUE, core, terminals_by_level[level_key], cores)
+		if(!QDELETED(terminal))
+			infrastructure[level_key] = list("core" = core, "terminal" = terminal)
+	return infrastructure
 
 /// The registered ship is the source of truth for current docking and commercial routes.
 /datum/overmap/ship/proc/freight_current_outpost(fresh = FALSE)
@@ -114,15 +154,31 @@
 	var/datum/overmap/sector/space/sector = navigation?.sector
 	if(!port?.freight_carrier || !is_registered() || !navigation || navigation.vessel != port)
 		return destinations
+	var/list/candidate_sites = list()
+	var/list/levels = list()
 	for(var/site_id in sector?.sites)
 		var/datum/overmap/site/space/site = sector.sites[site_id]
 		if(QDELETED(site?.berth) || site.failed || !port.permits_docking(site) || (site.berth_reservation && site.berth_reservation.ship != navigation))
 			continue
-		var/destination_name = sector.trade_outpost_names?["[site.berth.z]"]
-		if(!overmap_freight_is_corporation(destination_name))
+		var/level_key = "[site.berth.z]"
+		if(!overmap_freight_is_corporation(sector.trade_outpost_names?[level_key]))
 			continue
-		var/obj/machinery/trade_hub_core/core = overmap_freight_core_at_level(site.berth.z, fresh)
-		var/obj/machinery/computer/trade_hub/terminal = core ? overmap_freight_terminal_at_level(site.berth.z, fresh, core) : null
+		candidate_sites += site
+		if(fresh)
+			levels[level_key] = TRUE
+	var/list/fresh_infrastructure = fresh ? overmap_freight_fresh_infrastructure_by_level(levels) : null
+	for(var/datum/overmap/site/space/site as anything in candidate_sites)
+		var/level_key = "[site.berth.z]"
+		var/destination_name = sector.trade_outpost_names?[level_key]
+		var/obj/machinery/trade_hub_core/core
+		var/obj/machinery/computer/trade_hub/terminal
+		if(fresh)
+			var/list/infrastructure = fresh_infrastructure[level_key]
+			core = infrastructure?["core"]
+			terminal = infrastructure?["terminal"]
+		else
+			core = overmap_freight_core_at_level(site.berth.z)
+			terminal = core ? overmap_freight_terminal_at_level(site.berth.z, FALSE, core) : null
 		if(!core?.is_operational || core.panel_open || !terminal?.is_operational || terminal.panel_open || terminal.get_core() != core)
 			continue
 		if(istype(site.berth, /obj/docking_port/stationary/overmap_berth/standard))
@@ -170,6 +226,9 @@
 		return nodes
 	var/current_outpost = freight_current_outpost()
 	var/current_level = overmap_freight_physical_dock(navigation) ? navigation.docked.berth.z : null
+	var/list/projection = freight_offer_projection()
+	var/list/active_by_corporation = projection["active_by_corporation"]
+	var/list/route_destinations = projection["route_destinations"]
 	var/list/seen_levels = list()
 	for(var/site_id in sector.sites)
 		var/datum/overmap/site/space/site = sector.sites[site_id]
@@ -194,11 +253,7 @@
 		var/list/node_offers = list()
 		if(include_offers)
 			for(var/list/offer as anything in offers)
-				node_offers += list(public_freight_offer(offer))
-		var/active_count = 0
-		for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
-			if(contract.status == FREIGHT_CONTRACT_ACTIVE && (contract.source_name == corporation || contract.destination_name == corporation))
-				active_count++
+				node_offers += list(public_freight_offer(offer, route_destinations))
 		nodes += list(list(
 			"id" = "[REF(sector)]#[level_key]#[corporation]",
 			"name" = corporation,
@@ -209,7 +264,7 @@
 			"offerCount" = length(offers),
 			"routeCount" = length(routes),
 			"reputation" = freight_reputation_for(corporation),
-			"activeCount" = active_count,
+			"activeCount" = active_by_corporation[corporation] || 0,
 			"routes" = include_offers ? routes.Copy() : list(),
 			"offers" = node_offers,
 		))

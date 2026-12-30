@@ -32,12 +32,12 @@
 	reward_market_cycle = current_cycle
 
 /** Get the rates alone for a sector report, or add a live estimate for goods on an input pad. */
-/obj/machinery/trade_hub_core/proc/reward_market_data(turf/input_tile, reputation = 50, list/protected_cache)
+/obj/machinery/trade_hub_core/proc/reward_market_data(turf/input_tile, reputation = 50, list/protected_cache, list/base_price_cache)
 	refresh_reward_market()
 	var/list/quotes = list()
 	for(var/id in reward_market_names)
 		var/rate = sale_price(reward_market_rates[id], reputation)
-		var/list/sale = input_tile ? get_reward_buyback(input_tile, id, rate, protected_cache) : null
+		var/list/sale = input_tile ? get_reward_buyback(input_tile, id, rate, protected_cache, base_price_cache) : null
 		quotes += list(list(
 			"id" = id,
 			"name" = reward_market_names[id],
@@ -52,23 +52,37 @@
 	)
 
 /** Price only genuine goods placed directly on the input pad. */
-/obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate, list/protected_cache)
+/obj/machinery/trade_hub_core/proc/get_reward_buyback(turf/input_tile, id, rate, list/protected_cache, list/base_price_cache)
 	var/list/sale = list()
+	var/reward_type
+	switch(id)
+		if("bounty_cube")
+			reward_type = /obj/item/bounty_cube
+		if("decrypted_cache")
+			reward_type = /obj/structure/closet/crate/secure/bitrunning/decrypted
+		else
+			return sale
 	for(var/obj/offered in input_tile)
-		if(QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || trade_hub_offered_protected(offered, protected_cache))
+		// Reject unrelated objects before recursive passenger and contents checks.
+		if(!istype(offered, reward_type) || QDELETED(offered) || offered.anchored || (offered.flags_1 & HOLOGRAM_1) || overmap_freight_export_cargo(offered) || trade_hub_offered_protected(offered, protected_cache))
 			continue
-		var/base_price = 0
-		if(id == "bounty_cube" && istype(offered, /obj/item/bounty_cube))
-			var/obj/item/bounty_cube/cube = offered
-			if(!(cube.item_flags & ABSTRACT))
-				base_price = reward_cube_export.get_base_cost(cube)
-		else if(id == "decrypted_cache" && istype(offered, /obj/structure/closet/crate/secure/bitrunning/decrypted))
-			var/obj/structure/closet/crate/secure/bitrunning/decrypted/cache = offered
-			if(cache.trade_reward_intact && !cache.opened && !length(cache.get_all_contents_type(/mob)))
-				var/datum/export_report/estimate = export_item_and_contents(cache, apply_elastic = FALSE, dry_run = TRUE)
-				for(var/datum/export/export as anything in estimate.total_value)
-					base_price += estimate.total_value[export]
-				qdel(estimate)
+		// Only UI callers pass this one-snapshot cache. Zero is a valid cached appraisal.
+		var/base_price = base_price_cache?[offered]
+		if(isnull(base_price))
+			base_price = 0
+			if(id == "bounty_cube")
+				var/obj/item/bounty_cube/cube = offered
+				if(!(cube.item_flags & ABSTRACT))
+					base_price = reward_cube_export.get_base_cost(cube)
+			else
+				var/obj/structure/closet/crate/secure/bitrunning/decrypted/cache = offered
+				if(cache.trade_reward_intact && !cache.opened && !length(cache.get_all_contents_type(/mob)))
+					var/datum/export_report/estimate = export_item_and_contents(cache, apply_elastic = FALSE, dry_run = TRUE)
+					for(var/datum/export/export as anything in estimate.total_value)
+						base_price += estimate.total_value[export]
+					qdel(estimate)
+			if(islist(base_price_cache))
+				base_price_cache[offered] = base_price
 		if(base_price > 0)
 			sale[offered] = ROUND_UP(base_price * rate / 100)
 	return sale
@@ -138,7 +152,7 @@
 		qdel(reward)
 		accepted++
 	if(accepted)
-		clear_trade_pad_snapshot()
+		invalidate_trade_pad_snapshot()
 	net_payment += cube_report.total_value[reward_cube_export]
 	qdel(cube_report)
 	var/balance_before = account?.account_balance

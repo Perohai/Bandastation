@@ -99,6 +99,36 @@
 	TEST_ASSERT_EQUAL(freight_account.account_balance, expected_reward, "Repeated settlement cannot change the ship balance.")
 	TEST_ASSERT_EQUAL(length(entity.freight_finance_history), 1, "Repeated settlement cannot duplicate the ledger entry.")
 	TEST_ASSERT_EQUAL(entity.freight_reputation_for("Nanotrasen"), 60, "Repeated settlement cannot change standing.")
+	// Exercise the real bank adjustment and the optional, operation-local receipt.
+	freight_account.account_balance = 0
+	freight_account.account_debt = 300
+	var/obj/structure/closet/crate/freight_contract/debt_crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/debt_contract = allocate(__IMPLIED_TYPE__, entity, sector, "Nanotrasen", "Donk Co.", "crate", 800, debt_crate)
+	debt_contract.settling = TRUE
+	var/list/payment_receipt = list()
+	TEST_ASSERT(entity.pay_freight_contract(debt_contract, payment_receipt = payment_receipt), "The payment should settle an outstanding ship debt.")
+	TEST_ASSERT_EQUAL(payment_receipt["gross"], 800, "Receipt retains the gross fare.")
+	TEST_ASSERT_EQUAL(payment_receipt["posted_amount"], 500, "Only the net amount is available to spend.")
+	TEST_ASSERT_EQUAL(payment_receipt["debt_collected"], 300, "The receipt reports the actual debt collection.")
+	var/list/debt_entry = entity.freight_finance_history[1]
+	TEST_ASSERT_EQUAL(debt_entry["posted_amount"], payment_receipt["posted_amount"], "The receipt and ledger use the same balance delta.")
+	TEST_ASSERT_EQUAL(debt_entry["debt_collected"], payment_receipt["debt_collected"], "The receipt and ledger use the same debt delta.")
+	TEST_ASSERT_EQUAL(entity.freight_payment_notice("Тариф 800", payment_receipt, null), "Тариф 800", "A recipient without finance permission gets only the public text.")
+	operator.mind_initialize()
+	ship.record_away_crew(operator.mind)
+	TEST_ASSERT(entity.freight_has_permission(operator.mind, "FINANCE_VIEW"), "Registered crew have default financial access.")
+	TEST_ASSERT(entity.freight_payment_notice("Тариф 800", payment_receipt, operator.mind) != "Тариф 800", "A finance viewer receives the actual operation details.")
+	var/list/repeated_receipt = list()
+	TEST_ASSERT(!entity.pay_freight_contract(debt_contract, payment_receipt = repeated_receipt) && !length(repeated_receipt), "Repeating a payment creates no second receipt or payment.")
+	freight_account.account_balance = 0
+	freight_account.account_debt = 1200
+	var/obj/structure/closet/crate/freight_contract/full_debt_crate = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	var/datum/overmap_freight_contract/full_debt_contract = allocate(__IMPLIED_TYPE__, entity, sector, "Nanotrasen", "Donk Co.", "crate", 800, full_debt_crate)
+	full_debt_contract.settling = TRUE
+	var/list/full_debt_receipt = list()
+	TEST_ASSERT(entity.pay_freight_contract(full_debt_contract, payment_receipt = full_debt_receipt), "A gross payment still succeeds if fully collected for debt.")
+	TEST_ASSERT_EQUAL(full_debt_receipt["posted_amount"], 0, "A fully collected payment adds nothing to the balance.")
+	TEST_ASSERT_EQUAL(full_debt_receipt["debt_collected"], 800, "Debt collection is capped by the paid amount.")
 
 /// Free exchange notices expire unless extended, while archive entries retain their final status.
 /datum/unit_test/freight_delivery_order_lifecycle/Run()
@@ -164,6 +194,9 @@
 	TEST_ASSERT(!entity.set_ship_permissions(member.mind, REF(captain.mind), list(), TRUE), "Only the commander can change bank rights.")
 	TEST_ASSERT(entity.set_ship_permissions(captain.mind, REF(member.mind), list(), TRUE), "The captain may revoke all banking rights.")
 	TEST_ASSERT_NULL(entity.freight_finance_data(member.mind), "Revocation hides the ledger.")
+	var/list/private_receipt = list()
+	entity.write_freight_payment_receipt(private_receipt, 800, 500, 300)
+	TEST_ASSERT_EQUAL(entity.freight_payment_notice("Тариф 800", private_receipt, member.mind), "Тариф 800", "Revocation also hides details in the payment notice.")
 	TEST_ASSERT(!entity.pay_freight_bonus(member.mind, REF(captain.mind), 100), "Revocation blocks payouts.")
 	TEST_ASSERT(!entity.set_ship_permissions(captain.mind, REF(member.mind), list("PAYROLL"), TRUE), "Payroll requires ledger access.")
 	TEST_ASSERT(!entity.set_ship_permissions(captain.mind, REF(member.mind), list("FINANCE_VIEW"), FALSE), "Logistics cannot grant financial rights.")

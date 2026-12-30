@@ -38,7 +38,8 @@ export type TradeHub = {
 
 export type TradeReport = {
   sector: string | null;
-  hubs: TradeHub[] | null;
+  /** Omitted on unchanged partial updates; null explicitly clears the report. */
+  hubs?: TradeHub[] | null;
   can_refresh: BooleanLike;
   age_seconds: number | null;
   refresh_seconds: number;

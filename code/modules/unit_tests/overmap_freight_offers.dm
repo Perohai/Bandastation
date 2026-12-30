@@ -294,3 +294,133 @@
 		entity.adjust_freight_reputation(corporation, 100, "Unit test: reach maximum standing", null, FALSE)
 	entity.adjust_passenger_standing(100, "Unit test: reach maximum standing", null, FALSE)
 	TEST_ASSERT_EQUAL(entity.freight_active_contract_limit(), 10, "Perfect standing caps capacity at ten contracts.")
+
+/// The display index must use the same two predicates as the uncached offer rows and count a same-node contract only once.
+/datum/unit_test/overmap_docking/freight_offer_projection/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/datum/overmap/sector/space/local_sector = navigation.sector
+	var/datum/overmap/sector/space/foreign_sector = allocate(__IMPLIED_TYPE__)
+	// No timers are needed to exercise this read-only projection; the contract datums model each lifecycle state.
+	var/datum/overmap_freight_contract/local_trip = allocate(__IMPLIED_TYPE__, entity, local_sector, "Nanotrasen", "Donk Co.", "crate", 500, null, TRUE)
+	local_trip.accepting = FALSE
+	var/datum/overmap_freight_contract/pending_trip = allocate(__IMPLIED_TYPE__, entity, local_sector, "Donk Co.", "WitherVit", "crate", 500, null, TRUE)
+	var/datum/overmap_freight_contract/same_node = allocate(__IMPLIED_TYPE__, entity, local_sector, "Nanotrasen", "Nanotrasen", "crate", 500, null, TRUE)
+	same_node.accepting = FALSE
+	var/datum/overmap_freight_contract/foreign_trip = allocate(__IMPLIED_TYPE__, entity, foreign_sector, "WitherVit", "Ol Corp", "crate", 500, null, TRUE)
+	foreign_trip.accepting = FALSE
+	var/datum/overmap_freight_contract/completed_trip = allocate(__IMPLIED_TYPE__, entity, local_sector, "Nanotrasen", "Ol Corp", "crate", 500, null, TRUE)
+	completed_trip.accepting = FALSE
+	completed_trip.status = "completed"
+	var/datum/overmap_freight_contract/failed_trip = allocate(__IMPLIED_TYPE__, entity, local_sector, "Ol Corp", "Donk Co.", "crate", 500, null, TRUE)
+	failed_trip.accepting = FALSE
+	failed_trip.status = "failed"
+
+	var/list/projection = entity.freight_offer_projection()
+	var/list/counts = projection["active_by_corporation"]
+	var/list/destinations = projection["route_destinations"]
+	TEST_ASSERT_EQUAL(counts["Nanotrasen"], 2, "Same-node freight contributes only once, and completed contracts do not count.")
+	TEST_ASSERT_EQUAL(counts["Donk Co."], 2, "Accepting contracts contribute to the displayed node count.")
+	TEST_ASSERT_EQUAL(counts["WitherVit"], 2, "Node counts include both local accepting and foreign active contracts.")
+	TEST_ASSERT_EQUAL(counts["Ol Corp"], 1, "Failed and completed history must not affect active node counts.")
+	TEST_ASSERT(destinations["Nanotrasen"] && destinations["Donk Co."], "Local committed routes qualify for the route bonus.")
+	TEST_ASSERT(!destinations["WitherVit"] && !destinations["Ol Corp"], "Pending, foreign and historical routes cannot qualify.")
+	var/list/board = seed_freight_slots("crate", 1)
+	var/list/offer = board["offers"][1]
+	for(var/corporation in list("Nanotrasen", "Donk Co.", "WitherVit", "Ol Corp"))
+		var/list/quoted = offer.Copy()
+		quoted["destination"] = corporation
+		var/list/indexed_offer = entity.public_freight_offer(quoted, destinations)
+		var/list/live_offer = entity.public_freight_offer(quoted)
+		TEST_ASSERT_EQUAL(indexed_offer["routeBonus"], live_offer["routeBonus"], "Projected and live route bonuses must agree for [corporation].")
+		TEST_ASSERT(!indexed_offer["brief"] && !indexed_offer["specialty"], "The indexed projection must not expose private passenger data.")
+
+	pending_trip.accepting = FALSE
+	projection = entity.freight_offer_projection()
+	var/list/next_destinations = projection["route_destinations"]
+	TEST_ASSERT(next_destinations["WitherVit"] && !destinations["WitherVit"], "Each new view sees the current contract state without mutating a previous projection.")
+
+/// A bulk fresh pass must use the same unique-link semantics as the single-level resolver.
+/datum/unit_test/overmap_docking/freight_route_infrastructure
+	reservation_decks = 2
+	/// The second physical berth must be force-deleted before the base fixture restores port counters.
+	var/obj/docking_port/stationary/overmap_berth/alternate_bay
+	var/datum/overmap/site/space/alternate_site
+
+/datum/unit_test/overmap_docking/freight_route_infrastructure/Destroy()
+	if(!QDELETED(alternate_site) && alternate_site.berth == alternate_bay)
+		alternate_site.berth = null
+	alternate_site = null
+	if(!QDELETED(alternate_bay))
+		qdel(alternate_bay, force = TRUE)
+	alternate_bay = null
+	return ..()
+
+/datum/unit_test/overmap_docking/freight_route_infrastructure/Run()
+	ship.freight_carrier = TRUE
+	var/datum/overmap/ship/entity = ship.overmap_ship
+	var/datum/overmap/sector/space/sector = navigation.sector
+	var/turf/counter = space.bottom_left_turfs[reservation_decks]
+	var/turf/other_counter = space.bottom_left_turfs[1]
+	var/level_key = "[counter.z]"
+	var/other_level_key = "[other_counter.z]"
+	var/list/levels = list()
+	levels[level_key] = TRUE
+	levels[other_level_key] = TRUE
+	sector.trade_outpost_names = list("[bay.z]" = "Donk Co.")
+	var/obj/machinery/trade_hub_core/core = allocate(__IMPLIED_TYPE__, counter)
+	core.hub_id = "freight_routes_[REF(src)]"
+	var/list/index = overmap_freight_fresh_infrastructure_by_level(levels)
+	TEST_ASSERT(!index[level_key] && !index[other_level_key], "A level lacking a linked terminal is unavailable.")
+	var/obj/machinery/computer/trade_hub/terminal = allocate(__IMPLIED_TYPE__, get_step(counter, EAST))
+	terminal.hub_id = core.hub_id
+	core.set_is_operational(TRUE)
+	terminal.set_is_operational(TRUE)
+	var/obj/machinery/trade_hub_core/other_core = allocate(__IMPLIED_TYPE__, other_counter)
+	other_core.hub_id = core.hub_id
+	var/obj/machinery/computer/trade_hub/other_terminal = allocate(__IMPLIED_TYPE__, get_step(other_counter, EAST))
+	other_terminal.hub_id = other_core.hub_id
+	index = overmap_freight_fresh_infrastructure_by_level(levels)
+	TEST_ASSERT_EQUAL(index[level_key]?["core"], core, "One unique core on the requested level is returned.")
+	TEST_ASSERT_EQUAL(index[level_key]?["terminal"], terminal, "One correctly linked terminal on the requested level is returned.")
+	TEST_ASSERT_EQUAL(index[other_level_key]?["terminal"], other_terminal, "An identical link on another Z is independent.")
+	TEST_ASSERT("Donk Co." in entity.freight_available_destinations(TRUE), "A fresh route can use the available physical berth.")
+
+	var/obj/machinery/computer/trade_hub/unlinked = allocate(__IMPLIED_TYPE__, get_step(counter, NORTH))
+	unlinked.hub_id = "[core.hub_id]_unlinked"
+	index = overmap_freight_fresh_infrastructure_by_level(levels)
+	TEST_ASSERT_EQUAL(index[level_key]?["terminal"], terminal, "An unrelated terminal on the same level does not make the link ambiguous.")
+	unlinked.hub_id = core.hub_id
+	index = overmap_freight_fresh_infrastructure_by_level(levels)
+	TEST_ASSERT(!index[level_key] && index[other_level_key], "A duplicate linked terminal rejects only its own level, even after a successful lookup.")
+	TEST_ASSERT(!("Donk Co." in entity.freight_available_destinations(TRUE)), "A newly ambiguous node is excluded by fresh acceptance routes.")
+	qdel(unlinked)
+	TEST_ASSERT("Donk Co." in entity.freight_available_destinations(TRUE), "Removing a duplicate restores the fresh route.")
+
+	var/obj/machinery/trade_hub_core/duplicate_core = allocate(__IMPLIED_TYPE__, counter)
+	duplicate_core.hub_id = "[core.hub_id]_duplicate"
+	index = overmap_freight_fresh_infrastructure_by_level(levels)
+	TEST_ASSERT(!index[level_key] && index[other_level_key], "Even a differently named second core makes its level ambiguous.")
+	TEST_ASSERT(!("Donk Co." in entity.freight_available_destinations(TRUE)), "Fresh acceptance routes cannot trust a previous core.")
+	qdel(duplicate_core)
+	TEST_ASSERT("Donk Co." in entity.freight_available_destinations(TRUE), "A new pass sees the restored unique core.")
+
+	terminal.panel_open = TRUE
+	TEST_ASSERT(!("Donk Co." in entity.freight_available_destinations(TRUE)), "Fresh routes still reject an open service panel.")
+	terminal.panel_open = FALSE
+	core.set_is_operational(FALSE)
+	TEST_ASSERT(!("Donk Co." in entity.freight_available_destinations(TRUE)), "Fresh routes still reject an inoperative core.")
+	core.set_is_operational(TRUE)
+	site.failed = TRUE
+	TEST_ASSERT(!("Donk Co." in entity.freight_available_destinations(TRUE)), "The infrastructure index does not grant access to a failed berth.")
+	alternate_bay = allocate(/obj/docking_port/stationary/overmap_berth, locate(counter.x + 15, counter.y + 4, counter.z))
+	alternate_bay.width = ship.width
+	alternate_bay.height = ship.height
+	alternate_bay.setDir(EAST)
+	alternate_site = chart_berth(navigation, alternate_bay, "unit_test_freight_alternate", "Alternate bay")
+	TEST_ASSERT("Donk Co." in entity.freight_available_destinations(TRUE), "Another berth on the same level may remain available.")
+	site.failed = FALSE
+	var/list/routes = entity.freight_available_destinations(TRUE)
+	TEST_ASSERT_EQUAL(length(routes), 1, "Two available berths at one node still produce a single corporate destination.")
+	alternate_site.failed = TRUE
+	TEST_ASSERT("Donk Co." in entity.freight_available_destinations(TRUE), "Restoring the original berth enables the route.")

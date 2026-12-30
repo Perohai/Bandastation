@@ -240,8 +240,27 @@
 			return TRUE
 	return FALSE
 
+/// One synchronous display projection; accepting contracts count at their nodes, but do not qualify for a route bonus.
+/datum/overmap/ship/proc/freight_offer_projection()
+	var/list/active_by_corporation = list()
+	var/list/route_destinations = list()
+	var/datum/overmap/sector/space/sector = navigation?.sector
+	for(var/datum/overmap_freight_contract/contract as anything in freight_contracts)
+		if(contract.status != FREIGHT_CONTRACT_ACTIVE)
+			continue
+		var/source = contract.source_name
+		var/destination = contract.destination_name
+		if(istext(source))
+			active_by_corporation[source]++
+		if(istext(destination))
+			if(destination != source)
+				active_by_corporation[destination]++
+			if(!contract.accepting && contract.sector_ref?.resolve() == sector)
+				route_destinations[destination] = TRUE
+	return list("active_by_corporation" = active_by_corporation, "route_destinations" = route_destinations)
+
 /// Both clients receive the same public terms. Never serialize private passenger instructions.
-/datum/overmap/ship/proc/public_freight_offer(list/offer)
+/datum/overmap/ship/proc/public_freight_offer(list/offer, list/route_destinations)
 	var/list/result = list()
 	for(var/field in list("id", "destination", "kind", "kindLabel", "shipment", "express", "durationMinutes", "distance", "reward"))
 		result[field] = offer[field]
@@ -252,7 +271,9 @@
 	result["awardsCharter"] = terms["charter"] && !freight_charters[offer["source"]]
 	result["serviceDelta"] = terms["delta"]
 	result["distanceBonus"] = offer["reward"] - terms["delta"] - freight_quote(offer["kind"], offer["express"])
-	result["routeBonus"] = freight_en_route(offer["destination"]) ? FREIGHT_ROUTE_BONUS : 0
+	var/destination = offer["destination"]
+	var/en_route = islist(route_destinations) && istext(destination) ? route_destinations[destination] : freight_en_route(destination)
+	result["routeBonus"] = en_route ? FREIGHT_ROUTE_BONUS : 0
 	return result
 
 /// Only one strategic consignment per sender can be in transit at once.

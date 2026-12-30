@@ -57,8 +57,15 @@
 	/// Shared display snapshot of the input pad contents, rebuilt after movement or expiry.
 	var/list/trade_pad_snapshot
 	var/trade_pad_snapshot_until = 0
+	/// Watchers outlive the data snapshot briefly, so quiet TTL refreshes retain subscriptions.
 	var/datum/weakref/trade_pad_snapshot_pad
+	var/datum/weakref/trade_pad_snapshot_tile
+	/// Set of weakrefs for the currently watched input subtree.
 	var/list/trade_pad_snapshot_watchers = list()
+	var/trade_pad_snapshot_idle_at = 0
+	var/trade_pad_snapshot_idle_timer
+	/// Stale asynchronous idle callbacks cannot tear down a newer pad's watchers.
+	var/trade_pad_snapshot_watch_generation = 0
 	var/static/list/trade_pad_snapshot_signals = list(
 		COMSIG_ATOM_ENTERED,
 		COMSIG_ATOM_EXITED,
@@ -216,53 +223,101 @@
 	status = "Новый спрос: [next_request.name], квота [next_request.remaining] ед."
 	return TRUE
 
-/obj/machinery/trade_hub_core/proc/clear_trade_pad_snapshot()
-	if(islist(trade_pad_snapshot_watchers))
-		for(var/datum/weakref/watcher_ref as anything in trade_pad_snapshot_watchers)
-			var/atom/watched = watcher_ref?.resolve()
-			if(!watched)
-				continue
-			UnregisterSignal(watched, trade_pad_snapshot_signals)
-			if(istype(watched, /obj/structure/closet))
-				UnregisterSignal(watched, trade_pad_closet_signals)
-		trade_pad_snapshot_watchers.Cut()
+/// Data invalidation does not tear down the input subtree's subscriptions.
+/obj/machinery/trade_hub_core/proc/invalidate_trade_pad_snapshot()
 	trade_pad_snapshot = null
 	trade_pad_snapshot_until = 0
+
+/obj/machinery/trade_hub_core/proc/unwatch_trade_pad_atom(datum/weakref/watcher_ref)
+	var/atom/watched = watcher_ref?.resolve()
+	if(!watched)
+		return
+	UnregisterSignal(watched, trade_pad_snapshot_signals)
+	if(istype(watched, /obj/structure/closet))
+		UnregisterSignal(watched, trade_pad_closet_signals)
+
+/// Full teardown is reserved for a changed/deleted pad, core destruction or idle expiry.
+/obj/machinery/trade_hub_core/proc/clear_trade_pad_snapshot()
+	invalidate_trade_pad_snapshot()
+	trade_pad_snapshot_watch_generation++
+	if(trade_pad_snapshot_idle_timer)
+		deltimer(trade_pad_snapshot_idle_timer)
+		trade_pad_snapshot_idle_timer = null
+	trade_pad_snapshot_idle_at = 0
+	for(var/datum/weakref/watcher_ref as anything in trade_pad_snapshot_watchers)
+		unwatch_trade_pad_atom(watcher_ref)
+	trade_pad_snapshot_watchers.Cut()
 	trade_pad_snapshot_pad = null
+	trade_pad_snapshot_tile = null
 
 /obj/machinery/trade_hub_core/proc/trade_pad_snapshot_changed(datum/source)
 	SIGNAL_HANDLER
+	var/obj/machinery/trade_hub_pad/pad = trade_pad_snapshot_pad?.resolve()
+	var/turf/tile = trade_pad_snapshot_tile?.resolve()
+	if(!pad || !tile || get_turf(pad) != tile)
+		clear_trade_pad_snapshot()
+		return
+	invalidate_trade_pad_snapshot()
+
+/// One bounded idle timer per watched pad, independent of ordinary snapshot expiry.
+/obj/machinery/trade_hub_core/proc/touch_trade_pad_watchers()
+	var/idle_delay = 3 * TRADE_HUB_PAD_CACHE_TTL
+	trade_pad_snapshot_idle_at = world.time + idle_delay
+	if(!trade_pad_snapshot_idle_timer)
+		trade_pad_snapshot_idle_timer = addtimer(CALLBACK(src, PROC_REF(expire_trade_pad_watchers), trade_pad_snapshot_watch_generation), idle_delay, TIMER_STOPPABLE)
+
+/obj/machinery/trade_hub_core/proc/expire_trade_pad_watchers(generation)
+	if(generation != trade_pad_snapshot_watch_generation)
+		return
+	trade_pad_snapshot_idle_timer = null
+	var/remaining = trade_pad_snapshot_idle_at - world.time
+	if(remaining > 0)
+		trade_pad_snapshot_idle_timer = addtimer(CALLBACK(src, PROC_REF(expire_trade_pad_watchers), generation), remaining, TIMER_STOPPABLE)
+		return
 	clear_trade_pad_snapshot()
 
-/obj/machinery/trade_hub_core/proc/watch_trade_pad_atom(atom/tracked, list/seen)
-	if(QDELETED(tracked) || seen[tracked])
-		return
-	seen[tracked] = TRUE
-	RegisterSignals(tracked, trade_pad_snapshot_signals, PROC_REF(trade_pad_snapshot_changed))
-	if(istype(tracked, /obj/structure/closet))
-		RegisterSignals(tracked, trade_pad_closet_signals, PROC_REF(trade_pad_snapshot_changed))
-	trade_pad_snapshot_watchers += WEAKREF(tracked)
+/// get_all_contents() includes the turf itself, so root Entered/Exited are also watched.
+/// Keep unchanged registrations; only new or departing atoms require signal work.
+/obj/machinery/trade_hub_core/proc/refresh_trade_pad_watchers(turf/tile)
+	var/list/current_watchers = list()
+	for(var/atom/contained as anything in tile.get_all_contents())
+		var/datum/weakref/watcher_ref = WEAKREF(contained)
+		if(!watcher_ref || current_watchers[watcher_ref])
+			continue
+		current_watchers[watcher_ref] = TRUE
+		if(trade_pad_snapshot_watchers[watcher_ref])
+			continue
+		RegisterSignals(contained, trade_pad_snapshot_signals, PROC_REF(trade_pad_snapshot_changed))
+		if(istype(contained, /obj/structure/closet))
+			RegisterSignals(contained, trade_pad_closet_signals, PROC_REF(trade_pad_snapshot_changed))
+	for(var/datum/weakref/watcher_ref as anything in trade_pad_snapshot_watchers)
+		if(!current_watchers[watcher_ref])
+			unwatch_trade_pad_atom(watcher_ref)
+	trade_pad_snapshot_watchers = current_watchers
 
-/// Shared short-lived display projection of one input pad; sales re-read and clear it.
+/// Shared short-lived display projection of one input pad; trades re-read live goods.
 /obj/machinery/trade_hub_core/proc/trade_pad_snapshot(obj/machinery/trade_hub_pad/pad)
 	var/turf/tile = get_turf(pad)
 	if(QDELETED(pad) || !tile)
 		clear_trade_pad_snapshot()
 		return null
-	if(trade_pad_snapshot && trade_pad_snapshot_until > world.time && trade_pad_snapshot_pad?.resolve() == pad && trade_pad_snapshot["tile"] == tile)
+	if(trade_pad_snapshot_pad?.resolve() != pad || trade_pad_snapshot_tile?.resolve() != tile)
+		clear_trade_pad_snapshot()
+		trade_pad_snapshot_pad = WEAKREF(pad)
+		trade_pad_snapshot_tile = WEAKREF(tile)
+	touch_trade_pad_watchers()
+	if(trade_pad_snapshot && trade_pad_snapshot_until > world.time)
 		return trade_pad_snapshot
-	clear_trade_pad_snapshot()
 	var/list/snapshot = list(
 		"tile" = tile,
 		"candidates" = trade_hub_offered_goods(tile),
 		"quantities" = list(),
 		"protected" = list(),
+		"reward_base_prices" = list(),
+		"requests" = list(),
 	)
-	var/list/seen = list()
-	for(var/atom/contained as anything in tile.get_all_contents())
-		watch_trade_pad_atom(contained, seen)
+	refresh_trade_pad_watchers(tile)
 	trade_pad_snapshot = snapshot
-	trade_pad_snapshot_pad = WEAKREF(pad)
 	trade_pad_snapshot_until = world.time + TRADE_HUB_PAD_CACHE_TTL
 	return trade_pad_snapshot
 
@@ -566,11 +621,13 @@
 	return account
 
 /// Post sale income once and record the actual credited amount, including debt collection.
-/obj/machinery/trade_hub_core/proc/post_ship_sale(datum/overmap/ship/ship, datum/bank_account/account, mob/user, goods, amount, operation = "trade")
+/obj/machinery/trade_hub_core/proc/post_ship_sale(datum/overmap/ship/ship, datum/bank_account/account, mob/user, goods, amount, operation = "trade", list/payment_receipt)
 	var/balance_before = account.account_balance
 	var/debt_before = account.account_debt
 	if(!account.adjust_money(amount, "Торговый узел [hub_id]: [goods]", operation, user.real_name, name, ship.port.name))
 		return FALSE
+	if(islist(payment_receipt))
+		ship.write_freight_payment_receipt(payment_receipt, amount, account.account_balance - balance_before, max(0, debt_before - account.account_debt))
 	ship.record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
 		"type" = operation,
@@ -632,7 +689,7 @@
 	var/list/bonus_units = (cash_terminal || payout_mode == "ship" || payout_mode == "personal") ? null : list()
 	var/accepted = request.process_goods(input_tile, trade_hub_offered_goods(input_tile), bonus_units, consume = TRUE)
 	if(accepted)
-		clear_trade_pad_snapshot()
+		invalidate_trade_pad_snapshot()
 	var/message
 	if(accepted)
 		var/payment = accepted * unit_payment
@@ -842,14 +899,17 @@
 	return ..()
 
 /** Bind to one mapped core; a missing or ambiguous mapping cannot trade. */
-/obj/machinery/computer/trade_hub/proc/get_core()
+/obj/machinery/computer/trade_hub/proc/get_core(list/cores = null)
 	var/obj/machinery/trade_hub_core/core = core_ref?.resolve()
 	if(core && core.hub_id == hub_id && core.z == z)
 		return core
 	if(!hub_id)
 		return null
 	core = null
-	for(var/obj/machinery/trade_hub_core/candidate as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core))
+	// A synchronous caller may supply the same registry candidates it already collected.
+	if(isnull(cores))
+		cores = SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/trade_hub_core)
+	for(var/obj/machinery/trade_hub_core/candidate as anything in cores)
 		if(candidate.hub_id != hub_id || candidate.z != z)
 			continue
 		if(core)
@@ -963,7 +1023,7 @@
 	var/obj/machinery/trade_hub_pad/input = input_reason ? null : core.find_pad(/obj/machinery/trade_hub_pad/input)
 	var/turf/input_tile = get_turf(input)
 	var/list/snapshot = input_tile ? core.trade_pad_snapshot(input) : null
-	data["reward_market"] = core.reward_market_data(input_tile, reputation, snapshot ? snapshot["protected"] : null)
+	data["reward_market"] = core.reward_market_data(input_tile, reputation, snapshot ? snapshot["protected"] : null, snapshot ? snapshot["reward_base_prices"] : null)
 	var/list/personal_access = trade_hub_cash_access(user)
 	var/list/department_orders = command_tablet_purchase_data(user, core)
 	for(var/list/department_order as anything in department_orders)
@@ -989,13 +1049,31 @@
 	var/list/candidates = input_tile && snapshot && !core.get_trade_reason() ? snapshot["candidates"] : null
 	var/list/preview_quantities = snapshot ? snapshot["quantities"] : list()
 	var/list/protected_cache = snapshot ? snapshot["protected"] : null
+	var/list/request_previews = islist(candidates) ? snapshot["requests"] : null
 	for(var/request_type in core.requests)
 		var/datum/trade_hub_request/request = core.requests[request_type]
 		var/deadline = request.ready_at || request.renew_at
 		var/waiting_for_core = deadline && deadline <= world.time && !core.is_operational
 		var/unit_payment = core.sale_price(request.unit_reward, reputation)
-		var/list/bonus_units = cargo_access ? list() : null
-		var/ready_quantity = request.process_goods(input_tile, candidates, bonus_units, preview_quantities = preview_quantities, protected_cache = protected_cache)
+		var/list/bonus_units
+		var/ready_quantity
+		if(islist(request_previews))
+			// Identity and current limit keep replaced/restocked requests from sharing stale totals.
+			var/datum/weakref/request_ref = WEAKREF(request)
+			var/limit = request.acceptance_limit()
+			var/list/preview = request_previews[request_ref]
+			if(!preview || preview["limit"] != limit || preview["item_type"] != request.item_type || (cargo_access && isnull(preview["bonus_units"])))
+				// Only compute department bonuses when at least one authorized viewer needs them.
+				var/list/raw_bonus = cargo_access ? list() : null
+				var/quantity = request.process_goods(input_tile, candidates, raw_bonus, preview_quantities = preview_quantities, protected_cache = protected_cache)
+				preview = list("limit" = limit, "item_type" = request.item_type, "quantity" = quantity, "bonus_units" = raw_bonus)
+				request_previews[request_ref] = preview
+			ready_quantity = preview["quantity"]
+			if(cargo_access)
+				bonus_units = preview["bonus_units"]
+		else
+			bonus_units = cargo_access ? list() : null
+			ready_quantity = request.process_goods(input_tile, candidates, bonus_units, preview_quantities = preview_quantities, protected_cache = protected_cache)
 		var/list/bonuses = list()
 		for(var/department_id in bonus_units)
 			bonuses += list(list(

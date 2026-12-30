@@ -6,6 +6,8 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	var/list/archive = list()
 	var/serial = 0
 	var/version = 0
+	/// Only display maintenance is coalesced; mutations still prune against live state.
+	var/last_display_prune_at
 
 /datum/delivery_board/Destroy()
 	QDEL_LIST_ASSOC_VAL(orders)
@@ -118,6 +120,13 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 	if(changed)
 		version++
 	return changed
+
+/// Multiple windows reading during the same world tick share one maintenance pass.
+/datum/delivery_board/proc/prune_orders_for_display()
+	if(!isnull(last_display_prune_at) && last_display_prune_at == world.time)
+		return
+	prune_orders()
+	last_display_prune_at = world.time
 
 /datum/delivery_board/proc/trim_archive()
 	var/trimmed = FALSE
@@ -262,7 +271,7 @@ GLOBAL_DATUM_INIT(delivery_board, /datum/delivery_board, new)
 		return list("denied" = TRUE)
 	var/obj/docking_port/mobile/overmap_ship/hull = istype(account, /obj/docking_port/mobile/overmap_ship) ? account : null
 	var/datum/delivery_board/board = GLOB.delivery_board
-	board.prune_orders()
+	board.prune_orders_for_display()
 	// Reuse display data only. Every action still checks live credentials and order state.
 	if(!rows || seen_version != board.version || viewer_ref?.resolve() != user.mind || account_ref?.resolve() != account)
 		viewer_ref = WEAKREF(user.mind)

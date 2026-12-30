@@ -1,3 +1,7 @@
+/// The native console has one exclusive operator session; boarding uses its own presentation.
+/proc/overmap_freight_console_page_allowed(page, carrier)
+	return page == "manifest" || (carrier && page == "offers")
+
 /obj/item/circuitboard/computer/freight_contract
 	name = "freight contract console"
 	build_path = /obj/machinery/computer/camera_advanced/freight_contract
@@ -22,6 +26,7 @@
 	/// A PDA borrows this mapped console; no separate eye or map is created.
 	var/datum/weakref/pda_program_ref
 	var/session_generation = 0
+	var/active_freight_page = "offers"
 	var/camera_mode = FALSE
 	var/datum/freight_operation_session/freight_session
 	var/datum/freight_reputation_view/reputation_view
@@ -81,7 +86,7 @@
 		found = candidate
 	return found
 
-/obj/machinery/computer/camera_advanced/freight_contract/proc/get_cargo_camera(obj/docking_port/mobile/overmap_ship/hull = get_hull())
+/obj/machinery/computer/camera_advanced/freight_contract/proc/get_cargo_camera(obj/docking_port/mobile/overmap_ship/hull = get_hull(), fresh = FALSE)
 	RETURN_TYPE(/obj/machinery/camera/freight_contract)
 	if(boarding_ref)
 		hull = boarding_receiver(hull)
@@ -90,19 +95,19 @@
 		return null
 	if(session_camera_ref)
 		var/obj/machinery/camera/freight_contract/pinned = session_camera_ref.resolve()
-		return pinned?.can_use() && pinned.cargo_link == cargo_link && hull_contains(pinned, hull) && ship.get_freight_camera_for_deck(cargo_link, pinned.z) == pinned ? pinned : null
+		return pinned?.can_use() && pinned.cargo_link == cargo_link && hull_contains(pinned, hull) && ship.get_freight_camera_for_deck(cargo_link, pinned.z, fresh) == pinned ? pinned : null
 
 	// A ship may have one freight camera per deck. A local console prefers its own deck;
 	// an outpost console uses the hull's primary deck and then the first valid camera deck.
 	var/turf/console_turf = get_turf(src)
 	var/deck_z = hull_contains(src, hull) ? console_turf.z : hull.z
-	var/obj/machinery/camera/freight_contract/camera = ship.get_freight_camera_for_deck(cargo_link, deck_z)
+	var/obj/machinery/camera/freight_contract/camera = ship.get_freight_camera_for_deck(cargo_link, deck_z, fresh)
 	if(camera)
 		return camera
-	var/list/available_decks = ship.get_freight_camera_decks(cargo_link)
+	var/list/available_decks = ship.get_freight_camera_decks(cargo_link, fresh)
 	if(!length(available_decks))
 		return null
-	return ship.get_freight_camera_for_deck(cargo_link, available_decks[1])
+	return ship.get_freight_camera_for_deck(cargo_link, available_decks[1], fresh)
 
 /obj/machinery/computer/camera_advanced/freight_contract/proc/operator_access(mob/living/user, obj/docking_port/mobile/overmap_ship/hull)
 	return istype(user) && user.client && Adjacent(user) && !panel_open && can_interact(user) && (!issilicon(user) || HAS_SILICON_ACCESS(user)) && overmap_freight_crew_member(user.mind, hull)
@@ -159,6 +164,7 @@
 	session_hull_ref = WEAKREF(hull)
 	session_camera_ref = null
 	session_generation++
+	active_freight_page = "offers"
 	camera_mode = FALSE
 	QDEL_NULL(freight_session)
 	freight_session = new(operator, hull.overmap_ship, null, FALSE, src)
@@ -186,6 +192,7 @@
 	session_hull_ref = WEAKREF(ship.port)
 	session_camera_ref = WEAKREF(camera)
 	session_generation++
+	active_freight_page = "offers"
 	freight_session = new(user, ship, null, TRUE, src)
 	if(!open_camera_session(user))
 		unset_machine()
@@ -196,7 +203,7 @@
 	if(camera_mode || !base_session_valid(user))
 		return FALSE
 	var/obj/docking_port/mobile/overmap_ship/hull = get_hull(user)
-	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull)
+	var/obj/machinery/camera/freight_contract/camera = get_cargo_camera(hull, TRUE)
 	if(!camera)
 		balloon_alert(user, "грузовая камера недоступна")
 		return FALSE
@@ -375,12 +382,12 @@
 			ui.close()
 			ui = null
 		else
-			ui.watch_ship_updates(camera_mode || boarding_ref ? null : get_hull()?.overmap_ship, "freight")
+			ui.watch_ship_updates(camera_mode || boarding_ref ? null : get_hull()?.overmap_ship, "freight", active_freight_page == "manifest" || !get_hull()?.freight_carrier)
 			ui.send_update()
 			return ui
 	ui = new(user, src, interface, title)
 	ui.window_key = "[REF(src)]-[interface]"
-	ui.watch_ship_updates(camera_mode || boarding_ref ? null : get_hull()?.overmap_ship, "freight")
+	ui.watch_ship_updates(camera_mode || boarding_ref ? null : get_hull()?.overmap_ship, "freight", active_freight_page == "manifest" || !get_hull()?.freight_carrier)
 	if(!ui.open())
 		qdel(ui)
 		return null
@@ -408,35 +415,45 @@
 	var/can_accept = can_view && ("ACCEPT" in permissions)
 	var/can_deliver = can_view && ("DELIVER" in permissions)
 	var/carrier = !!hull?.freight_carrier
+	var/page = carrier && active_freight_page == "offers" ? "offers" : "manifest"
 	if(can_view)
 		active_count = ship.active_freight_contract_count()
 		if(carrier && source_name)
-			var/list/board_offers = ship.visible_freight_offers(source_name, ship.freight_routes(source_name))
-			if(length(board_offers))
-				var/placement_issue
-				var/clear_heavy
-				var/manual_ready
-				var/passenger_ready
-				var/available = can_accept && world.time >= ship.freight_next_offer && active_count + length(ship.freight_reservations) < active_limit
-				for(var/list/offer as anything in board_offers)
-					var/kind = offer["kind"]
-					if(available && kind == FREIGHT_KIND_HEAVY && camera_active && isnull(clear_heavy))
-						placement_issue = overmap_freight_placement_issue(tile, FREIGHT_KIND_HEAVY, hull, camera)
-						if(!placement_issue && ship.freight_tile_reserved(tile, FREIGHT_KIND_HEAVY))
-							placement_issue = "Площадка уже зарезервирована."
-						clear_heavy = !placement_issue
-					else if(available && kind == FREIGHT_KIND_PASSENGER && isnull(passenger_ready))
-						passenger_ready = !ship.freight_pending && world.time >= ship.freight_passenger_retry_at && !!ship.manual_freight_spawn_tile(kind, terminal)
-					else if(available && kind != FREIGHT_KIND_PASSENGER && kind != FREIGHT_KIND_HEAVY && isnull(manual_ready))
-						manual_ready = !!ship.manual_freight_spawn_tile(FREIGHT_KIND_CRATE, terminal)
-					var/list/public_offer = ship.public_freight_offer(offer)
-					if(kind == FREIGHT_KIND_HEAVY)
-						public_offer["placementIssue"] = placement_issue
-					public_offer["ready"] = !!(kind == FREIGHT_KIND_HEAVY ? clear_heavy : (kind == FREIGHT_KIND_PASSENGER ? passenger_ready : manual_ready))
-					offers += list(public_offer)
-		var/manual_console_available = !QDELETED(user) && user.Adjacent(src) && user.can_perform_action(src)
-		contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver, manual_console_available)
+			var/list/routes = ship.freight_routes(source_name)
+			if(page == "offers")
+				var/list/board_offers = ship.visible_freight_offers(source_name, routes)
+				if(length(board_offers))
+					var/list/projection = ship.freight_offer_projection()
+					var/placement_issue
+					var/clear_heavy
+					var/manual_ready
+					var/passenger_ready
+					var/available = can_accept && world.time >= ship.freight_next_offer && active_count + length(ship.freight_reservations) < active_limit
+					for(var/list/offer as anything in board_offers)
+						var/kind = offer["kind"]
+						if(available && kind == FREIGHT_KIND_HEAVY && camera_active && isnull(clear_heavy))
+							placement_issue = overmap_freight_placement_issue(tile, FREIGHT_KIND_HEAVY, hull, camera)
+							if(!placement_issue && ship.freight_tile_reserved(tile, FREIGHT_KIND_HEAVY))
+								placement_issue = "Площадка уже зарезервирована."
+							clear_heavy = !placement_issue
+						else if(available && kind == FREIGHT_KIND_PASSENGER && isnull(passenger_ready))
+							passenger_ready = !ship.freight_pending && world.time >= ship.freight_passenger_retry_at && !!ship.manual_freight_spawn_tile(kind, terminal)
+						else if(available && kind != FREIGHT_KIND_PASSENGER && kind != FREIGHT_KIND_HEAVY && isnull(manual_ready))
+							manual_ready = !!ship.manual_freight_spawn_tile(FREIGHT_KIND_CRATE, terminal)
+						var/list/public_offer = ship.public_freight_offer(offer, projection["route_destinations"])
+						if(kind == FREIGHT_KIND_HEAVY)
+							public_offer["placementIssue"] = placement_issue
+						public_offer["ready"] = !!(kind == FREIGHT_KIND_HEAVY ? clear_heavy : (kind == FREIGHT_KIND_PASSENGER ? passenger_ready : manual_ready))
+						offers += list(public_offer)
+			else
+				// Keep offer refill and expiry semantics independent of the visible tab.
+				ship.freight_board(source_name, routes)
+		if(page == "manifest")
+			var/manual_console_available = !QDELETED(user) && user.Adjacent(src) && user.can_perform_action(src)
+			contracts = ship.freight_manifest(camera_active ? tile : null, source_name, can_deliver, manual_console_available)
 	return list(
+		"page" = page,
+		"generation" = session_generation,
 		"canAccept" = can_accept,
 		"canDeliver" = can_deliver,
 		"carrier" = carrier,
@@ -486,6 +503,10 @@
 		ui = new(user, src, "FreightReputation", "Репутация корпораций")
 		if(!ui.open())
 			qdel(ui)
+			return
+	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
+	var/obj/docking_port/mobile/overmap_ship/hull = console?.get_hull()
+	ui.watch_ship_updates(hull?.overmap_ship, "freight")
 
 /datum/freight_reputation_view/ui_data(mob/user)
 	var/obj/machinery/computer/camera_advanced/freight_contract/console = console_ref?.resolve()
@@ -525,6 +546,13 @@
 	if(!ship?.freight_has_permission(user.mind, "VIEW"))
 		return FALSE
 	switch(action)
+		if("select_page")
+			var/page = params["page"]
+			if(params["generation"] != session_generation || !overmap_freight_console_page_allowed(page, hull.freight_carrier))
+				return FALSE
+			active_freight_page = page
+			ui.watch_ship_updates(camera_mode ? null : ship, "freight", page == "manifest")
+			return TRUE
 		if("open_camera")
 			return open_camera_session(user)
 		if("close_camera")
@@ -599,6 +627,7 @@
 		session_hull_ref = null
 		session_camera_ref = null
 		session_generation++
+		active_freight_page = "offers"
 		camera_mode = FALSE
 		SStgui.close_uis(src)
 		QDEL_NULL(reputation_view)
@@ -627,6 +656,7 @@
 	session_hull_ref = null
 	session_camera_ref = null
 	session_generation++
+	active_freight_page = "offers"
 	SStgui.close_uis(src)
 	QDEL_NULL(reputation_view)
 	end_processing()

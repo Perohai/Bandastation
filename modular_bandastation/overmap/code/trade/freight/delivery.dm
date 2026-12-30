@@ -123,14 +123,16 @@
 		return null
 	if(!overmap_freight_physical_dock(nav) && !nav.berth_operation)
 		return null
+	var/node = sector.trade_outpost_names?["[tile.z]"]
+	if(!overmap_freight_is_corporation(node))
+		return null
 	// Transit across the physically docked node is valid even if its terminal is offline.
 	// Delivery itself still requires the exact terminal area and one-tile proximity.
 	var/area/tile_area = get_area(tile)
 	for(var/obj/docking_port/mobile/other as anything in SSshuttle.mobile_docking_ports)
 		if(other != port && other.shuttle_areas?[tile_area])
 			return null
-	var/node = sector.trade_outpost_names?["[tile.z]"]
-	return overmap_freight_is_corporation(node) ? node : null
+	return node
 
 /// Conservative spawn envelope for an unprotected human. Values are in kPa and kelvin.
 /proc/overmap_freight_passenger_air_safe(datum/gas_mixture/air)
@@ -178,20 +180,25 @@
 
 /// Physical presence at a validated local desk is shared by delivery and independent escape.
 /datum/overmap/ship/proc/freight_payload_at_desk(atom/movable/payload, obj/machinery/computer/trade_hub/terminal, list/terminal_context)
-	if(QDELETED(payload) || !isturf(payload.loc) || freight_payload_on_hull(payload, port) || manual_freight_node(payload) != terminal_context["outpost"])
+	if(QDELETED(payload) || !isturf(payload.loc))
 		return FALSE
 	var/turf/tile = payload.loc
 	if(!istype(payload, /obj/structure/shipping_container/freight_contract))
-		return get_area(tile) == get_area(terminal) && get_dist(tile, terminal) == 1
-	var/obj/structure/shipping_container/freight_contract/container = payload
-	var/near_terminal = FALSE
-	for(var/turf/occupied as anything in container.locs)
-		// A partial overlap fails the all-on-hull check but is not a completed unload.
-		if(port.contains_deck(occupied.z) && port.shuttle_areas[get_area(occupied)])
+		if(get_area(tile) != get_area(terminal) || get_dist(tile, terminal) != 1)
 			return FALSE
-		if(get_area(occupied) == get_area(terminal) && get_dist(occupied, terminal) == 1)
-			near_terminal = TRUE
-	return near_terminal
+	else
+		var/obj/structure/shipping_container/freight_contract/container = payload
+		var/near_terminal = FALSE
+		for(var/turf/occupied as anything in container.locs)
+			// A partial overlap fails the all-on-hull check but is not a completed unload.
+			if(port.contains_deck(occupied.z) && port.shuttle_areas[get_area(occupied)])
+				return FALSE
+			if(get_area(occupied) == get_area(terminal) && get_dist(occupied, terminal) == 1)
+				near_terminal = TRUE
+		if(!near_terminal)
+			return FALSE
+	// Only locally eligible payloads require the global other-hull check.
+	return !freight_payload_on_hull(payload, port) && manual_freight_node(payload) == terminal_context["outpost"]
 
 /datum/overmap/ship/proc/manual_freight_hostile_surrender_valid(datum/overmap_freight_contract/contract, obj/machinery/computer/trade_hub/terminal, obj/machinery/computer/camera_advanced/freight_contract/console, list/terminal_context)
 	if(QDELETED(contract))
@@ -266,7 +273,8 @@
 	// simultaneous or repeated settlement of the same operation.
 	contract.trip_rating = 0
 	contract.trip_review = null
-	if(!contract.pay_route_fare(src))
+	var/list/payment_receipt = list()
+	if(!contract.pay_route_fare(src, payment_receipt = payment_receipt))
 		return FALSE
 	contract.trip_rating_locked = TRUE
 	contract.status = FREIGHT_CONTRACT_NEUTRALIZED
@@ -278,7 +286,7 @@
 		agent.arrival.completed = TRUE
 	contract.finish_tracking()
 	contract.end_passenger_role()
-	notify_freight_crew("[contract.payload_name]: [contract.failure_reason]. Начислено [contract.reward] кр. (100% тарифа), репутация не изменена.", dispatch = TRUE)
+	notify_freight_payment("[contract.payload_name]: [contract.failure_reason]. Тариф: [payment_receipt["gross"]] кр. (100%), репутация не изменена.", payment_receipt)
 	return TRUE
 
 /// Manual settlement never forceMoves a passenger. The client may only request a contract
@@ -322,7 +330,7 @@
 		to_chat(user, span_warning("Для сдачи опасного пассажира доставьте его к терминалу живым и в наручниках."))
 		return FALSE
 	contract.end_passenger_role()
-	to_chat(user, span_notice("Пленный передан торговому узлу. Начислена премия за задержание."))
+	to_chat(user, span_notice("Пленный передан торговому узлу. Премия за задержание включена в тариф операции."))
 	return TRUE
 
 /// Complete the validated handoff synchronously, then collect feedback from the observer.
@@ -385,6 +393,8 @@
 		crate.freight_late_delivery = claim
 		freight_late_crates |= WEAKREF(crate)
 		return FALSE
+	var/list/payment_receipt = list()
+	write_freight_payment_receipt(payment_receipt, amount, account.account_balance - balance_before, max(0, debt_before - account.account_debt))
 	record_freight_transaction(list(
 		"time" = round_timestamp("hh:mm"),
 		"type" = "freight_late",
@@ -409,9 +419,8 @@
 		manifest.update_appearance()
 		manifest.forceMove(drop_tile)
 	qdel(crate)
-	var/message = "Просроченный ящик принят. Начислено [amount] кр. (20% тарифа); репутация не изменена."
-	to_chat(operator, span_notice(message))
-	notify_freight_crew(message, "VIEW", operator.mind, TRUE)
+	var/message = "Просроченный ящик принят. Тариф поздней сдачи: [payment_receipt["gross"]] кр. (20% тарифа); репутация не изменена."
+	notify_freight_payment(message, payment_receipt, operator, operator_direct = TRUE)
 	return TRUE
 
 /// The actual desk provides physical handover even when the ship camera or PDA is broken.

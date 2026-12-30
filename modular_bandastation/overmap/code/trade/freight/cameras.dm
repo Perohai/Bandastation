@@ -3,6 +3,8 @@
 	var/list/freight_camera_deck_refs = list()
 	var/list/freight_camera_deck_scan_retry = list()
 	var/list/freight_camera_deck_cache_until = list()
+	/// The available-deck projection distinguishes an empty snapshot from an absent entry.
+	var/list/freight_camera_available_decks = list()
 
 /// Resolve the unique freight camera for one physical deck.
 /// Multiple cameras with the same link on the same deck are treated as ambiguous.
@@ -39,9 +41,24 @@
 	return found
 
 /// Return only decks with exactly one active freight camera for this hull and cargo link.
-/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link)
+/datum/overmap/ship/proc/get_freight_camera_decks(cargo_link, fresh = FALSE)
 	if(QDELETED(port) || !is_registered() || !istext(cargo_link) || !length(cargo_link))
 		return list()
+
+	var/list/snapshot = freight_camera_available_decks[cargo_link]
+	var/datum/weakref/hull_ref = snapshot?["hull"]
+	if(!fresh && snapshot && hull_ref?.resolve() == port && world.time < snapshot["until"])
+		var/list/cached_decks = snapshot["decks"]
+		var/valid = TRUE
+		for(var/deck_z in cached_decks)
+			var/cache_key = "[cargo_link]#[deck_z]"
+			var/datum/weakref/camera_ref = freight_camera_deck_refs[cache_key]
+			var/obj/machinery/camera/freight_contract/cached = camera_ref?.resolve()
+			if(QDELETED(cached) || cached.z != deck_z || cached.cargo_link != cargo_link || !cached.can_use() || !overmap_freight_camera_belongs_to_hull(cached, port))
+				valid = FALSE
+				break
+		if(valid)
+			return cached_decks.Copy()
 
 	var/list/by_deck = list()
 	for(var/obj/machinery/camera/freight_contract/camera as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/camera/freight_contract))
@@ -63,6 +80,11 @@
 		freight_camera_deck_cache_until[cache_key] = world.time + FREIGHT_CAMERA_CACHE_TTL
 		freight_camera_deck_scan_retry -= cache_key
 		available_decks += camera.z
+	freight_camera_available_decks[cargo_link] = list(
+		"hull" = WEAKREF(port),
+		"until" = world.time + FREIGHT_CAMERA_CACHE_TTL,
+		"decks" = available_decks.Copy(),
+	)
 	return available_decks
 
 /// Resolve a single unambiguous deck for callers without a deck selector.

@@ -58,6 +58,10 @@
 	/// Registered before possession, but not settleable until acceptance commits.
 	var/accepting = FALSE
 	var/settling = FALSE
+	/// A single asynchronous ghost poll owns this incident until it returns.
+	var/list/stowaway_claim
+	/// The short possession step must finish before the incident timeout reports its result.
+	var/stowaway_transfer_pending = FALSE
 	var/handing_off = FALSE
 	var/deadline_timer
 	var/audit_timer
@@ -164,18 +168,24 @@
 
 /// Track every movable ancestor so briefly moving a container cannot hide its passenger off-hull.
 /datum/overmap_freight_contract/proc/refresh_payload_holder_signals()
-	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
-		var/atom/movable/old_holder = holder_ref?.resolve()
-		if(old_holder)
-			UnregisterSignal(old_holder, COMSIG_MOVABLE_MOVED)
-	payload_holder_refs.Cut()
+	var/list/new_holders = list()
 	var/atom/movable/payload = payload_ref?.resolve()
 	var/atom/current_location = payload?.loc
 	while(ismovable(current_location))
 		var/atom/movable/holder = current_location
-		RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(payload_holder_moved))
-		payload_holder_refs += WEAKREF(holder)
+		new_holders += WEAKREF(holder)
 		current_location = holder.loc
+	if(freight_holder_chain_unchanged(payload_holder_refs, new_holders))
+		return
+	for(var/datum/weakref/holder_ref as anything in payload_holder_refs)
+		var/atom/movable/old_holder = holder_ref?.resolve()
+		if(old_holder)
+			UnregisterSignal(old_holder, COMSIG_MOVABLE_MOVED)
+	payload_holder_refs = new_holders
+	for(var/datum/weakref/holder_ref as anything in new_holders)
+		var/atom/movable/holder = holder_ref?.resolve()
+		if(holder)
+			RegisterSignal(holder, COMSIG_MOVABLE_MOVED, PROC_REF(payload_holder_moved))
 
 /datum/overmap_freight_contract/proc/payload_holder_moved(atom/movable/source)
 	SIGNAL_HANDLER
@@ -257,6 +267,8 @@
 	incident_deadline = null
 	incident = null
 	incident_roll_pending = FALSE
+	stowaway_claim = null
+	stowaway_transfer_pending = FALSE
 	if(deadline_timer)
 		deltimer(deadline_timer)
 		deadline_timer = null
@@ -417,11 +429,11 @@
 		return reward
 	return max(1, round(reward * (100 + 5 * freight_paperwork_result) / 100))
 
-/datum/overmap_freight_contract/proc/pay_route_fare(datum/overmap/ship/ship, detention_bonus_amount = 0)
+/datum/overmap_freight_contract/proc/pay_route_fare(datum/overmap/ship/ship, detention_bonus_amount = 0, list/payment_receipt)
 	if(route_bonus_pending)
 		route_bonus = FREIGHT_ROUTE_BONUS
 		reward += route_bonus
-	if(!ship?.pay_freight_contract(src, detention_bonus_amount))
+	if(!ship?.pay_freight_contract(src, detention_bonus_amount, payment_receipt))
 		reward -= route_bonus
 		route_bonus = 0
 		return FALSE
@@ -434,21 +446,20 @@
 	if(accepting || status != FREIGHT_CONTRACT_ACTIVE || hostile_mission_completed())
 		return FALSE
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
+	var/list/payment_receipt = list()
 	if(seized)
 		var/node = ship?.freight_current_outpost(TRUE)
 		if(!pay_reward || !node || !settling || reward_paid)
 			return FALSE
 		destination_name = node
-		if(!ship.pay_freight_contract(src))
+		if(!ship.pay_freight_contract(src, payment_receipt = payment_receipt))
 			destination_name = "Любой торговый узел"
 			return FALSE
 		status = FREIGHT_CONTRACT_COMPLETED
 		resolved_at = world.time
 		finish_tracking()
-		var/receipt = "Узел [node] выкупил [payload_name] за [reward] кр."
-		if(operator)
-			to_chat(operator, span_notice(receipt))
-		ship.notify_freight_crew(receipt, "VIEW", operator?.mind, TRUE)
+		var/receipt = "Узел [node] выкупил [payload_name]. Цена выкупа: [payment_receipt["gross"]] кр."
+		ship.notify_freight_payment(receipt, payment_receipt, operator, operator_direct = TRUE)
 		return TRUE
 	var/old_reward = reward
 	if(pay_reward)
@@ -465,7 +476,7 @@
 	var/invoice_penalty = pay_reward && kind != FREIGHT_KIND_PASSENGER && freight_invoice_penalty_due(manifest_status)
 	if(invoice_penalty)
 		reward = max(1, round(reward * 0.75))
-	if(pay_reward && !pay_route_fare(ship))
+	if(pay_reward && !pay_route_fare(ship, payment_receipt = payment_receipt))
 		reward = old_reward
 		return FALSE
 	paperwork_delta = after_paperwork - old_reward
@@ -484,9 +495,11 @@
 		if(tag_owner?.operation == "tag" && tag_owner.mission)
 			tag_owner.mission.completed = TRUE
 			log_game("Freight [operation_id] arrived with a competitor tag.")
-		stamp_freight_delivery_manifest(manifest_status)
-		if(manifest_status in list("missing", "damaged", "substituted", "detected"))
-			ship?.notify_freight_crew("Приёмка [payload_name]: оригинальные реквизиты не подтверждены; оформляется официальный дубликат. Ранее зафиксированный саботаж учитывается отдельно.", dispatch = TRUE)
+		var/stamp_result = stamp_freight_delivery_manifest(manifest_status)
+		if(stamp_result == "duplicate_created")
+			ship?.notify_freight_crew("Приёмка [payload_name]: оформлен официальный дубликат. Ранее зафиксированный саботаж учитывается отдельно.", dispatch = TRUE)
+		else if(stamp_result == "reattached_original")
+			ship?.notify_freight_crew("Приёмка [payload_name]: оригинальная накладная восстановлена и сверена.", dispatch = TRUE)
 	var/datum/antagonist/freight_agent/agent = passenger_agent?.resolve()
 	if(agent?.owner?.current && agent.owner.current == payload_ref?.resolve() && agent.owner.current.stat != DEAD && (!agent.hostile || agent.mission?.completed))
 		agent.arrival.completed = TRUE
@@ -503,21 +516,21 @@
 		ship?.record_freight_passenger_review(src)
 		var/review = trip_rating ? "[trip_rating]/5" : "без оценки"
 		var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
-		ship?.notify_freight_crew("Оценка поездки: [review]. Пассажирская репутация: [standing_label]. Тариф [fare_before_rating] кр., выплата [reward] кр.")
+		ship?.notify_freight_crew("Оценка поездки: [review]. Пассажирская репутация: [standing_label]. Исходный тариф [fare_before_rating] кр., итоговый тариф [reward] кр.")
 		var/mob/living/passenger = payload_ref?.resolve()
 		if(passenger?.client)
-			to_chat(passenger, span_notice("Поездка завершена. [review]. Перевозчику выплачено [reward] кр."))
+			to_chat(passenger, span_notice("Поездка завершена. [review]. Итоговый тариф перевозчика: [reward] кр."))
 	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
 	var/message = "Контракт [payload_name] завершён. Репутация: [standing_label]."
 	if(pay_reward)
-		message += " Кораблю начислено [reward] кр."
+		message += " Итоговый тариф: [payment_receipt["gross"]] кр."
 	if(kind == FREIGHT_KIND_PASSENGER && pay_reward && !trip_rating)
-		message += " Оценка пассажира может изменить выплату."
-	// One completion message per recipient, even when the operator is a captain or QM.
-	if(operator?.client)
-		if(!ship?.notify_freight_member(operator.mind, message))
-			to_chat(operator, span_notice(message))
-	ship?.notify_freight_crew(message, "VIEW", operator?.mind, TRUE)
+		message += " Оценка пассажира может изменить итоговый тариф."
+	// One completion message per recipient, with financial details only for authorised crew.
+	if(!QDELETED(ship))
+		ship.notify_freight_payment(message, payment_receipt, operator)
+	else if(operator?.client)
+		to_chat(operator, span_notice(message))
 	return TRUE
 
 /// Arresting and handing over a hostile passenger pays the ordinary fare plus a half-fare bonus.
@@ -530,6 +543,7 @@
 		return FALSE
 	var/paid_reward = 0
 	var/paid_bonus = 0
+	var/list/payment_receipt = list()
 	if(reward_fraction)
 		if(!isnum(reward_fraction) || reward_fraction <= 0 || reward_fraction > 1)
 			return FALSE
@@ -538,7 +552,7 @@
 		var/bonus_amount = round(full_fare * reward_fraction)
 		var/was_settling = settling
 		settling = TRUE
-		if(!pay_route_fare(ship, bonus_amount))
+		if(!pay_route_fare(ship, bonus_amount, payment_receipt))
 			reward = full_fare
 			fare_before_rating = null
 			settling = was_settling
@@ -560,7 +574,7 @@
 	finish_tracking()
 	var/standing_label = reputation_delta > 0 ? "+[reputation_delta]" : "[reputation_delta]"
 	if(paid_reward)
-		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован. Обычная выплата: [paid_reward] кр. + премия за задержание: [paid_bonus] кр. (50% тарифа), пассажирская репутация [standing_label].")
+		ship.notify_freight_payment("[payload_name]: [reason]. Контракт нейтрализован. Тариф: [paid_reward] кр. + премия за задержание: [paid_bonus] кр. (50% тарифа), пассажирская репутация [standing_label].", payment_receipt, dispatch = FALSE)
 	else
 		ship.notify_freight_crew("[payload_name]: [reason]. Контракт нейтрализован без выплаты.")
 	return TRUE

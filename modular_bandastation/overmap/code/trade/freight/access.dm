@@ -216,6 +216,9 @@
 	var/datum/computer_file/program/freight_manager/target_program = target.freight_manager_program_ref?.resolve()
 	if(target_program?.ship_ref?.resolve() == src)
 		target_program.queue_freight_refresh()
+	var/datum/computer_file/program/freight_manager/notification_program = target.freight_notification_program_ref?.resolve()
+	if(notification_program?.notification_ship_ref?.resolve() == src && !freight_has_permission(target, "VIEW"))
+		notification_program.clear_notification_binding()
 	notify_freight_crew("[event]: [notification_actor_name] изменил права доступа для [notification_target_name].", "MANAGE_ACCESS")
 	if(("PURCHASE" in permissions) && !("PURCHASE" in old_permissions))
 		notify_freight_member(target, "Капитан разрешил вам покупать и продавать товары через счёт корабля. При стыковке терминал выберет этот счёт автоматически.", "PURCHASE")
@@ -226,17 +229,48 @@
 		notify_freight_member(target, "Капитан изменил ваши разрешения корабельной логистики.", "VIEW")
 	return TRUE
 
-/// Notify one authorized crew member and update the active Freight Manager through its mind weakref.
-/datum/overmap/ship/proc/notify_freight_member(datum/mind/recipient, message, required_permission = "VIEW")
-	if(!recipient?.current?.client || !freight_has_permission(recipient, required_permission))
+/// Resolve one owned endpoint. Devices issued with the app already installed need not open it first.
+/datum/overmap/ship/proc/freight_notification_program(datum/mind/recipient)
+	var/mob/living/person = recipient?.current
+	if(!istype(person) || QDELETED(person) || person.mind != recipient || person.stat == DEAD || !freight_has_permission(recipient, "VIEW"))
+		return null
+	var/datum/computer_file/program/freight_manager/program = recipient.freight_notification_program_ref?.resolve()
+	if(program)
+		if(program.notification_binding_valid(src, recipient))
+			if(program.computer.enabled)
+				return program
+		else if(program.notification_mind_ref?.resolve() == recipient)
+			program.clear_notification_binding()
+	// Only notification events need this fallback; never scan inventories during UI updates.
+	for(var/obj/item/modular_computer/pda/device in person.get_all_contents_type(/obj/item/modular_computer/pda))
+		if(!device.enabled)
+			continue
+		var/datum/computer_file/program/freight_manager/candidate = device.find_file_by_name("freight_manager")
+		if(istype(candidate) && candidate.bind_notification_recipient(person, src))
+			return candidate
+	return null
+
+/// A queued alert retains the permission and audience of the original event.
+/datum/overmap/ship/proc/freight_notification_allowed(datum/mind/recipient, required_permission, crew_scope)
+	if(!freight_has_permission(recipient, required_permission))
+		return FALSE
+	if(isnull(crew_scope))
+		return TRUE
+	if(crew_scope == "captain")
+		return freight_is_captain(recipient)
+	if(crew_scope == "dispatch")
+		return freight_is_captain(recipient) || freight_has_permission(recipient, "ACCEPT") || freight_has_permission(recipient, "DELIVER")
+	return FALSE
+
+/// Notify one authorized crew member and deliver a generic alert to their owned Freight Manager.
+/datum/overmap/ship/proc/notify_freight_member(datum/mind/recipient, message, required_permission = "VIEW", crew_scope)
+	var/mob/living/person = recipient?.current
+	if(QDELETED(person) || !istype(person) || person.mind != recipient || !person.client || !freight_notification_allowed(recipient, required_permission, crew_scope))
 		return FALSE
 	try
-		to_chat(recipient.current, span_notice(message))
-		var/datum/computer_file/program/freight_manager/program = recipient.freight_manager_program_ref?.resolve()
-		if(istype(program) && !QDELETED(program) && program.computer)
-			program.alert_pending = TRUE
-			if(program.computer.enabled && program.computer.active_program == program)
-				program.queue_freight_refresh(TRUE)
+		to_chat(person, span_notice(message))
+		var/datum/computer_file/program/freight_manager/program = freight_notification_program(recipient)
+		program?.queue_freight_alert(src, recipient, required_permission, crew_scope)
 	catch(var/exception/problem)
 		stack_trace("Freight notification failed for [REF(recipient)]: [problem]")
 		return FALSE
@@ -249,10 +283,7 @@
 	for(var/datum/mind/crew_mind as anything in freight_crew_minds())
 		if(crew_mind == excluded_recipient)
 			continue
-		if(!freight_is_captain(crew_mind))
-			if(!dispatch || !(freight_has_permission(crew_mind, "ACCEPT") || freight_has_permission(crew_mind, "DELIVER")))
-				continue
-		if(notify_freight_member(crew_mind, message, required_permission))
+		if(notify_freight_member(crew_mind, message, required_permission, dispatch ? "dispatch" : "captain"))
 			notified++
 	return notified
 

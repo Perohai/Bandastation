@@ -77,8 +77,46 @@
 /datum/overmap_freight_contract/proc/invite_stowaway()
 	var/atom/movable/payload = payload_ref?.resolve()
 	var/occupant = incident
-	if(!payload || !(occupant in list("stowaway", "cryo", "fugitive")))
+	var/poll_deadline = incident_deadline
+	if(stowaway_claim || !payload || !poll_deadline || status != FREIGHT_CONTRACT_ACTIVE || !(occupant in list("stowaway", "cryo", "fugitive")))
 		return
+	var/list/claim = list()
+	stowaway_claim = claim
+	try
+		poll_stowaway(payload, occupant, poll_deadline, claim)
+	catch(var/exception/problem)
+		stack_trace("Freight stowaway poll failed: [problem]")
+	if(!QDELETED(src) && stowaway_claim == claim)
+		stowaway_transfer_pending = FALSE
+		stowaway_claim = null
+
+/// Keep a poll tied to the exact shipment and alarm, not merely the incident kind.
+/datum/overmap_freight_contract/proc/stowaway_incident_current(atom/movable/payload, occupant, poll_deadline, list/claim)
+	return !QDELETED(src) && !QDELETED(payload) && islist(claim) && poll_deadline && stowaway_claim == claim && status == FREIGHT_CONTRACT_ACTIVE && !settling && incident == occupant && incident_deadline == poll_deadline && payload_ref?.resolve() == payload
+
+/// A client disconnect does not undo a successful transfer to this new mind.
+/// The observer's old mind is deliberately not transferred to the new character.
+/proc/freight_stowaway_possessed(mob/living/body, expected_key)
+	return !QDELETED(body) && expected_key && body.mind?.current == body && ckey(body.mind.key) == expected_key
+
+/// Never delete a body if login/logout left any evidence of player ownership.
+/proc/freight_stowaway_has_owner(mob/living/body)
+	return !QDELETED(body) && (body.key || body.client || body.mind?.key)
+
+/datum/overmap_freight_contract/proc/finish_stowaway_incident(atom/movable/payload, occupant, poll_deadline, list/claim, mob/living/body, expected_key)
+	if(!stowaway_incident_current(payload, occupant, poll_deadline, claim))
+		return FALSE
+	set_freight_incident_visual(payload, FALSE)
+	update_freight_manifest_incident_notice("Инцидент завершён.")
+	incident = null
+	incident_deadline = null
+	if(freight_stowaway_possessed(body, expected_key))
+		incident_report = occupant == "stowaway" ? "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела." : "Из отсека вышел человек. Пломба цела."
+	else
+		incident_report = freight_stowaway_has_owner(body) ? "Отсек закрыт. Передача роли не подтверждена." : "Отсек пуст. Пломба цела."
+	return TRUE
+
+/datum/overmap_freight_contract/proc/poll_stowaway(atom/movable/payload, occupant, poll_deadline, list/claim)
 	payload.Shake(duration = 1 SECONDS)
 	playsound(payload, 'sound/effects/glass/glassknock.ogg', 65, TRUE)
 	var/title = "Пьяный безбилетник"
@@ -99,7 +137,7 @@
 	var/mob/dead/observer/ghost
 	var/chosen_key
 	var/datum/mind/chosen_mind
-	while(length(candidates) && world.time < incident_deadline)
+	while(length(candidates) && world.time < poll_deadline && stowaway_incident_current(payload, occupant, poll_deadline, claim))
 		var/mob/dead/observer/candidate = pick_n_take(candidates)
 		if(!freight_observer_available(candidate) || !candidate.client)
 			continue
@@ -112,12 +150,12 @@
 		if(freight_volunteer_matches(candidate, chosen_key, chosen_mind))
 			ghost = candidate
 			break
-	if(QDELETED(src) || incident != occupant || !incident_deadline || !check_validity())
+	if(!stowaway_incident_current(payload, occupant, poll_deadline, claim) || !check_validity())
 		return
 	var/datum/overmap/ship/ship = ship_ref?.resolve()
-	if(!ship || QDELETED(ship.port) || payload_ref?.resolve() != payload)
+	if(QDELETED(ship) || QDELETED(ship.port))
 		return
-	if(world.time >= incident_deadline)
+	if(world.time >= poll_deadline)
 		resolve_incident(FALSE)
 		return
 	var/turf/exit_tile
@@ -129,32 +167,50 @@
 	// Leave the incident running until timeout if the volunteer cannot exit.
 	if(ghost && !exit_tile)
 		return
-	set_freight_incident_visual(payload, FALSE)
-	update_freight_manifest_incident_notice("Инцидент завершён.")
-	incident = null
-	incident_deadline = null
-	incident_report = ghost ? "Из отсека вышел человек. Пломба цела." : "Отсек пуст. Пломба цела."
 	if(!ghost)
+		finish_stowaway_incident(payload, occupant, poll_deadline, claim)
 		return
-	var/mob/living/carbon/human/traveller = new(exit_tile)
+	var/mob/living/carbon/human/traveller
 	var/description
-	if(occupant == "fugitive")
-		description = disguise_freight_fugitive(traveller)
-	traveller.fully_replace_character_name(newname = traveller.generate_random_mob_name())
-	traveller.equipOutfit(/datum/outfit/freight_passenger)
-	if(occupant == "stowaway")
-		traveller.set_drunk_effect(45)
-	if(!freight_volunteer_matches(ghost, chosen_key, chosen_mind))
-		discard_unowned_freight_payload(traveller)
+	var/exception/possession_problem
+	try
+		traveller = new(exit_tile)
+		if(occupant == "fugitive")
+			description = disguise_freight_fugitive(traveller)
+		traveller.fully_replace_character_name(newname = traveller.generate_random_mob_name())
+		traveller.equipOutfit(/datum/outfit/freight_passenger)
+		if(occupant == "stowaway")
+			traveller.set_drunk_effect(45)
+		// Recheck the live location, identity and lifetime immediately before assignment.
+		if(stowaway_incident_current(payload, occupant, poll_deadline, claim) && world.time < poll_deadline && check_validity() && !QDELETED(ship) && !QDELETED(ship.port) && !ship.navigation?.relocating && freight_payload_on_hull(payload, ship.port) && !QDELETED(traveller) && traveller.loc == exit_tile && (exit_tile in cargo_exits(payload, ship)) && is_safe_turf(exit_tile) && freight_volunteer_matches(ghost, chosen_key, chosen_mind))
+			stowaway_transfer_pending = TRUE
+			register_freight_protected_passenger(traveller)
+			traveller.PossessByPlayer(chosen_key)
+			if(!QDELETED(traveller) && !traveller.mind && traveller.ckey == chosen_key)
+				traveller.mind_initialize()
+	catch(var/exception/problem)
+		possession_problem = problem
+	// Login/logout can invoke other handlers. Never delete a transferred body on rollback.
+	var/owned = freight_stowaway_possessed(traveller, chosen_key)
+	if(!QDELETED(src) && stowaway_claim == claim)
+		stowaway_transfer_pending = FALSE
+	if(!owned)
+		var/has_owner = freight_stowaway_has_owner(traveller)
+		if(!has_owner)
+			discard_unowned_freight_payload(traveller)
+		if(stowaway_incident_current(payload, occupant, poll_deadline, claim) && check_validity())
+			finish_stowaway_incident(payload, occupant, poll_deadline, claim, traveller, chosen_key)
+		if(possession_problem)
+			stack_trace("Freight stowaway possession failed: [possession_problem]")
 		return
-	register_freight_protected_passenger(traveller)
-	traveller.PossessByPlayer(chosen_key)
-	if(!traveller.key)
-		discard_unowned_freight_payload(traveller)
+	// If the contract ended during possession, leave its terminal state untouched.
+	if(finish_stowaway_incident(payload, occupant, poll_deadline, claim, traveller, chosen_key) && occupant == "stowaway")
+		traveller.visible_message(span_warning(incident_report))
+	if(possession_problem)
+		stack_trace("Freight stowaway possession raised after ownership transfer: [possession_problem]")
+	if(QDELETED(traveller))
 		return
 	if(occupant == "fugitive")
-		if(!traveller.mind)
-			traveller.mind_initialize()
 		traveller.mind?.add_antag_datum(/datum/antagonist/freight_fugitive)
 		if(!QDELETED(traveller) && traveller.mind?.has_antag_datum(/datum/antagonist/freight_fugitive))
 			new /obj/item/gun/ballistic/automatic/pistol/m1911(traveller.back || exit_tile)
@@ -165,8 +221,6 @@
 		return
 	if(QDELETED(src) || status != FREIGHT_CONTRACT_ACTIVE)
 		return
-	incident_report = "Из потайного отсека вывалился пьяный безбилетник. Основная пломба цела."
-	traveller.visible_message(span_warning(incident_report))
 	var/memory = pick("Вы поспорили, что сможете бесплатно добраться до [destination_name].", "Последнее, что вы помните — прятки с грузчиками.", "Вы искали туалет в баре и перепутали двери.")
 	to_chat(traveller, span_notice("[memory] Вы мирный безбилетник. Объяснитесь с экипажем и договоритесь о высадке."))
 
