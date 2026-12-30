@@ -342,7 +342,6 @@
 
 /// A bulk fresh pass must use the same unique-link semantics as the single-level resolver.
 /datum/unit_test/overmap_docking/freight_route_infrastructure
-	reservation_decks = 2
 	/// The second physical berth must be force-deleted before the base fixture restores port counters.
 	var/obj/docking_port/stationary/overmap_berth/alternate_bay
 	var/datum/overmap/site/space/alternate_site
@@ -361,7 +360,9 @@
 	var/datum/overmap/ship/entity = ship.overmap_ship
 	var/datum/overmap/sector/space/sector = navigation.sector
 	var/turf/counter = space.bottom_left_turfs[reservation_decks]
-	var/turf/other_counter = space.bottom_left_turfs[1]
+	// Reserved decks share a physical Z, so use the unit test room for the second hub.
+	var/turf/other_counter = run_loc_floor_bottom_left
+	TEST_ASSERT_NOTEQUAL(counter.z, other_counter.z, "The two trade hubs must be on distinct physical Z levels.")
 	var/level_key = "[counter.z]"
 	var/other_level_key = "[other_counter.z]"
 	var/list/levels = list()
