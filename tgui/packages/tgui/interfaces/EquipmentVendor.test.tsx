@@ -173,6 +173,7 @@ it('shows the missing-voucher state without allowing a claim', () => {
     expect(
       screen.getByText('Нет ваучера — снаряжение недоступно.'),
     ).toBeDefined();
+    expect(screen.queryAllByText('НЕТ ВАУЧЕРА')).toHaveLength(0);
     fireEvent.click(screen.getByText('Дизейблер'));
     expect(sendAct).not.toHaveBeenCalled();
   } finally {

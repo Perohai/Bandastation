@@ -250,10 +250,6 @@ const ChoiceSection = (props: {
           <Box bold color="green">
             ВЫБОР СДЕЛАН
           </Box>
-        ) : !hasVoucher ? (
-          <Box bold color="label">
-            НЕТ ВАУЧЕРА
-          </Box>
         ) : undefined
       }
     >
