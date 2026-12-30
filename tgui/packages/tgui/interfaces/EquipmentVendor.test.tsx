@@ -142,12 +142,14 @@ it('sends the chosen belt ref and locks the alternate option afterwards', () => 
     });
     view.rerender(<EquipmentVendor />);
 
+    expect(screen.getAllByText('ВЫБОР СДЕЛАН')).toHaveLength(1);
     expect(
-      screen.getByText(
-        'Получен вариант «Пояс охраны с кобурой». Второй вариант уже недоступен.',
-      ),
+      screen.getByText('Получен вариант «Пояс охраны с кобурой».'),
     ).toBeDefined();
-    expect(screen.getByText('Другой вариант уже выбран')).toBeDefined();
+    expect(screen.queryByText('Другой вариант уже выбран')).toBeNull();
+    expect(
+      screen.getByText('Пояс охраны').closest('.ImageButton--disabled'),
+    ).not.toBeNull();
 
     sendAct.mockClear();
     fireEvent.click(screen.getByText('Пояс охраны'));

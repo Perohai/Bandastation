@@ -245,13 +245,6 @@ const ChoiceSection = (props: {
           {group.title}
         </Box>
       }
-      buttons={
-        chosen ? (
-          <Box bold color="green">
-            ВЫБОР СДЕЛАН
-          </Box>
-        ) : undefined
-      }
     >
       <Stack vertical>
         <Stack.Item>
@@ -264,9 +257,7 @@ const ChoiceSection = (props: {
                 {chosen ? 'ВЫБОР СДЕЛАН' : choiceTitle}
               </Stack.Item>
               <Stack.Item textAlign="center" fontSize="0.9em">
-                {chosen
-                  ? `Получен вариант «${chosen.name}». Второй вариант уже недоступен.`
-                  : group.hint}
+                {chosen ? `Получен вариант «${chosen.name}».` : group.hint}
               </Stack.Item>
             </Stack>
           </NoticeBox>
@@ -311,7 +302,7 @@ const EquipmentCard = (props: {
     statusColor = 'green';
     statusIcon = 'circle-check';
   } else if (unavailable) {
-    statusLabel = 'Другой вариант уже выбран';
+    statusLabel = '';
     statusColor = 'grey';
     statusIcon = 'lock';
   } else if (amount <= 0) {
@@ -361,7 +352,7 @@ const EquipmentCard = (props: {
         )}
         <Stack.Item mt={product.note ? 0.5 : 0}>
           <Box bold color={statusColor} fontSize="0.85em">
-            <Icon name={statusIcon} mr={0.5} />
+            <Icon name={statusIcon} mr={statusLabel ? 0.5 : 0} />
             {statusLabel}
           </Box>
         </Stack.Item>
