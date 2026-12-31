@@ -2,6 +2,7 @@
 	name = "\improper Security Equipment Vendor"
 	desc = "A vending machine stocked with standard security officer equipment. It accepts personal security vouchers for a full set of gear, one belt, and one sidearm of choice."
 	icon = 'icons/obj/machines/security_vendor.dmi'
+	ui_title = "Вендомат снаряжения СБ"
 	icon_state = "vendor"
 	icon_vend = "vendor-vend"
 	icon_deny = "vendor-deny"
@@ -30,23 +31,38 @@
 		/obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec = "sidearm",
 		/obj/item/gun/energy/disabler = "sidearm",
 	)
-	claim_group_ui = list(
-		"sidearm" = list(
-			"title" = "Оружие",
-			"hint" = "Пистолет GP-9 или дизейблер — только один вариант на ваучер.",
-			"icon" = "gun",
-		),
-		"belt" = list(
-			"title" = "Пояс",
-			"hint" = "Обычный пояс или пояс с кобурой — только один вариант на ваучер.",
-			"icon" = "shield",
-		),
+	claim_group_titles = list(
+		"sidearm" = "Оружие",
+		"belt" = "Пояс",
 	)
-	product_ui_notes = list(
-		/obj/item/storage/belt/security/full = "Полный комплект: перцовый баллон, наручники, светошумовая граната, вспышка и станбатон.",
-		/obj/item/storage/belt/security/holster/full = "В базовом комплекте только заряженный станбатон. Оружие выбирается отдельно.",
-		/obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec = "Пистолет GP-9 и два магазина с резиновыми патронами.",
-		/obj/item/gun/energy/disabler = "Энергетический дизейблер для нейтрализации цели.",
+	product_ui = list(
+		/obj/item/clothing/suit/armor/vest/alt/sec = list("short_name" = "Броня СБ"),
+		/obj/item/clothing/head/helmet/sec = list("short_name" = "Шлем СБ"),
+		/obj/item/clothing/glasses/hud/security/sunglasses = list("short_name" = "Очки HUD"),
+		/obj/item/clothing/gloves/tackler = list("short_name" = "Перчатки"),
+		/obj/item/radio/headset/headset_sec = list("short_name" = "Гарнитура"),
+		/obj/item/radio/headset/headset_sec/alt = list("short_name" = "Наушники"),
+		/obj/item/flashlight/seclite = list("short_name" = "Фонарь"),
+		/obj/item/storage/belt/security/full = list(
+			"short_name" = "Обычный",
+			"summary" = "5 предметов",
+			"note" = "Станбатон, наручники, перцовка, вспышка и светошумовая граната.",
+		),
+		/obj/item/storage/belt/security/holster/full = list(
+			"short_name" = "С кобурой",
+			"summary" = "Только станбатон",
+			"note" = "Станбатон заряжен. Оружие выбирается отдельно.",
+		),
+		/obj/item/storage/toolbox/guncase/ntcase/pistol/gp9/sec = list(
+			"short_name" = "Пистолет GP-9",
+			"summary" = "2 магазина",
+			"note" = "В кейсе GP-9 и два магазина с резиновыми патронами.",
+		),
+		/obj/item/gun/energy/disabler = list(
+			"short_name" = "Дизейблер",
+			"summary" = "Энергетический",
+			"note" = "Энергетический дизейблер для нейтрализации цели.",
+		),
 	)
 	refill_canister = /obj/item/vending_refill/security_equipment
 	payment_department = ACCOUNT_SEC

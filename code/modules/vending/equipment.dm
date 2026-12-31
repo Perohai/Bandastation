@@ -12,15 +12,14 @@
 	icon_state = "generic"
 	all_products_free = TRUE
 	allow_custom = FALSE
-	ui_template = "EquipmentVendor"
 	/// Physical voucher type accepted by this vendor.
 	var/voucher_type = /obj/item/equipment_voucher
 	/// Optional map of product typepath to claim group key. Unlisted products form their own group.
 	var/list/claim_groups = list()
-	/// Optional display metadata for multi-product choice groups, keyed by claim group key.
-	var/list/claim_group_ui = list()
-	/// Optional explanatory notes for products, keyed by product typepath.
-	var/list/product_ui_notes = list()
+	/// Titles in display order, keyed by claim group.
+	var/list/claim_group_titles = list()
+	/// Optional short labels, summaries and descriptions for the vending UI, keyed by product type.
+	var/list/product_ui = list()
 
 /// Returns the claim group a product belongs to.
 /obj/machinery/vending/equipment/proc/get_claim_group(product_path)
@@ -125,35 +124,26 @@
 		var/list/product = products_by_key[product_key]
 		if(!islist(product))
 			continue
-		var/note = product_ui_notes[record.product_path]
-		if(!isnull(note))
-			product["note"] = note
+		var/list/details = product_ui[record.product_path]
+		if(details)
+			product["short_name"] = details["short_name"]
+			product["summary"] = details["summary"]
+			product["note"] = details["note"]
 
 	var/list/ordered_groups = list()
-	for(var/group in claim_group_ui)
+	for(var/group in claim_group_titles)
 		ordered_groups += group
 	for(var/group in group_products)
-		if(!(group in ordered_groups))
-			ordered_groups += group
+		ordered_groups |= group
 
 	var/list/choice_groups = list()
 	for(var/group in ordered_groups)
 		var/list/products = group_products[group]
 		if(length(products) < 2)
 			continue
-		var/list/meta = claim_group_ui[group]
-		var/group_title = "Вариант на выбор"
-		var/group_hint = "Можно получить только один предмет из этой пары."
-		var/group_icon = "circle-question"
-		if(islist(meta))
-			group_title = meta["title"] || group_title
-			group_hint = meta["hint"] || group_hint
-			group_icon = meta["icon"] || group_icon
 		choice_groups += list(list(
 			"id" = "[group]",
-			"title" = group_title,
-			"hint" = group_hint,
-			"icon" = group_icon,
+			"title" = claim_group_titles[group] || "Вариант на выбор",
 			"products" = products,
 		))
 	.["choice_groups"] = choice_groups

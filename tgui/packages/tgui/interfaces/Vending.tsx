@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   Button,
   Icon,
   ImageButton,
@@ -8,6 +9,7 @@ import {
   Section,
   Stack,
 } from 'tgui-core/components';
+import type { BooleanLike } from 'tgui-core/react';
 import { capitalizeAll, createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
@@ -17,15 +19,21 @@ import { getLayoutState, LAYOUT, LayoutToggle } from './common/LayoutToggle';
 
 type StockItem = {
   amount: number;
-  free: boolean;
-  claimed?: boolean;
-  unavailable?: boolean;
+  free: number;
+  claimed?: BooleanLike;
+  unavailable?: BooleanLike;
 };
 
 type VoucherData = {
-  has_voucher: boolean;
+  has_voucher: BooleanLike;
   remaining: number;
   total: number;
+};
+
+type ChoiceGroup = {
+  id: string;
+  title: string;
+  products: string[];
 };
 
 type ProductRecord = {
@@ -35,7 +43,10 @@ type ProductRecord = {
   ref: string;
   category: string;
   colorable: boolean;
-  premium: boolean;
+  premium?: BooleanLike;
+  short_name?: string;
+  summary?: string;
+  note?: string;
   image?: string;
   icon?: string;
   icon_state?: string;
@@ -63,8 +74,9 @@ type VendingData = {
   product_records: ProductRecord[];
   coin_records: ProductRecord[];
   hidden_records: ProductRecord[];
-  user: UserData;
-  stock: Record<string, StockItem>[];
+  user: UserData | null;
+  stock: Record<string, StockItem | undefined>;
+  choice_groups?: ChoiceGroup[];
   extended_inventory: boolean;
   access: boolean;
   categories: Record<string, Category>;
@@ -82,6 +94,7 @@ export const Vending = () => {
     hidden_records = [],
     categories,
     voucher,
+    choice_groups = [],
   } = data;
 
   const [selectedCategory, setSelectedCategory] = useState(
@@ -89,9 +102,8 @@ export const Vending = () => {
   );
 
   const [stockSearch, setStockSearch] = useState('');
-  const stockSearchFn = createSearch(
-    stockSearch,
-    (item: ProductRecord) => item.name,
+  const stockSearchFn = createSearch(stockSearch, (item: ProductRecord) =>
+    item.short_name ? `${item.name} ${item.short_name}` : item.name,
   );
 
   let inventory: ProductRecord[] = [...product_records, ...coin_records];
@@ -101,6 +113,18 @@ export const Vending = () => {
 
   // Just in case we still have undefined values in the list
   inventory = inventory.filter((item) => !!item);
+
+  // Keep the whole group together, even when searching the regular inventory.
+  const choices = choice_groups
+    .map((group) => ({
+      ...group,
+      products: inventory.filter((item) => group.products.includes(item.path)),
+    }))
+    .filter((group) => group.products.length);
+  if (choices.length) {
+    const grouped = new Set(choices.flatMap((group) => group.products));
+    inventory = inventory.filter((item) => !grouped.has(item));
+  }
 
   if (stockSearch.length >= 2) {
     inventory = inventory.filter(stockSearchFn);
@@ -119,8 +143,8 @@ export const Vending = () => {
   );
 
   return (
-    <Window width={431} height={635}>
-      <Window.Content>
+    <Window width={431} height={voucher ? 585 : 635}>
+      <Window.Content scrollable={!!voucher}>
         <Stack fill vertical>
           {!all_products_free && (
             <Stack.Item>
@@ -132,12 +156,17 @@ export const Vending = () => {
               <VoucherDetails voucher={voucher} />
             </Stack.Item>
           )}
-          {ad && (
+          {choices.map((group) => (
+            <Stack.Item key={group.id}>
+              <ProductChoice title={group.title} products={group.products} />
+            </Stack.Item>
+          ))}
+          {!voucher && ad && (
             <Stack.Item>
               <AdSection AdDisplay={ad} />
             </Stack.Item>
           )}
-          <Stack.Item grow>
+          <Stack.Item grow minHeight={voucher ? 13 : undefined}>
             <ProductDisplay
               inventory={inventory}
               stockSearch={stockSearch}
@@ -175,7 +204,7 @@ const VoucherDetails = (props: { voucher: VoucherData }) => {
   }
 
   return (
-    <NoticeBox m={0} color={voucher.remaining > 0 ? 'blue' : undefined}>
+    <NoticeBox m={0} color={voucher.remaining > 0 ? 'blue' : 'green'}>
       <Icon name="ticket" />{' '}
       {voucher.remaining > 0
         ? `Ваучер: осталось получить ${voucher.remaining} из ${voucher.total}`
@@ -183,6 +212,115 @@ const VoucherDetails = (props: { voucher: VoucherData }) => {
     </NoticeBox>
   );
 };
+
+function canClaim(
+  voucher: VoucherData | undefined,
+  stock: StockItem | undefined,
+) {
+  return !!(
+    voucher?.has_voucher &&
+    voucher.remaining > 0 &&
+    stock &&
+    stock.amount > 0 &&
+    !stock.claimed &&
+    !stock.unavailable
+  );
+}
+
+function productImage(product: ProductRecord) {
+  return {
+    base64: product.image,
+    dmIcon: product.icon,
+    dmIconState: product.icon_state,
+    asset: ['vending32x32', product.path],
+  };
+}
+
+function ProductChoice(props: { title: string; products: ProductRecord[] }) {
+  const { title, products } = props;
+  const { act, data } = useBackend<VendingData>();
+  const { voucher, stock } = data;
+  const [selectedRef, setSelectedRef] = useState<string | null>(null);
+  const claimed = products.some((product) => stock[product.path]?.claimed);
+  const selected = products.find(
+    (product) =>
+      product.ref === selectedRef && canClaim(voucher, stock[product.path]),
+  );
+
+  function redeem() {
+    if (!selected || claimed) return;
+    act('vend', { ref: selected.ref, premium: !!selected.premium });
+    setSelectedRef(null);
+  }
+
+  return (
+    <Section
+      title={
+        <>
+          {title}
+          {!claimed && (
+            <Box
+              inline
+              ml={1}
+              fontSize="0.85em"
+              color="label"
+              fontWeight="normal"
+            >
+              {products.length > 1
+                ? `Выберите 1 из ${products.length}`
+                : 'Доступен один вариант'}
+            </Box>
+          )}
+        </>
+      }
+      buttons={
+        claimed ? (
+          <Box color="green" bold>
+            Выдано
+          </Box>
+        ) : (
+          <Button disabled={!selected} onClick={redeem}>
+            Забрать
+          </Button>
+        )
+      }
+    >
+      <Stack wrap>
+        {products.map((product) => {
+          const item = stock[product.path];
+          const blocked = item?.unavailable || (claimed && !item?.claimed);
+          return (
+            <Stack.Item grow basis="13.5em" key={product.path}>
+              <ImageButton
+                {...productImage(product)}
+                fluid
+                imageSize={32}
+                height="100%"
+                title={product.short_name || capitalizeAll(product.name)}
+                tooltip={product.note || product.name}
+                tooltipPosition="bottom"
+                selected={claimed ? item?.claimed : selected === product}
+                disabled={claimed || !canClaim(voucher, item)}
+                onClick={() => setSelectedRef(product.ref)}
+              >
+                {blocked
+                  ? 'Недоступно'
+                  : !item?.claimed && (!item || item.amount <= 0)
+                    ? 'Нет в наличии'
+                    : product.summary}
+              </ImageButton>
+            </Stack.Item>
+          );
+        })}
+      </Stack>
+      {!claimed && !!selected?.note && (
+        <Box mt={0.5} fontSize="0.92em">
+          {selected.note}
+        </Box>
+      )}
+    </Section>
+  );
+}
 
 /** Displays user details if an ID is present and the user is on the station */
 export const UserDetails = () => {
@@ -261,6 +399,9 @@ const ProductDisplay = (props: {
         </Stack>
       }
     >
+      {!!data.voucher && stockSearch.length >= 2 && inventory.length === 0 && (
+        <Box color="label">Нет подходящих товаров</Box>
+      )}
       {inventory
         .filter((product) => {
           if (!stockSearch && 'category' in product) {
@@ -283,7 +424,7 @@ const ProductDisplay = (props: {
 
 type ProductProps = {
   product: ProductRecord;
-  productStock: StockItem;
+  productStock?: StockItem;
   fluid: boolean;
 };
 
@@ -296,35 +437,28 @@ const Product = (props: ProductProps) => {
   const { department, jobDiscount, all_products_free, user } = data;
 
   const colorable = !!product.colorable;
-  const free = all_products_free || productStock.free || product.price === 0;
-  const claimed = !!productStock.claimed;
-  const unavailable = !!productStock.unavailable;
+  const free = all_products_free || !!productStock?.free || product.price === 0;
+  const claimed = !!productStock?.claimed;
+  const unavailable = !!productStock?.unavailable;
   const discount =
     !product.premium &&
     (user?.is_captain_card || department === user?.department);
-  const remaining = productStock.amount;
+  const remaining = productStock?.amount ?? 0;
   const redPrice = Math.round(product.price * jobDiscount);
   const disabled =
-    remaining === 0 ||
-    claimed ||
-    unavailable ||
-    (!!data.voucher && !data.voucher.has_voucher) ||
+    (data.voucher
+      ? !canClaim(data.voucher, productStock)
+      : remaining <= 0 || claimed || unavailable) ||
     (!all_products_free && !user) ||
-    (!free && (discount ? redPrice : product.price) > user?.cash);
+    (!free && (discount ? redPrice : product.price) > (user?.cash ?? 0));
 
   const baseProps = {
-    base64: product.image,
-    dmIcon: product.icon,
-    dmIconState: product.icon_state,
-    asset: ['vending32x32', product.path],
-    disabled: disabled,
-    tooltipPosition: 'bottom',
+    ...productImage(product),
+    disabled,
+    tooltipPosition: 'bottom' as const,
     buttons: colorable && (
       <ProductColorSelect disabled={disabled} product={product} fluid={fluid} />
     ),
-    product: product,
-    colorable: colorable,
-    remaining: remaining,
     onClick: () => {
       act('vend', {
         ref: product.ref,
@@ -333,47 +467,42 @@ const Product = (props: ProductProps) => {
     },
   };
 
-  const priceProps = {
-    discount: discount,
-    free: free,
-    claimed: claimed,
-    unavailable: unavailable,
-    product: product,
-    redPrice: redPrice,
-  };
-
-  return fluid ? (
-    <ProductList {...baseProps} {...priceProps} />
-  ) : (
-    <ProductGrid {...baseProps} {...priceProps} />
+  const price = (
+    <ProductPrice
+      product={product}
+      discount={discount}
+      free={free}
+      claimed={claimed}
+      unavailable={unavailable}
+      redPrice={redPrice}
+      disabled={disabled}
+    />
   );
-};
 
-const ProductGrid = (props: any) => {
-  const { product, remaining, ...baseProps } = props;
-  const { ...priceProps } = props;
-
-  return (
-    <ImageButton
-      {...baseProps}
-      tooltip={capitalizeAll(product.name)}
-      buttonsAlt={
-        <Stack fontSize={0.8}>
-          <Stack.Item grow textAlign={'left'}>
-            <ProductPrice {...priceProps} />
-          </Stack.Item>
-          <Stack.Item color={'lightgray'}>x{remaining}</Stack.Item>
-        </Stack>
-      }
-    >
-      {capitalizeAll(product.name)}
-    </ImageButton>
-  );
-};
-
-const ProductList = (props: any) => {
-  const { colorable, product, remaining, ...baseProps } = props;
-  const { ...priceProps } = props;
+  if (!fluid) {
+    return (
+      <ImageButton
+        {...baseProps}
+        tooltip={capitalizeAll(product.name)}
+        buttonsAlt={
+          <Stack fontSize={0.8}>
+            <Stack.Item grow textAlign="left">
+              {price}
+            </Stack.Item>
+            <Stack.Item color="lightgray">x{remaining}</Stack.Item>
+          </Stack>
+        }
+      >
+        {product.short_name ? (
+          <Box inline fontSize="0.9em">
+            {product.short_name}
+          </Box>
+        ) : (
+          capitalizeAll(product.name)
+        )}
+      </ImageButton>
+    );
+  }
 
   return (
     <ImageButton {...baseProps} fluid imageSize={32}>
@@ -392,7 +521,7 @@ const ProductList = (props: any) => {
           width={3.5}
           style={{ marginRight: !colorable ? '32px' : '' }}
         >
-          <ProductPrice {...priceProps} />
+          {price}
         </Stack.Item>
       </Stack>
     </ImageButton>
@@ -433,6 +562,7 @@ type ProductPriceProps = {
   unavailable: boolean;
   product: ProductRecord;
   redPrice: number;
+  disabled: boolean;
 };
 
 /** The main button to purchase an item. */
@@ -451,6 +581,13 @@ const ProductPrice = (props: ProductPriceProps) => {
     return (
       <Stack.Item fontSize={0.85} color={'grey'}>
         Занято
+      </Stack.Item>
+    );
+  }
+  if (data.voucher) {
+    return (
+      <Stack.Item fontSize={0.85} color={props.disabled ? 'label' : 'gold'}>
+        {props.disabled ? '—' : 'Взять'}
       </Stack.Item>
     );
   }
