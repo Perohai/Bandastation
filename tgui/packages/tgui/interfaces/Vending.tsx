@@ -313,11 +313,6 @@ function ProductChoice(props: { title: string; products: ProductRecord[] }) {
           );
         })}
       </Stack>
-      {!claimed && !!selected?.note && (
-        <Box mt={0.5} fontSize="0.92em">
-          {selected.note}
-        </Box>
-      )}
     </Section>
   );
 }

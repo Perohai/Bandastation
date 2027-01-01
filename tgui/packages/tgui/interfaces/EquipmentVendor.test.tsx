@@ -147,7 +147,8 @@ it('keeps one draft per group and sends only the confirmed ref', () => {
     expect(selected('Дизейблер')).toBe(true);
     expect(selected('Обычный')).toBe(false);
     expect(selected('С кобурой')).toBe(true);
-    expect(screen.getByText(products[2].note!)).toBeDefined();
+    expect(screen.queryByText(products[2].note!)).toBeNull();
+    expect(screen.queryByText(products[4].note!)).toBeNull();
     expect(sendAct).not.toHaveBeenCalled();
     confirm(1);
     confirm(1);
